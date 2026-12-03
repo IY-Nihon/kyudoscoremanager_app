@@ -534,3 +534,28 @@ test('Firestore の部品の中の失敗（INTERNAL ASSERTION FAILED）を見分
   assert.strictEqual(Firestoreが止まったか(new Error('Missing or insufficient permissions.')), false);
   assert.strictEqual(Firestoreが止まったか(null), false);
 });
+
+test('送る前に伏せる（2026-12-03 本人）：メール・証・API キー・Bearer・URL の token／key／code・共有リンクの荷', () => {
+  const { 伏せ字にする } = require('../src/errorReport');
+  const 証 = 'eyJhbGciOiJSUzI1NiJ9.eyJ1c2VyX2lkIjoiYWJjIn0.c2lnbmF0dXJlLXBhcnQ';
+  const 文 =
+    `ログインに失敗 owner@example.jp ${証} AIza${'x'.repeat(35)} Authorization: Bearer abc.def-123 ` +
+    'https://kyudo.example/__/auth?apiKey=AAA&mode=x&oobCode=BBB&continueUrl=y#共有=CCC';
+  const 伏せた = 伏せ字にする(文);
+  for (const 残ってはいけない of ['owner@example.jp', 証, 'AIza', 'abc.def-123', 'AAA', 'BBB', 'CCC'])
+    assert.ok(!伏せた.includes(残ってはいけない), `${残ってはいけない} が残った：${伏せた}`);
+  assert.match(伏せた, /\[メール\]/);
+  assert.match(伏せた, /mode=x/, 'ほかの値まで伏せた');
+  assert.match(伏せた, /continueUrl=y/);
+  // ふつうの誤りの文はそのまま
+  assert.strictEqual(伏せ字にする('Missing or insufficient permissions.'), 'Missing or insufficient permissions.');
+  // 送る形（文・跡・行動の控え）で効く。長さの上限も守る
+  const 便 = 外向きの形({
+    起きたこと: 'x '.repeat(200) + 'a@b.jp',
+    跡: 'at f (https://x/?token=SECRET)',
+    行動: [{ 時刻: 1, 名: 'ログイン', 中身: 'mail=c@d.jp' }],
+  });
+  assert.ok(!JSON.stringify(便).includes('SECRET'));
+  assert.ok(!JSON.stringify(便).includes('c@d.jp'));
+  assert.ok(便.message.length <= 301);
+});
