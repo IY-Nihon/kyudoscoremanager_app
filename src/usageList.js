@@ -733,7 +733,7 @@ function 使い方の一覧(役割, 部品 = 役.役の中身(null, 役.既定�
     if (typeof 物 === 'string') return true;
     if (団体) return !物.役だけ && !物.持たない;
     if (物.団体だけ) return false;
-    if (物.管理者モード && !役.部品で管理者モードに入れるか(部品)) return false;
+    if (物.管理者モード && !役.役で管理者モードに入れるか(役id, 部品)) return false;
     if (物.持たない && [].concat(物.持たない).some((名) => 役.役で持つか(役id, 部品, 名))) return false;
     return !物.操作 || [].concat(物.操作).every((名) => 役.役で持つか(役id, 部品, 名));
   };

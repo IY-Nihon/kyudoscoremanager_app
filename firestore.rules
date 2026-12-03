@@ -201,6 +201,22 @@ service cloud.firestore {
       let r = get(/databases/$(database)/documents/groups/$(groupId)/config/roles);
       return r == null ? 'jibun' : r.data.get('割り当て', {}).get(claim().data.memberId, 'jibun');
     }
+    // 名簿のその人に割り当てた役の id（割り当てが無ければ部員（自分））
+    function assignedRoleId(groupId, memberId) {
+      let r = get(/databases/$(database)/documents/groups/$(groupId)/config/roles);
+      return r == null ? 'jibun' : r.data.get('割り当て', {}).get(memberId, 'jibun');
+    }
+    // その id に役の割り当てが残っているか。消した人の割り当て（運営など）が残っていても、同じ id で作り直した人に
+    // 合言葉なしで個人IDを付けさせない（付けると、その人で入れば役が付いてくる）
+    function hasAssignment(groupId, memberId) {
+      let r = get(/databases/$(database)/documents/groups/$(groupId)/config/roles);
+      return r != null && memberId in r.data.get('割り当て', {});
+    }
+    // 運営の役の人を削除・卒業・退部にできるのは、団体の口座と運営の役の人だけ（2026-12-03 本人）。
+    // 「メンバー」を持つほかの役は、運営の役の人の名前などは直せるが、名簿から外せない。src/yaku.js の 名簿から外せるか と同じ見方
+    function mayRemoveMember(groupId, memberId) {
+      return memberRoleId(groupId) == 'unei' || assignedRoleId(groupId, memberId) != 'unei';
+    }
     // 所属の証のある部員で、役にその部品があるか
     function memberCan(groupId, part) {
       return isClaimedMember(groupId) && part in memberParts(groupId);
@@ -294,6 +310,9 @@ service cloud.firestore {
             && !disposableEmail()
             && !disposableDomain()
             && resource.data.get('pendingEmail', '') == callerEmail()
+            // 切り替えを頼んだ口座（pendingUid）と同じ口座だけ。頼んだのと別の口座で同じアドレスを確認しても仕上げられない
+            //（前の版のアプリが頼んだ切り替えには pendingUid が無いので、そのときは見ない）
+            && resource.data.get('pendingUid', '') in ['', request.auth.uid]
             && request.resource.data.keys().hasOnly(['id', 'email', 'previousEmail', 'ownerUid', 'verified'])
             && request.resource.data.email == callerEmail()
             && request.resource.data.get('previousEmail', '') == resource.data.email
@@ -414,6 +433,7 @@ service cloud.firestore {
           && request.resource.data.get('形', 0) == 2
           && request.resource.data.memberId is string
           && request.resource.data.memberId.size() > 0
+          && !hasAssignment(groupId, request.resource.data.memberId)
           && !exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.resource.data.memberId))
           && existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.resource.data.memberId));
         allow delete: if isGroupOwner(groupId)
@@ -434,7 +454,12 @@ service cloud.firestore {
         allow read: if isGroupOwner(groupId) || memberSeesAll(groupId);
         allow create: if isGroupOwner(groupId)
           || (memberCan(groupId, '付ける')
-              && request.resource.data.get('createdBy', '') in ['', claim().data.memberId]);
+              && request.resource.data.get('createdBy', '') in ['', claim().data.memberId])
+          // ゴミ箱から戻す（「消す」の役の名前どおり。2026-12-03 本人）。同じ一括でゴミ箱の文書を消すときだけ
+          //（src/storeSessions.js の restoreSession・restoreTrashItems）。ほかの人が作った記録も戻せる
+          || (memberCan(groupId, '消す')
+              && exists(/databases/$(database)/documents/groups/$(groupId)/trash/$(docId))
+              && !existsAfter(/databases/$(database)/documents/groups/$(groupId)/trash/$(docId)));
         allow update: if isGroupOwner(groupId)
           || (memberCan(groupId, '付ける')
               && resource.data.get('createdBy', '') == claim().data.memberId
@@ -448,8 +473,14 @@ service cloud.firestore {
       match /members/{docId} {
         allow read: if canAccess(groupId);
         allow create: if (isGroupOwner(groupId) || memberCan(groupId, 'メンバー')) && keepsPersonalIdOut();
-        allow delete: if isGroupOwner(groupId) || memberCan(groupId, 'メンバー');
-        allow update: if ((isGroupOwner(groupId) || memberCan(groupId, 'メンバー')) && keepsPersonalIdOut())
+        // 運営の役の人を削除・卒業・退部にするのは、団体の口座と運営の役の人だけ（12/3 本人。上の mayRemoveMember）。
+        // ほかの役でも、在籍のままの直し（名前など）と、もう在籍していない人の直しは通す
+        allow delete: if isGroupOwner(groupId)
+          || (memberCan(groupId, 'メンバー') && mayRemoveMember(groupId, docId));
+        allow update: if (isGroupOwner(groupId) && keepsPersonalIdOut())
+          || (memberCan(groupId, 'メンバー')
+              && keepsPersonalIdOut()
+              && (mayRemoveMember(groupId, docId) || enrolled(request.resource) || !enrolled(resource)))
           || (isClaimedMember(groupId)
               && docId == claim().data.memberId
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['equipments', 'lastModified']));
@@ -605,6 +636,13 @@ service cloud.firestore {
             || (request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 100))
         && (!('device' in request.resource.data)
             || (request.resource.data.device is string && request.resource.data.device.size() <= 600))
+        // ほかの欄も型と長さを絞る（アプリは写真 3 枚まで。src/SettingsInquiry.js）。絞らないと 1 件を 1MiB 近くまで膨らませられる
+        && request.resource.data.get('email', '') is string && request.resource.data.get('email', '').size() <= 320
+        && request.resource.data.get('groupName', '') is string && request.resource.data.get('groupName', '').size() <= 200
+        && request.resource.data.get('role', '') is string && request.resource.data.get('role', '').size() <= 40
+        && request.resource.data.get('memberId', '') is string && request.resource.data.get('memberId', '').size() <= 128
+        && request.resource.data.get('memberName', '') is string && request.resource.data.get('memberName', '').size() <= 128
+        && request.resource.data.get('imagesBase64', []) is list && request.resource.data.get('imagesBase64', []).size() <= 5
         && request.resource.data.content is string
         && request.resource.data.content.size() > 0
         && request.resource.data.content.size() < 5000

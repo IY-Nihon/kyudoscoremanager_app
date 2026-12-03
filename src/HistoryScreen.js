@@ -593,24 +593,27 @@ const HistoryScreen = () => {
                   {横に並べる ? '縦へ' : '横へ'}
                 </Text>
               </Pressable>
-              {消せる && !ゴミ箱を見ている && (
+              {/* 削除（消す）と記録の道具（直す・管理者モード）は別々に出す。「直す」だけの役にも ≡ を出す（2026-12-03 本人） */}
+              {!ゴミ箱を見ている && (
                 <>
-                  <Pressable // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-                    accessible
-                    accessibilityRole="button"
-                    accessibilityLabel="この記録を削除"
-                    aria-label="この記録を削除"
-                    onPress={() => {
-                      消す記録IDを置く(見ている記録.id);
-                      削除の確認を出す(true);
-                    }}
-                    style={({ hovered }) => [
-                      { padding: 4, borderRadius: 20 },
-                      hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
-                    ]}
-                  >
-                    <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
-                  </Pressable>
+                  {消せる && (
+                    <Pressable // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+                      accessible
+                      accessibilityRole="button"
+                      accessibilityLabel="この記録を削除"
+                      aria-label="この記録を削除"
+                      onPress={() => {
+                        消す記録IDを置く(見ている記録.id);
+                        削除の確認を出す(true);
+                      }}
+                      style={({ hovered }) => [
+                        { padding: 4, borderRadius: 20 },
+                        hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
+                      ]}
+                    >
+                      <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
+                    </Pressable>
+                  )}
                   {直せる && (
                     <Pressable
                       onPress={() => 管理者の品書きを出す(true)}
@@ -620,7 +623,7 @@ const HistoryScreen = () => {
                       accessibilityLabel="記録の道具"
                       aria-label="記録の道具"
                       style={({ hovered }) => [
-                        { marginLeft: 16, padding: 4, borderRadius: 20 },
+                        { marginLeft: 消せる ? 16 : 0, padding: 4, borderRadius: 20 },
                         hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
                       ]}
                     >

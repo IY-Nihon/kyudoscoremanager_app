@@ -107,6 +107,14 @@ const 入り直しの窓 = () => {
       if (部員) {
         // 整えてから 6 字で見る（4 桁は使える終わりまで）。12/3 を過ぎた 4 桁は 部員として入る が分かる言葉で断る
         const { memberId, 名前 } = await 部員として入る(道具, 団体の鍵, 整える(入力));
+        // この端末で使っていた人と別の人の個人IDは断る（ここで入れ替えると、端末の記録の書き手や AI の会話が
+        // 前の人のまま混ざる。別の人で使うときはログアウトから。2026-12-03 本人）
+        if (店.myMemberId && memberId && String(memberId) !== String(店.myMemberId)) {
+          await 道具.FirebaseAuth.signOut(道具.auth).catch(() => {});
+          throw new Error(
+            'この端末で使っているメンバーとは別の人の個人IDです。別の人で使うときは、「あとで」を押して設定からログアウトしてください'
+          );
+        }
         店.setAuth(団体の鍵, 'member', memberId, null, 見える団体ID, null, 名前);
         店.setMemberAuthVersion(部員のログインの版);
       } else {

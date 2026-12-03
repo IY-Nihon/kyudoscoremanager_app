@@ -232,7 +232,14 @@ const MemberScreen = () => {
     } else 期の下書きを置く(部員.termKi?.toString() || '');
     編集の窓を出す(true);
   };
+  // 運営の役の人を削除・卒業・退部にできるのは、団体アカウントと運営の役の人だけ（2026-12-03 本人。決まりも同じ）
+  const 運営の人を外せない = (部員ID) => {
+    if (役の決まり.名簿から外せるか(useScoreStore.getState(), 部員ID)) return false;
+    Alert.alert('できません', '運営の役の人を削除・卒業・退部にできるのは、団体アカウントと運営の役の人だけです。');
+    return true;
+  };
   const 削除を確かめる = (部員ID, 名前) => {
+    if (運営の人を外せない(部員ID)) return;
     const 文 = `${名前} さんを削除しますか？`;
     const 消す = () => {
       deleteMember(部員ID);
@@ -729,15 +736,15 @@ const MemberScreen = () => {
                 const 区分 = 区.付けられる区分(区分の下書き, 区分たち);
                 const 入会年 = parseInt(入会年の下書き, 10);
                 const 入会した年 = 入会年 >= 1900 && 入会年 <= 2100 ? 入会年 : null;
+                const 在籍を変える = 編集中の部員 && 在籍の下書き !== 学.在籍の状態(編集中の部員, 決まり);
+                if (在籍を変える && 在籍の下書き !== 学.在籍.在籍 && 運営の人を外せない(編集中の部員.id)) return;
                 if (編集中の部員)
                   updateMember(
                     編集中の部員.id,
                     Object.assign(
                       { name: 名前の下書き, gender: 性別の下書き, grade: 学年, termKi: 期 },
                       // 在籍は変えたときだけ送る（送ると卒業・退部した年度を今年度で書き直すため）
-                      在籍の下書き !== 学.在籍の状態(編集中の部員, 決まり)
-                        ? { enrollment: 在籍の下書き }
-                        : {},
+                      在籍を変える ? { enrollment: 在籍の下書き } : {},
                       { divisionIds: 区分 },
                       決まり.学年なし ? { joinedYear: 入会した年 } : {}
                     )

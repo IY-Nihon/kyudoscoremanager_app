@@ -1092,3 +1092,105 @@ test('アカウントの削除（11/22・S6）：入り直してから 30 分を
   // 部員は入り直しても消せない
   assert.equal((await 消す(部員, `groups/${団体}`)).通った, false);
 });
+
+test('運営の役の人を外せるのは団体と運営の役の人だけ（12/3 本人）：ほかの「メンバー」の役は名前などの直しまで', async () => {
+  await 団体を用意する();
+  await 書く('owner', `groups/${団体}/members/m2`, { id: 'm2', name: '主将', enrollment: '在籍' });
+  await 書く('owner', `groups/${団体}/members/m3`, { id: 'm3', name: '新人', enrollment: '在籍' });
+  await 書く('owner', `groups/${団体}/members/m4`, { id: 'm4', name: '先輩', enrollment: '卒業' });
+  await 書く('owner', `groups/${団体}/config/roles`, {
+    役: { r1: { 名: '名簿係', 部品: ['全員を見る', 'メンバー'] } },
+    割り当て: { m1: 'r1', m2: 'unei', m4: 'unei' },
+  });
+  const 名簿 = (id, 中身) => 書く(部員, `groups/${団体}/members/${id}`, { id, ...中身 });
+  assert.equal((await 名簿('m2', { name: '主将', enrollment: '卒業' })).通った, false, '名簿係が運営の人を卒業にできた');
+  assert.equal((await 名簿('m2', { name: '主将', enrollment: '退部' })).通った, false, '名簿係が運営の人を退部にできた');
+  assert.equal((await 消す(部員, `groups/${団体}/members/m2`)).通った, false, '名簿係が運営の人を削除できた');
+  assert.ok((await 名簿('m2', { name: '主将（直した）', enrollment: '在籍' })).通った, '名簿係が運営の人の名前を直せない');
+  assert.ok((await 名簿('m4', { name: '先輩（直した）', enrollment: '卒業' })).通った, 'もう卒業した人の直しが断られた');
+  assert.ok((await 名簿('m3', { name: '新人', enrollment: '退部' })).通った, '運営でない人を退部にできない');
+  assert.ok((await 消す(部員, `groups/${団体}/members/m3`)).通った, '運営でない人を削除できない');
+  // 運営の役の人と団体の持ち主は、運営の役の人も外せる
+  await 書く('owner', `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei', m2: 'unei' } });
+  assert.ok((await 名簿('m2', { name: '主将', enrollment: '卒業' })).通った, '運営が運営の人を卒業にできない');
+  assert.ok((await 消す(持ち主, `groups/${団体}/members/m2`)).通った, '持ち主が運営の人を削除できない');
+});
+
+test('「消す」の役はゴミ箱から戻せる（ほかの人が作った記録も。12/3 本人）。ゴミ箱を残したままでは作れない', async () => {
+  await 団体を用意する();
+  await 書く('owner', `groups/${団体}/config/roles`, {
+    役: { r2: { 名: '片付け係', 部品: ['全員を見る', '消す'] } },
+    割り当て: { m1: 'r2' },
+  });
+  await 書く('owner', `groups/${団体}/trash/s9`, { id: 's9', createdBy: 'm7', archers: [] });
+  const 記録 = (id) => ({ id, createdBy: 'm7', archers: [] });
+  assert.equal((await 作る(部員, `groups/${団体}/sessions/s8`, 記録('s8'))).通った, false, 'ゴミ箱に無い記録を作れた');
+  assert.equal((await 作る(部員, `groups/${団体}/sessions/s9`, 記録('s9'))).通った, false, 'ゴミ箱を残したまま戻せた');
+  const 戻した = await 一括で書く(部員, [
+    { 道: `groups/${団体}/trash/s9`, 消す: true },
+    { 道: `groups/${団体}/sessions/s9`, 中身: 記録('s9') },
+  ]);
+  assert.ok(戻した.通った, '片付け係がゴミ箱から戻せない：' + JSON.stringify(戻した.中身).slice(0, 300));
+});
+
+test('消した人の役の割り当てが残る id で名簿を作り直しても、合言葉なしでは個人IDを付けられない', async () => {
+  await 団体を用意する();
+  await 書く('owner', `groups/${団体}/config/roles`, {
+    役: { r1: { 名: '名簿係', 部品: ['全員を見る', 'メンバー'] } },
+    割り当て: { m1: 'r1', m5: 'unei' },
+  });
+  const 足す = (id, 個人ID) =>
+    一括で書く(部員, [
+      { 道: `groups/${団体}/members/${id}`, 中身: { id, name: '新しい人' } },
+      { 道: `groups/${団体}/member_lookup/${個人ID}`, 中身: { memberId: id, 形: 2, updatedAt: new Date() } },
+    ]);
+  assert.equal((await 足す('m5', 'Z9XW2Q')).通った, false, '運営の割り当ての残る id に個人IDを付けられた');
+  const 新しい人 = await 足す('m6', 'Z8XW3Q');
+  assert.ok(新しい人.通った, '新しい人に個人IDを付けられない：' + JSON.stringify(新しい人.中身).slice(0, 300));
+});
+
+test('メールの切り替えの仕上げは、頼んだのと同じ口座だけ（pendingUid）。前の版の頼み（pendingUid なし）は前のまま', async () => {
+  const 新 = 'new@example.jp';
+  const 仕上げ = (人) =>
+    書く(人, `group_accounts/${団体}`, { id: 団体, email: 新, previousEmail: 持ち主.email, ownerUid: 人.uid, verified: true });
+  await 団体を用意する({ 帳面: { pendingEmail: 新, pendingUid: 'owner-1' } });
+  assert.equal((await 仕上げ({ uid: 'other-9', email: 新, verified: true })).通った, false, '別の口座で仕上げられた');
+  assert.ok((await 仕上げ({ uid: 'owner-1', email: 新, verified: true })).通った, '頼んだ口座で仕上げられない');
+  await 団体を用意する({ 帳面: { pendingEmail: 新 } });
+  assert.ok((await 仕上げ({ uid: 'owner-1', email: 新, verified: true })).通った, '前の版の頼みが仕上げられない');
+});
+
+test('お問い合わせ：ほかの欄も型と長さを絞る（写真 6 枚・長い名前・数の個人IDは断る）', async () => {
+  let 番 = 0;
+  const 送る = (足す = {}) =>
+    一括で書く(持ち主, [
+      {
+        道: `inquiries/r${++番}`,
+        中身: {
+          email: '',
+          content: '使い方を教えてください',
+          imagesBase64: ['a', 'b', 'c'],
+          createdAt: new Date(),
+          groupId: 団体,
+          groupName: '弓道部',
+          role: 'group',
+          memberId: '',
+          memberName: '',
+          ...足す,
+        },
+      },
+      { 道: `rate_limits/${持ち主.uid}`, 中身: {}, 時刻の欄: 'inquiryAt' },
+    ]);
+  await 団体を用意する();
+  assert.ok((await 送る()).通った, 'アプリと同じ形（写真 3 枚）が断られた');
+  for (const [名, 足す] of [
+    ['写真 6 枚', { imagesBase64: ['a', 'b', 'c', 'd', 'e', 'f'] }],
+    ['長い名前', { memberName: '名'.repeat(129) }],
+    ['長い団体名', { groupName: '団'.repeat(201) }],
+    ['数の個人ID', { memberId: 12345 }],
+    ['長いメール', { email: 'a'.repeat(321) }],
+  ]) {
+    await 団体を用意する();
+    assert.equal((await 送る(足す)).通った, false, `${名} のお問い合わせが通った`);
+  }
+});

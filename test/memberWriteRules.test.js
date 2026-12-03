@@ -21,7 +21,12 @@ test('記録：役に「付ける」があれば作る・送り直す（射手�
   // 作るのは作った人が空か自分のときだけ。書き換えは、自分が作った記録で作った人を変えないときだけ（4 段目・11/20 本人）
   assert.match(
     節,
-    /allow create: if isGroupOwner\(groupId\)\s*\|\| \(memberCan\(groupId, '付ける'\)\s*&& request\.resource\.data\.get\('createdBy', ''\) in \['', claim\(\)\.data\.memberId\]\);/
+    /allow create: if isGroupOwner\(groupId\)\s*\|\| \(memberCan\(groupId, '付ける'\)\s*&& request\.resource\.data\.get\('createdBy', ''\) in \['', claim\(\)\.data\.memberId\]\)/
+  );
+  // 「消す」の役はゴミ箱から戻せる（同じ一括でゴミ箱の文書を消すときだけ。2026-12-03 本人）
+  assert.match(
+    節,
+    /\|\| \(memberCan\(groupId, '消す'\)\s*&& exists\(\/databases[^\n]*\/trash\/\$\(docId\)\)\s*&& !existsAfter\(\/databases[^\n]*\/trash\/\$\(docId\)\)\);/
   );
   assert.match(
     節,
@@ -46,7 +51,12 @@ test('名簿：作る・消すは団体と役に「メンバー」のある部�
     節,
     /allow create: if \(isGroupOwner\(groupId\) \|\| memberCan\(groupId, 'メンバー'\)\) && keepsPersonalIdOut\(\);/
   );
-  assert.match(節, /allow delete: if isGroupOwner\(groupId\) \|\| memberCan\(groupId, 'メンバー'\);/);
+  // 運営の役の人を外せるのは団体と運営の役の人だけ（2026-12-03 本人。mayRemoveMember）
+  assert.match(
+    節,
+    /allow delete: if isGroupOwner\(groupId\)\s*\|\| \(memberCan\(groupId, 'メンバー'\) && mayRemoveMember\(groupId, docId\)\);/
+  );
+  assert.match(節, /mayRemoveMember\(groupId, docId\) \|\| enrolled\(request\.resource\) \|\| !enrolled\(resource\)/);
   assert.match(節, /docId == claim\(\)\.data\.memberId/);
   assert.match(節, /affectedKeys\(\)\.hasOnly\(\['equipments', 'lastModified'\]\)/);
 });

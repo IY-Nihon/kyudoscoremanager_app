@@ -182,3 +182,25 @@ test('直す・消す・メンバー・出欠を持つ役は「全員を見る�
   assert.strictEqual(役.自分の分だけか(人), false);
   assert.strictEqual(役.できるか(人, 'ほかの人の記録を見る'), true);
 });
+
+test('運営の役は部品を外しても管理者モードに入れる（役を決めるを持つ。2026-12-03 本人）', () => {
+  const 設定 = { 役: { unei: { 名: '運営', 部品: ['全員を見る'] } }, 割り当て: { m1: 'unei' } };
+  assert.strictEqual(役.管理者モードに入れるか(個人(設定)), true);
+  assert.strictEqual(役.役で管理者モードに入れるか('unei', []), true);
+  // 作った役は部品だけで見る（直す・メンバーが無ければ入れない）
+  const 作った = { 役: { r1: { 名: '係', 部品: ['全員を見る', '出欠'] } }, 割り当て: { m1: 'r1' } };
+  assert.strictEqual(役.管理者モードに入れるか(個人(作った)), false);
+  assert.strictEqual(役.部品で管理者モードに入れるか(['全員を見る']), false);
+});
+
+test('運営の役の人を名簿から外せるのは、団体アカウントと運営の役の人だけ（2026-12-03 本人）', () => {
+  const 設定 = {
+    役: { r1: { 名: '名簿係', 部品: ['全員を見る', 'メンバー'] } },
+    割り当て: { m1: 'r1', m2: 'unei', m3: 'unei' },
+  };
+  assert.strictEqual(役.名簿から外せるか(団体(), 'm2'), true);
+  assert.strictEqual(役.名簿から外せるか(個人(設定), 'm2'), false, '名簿係が運営の人を外せた');
+  assert.strictEqual(役.名簿から外せるか(個人(設定), 'm4'), true, '役の無い人は外せる');
+  assert.strictEqual(役.名簿から外せるか(個人(設定, { myMemberId: 'm3' }), 'm2'), true, '運営は運営を外せる');
+  assert.strictEqual(役.名簿から外せるか(null, 'm2'), false);
+});
