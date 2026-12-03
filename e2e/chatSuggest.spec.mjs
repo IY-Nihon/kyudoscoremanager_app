@@ -212,13 +212,17 @@ test('改善のため、チャットの質問と答えを送る', async ({ page 
   await 欄.fill('的中とは？');
   await page.getByTestId('AIに送る').click();
   await expect(page.getByText('的中は矢が的に当たることです。')).toBeVisible({ timeout: 30_000 });
+  // 送った時点で質問だけを先に残し、答えのあとに別の記録で書き足す（2026-11-28。答えの記録は 先の記録 で 1 件目を指す）
+  const 答えの記録 = () => 送った.find((x) => x.種類 === 'チャット' && x.中身 && x.中身.段階 !== '質問を送った');
   await expect
-    .poll(() => 送った.length, { timeout: 15_000, message: 'チャットの記録を送っていない' })
-    .toBeGreaterThan(0);
+    .poll(() => Boolean(答えの記録()), { timeout: 15_000, message: 'チャットの答えの記録を送っていない' })
+    .toBe(true);
   expect(送った[0].種類).toBe('チャット');
+  expect(送った[0].中身.段階).toBe('質問を送った');
   expect(送った[0].中身.質問).toBe('的中とは？');
-  expect(送った[0].中身.答え).toBe('的中は矢が的に当たることです。');
-  expect(送った[0].中身.結果).toBe('答えた');
+  expect(答えの記録().中身.質問).toBe('的中とは？');
+  expect(答えの記録().中身.答え).toBe('的中は矢が的に当たることです。');
+  expect(答えの記録().中身.結果).toBe('答えた');
 });
 
 test('浮くボタン：横へ引くと左の角へ動き、置いた角が残る', async ({ page }) => {
