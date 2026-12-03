@@ -4,6 +4,7 @@ const { 色 } = require('./iro.js');
 const React = require('react');
 const { View, ScrollView, Text, Modal, TextInput, Alert, TouchableOpacity } = require('./rn');
 const { useScoreStore, ライブ名に使えない字 } = require('./useScoreStore');
+const 役の決まり = require('./yaku');
 const ExpoHaptics = require('expo-haptics');
 const Icons = require('@expo/vector-icons');
 
@@ -24,6 +25,10 @@ const ライブ名を決める窓 = ({
   知らせる,
 }) => {
   const ライブの一覧 = useScoreStore((状態) => 状態.liveSessionsList);
+  // 記録を付けられない役・見るだけで入っている人には、ライブの削除のボタンを出さない（2026-12-03 本人）
+  const 消せない = useScoreStore(
+    (状態) => 役の決まり.役で付けられないか(状態) || !!状態.写しを見ているか
+  );
   const [ライブ名の注意, ライブ名の注意を置く] = React.useState(null);
   // 続けて押されても 1 回だけ始める（窓が閉じる描き直しの前に 2 回目が届くと、startLiveSync が 2 本重なる）
   const 始めている = React.useRef(false);
@@ -127,26 +132,28 @@ const ライブ名を決める窓 = ({
                       >
                         <Text style={{ fontSize: 16, color: 色.墨_33 }}>{名前}</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity
-                        style={{ padding: 16 }}
-                        onPress={() => {
-                          Alert.alert('セッション削除', `セッション「${名前}」を完全に削除しますか？`, [
-                            { text: 'キャンセル', style: 'cancel' },
-                            {
-                              text: '削除',
-                              style: 'destructive',
-                              onPress: () => useScoreStore.getState().deleteLiveSession(名前),
-                            },
-                          ]);
-                        }}
-                        // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityLabel="このライブを削除"
-                        aria-label="このライブを削除"
-                      >
-                        <Icons.Ionicons name="trash-outline" size={20} color={色.赤} />
-                      </TouchableOpacity>
+                      {消せない ? null : (
+                        <TouchableOpacity
+                          style={{ padding: 16 }}
+                          onPress={() => {
+                            Alert.alert('セッション削除', `セッション「${名前}」を完全に削除しますか？`, [
+                              { text: 'キャンセル', style: 'cancel' },
+                              {
+                                text: '削除',
+                                style: 'destructive',
+                                onPress: () => useScoreStore.getState().deleteLiveSession(名前),
+                              },
+                            ]);
+                          }}
+                          // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+                          accessible
+                          accessibilityRole="button"
+                          accessibilityLabel="このライブを削除"
+                          aria-label="このライブを削除"
+                        >
+                          <Icons.Ionicons name="trash-outline" size={20} color={色.赤} />
+                        </TouchableOpacity>
+                      )}
                     </View>
                   ))
                 ) : (

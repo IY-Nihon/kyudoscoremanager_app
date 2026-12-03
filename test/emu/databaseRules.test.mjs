@@ -61,9 +61,11 @@ test('ふだんの手順：団体の枝でライブを始める・配る（期�
     '期限を置けない'
   );
   assert.ok(
-    (await 置く(乙, `live_sessions/${共の枝}/練習/state`, { status: 'active', 期限: 1 })).通った,
+    (await 置く(乙, `live_sessions/${共の枝}/練習/state`, { status: 'active', 期限: 1, 閲覧の枝: 見の枝 })).通った,
     '配った枝に書けない'
   );
+  // 参加者は写しの書き手の印を置いてから写しへ流す（2026-12-03。src/storeShared.js の 写しの書き手に登録する）
+  assert.ok((await 置く(乙, `live_view_editors/${見の枝}/練習/${乙.uid}`, 共の枝)).通った, '参加者が印を置けない');
   assert.ok((await 置く(乙, `live_view/${見の枝}/練習/state`, { status: 'active' })).通った);
   assert.ok((await 読む(乙, `live_view/${見の枝}`)).通った);
   // 団体の枝の道しるべ（移った先）は、期限の無い枝なので書ける
@@ -91,8 +93,8 @@ test('B6 ②：新しく配った期限は、置いた口座だけが縮め・�
     false,
     'ほかの人が期限を縮めた'
   );
-  // 写しを消してから期限を外す（期限の無いリンクにする）
-  assert.ok((await 消す(乙, `live_view/${見の枝}`)).通った);
+  // 写しを消してから期限を外す（期限の無いリンクにする）は、写しを消すところから断る（2026-12-03）
+  assert.equal((await 消す(乙, `live_view/${見の枝}`)).通った, false, 'ほかの人が写しを消せた');
   assert.equal((await 消す(乙, `live_limits/${見の枝}`)).通った, false, 'ほかの人が期限を外せた');
   assert.equal(
     (await 置く(乙, `live_limit_owners/${見の枝}`, 乙.uid)).通った,
@@ -102,6 +104,8 @@ test('B6 ②：新しく配った期限は、置いた口座だけが縮め・�
   assert.equal((await 消す(乙, `live_limit_owners/${見の枝}`)).通った, false);
   // 置いた口座はできる
   assert.ok((await 置く(甲, `live_limits/${見の枝}`, Date.now() + 2000)).通った, '置いた口座が縮められない');
+  // 期限を外すのは中身を消してから（アプリの ライブを枝ごと消す と同じ順）
+  assert.ok((await 消す(甲, `live_view/${見の枝}`)).通った, '置いた口座が写しを消せない');
   assert.ok((await 消す(甲, `live_limits/${見の枝}`)).通った);
   assert.ok((await 消す(甲, `live_limit_owners/${見の枝}`)).通った);
   // 期限を置いたあとから、置いた口座を名乗ることはできない
@@ -154,9 +158,57 @@ test('期限の切れた枝は読めない・書けない。中身を消すの�
   assert.equal((await 読む(乙, `live_sessions/${共の枝}`)).通った, false);
   assert.equal((await 置く(乙, `live_sessions/${共の枝}/練習/state`, { status: 'active' })).通った, false);
   assert.ok((await 消す(乙, `live_sessions/${共の枝}`)).通った, '切れた枝の中身を片付けられない');
-  // 切れた期限は、中身が無ければ誰でも片付けられる
-  assert.ok((await 消す(乙, `live_limits/${共の枝}`)).通った, '切れた期限を片付けられない');
-  assert.ok((await 消す(乙, `live_limit_owners/${共の枝}`)).通った);
+  // 切れた期限と置いた口座の印を消せるのは、置いた口座（と運営の台本）だけ（2026-12-03 本人。前は誰でも消せ、
+  // 消すとリンクをよみがえらせられた）
+  assert.equal((await 消す(乙, `live_limits/${共の枝}`)).通った, false, 'ほかの人が切れた期限を消せた');
+  assert.equal((await 消す(乙, `live_limit_owners/${共の枝}`)).通った, false, 'ほかの人が置いた口座の印を消せた');
+  assert.ok((await 消す(甲, `live_limits/${共の枝}`)).通った, '置いた口座が切れた期限を片付けられない');
+  assert.ok((await 消す(甲, `live_limit_owners/${共の枝}`)).通った);
+});
+
+test('閲覧用の写し（12/3 本人）：見るだけの人は書き換え・消去できない。記録する人は印を置いてから書ける・消せる', async () => {
+  const 丙 = { uid: 'anon-c' };
+  // 甲が配った（期限と置いた口座）。編集の枝の盤面は写しの枝を指す
+  await 足す('owner', '', {
+    [`live_limits/${共の枝}`]: 後で(),
+    [`live_limits/${見の枝}`]: 後で(),
+    [`live_limit_owners/${共の枝}`]: 甲.uid,
+    [`live_limit_owners/${見の枝}`]: 甲.uid,
+    [`live_sessions/${共の枝}/練習/state`]: { status: 'active', 閲覧の枝: 見の枝 },
+  });
+  assert.ok((await 置く(甲, `live_view/${見の枝}/練習/state`, { status: 'active' })).通った, '配った人が写しを書けない');
+  // 丙（閲覧のリンクだけ）：書き換え・消去・枝ごとの消去はできない。編集の枝を知らないので印も置けない
+  assert.equal((await 置く(丙, `live_view/${見の枝}/練習/state`, { status: 'x' })).通った, false, '見るだけの人が写しを書けた');
+  assert.equal((await 消す(丙, `live_view/${見の枝}/練習`)).通った, false, '見るだけの人が写しを消せた');
+  assert.equal((await 消す(丙, `live_view/${見の枝}`)).通った, false, '見るだけの人が写しの枝を消せた');
+  assert.equal(
+    (await 置く(丙, `live_view_editors/${見の枝}/練習/${丙.uid}`, 'z'.repeat(32))).通った,
+    false,
+    '編集の枝を知らない人が印を置けた'
+  );
+  assert.equal(
+    (await 置く(丙, `live_view_editors/${見の枝}/練習/${甲.uid}`, 共の枝)).通った,
+    false,
+    'ほかの人の印を置けた'
+  );
+  // 乙（編集のリンクで参加した人）：印を置けば写しを書ける・消せる。印が無ければ書けない
+  assert.equal((await 置く(乙, `live_view/${見の枝}/練習/state`, { status: 'active' })).通った, false, '印なしで書けた');
+  assert.ok((await 置く(乙, `live_view_editors/${見の枝}/練習/${乙.uid}`, 共の枝)).通った, '参加者が印を置けない');
+  assert.ok((await 足す(乙, `live_view/${見の枝}/練習/state`, { status: 'active' })).通った, '印を置いた参加者が書けない');
+  assert.ok((await 消す(乙, `live_view/${見の枝}/練習`)).通った, '印を置いた参加者が写しを消せない');
+  assert.ok((await 消す(乙, `live_view_editors/${見の枝}/練習/${乙.uid}`)).通った, '自分の印を消せない');
+  // 配った人は印ごと片付けられる。ほかの人は印の枝ごとは消せない
+  await 置く(乙, `live_view_editors/${見の枝}/練習/${乙.uid}`, 共の枝);
+  assert.equal((await 消す(乙, `live_view_editors/${見の枝}`)).通った, false);
+  assert.ok((await 消す(甲, `live_view_editors/${見の枝}`)).通った, '配った人が印を片付けられない');
+  assert.ok((await 消す(甲, `live_view/${見の枝}`)).通った, '配った人が写しの枝を消せない');
+});
+
+test('閲覧用の写し：置いた口座の無い前の版のリンクは前のまま。期限の切れた写しは誰でも片付けられる', async () => {
+  await 置く('owner', `live_view/${見の枝}/練習/state`, { status: 'active' });
+  assert.ok((await 足す(乙, `live_view/${見の枝}/練習/state`, { status: 'active' })).通った, '前の版のリンクで書けない');
+  await 足す('owner', '', { [`live_limits/${見の枝}`]: Date.now() - 1000, [`live_limit_owners/${見の枝}`]: 甲.uid });
+  assert.ok((await 消す(乙, `live_view/${見の枝}`)).通った, '切れた写しを片付けられない');
 });
 
 // ── S8（2026-11-26）：中身の形と枝の長さの上限（scripts/database-rules.mjs で作る）──

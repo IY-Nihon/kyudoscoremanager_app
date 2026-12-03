@@ -317,6 +317,14 @@ test('ライブ：見るだけで入っていると、○×も鍵も交代も変
   store.getState().ますを開ける('a1', 0);
   assert.deepStrictEqual(store.getState().入れた時刻, {}, '見るだけなのに鍵が開いた');
 
+  // 列のロックを押しても、矢所の画面を開こうとしても変わらない（2026-12-03 本人）。閉じるのはいつでもできる
+  store.getState().toggleLock('a1', 0);
+  assert.deepStrictEqual(store.getState().archers[0].lockedBlocks, {}, '見るだけなのに列のロックが動いた');
+  store.getState().setActiveArrowLocationEdit({ archerId: 'a1', shotIndex: 0, currentMark: '○', arrowLocations: [] });
+  assert.ok(!store.getState().activeArrowLocationEdit, '見るだけなのに矢所の画面が開いた');
+  store.getState().setActiveArrowLocationEdit(null);
+  assert.ok(!store.getState().activeArrowLocationEdit);
+
   // 記録する側に切り替えれば、これまでどおり書ける
   store.getState().setライブは見るだけ(false);
   store.getState().toggleMark('a1', 0);

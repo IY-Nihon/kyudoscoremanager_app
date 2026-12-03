@@ -71,3 +71,10 @@ test('同じ id が手元にもあれば、新しいほうを残す', () => {
   assert.equal(手元.sessions.length, 1);
   assert.equal(手元.sessions[0].印, '雲');
 });
+
+test('個人ログインの鍵は本人ごと（2026-12-04）。本人の分からない呼び方は前の形のまま', () => {
+  assert.equal(控.控えの鍵('abc123', 'x', 'member', 'm1'), 'ABC123:member:m1');
+  assert.notEqual(控.控えの鍵('abc123', 'x', 'member', 'm1'), 控.控えの鍵('abc123', 'x', 'member', 'm2'));
+  assert.equal(控.控えの鍵('abc123', 'x', 'member'), 'ABC123:member');
+  assert.equal(控.控えの鍵('abc123', 'x', 'group', 'm1'), 'ABC123:group');
+});

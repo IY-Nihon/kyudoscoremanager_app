@@ -340,7 +340,12 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
     },
     setEnableArrowLocation: (値) => 書く({ enableArrowLocation: 値 }),
     setArrowTargetType: (値) => 書く({ arrowTargetType: 値 }),
-    setActiveArrowLocationEdit: (値) => 書く({ activeArrowLocationEdit: 値 }),
+    // 見るだけ・記録を付けられない役では矢所の画面を開かない（閉じるのはいつでも。2026-12-03 本人。
+    // 前は開けて、選んでも書けない画面が出た）
+    setActiveArrowLocationEdit: (値) => {
+      if (値 && 状態().書き換えを止めるか()) return;
+      書く({ activeArrowLocationEdit: 値 });
+    },
     updateArrowLocation: (射手ID, 番, 矢所) => {
       // 閲覧用では矢所（ライブにも送られる）も止める
       if (状態().書き換えを止めるか()) return;
@@ -443,6 +448,8 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
     },
     // 鍵を押して掛ける／外す（押した射手の今の鍵の逆にする）。取り消しで戻せる
     toggleLock: (射手ID, 塊) => {
+      // 見るだけ・記録を付けられない役では列のロックも動かさない（画面は鍵を出さないが、根元でも止める。2026-12-03 本人）
+      if (状態().書き換えを止めるか()) return;
       const 元 = 今の盤面();
       const 押した列 = 元.findIndex((射手) => 射手 && 射手.id === 射手ID);
       if (押した列 === -1) return;

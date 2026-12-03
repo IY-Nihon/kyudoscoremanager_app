@@ -262,12 +262,63 @@ const 写しの場所 = (枝, 名前) => `live_view/${枝}/${名前}/state`;
  * 自分が写しを見ている側のときも書かない（見るだけの人が書いてしまう）
  */
 function 写しへも流す(名前, 中身) {
-  const { いまのライブの閲覧枝: 閲覧枝, 写しを見ているか } = 場.店.getState();
+  const { いまのライブの枝: 編集枝, いまのライブの閲覧枝: 閲覧枝, 写しを見ているか } = 場.店.getState();
   if (!Firebaseの器.rtdb || 写しを見ているか || !名前) return;
   if (!秘.枝として使えるか(閲覧枝)) return;
-  RTDB.update(RTDB.ref(Firebaseの器.rtdb, 写しの場所(閲覧枝, 名前)), 中身).catch(() => {
-    /* 写しが遅れても、記録そのものには関わらせない */
-  });
+  // 書き手の印を置いてから書く（配った人は印が無くても書けるが、参加者は印が要る。下の 写しの書き手に登録する）
+  写しの書き手に登録する(編集枝, 閲覧枝, 名前).then(() =>
+    RTDB.update(RTDB.ref(Firebaseの器.rtdb, 写しの場所(閲覧枝, 名前)), 中身).catch(() => {
+      /* 写しが遅れても、記録そのものには関わらせない */
+    })
+  );
+}
+/** 印を置いた（置いている途中の）写し。鍵は「閲覧の枝/名前/口座」、値は置けたか */
+const 書き手の印 = new Map();
+/**
+ * 閲覧用の写しの書き手の印（live_view_editors/{閲覧の枝}/{名前}/{口座} = 編集の枝）を置く。
+ * 決まり（database.rules.json）は、印のある人と配った人にだけ写しを書き換え・消させる。印は、その写しを指す編集の枝の
+ * 名前を値に置けたときだけ通る。見るだけの人は編集の枝を知らないので置けず、写しを汚せない（2026-12-03 本人）。
+ * 同じ写しには 1 回だけ置く（置いている途中なら同じ約束を返す）。置けなくても投げない（前の決まりのまま・配った人など）
+ * @returns {Promise<boolean>} 置けたか
+ */
+function 写しの書き手に登録する(編集枝, 閲覧枝, 名前) {
+  const 口座 = Firebaseの器.auth && Firebaseの器.auth.currentUser && Firebaseの器.auth.currentUser.uid;
+  if (!Firebaseの器.rtdb || !口座 || !名前) return Promise.resolve(false);
+  if (!秘.枝として使えるか(編集枝) || !秘.枝として使えるか(閲覧枝) || 編集枝 === 閲覧枝)
+    return Promise.resolve(false);
+  const 鍵 = `${閲覧枝}/${名前}/${口座}`;
+  if (!書き手の印.has(鍵))
+    書き手の印.set(
+      鍵,
+      RTDB.set(RTDB.ref(Firebaseの器.rtdb, `live_view_editors/${鍵}`), String(編集枝)).then(
+        () => true,
+        () => {
+          書き手の印.delete(鍵);
+          return false;
+        }
+      )
+    );
+  return 書き手の印.get(鍵);
+}
+/**
+ * そのライブの閲覧用の写しを消す（ライブを消す・保存して終える）。主催者以外でも消せるよう、印を置いてから消す。
+ * 印の決まりは本体（live_sessions）の 閲覧の枝 を見るので、**本体より先に**呼ぶ（12/3 本人「自分を登録 → 写しを消す → 本体を消す」）。
+ * 消せたら自分の印も片付ける
+ */
+async function 写しを消す(編集枝, 閲覧枝, 名前) {
+  if (!Firebaseの器.rtdb || !秘.枝として使えるか(閲覧枝) || !名前) return;
+  await 写しの書き手に登録する(編集枝, 閲覧枝, 名前);
+  const 口座 = Firebaseの器.auth && Firebaseの器.auth.currentUser && Firebaseの器.auth.currentUser.uid;
+  try {
+    await RTDB.remove(RTDB.ref(Firebaseの器.rtdb, `live_view/${閲覧枝}/${名前}`));
+  } catch {
+    /* 消せなくても、本体の片付けは続ける（期限が来れば決まりが読ませない） */
+  }
+  if (口座)
+    await RTDB.remove(RTDB.ref(Firebaseの器.rtdb, `live_view_editors/${閲覧枝}/${名前}/${口座}`)).catch(
+      () => {}
+    );
+  書き手の印.delete(`${閲覧枝}/${名前}/${口座}`);
 }
 /**
  * 参加一覧の節点から、共有のライブの道しるべだけを拾う。
@@ -1457,6 +1508,8 @@ module.exports = {
   道しるべの場所,
   移ったら付いていく,
   写しの場所,
+  写しの書き手に登録する,
+  写しを消す,
   道しるべたちを拾う,
   行動の控えを捨てる,
   溜まりを流し直す,

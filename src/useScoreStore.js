@@ -287,6 +287,8 @@ const useScoreStore = zustand.create()(
         isAdminModePending: false,
         isLiveActive: false,
         ライブの続き: null,
+        // ログアウトせずに別の団体・別の人で入ったときに抜けたライブの続き（控えの鍵ごと。戻ったら入り直す。2026-12-03 本人）
+        ライブの続きたち: {},
         isHost: false,
         liveSessionName: null,
         // 帯にカウントダウンを出すために持つ。盤面に載ってくる期限の控え。
@@ -427,7 +429,12 @@ const useScoreStore = zustand.create()(
               // 送れていない記録は捨てずに、団体ごとの控えへ移す（次に同じ団体で入ったら戻して送る）
               未送信の控え: 未送信.控えに入れる(
                 状態().未送信の控え,
-                未送信.控えの鍵(状態().publicGroupId, 状態().activeGroupId, 状態().activeRole),
+                未送信.控えの鍵(
+                  状態().publicGroupId,
+                  状態().activeGroupId,
+                  状態().activeRole,
+                  状態().myMemberId
+                ),
                 状態()
               ),
               入り直しが要る: false,
@@ -441,6 +448,8 @@ const useScoreStore = zustand.create()(
               ライブの合言葉: null,
               ライブの作り直し待ち: false,
               ライブの合言葉の様子: null,
+              // 抜けたライブの続きも捨てる（共有の枝の名前は団体の秘密と同じ）
+              ライブの続きたち: {},
               activeGroupId: null,
               activeGroupName: null,
               publicGroupId: null,
@@ -487,9 +496,42 @@ const useScoreStore = zustand.create()(
           } else {
             // 共有リンクの来客のまま団体に入った：来客のライブから抜け、よその盤面を片付ける（A37）
             if (状態().共有の来客) 状態().共有の来客をやめる();
-            if (団体ID !== 状態().activeGroupId) {
-              // 別の団体へ入るときは、前の団体の控えと境目を持ち越さない
-              //（招待リンクで入り直すときなど、出ずに入ることがある）
+            const 前 = 状態();
+            const 人が変わる =
+              団体ID !== 前.activeGroupId ||
+              役割 !== 前.activeRole ||
+              (前.myMemberId || null) !== (部員ID || null);
+            if (人が変わる && 前.activeGroupId) {
+              // ログアウトせずに別の団体・別の人で入る（2026-12-03 本人）。今の画面には無い道だが（招待リンクは
+              // ログアウトを促し、入り直しの窓は同じ人だけ）、入れ替わっても記録を失わず混ぜない：
+              // 送れていない記録は前の人の控えへ（ログアウトと同じ）、ライブからは抜けて控えの鍵ごとに覚え
+              //（同じ人で戻ったら入り直す）、ライブの合言葉は捨てる。記録中の盤面と AI の会話は残す
+              const 前の鍵 = 未送信.控えの鍵(前.publicGroupId, 前.activeGroupId, 前.activeRole, 前.myMemberId);
+              書く({
+                未送信の控え: 未送信.控えに入れる(前.未送信の控え, 前の鍵, 前),
+                ライブの続きたち:
+                  前.ライブの続き && 前の鍵
+                    ? Object.assign({}, 前.ライブの続きたち, { [前の鍵]: 前.ライブの続き })
+                    : 前.ライブの続きたち || {},
+              });
+              if (前.isLiveActive || 前.liveSessionName) {
+                try {
+                  状態().stopLiveSync(true);
+                } catch (誤り) {
+                  console.warn('[Store] 入れ替わるときにライブから抜けられませんでした', 誤り);
+                }
+              }
+              場.合言葉の取り寄せ = null;
+              書く({
+                ライブの合言葉: null,
+                ライブの作り直し待ち: false,
+                ライブの合言葉の様子: null,
+                ライブの続き: null,
+              });
+            }
+            if (人が変わる) {
+              // 別の団体・別の人で入るときは、前の控えと境目を持ち越さない（同じ団体でも、役が変わると
+              // 見てよい記録が変わる。全員を見る役の無い人に、団体のアカウントで読んだ記録を残さない）
               書く({
                 sessions: [],
                 members: [],
@@ -522,6 +564,24 @@ const useScoreStore = zustand.create()(
               自分の個人ID: null,
             });
             状態().未送信の控えを戻す();
+            // この人で前に抜けたライブがあれば、続きを戻して入り直す（合言葉が届くのを少し待つ）
+            const 続きの鍵 = 未送信.控えの鍵(
+              状態().publicGroupId,
+              状態().activeGroupId,
+              状態().activeRole,
+              状態().myMemberId
+            );
+            const 覚えた続き = 続きの鍵 ? (状態().ライブの続きたち || {})[続きの鍵] : null;
+            if (覚えた続き && !状態().isLiveActive) {
+              const 残り = Object.assign({}, 状態().ライブの続きたち);
+              delete 残り[続きの鍵];
+              書く({ ライブの続き: 覚えた続き, ライブの続きたち: 残り });
+              setTimeout(() => {
+                const 店 = 状態();
+                if (店.activeGroupId === 団体ID && 店.ライブの続き && !店.isLiveActive)
+                  Promise.resolve(店.ライブに戻る()).catch(() => {});
+              }, 1500);
+            }
             状態().listenToConfig();
             状態().listenToSessions();
             状態().listenToMembers();
@@ -539,12 +599,21 @@ const useScoreStore = zustand.create()(
         /** 入った団体の控え（ログアウトのときに残した、送れていない記録）を手元へ戻す */
         未送信の控えを戻す: () => {
           const 様子 = 状態();
-          const 鍵 = 未送信.控えの鍵(様子.publicGroupId, 様子.activeGroupId, 様子.activeRole);
-          const { 控え, 手元, 戻した数 } = 未送信.控えを戻す(様子.未送信の控え, 鍵, 様子);
-          if (!手元) return 0;
-          console.log(`[Store] ログアウトのときに残した ${戻した数} 件を戻します`);
-          書く(Object.assign({ 未送信の控え: 控え }, 手元));
-          return 戻した数;
+          const 鍵たち = [
+            未送信.控えの鍵(様子.publicGroupId, 様子.activeGroupId, 様子.activeRole, 様子.myMemberId),
+            // 前の版は個人ログインを本人で分けていなかった。その形で残した控えも戻す
+            未送信.控えの鍵(様子.publicGroupId, 様子.activeGroupId, 様子.activeRole),
+          ].filter((鍵, 番, 並び) => 鍵 && 並び.indexOf(鍵) === 番);
+          let 合計 = 0;
+          for (const 鍵 of 鍵たち) {
+            const 今 = 状態();
+            const { 控え, 手元, 戻した数 } = 未送信.控えを戻す(今.未送信の控え, 鍵, 今);
+            if (!手元) continue;
+            書く(Object.assign({ 未送信の控え: 控え }, 手元));
+            合計 += 戻した数;
+          }
+          if (合計) console.log(`[Store] ログアウトのときに残した ${合計} 件を戻します`);
+          return 合計;
         },
         setAnalysisSelectedTags: (タグたち) => 書く({ analysisSelectedTags: タグたち }),
         toggleAnalysisTag: (タグ) => {
@@ -1511,6 +1580,7 @@ const useScoreStore = zustand.create()(
           比較のひな型: 状態の中身.比較のひな型,
           ライブの合言葉: 状態の中身.ライブの合言葉,
           ライブの続き: 状態の中身.ライブの続き,
+          ライブの続きたち: 状態の中身.ライブの続きたち,
           履歴の編集: 状態の中身.履歴の編集,
           掲載の許可: 状態の中身.掲載の許可,
         };
