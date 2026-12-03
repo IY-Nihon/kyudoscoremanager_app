@@ -534,11 +534,13 @@ const AnalysisScreen = ({ navigation }) => {
                       推移の刻みを置く(刻み);
                       点を選ぶ(null);
                     }}
-                    style={[styles.unitBtn, 推移の刻み === 刻み && styles.unitBtnActive]}
+                    style={styles.縦に広げる}
                   >
-                    <Text style={[styles.unitBtnText, 推移の刻み === 刻み && styles.unitBtnTextActive]}>
-                      {刻み === 'day' ? '日' : 刻み === 'month' ? '月' : '年度'}
-                    </Text>
+                    <View style={[styles.unitBtn, 推移の刻み === 刻み && styles.unitBtnActive]}>
+                      <Text style={[styles.unitBtnText, 推移の刻み === 刻み && styles.unitBtnTextActive]}>
+                        {刻み === 'day' ? '日' : 刻み === 'month' ? '月' : '年度'}
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 ))}
             </View>
@@ -658,12 +660,17 @@ const AnalysisScreen = ({ navigation }) => {
           return (
             <TouchableOpacity
               key={値}
-              style={[styles.segmentButton, 選ばれている && styles.segmentButtonActive]}
+              style={[styles.segmentButton, isWrap && styles.期間の帯の押す範囲]}
               onPress={() => onSelect(値)}
             >
-              <Text style={[styles.segmentText, 選ばれている && styles.segmentTextActive]} numberOfLines={1}>
-                {字}
-              </Text>
+              <View style={[styles.segmentButtonFace, 選ばれている && styles.segmentButtonActive]}>
+                <Text
+                  style={[styles.segmentText, 選ばれている && styles.segmentTextActive]}
+                  numberOfLines={1}
+                >
+                  {字}
+                </Text>
+              </View>
             </TouchableOpacity>
           );
         })}
@@ -691,40 +698,33 @@ const AnalysisScreen = ({ navigation }) => {
               <View
                 style={{ flexDirection: 'row', backgroundColor: 色.地_濃い, borderRadius: 8, padding: 2 }}
               >
-                <TouchableOpacity
-                  onPress={() => setAnalysisTagLogic('AND')}
-                  style={[
-                    { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-                    analysisTagLogic === 'AND' && { backgroundColor: 色.白 },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 'bold',
-                      color: analysisTagLogic === 'AND' ? 色.青 : 色.灰,
-                    }}
+                {[
+                  ['AND', 'すべて含む'],
+                  ['OR', 'いずれか含む'],
+                ].map(([決め方, 字]) => (
+                  <TouchableOpacity
+                    key={決め方}
+                    onPress={() => setAnalysisTagLogic(決め方)}
+                    style={styles.縦に広げる}
                   >
-                    すべて含む
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setAnalysisTagLogic('OR')}
-                  style={[
-                    { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-                    analysisTagLogic === 'OR' && { backgroundColor: 色.白 },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 'bold',
-                      color: analysisTagLogic === 'OR' ? 色.青 : 色.灰,
-                    }}
-                  >
-                    いずれか含む
-                  </Text>
-                </TouchableOpacity>
+                    <View
+                      style={[
+                        { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+                        analysisTagLogic === 決め方 && { backgroundColor: 色.白 },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 'bold',
+                          color: analysisTagLogic === 決め方 ? 色.青 : 色.灰,
+                        }}
+                      >
+                        {字}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
             <ScrollView
@@ -734,17 +734,18 @@ const AnalysisScreen = ({ navigation }) => {
               style={{ flexDirection: 'row', marginBottom: 8 }}
               contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
             >
-              <TouchableOpacity
-                style={[
-                  styles.tagChip,
-                  analysisSelectedTags.length === 0 && styles.tagChipActive,
-                  { backgroundColor: analysisSelectedTags.length === 0 ? 色.青 : 色.地_濃い },
-                ]}
-                onPress={() => setAnalysisSelectedTags([])}
-              >
-                <Text style={[styles.tagChipText, analysisSelectedTags.length === 0 && { color: 色.白 }]}>
-                  すべて解除
-                </Text>
+              <TouchableOpacity style={styles.タグの押す範囲} onPress={() => setAnalysisSelectedTags([])}>
+                <View
+                  style={[
+                    styles.tagChip,
+                    analysisSelectedTags.length === 0 && styles.tagChipActive,
+                    { backgroundColor: analysisSelectedTags.length === 0 ? 色.青 : 色.地_濃い },
+                  ]}
+                >
+                  <Text style={[styles.tagChipText, analysisSelectedTags.length === 0 && { color: 色.白 }]}>
+                    すべて解除
+                  </Text>
+                </View>
               </TouchableOpacity>
               {並べたタグ.map((タグ) => {
                 const 選択中 = analysisSelectedTags.includes(タグ);
@@ -754,17 +755,21 @@ const AnalysisScreen = ({ navigation }) => {
                   <TouchableOpacity
                     key={`tag-${タグ}`}
                     testID={ここに無い ? 'ここに無いタグ' : 'ここに有るタグ'}
-                    style={[
-                      styles.tagChip,
-                      選択中 && styles.tagChipActive,
-                      { backgroundColor: 選択中 ? 色.青 : 色.地 },
-                      無い見た目.箱,
-                    ]}
+                    style={styles.タグの押す範囲}
                     onPress={() => toggleAnalysisTag(タグ)}
                   >
-                    <Text style={[styles.tagChipText, 無い見た目.字, 選択中 && { color: 色.白 }]}>
-                      {タグ.replace(/^#/, '')}
-                    </Text>
+                    <View
+                      style={[
+                        styles.tagChip,
+                        選択中 && styles.tagChipActive,
+                        { backgroundColor: 選択中 ? 色.青 : 色.地 },
+                        無い見た目.箱,
+                      ]}
+                    >
+                      <Text style={[styles.tagChipText, 無い見た目.字, 選択中 && { color: 色.白 }]}>
+                        {タグ.replace(/^#/, '')}
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -834,16 +839,20 @@ const AnalysisScreen = ({ navigation }) => {
                       const 次の値 = Math.abs(割合 - 選択肢.val) < 0.01 ? 0 : 選択肢.val;
                       setAnalysisRankingSetting(期間の種類, { type: 'ratio', value: 次の値 });
                     }}
-                    style={[styles.ratioBtn, Math.abs(割合 - 選択肢.val) < 0.01 && styles.ratioBtnActive]}
+                    style={styles.比の押す範囲}
                   >
-                    <Text
-                      style={[
-                        styles.ratioBtnText,
-                        Math.abs(割合 - 選択肢.val) < 0.01 && styles.ratioBtnTextActive,
-                      ]}
+                    <View
+                      style={[styles.ratioBtn, Math.abs(割合 - 選択肢.val) < 0.01 && styles.ratioBtnActive]}
                     >
-                      {選択肢.label}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.ratioBtnText,
+                          Math.abs(割合 - 選択肢.val) < 0.01 && styles.ratioBtnTextActive,
+                        ]}
+                      >
+                        {選択肢.label}
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -859,10 +868,7 @@ const AnalysisScreen = ({ navigation }) => {
                 />
                 <Text style={styles.customShotsUnit}>射以上</Text>
                 <TouchableOpacity
-                  style={[
-                    styles.customShotsBtn,
-                    customShotsInput.trim() !== '' && styles.customShotsBtnActive,
-                  ]}
+                  style={styles.絞り込むの押す範囲}
                   onPress={() => {
                     const 数 = parseInt(customShotsInput, 10);
                     if (!isNaN(数) && 数 > 0) {
@@ -873,14 +879,21 @@ const AnalysisScreen = ({ navigation }) => {
                     }
                   }}
                 >
-                  <Text
+                  <View
                     style={[
-                      styles.customShotsBtnText,
-                      customShotsInput.trim() !== '' && styles.customShotsBtnTextActive,
+                      styles.customShotsBtn,
+                      customShotsInput.trim() !== '' && styles.customShotsBtnActive,
                     ]}
                   >
-                    絞り込む
-                  </Text>
+                    <Text
+                      style={[
+                        styles.customShotsBtnText,
+                        customShotsInput.trim() !== '' && styles.customShotsBtnTextActive,
+                      ]}
+                    >
+                      絞り込む
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               </View>
               {最多の射数 > 0 && (
@@ -933,13 +946,12 @@ const AnalysisScreen = ({ navigation }) => {
                 <Text style={styles.toggleLabel}>
                   {決まり.学年なし ? `${決まり.呼び方.退部}した人を表示` : '卒業生を表示'}
                 </Text>
-                <TouchableOpacity
-                  style={[styles.miniBtn, showAlumniInAnalysis && styles.miniBtnActive]}
-                  onPress={() => setAlumni(!showAlumniInAnalysis)}
-                >
-                  <Text style={[styles.miniBtnText, showAlumniInAnalysis && styles.miniBtnTextActive]}>
-                    {showAlumniInAnalysis ? 'ON' : 'OFF'}
-                  </Text>
+                <TouchableOpacity style={styles.縦に広げる} onPress={() => setAlumni(!showAlumniInAnalysis)}>
+                  <View style={[styles.miniBtn, showAlumniInAnalysis && styles.miniBtnActive]}>
+                    <Text style={[styles.miniBtnText, showAlumniInAnalysis && styles.miniBtnTextActive]}>
+                      {showAlumniInAnalysis ? 'ON' : 'OFF'}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               </View>
             </>

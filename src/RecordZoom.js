@@ -85,7 +85,8 @@ const 拡大率の窓 = ({ setViewScale, 倍率, 拡大選択中, 拡大を選�
                 accessibilityRole="button"
                 accessibilityLabel="表示を小さくする"
                 aria-label="表示を小さくする"
-                style={styles.zoomBtn}
+                // 押せる範囲は外側（左）へも広げる。バーの側へは広げない（バーを掴みにくくなる）
+                style={[styles.zoomBtn, styles.zoomBtn減]}
               >
                 <Icons.Ionicons
                   name="remove-circle-outline"
@@ -112,7 +113,8 @@ const 拡大率の窓 = ({ setViewScale, 倍率, 拡大選択中, 拡大を選�
                 accessibilityRole="button"
                 accessibilityLabel="表示を大きくする"
                 aria-label="表示を大きくする"
-                style={styles.zoomBtn}
+                // 右には「100%」の字がある（間 8px）。押せる範囲は字に重ならない 7px まで
+                style={[styles.zoomBtn, styles.zoomBtn増, { paddingRight: 8, marginRight: -7 }]}
               >
                 <Icons.Ionicons
                   name="add-circle-outline"

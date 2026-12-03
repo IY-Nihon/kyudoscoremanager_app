@@ -1217,12 +1217,20 @@ const HistoryScreen = () => {
                     accessibilityLabel="ゴミ箱を開く"
                     aria-label="ゴミ箱を開く"
                     onPress={ゴミ箱を開く}
-                    style={({ hovered }) => [
-                      { padding: 4, borderRadius: 20 },
-                      hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
-                    ]}
+                    // 押せる範囲は 42×44px（前は 30×32px・12/4 QA）。並びは前のまま（負の余白で戻す）。
+                    // 乗せたときの丸い地は前と同じ大きさで中に付ける
+                    style={{ padding: 6, margin: -6 }}
                   >
-                    <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
+                    {({ hovered }) => (
+                      <View
+                        style={[
+                          { padding: 4, borderRadius: 20 },
+                          hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
+                        ]}
+                      >
+                        <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
+                      </View>
+                    )}
                   </Pressable>
                 )}
               </View>
@@ -1279,40 +1287,35 @@ const HistoryScreen = () => {
                           padding: 2,
                         }}
                       >
-                        <TouchableOpacity
-                          onPress={() => setHistoryTagLogic('AND')}
-                          style={[
-                            { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-                            historyTagLogic === 'AND' && { backgroundColor: 基本色.白 },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 'bold',
-                              color: historyTagLogic === 'AND' ? 基本色.青 : 基本色.灰,
-                            }}
+                        {[
+                          ['AND', 'すべて含む'],
+                          ['OR', 'いずれか含む'],
+                        ].map(([決め方, 字]) => (
+                          <TouchableOpacity
+                            key={決め方}
+                            onPress={() => setHistoryTagLogic(決め方)}
+                            // 押せる高さは 41px（前は 25px・12/4 QA）。見た目の地は中の View に置き、
+                            // 押す部品だけ上下に 8px 足して同じだけ負の余白で戻す
+                            style={{ paddingVertical: 8, marginVertical: -8 }}
                           >
-                            すべて含む
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => setHistoryTagLogic('OR')}
-                          style={[
-                            { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-                            historyTagLogic === 'OR' && { backgroundColor: 基本色.白 },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 'bold',
-                              color: historyTagLogic === 'OR' ? 基本色.青 : 基本色.灰,
-                            }}
-                          >
-                            いずれか含む
-                          </Text>
-                        </TouchableOpacity>
+                            <View
+                              style={[
+                                { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+                                historyTagLogic === 決め方 && { backgroundColor: 基本色.白 },
+                              ]}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 'bold',
+                                  color: historyTagLogic === 決め方 ? 基本色.青 : 基本色.灰,
+                                }}
+                              >
+                                {字}
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        ))}
                       </View>
                     </View>
                     <ScrollView

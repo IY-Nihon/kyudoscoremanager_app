@@ -35,7 +35,11 @@ const styles = StyleSheet.create({
     padding: 3,
     height: 52,
   },
-  segmentButton: { flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 10 },
+  // 押す部品（segmentButton）と見た目（segmentButtonFace）を分けた。期間の帯（月ごと・年度…）は高さ 20px しか無いので、
+  // 押す部品だけ上下に 12px 足して同じだけ負の余白で戻す（見た目も並びもそのまま・押せる高さは 44px）。12/4 QA
+  segmentButton: { flex: 1 },
+  segmentButtonFace: { flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 10 },
+  期間の帯の押す範囲: { paddingVertical: 12, marginVertical: -12 },
   segmentButtonActive: Object.assign(
     { backgroundColor: 色.白 },
     getShadowStyle({ shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 })
@@ -62,13 +66,16 @@ const styles = StyleSheet.create({
     padding: 8,
     marginBottom: 16,
   },
-  monthNavBtn: { padding: 4 },
+  // 押せる範囲は 44px 四方（前は 28px）。並びは前と同じ 28px のまま（余白を足して負の余白で戻す）
+  monthNavBtn: { padding: 12, margin: -8 },
   monthNavText: { fontSize: 15, fontWeight: 'bold', color: 色.文字, marginHorizontal: 20 },
   rankingSettingsContainer: { marginTop: 8, padding: 12, backgroundColor: 色.地_F9F9FB, borderRadius: 12 },
   rankingSettingsLabel: { fontSize: 12, fontWeight: 'bold', color: 色.灰, marginBottom: 8 },
   ratioButtonRow: { flexDirection: 'row', gap: 8 },
+  // 基準の比（1/2 など）の押す範囲：高さ 29 → 41px。上は見出しの下の余白（8px）まで、下は「〇射以上」の行との間（8px）の半分まで
+  比の押す範囲: { flex: 1, paddingTop: 8, marginTop: -8, paddingBottom: 4, marginBottom: -4 },
   ratioBtn: {
-    flex: 1,
+    flexGrow: 1, // 押す範囲いっぱいに伸ばす（字が 2 行に折り返したボタンがあっても、前のように高さがそろう）
     paddingVertical: 6,
     backgroundColor: 色.白,
     borderRadius: 8,
@@ -95,6 +102,8 @@ const styles = StyleSheet.create({
     color: 色.文字,
   },
   customShotsUnit: { fontSize: 12, color: 色.灰, fontWeight: '600' },
+  // 絞り込むの押す範囲：高さ 30 → 41px。上は比のボタンの押す範囲と重ならない 3px まで（折り返したときも欄と重ならない）
+  絞り込むの押す範囲: { paddingTop: 3, marginTop: -3, paddingBottom: 8, marginBottom: -8 },
   customShotsBtn: { paddingHorizontal: 14, paddingVertical: 6, backgroundColor: 色.地_濃い, borderRadius: 8 },
   customShotsBtnActive: { backgroundColor: 色.青 },
   customShotsBtnText: { fontSize: 12, fontWeight: 'bold', color: 色.灰 },
@@ -137,6 +146,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   trendUnitSelector: { flexDirection: 'row', backgroundColor: 色.地_濃い, borderRadius: 8, padding: 2 },
+  // 小さい切り替え（推移の 日・月・年度、タグの すべて含む・いずれか含む、卒業生の OFF・ON）の押せる範囲。
+  // 見た目の地は中の View に置き、押す部品だけ上下に 8px 足して同じだけ負の余白で戻す（並びも見た目も変えない）。
+  // 前は高さ 21〜23px しか無かった（12/4 QA の報告）。RN-web は hitSlop が効かない
+  縦に広げる: { paddingVertical: 8, marginVertical: -8 },
   unitBtn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
   unitBtnActive: { backgroundColor: 色.白 },
   unitBtnText: { fontSize: 10, fontWeight: 'bold', color: 色.灰 },
@@ -227,7 +240,17 @@ const styles = StyleSheet.create({
   rateText: { fontSize: 17, fontWeight: 'bold', color: 色.青 },
   shotScoreText: { fontSize: 11, color: 色.灰 },
   noDataText: { textAlign: 'center', color: 色.灰, marginTop: 40, fontSize: 15 },
-  tagChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 色.地 },
+  // タグの押す範囲：高さ 30 → 38px（横に流す枠の上下の余白 4px の中。枠の外は切れて押せない）。
+  // 見た目（tagChip）は押す範囲いっぱいに伸ばす（flexGrow）。前は押す部品そのものが行の高さにそろって伸びていて、
+  // 点線のタグ（枠のぶん 2px 高い）があると、ほかのタグも同じ高さになっていた
+  タグの押す範囲: { paddingVertical: 4, marginVertical: -4 },
+  tagChip: {
+    flexGrow: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: 色.地,
+  },
   tagChipActive: { backgroundColor: 色.青 },
   tagChipText: { fontSize: 12, fontWeight: '600', color: 色.灰 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },

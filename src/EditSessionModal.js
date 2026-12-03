@@ -292,6 +292,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                   <View style={{ alignItems: 'center' }}>
                     <Text style={styles.label}>統計に含める</Text>
                     <Switch
+                      aria-label="統計に含める"
                       value={統計に入れる}
                       onValueChange={統計に入れるを置く}
                       trackColor={{ false: 色.スイッチの地, true: 色.緑 }}

@@ -1183,12 +1183,14 @@ const RecordScreen = () => {
               aria-label="リセット"
               accessibilityHint="記録表を空にします"
               style={({ hovered }) => [
-                styles.resetBtn,
+                styles.resetBtnの押す範囲,
                 見るだけ中 && { opacity: 0.4 },
                 hovered && IS_WEB && { opacity: 0.8 },
               ]}
             >
-              <Text style={styles.resetBtnText}>リセット</Text>
+              <View style={styles.resetBtn}>
+                <Text style={styles.resetBtnText}>リセット</Text>
+              </View>
             </Pressable>
             <View style={styles.syncContainer}>
               {isNetworkOnline && syncStatus !== '同期エラー' ? (
@@ -1217,7 +1219,7 @@ const RecordScreen = () => {
             /* 直すときは帯（onPress: isHost ? … ）と揃えること。 */}
             {isLiveActive && !来客 ? (
               <TouchableOpacity
-                style={styles.shareBtn}
+                style={styles.共有の押す範囲}
                 // 絵だけのボタンは読み上げに何も伝わらない。端末は accessibilityLabel、
                 // web の TouchableOpacity は aria-label を見るので、両方渡す
                 accessible
@@ -1226,14 +1228,15 @@ const RecordScreen = () => {
                 aria-label="ライブをリンクで共有"
                 onPress={() => 共有の窓を出す(true)}
               >
-                <Icons.Ionicons name="share-outline" size={16} color={基本色.青} />
-                <Text style={styles.shareBtnText}>共有</Text>
+                <View style={styles.shareBtn}>
+                  <Icons.Ionicons name="share-outline" size={16} color={基本色.青} />
+                  <Text style={styles.shareBtnText}>共有</Text>
+                </View>
               </TouchableOpacity>
             ) : null}
             {/* 履歴の記録を直しているあいだはライブに入らない（盤面がライブと結びつく） */}
             {履歴の編集 ? null : (
               <TouchableOpacity
-                ref={案内のライブボタン}
                 onPress={() => {
                   // 共有リンクで来た人は、抜けたら見るものが無い。
                   // ライブから出るだけだと空の記録表に取り残されるので、
@@ -1249,12 +1252,19 @@ const RecordScreen = () => {
                     ライブの選び窓を出す(true);
                   }
                 }}
-                style={[styles.liveBtn, isLiveActive && styles.liveBtnActive]}
+                style={styles.縦に広げる}
               >
-                <Icons.Ionicons name="radio-outline" size={16} color={isLiveActive ? 基本色.白 : 基本色.青} />
-                <Text style={[styles.liveBtnText, isLiveActive && styles.liveBtnTextActive]}>
-                  {isLiveActive ? (isHost ? '停止' : '退出') : 'ライブ'}
-                </Text>
+                {/* 案内の光の穴は、前と同じく見た目の大きさに合わせる（押せる範囲の外側には付けない） */}
+                <View ref={案内のライブボタン} style={[styles.liveBtn, isLiveActive && styles.liveBtnActive]}>
+                  <Icons.Ionicons
+                    name="radio-outline"
+                    size={16}
+                    color={isLiveActive ? 基本色.白 : 基本色.青}
+                  />
+                  <Text style={[styles.liveBtnText, isLiveActive && styles.liveBtnTextActive]}>
+                    {isLiveActive ? (isHost ? '停止' : '退出') : 'ライブ'}
+                  </Text>
+                </View>
               </TouchableOpacity>
             )}
             {/* 立ちの増減。1立ち＝4射なので、4射ずつ動かす。 */

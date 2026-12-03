@@ -391,28 +391,19 @@ const AttendanceScreen = () => {
       </View>
       {tab === 'stats' && (
         <View style={styles.rangeSelector}>
-          <TouchableOpacity
-            style={[styles.rangeBtn, rangeType === 'month' && styles.rangeBtnActive]}
-            onPress={() => setRangeType('month')}
-          >
-            <Text style={[styles.rangeBtnText, rangeType === 'month' && styles.rangeBtnTextActive]}>
-              月間
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.rangeBtn, rangeType === 'year' && styles.rangeBtnActive]}
-            onPress={() => setRangeType('year')}
-          >
-            <Text style={[styles.rangeBtnText, rangeType === 'year' && styles.rangeBtnTextActive]}>年度</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.rangeBtn, rangeType === 'all' && styles.rangeBtnActive]}
-            onPress={() => setRangeType('all')}
-          >
-            <Text style={[styles.rangeBtnText, rangeType === 'all' && styles.rangeBtnTextActive]}>
-              すべて
-            </Text>
-          </TouchableOpacity>
+          {[
+            ['month', '月間'],
+            ['year', '年度'],
+            ['all', 'すべて'],
+          ].map(([種類, 字]) => (
+            <TouchableOpacity key={種類} style={styles.範囲の押す範囲} onPress={() => setRangeType(種類)}>
+              <View style={[styles.rangeBtn, rangeType === 種類 && styles.rangeBtnActive]}>
+                <Text style={[styles.rangeBtnText, rangeType === 種類 && styles.rangeBtnTextActive]}>
+                  {字}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
         </View>
       )}
       {(tab === 'days' || rangeType !== 'all') && (
@@ -423,6 +414,7 @@ const AttendanceScreen = () => {
             accessibilityLabel="前の月へ"
             aria-label="前の月へ"
             onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(-1) : changeYear(-1))}
+            style={styles.月の矢印}
           >
             <Icons.Ionicons name="chevron-back" size={24} color={色.青} />
           </TouchableOpacity>
@@ -437,6 +429,7 @@ const AttendanceScreen = () => {
             accessibilityLabel="次の月へ"
             aria-label="次の月へ"
             onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(1) : changeYear(1))}
+            style={styles.月の矢印}
           >
             <Icons.Ionicons name="chevron-forward" size={24} color={色.青} />
           </TouchableOpacity>
@@ -453,15 +446,17 @@ const AttendanceScreen = () => {
                     key={区分.id || '全員'}
                     accessibilityRole="button"
                     aria-pressed={選んだ}
-                    style={[styles.rangeBtn, styles.区分の札, 選んだ && styles.rangeBtnActive]}
+                    style={styles.区分の札の押す範囲}
                     onPress={() => 区分の絞りを置く(区分.id)}
                   >
-                    <Text
-                      style={[styles.rangeBtnText, 選んだ && styles.rangeBtnTextActive]}
-                      numberOfLines={1}
-                    >
-                      {区分.name}
-                    </Text>
+                    <View style={[styles.rangeBtn, styles.区分の札, 選んだ && styles.rangeBtnActive]}>
+                      <Text
+                        style={[styles.rangeBtnText, 選んだ && styles.rangeBtnTextActive]}
+                        numberOfLines={1}
+                      >
+                        {区分.name}
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -764,8 +759,22 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 13, color: 色.灰 },
   tabTextActive: { color: 色.青, fontWeight: 'bold' },
   rangeSelector: { flexDirection: 'row', backgroundColor: 色.白, padding: 10, gap: 10 },
+  // 小さいボタンの押せる範囲（12/4 QA）。見た目の地は中の View（rangeBtn）に置き、押す部品だけ広げて同じだけ負の余白で戻す
+  //（並びも見た目もそのまま。RN-web は hitSlop が効かない）。
+  // 月間・年度・すべて：高さ 30 → 42px（帯の余白 10px の中）
+  範囲の押す範囲: { flex: 1, paddingVertical: 6, marginVertical: -6 },
+  // 区分の札：上下 4px だけ（札どうしの間 8px の半分。越えると隣の段の札と押す範囲が重なる）
+  区分の札の押す範囲: { paddingVertical: 4, marginVertical: -4 },
+  // 月の ‹ ›：24×26 → 44×42px。下は 6px にとどめる（下に区分の札が並ぶとき、札の押す範囲と重ならない）
+  月の矢印: {
+    paddingHorizontal: 10,
+    marginHorizontal: -10,
+    paddingTop: 10,
+    marginTop: -10,
+    paddingBottom: 6,
+    marginBottom: -6,
+  },
   rangeBtn: {
-    flex: 1,
     paddingVertical: 6,
     borderRadius: 10,
     backgroundColor: 色.地,

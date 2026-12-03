@@ -235,7 +235,10 @@ const MemberScreen = () => {
   // 運営の役の人を削除・卒業・退部にできるのは、団体アカウントと運営の役の人だけ（2026-12-03 本人。決まりも同じ）
   const 運営の人を外せない = (部員ID) => {
     if (役の決まり.名簿から外せるか(useScoreStore.getState(), 部員ID)) return false;
-    Alert.alert('できません', '運営の役の人を削除・卒業・退部にできるのは、団体アカウントと運営の役の人だけです。');
+    Alert.alert(
+      'できません',
+      '運営の役の人を削除・卒業・退部にできるのは、団体アカウントと運営の役の人だけです。'
+    );
     return true;
   };
   const 削除を確かめる = (部員ID, 名前) => {
@@ -737,7 +740,8 @@ const MemberScreen = () => {
                 const 入会年 = parseInt(入会年の下書き, 10);
                 const 入会した年 = 入会年 >= 1900 && 入会年 <= 2100 ? 入会年 : null;
                 const 在籍を変える = 編集中の部員 && 在籍の下書き !== 学.在籍の状態(編集中の部員, 決まり);
-                if (在籍を変える && 在籍の下書き !== 学.在籍.在籍 && 運営の人を外せない(編集中の部員.id)) return;
+                if (在籍を変える && 在籍の下書き !== 学.在籍.在籍 && 運営の人を外せない(編集中の部員.id))
+                  return;
                 if (編集中の部員)
                   updateMember(
                     編集中の部員.id,
@@ -822,11 +826,9 @@ const MemberScreen = () => {
         </View>
         <View style={{ flexDirection: 'row', gap: 16 }}>
           <Pressable
-            ref={案内の部員追加}
-            style={({ hovered }) => [
-              styles.addBtn,
-              hovered && { backgroundColor: 'rgba(0,122,255,0.05)', borderRadius: 8, padding: 4 },
-            ]}
+            // 押せる範囲は 44px 四方。前は絵の大きさ（24×26px）だけだった（12/4 QA）。
+            // 案内の光の穴と、乗せたときの薄い地は前と同じ大きさのまま中の絵に付ける
+            style={styles.addBtn}
             // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
             accessible
             accessibilityRole="button"
@@ -846,7 +848,22 @@ const MemberScreen = () => {
               編集の窓を出す(true);
             }}
           >
-            <Icons.Ionicons name="person-add" size={24} color={色.青} />
+            {({ hovered }) => (
+              <View
+                ref={案内の部員追加}
+                style={[
+                  styles.追加の絵,
+                  hovered && {
+                    backgroundColor: 'rgba(0,122,255,0.05)',
+                    borderRadius: 8,
+                    padding: 4,
+                    margin: -4,
+                  },
+                ]}
+              >
+                <Icons.Ionicons name="person-add" size={24} color={色.青} />
+              </View>
+            )}
           </Pressable>
         </View>
       </View>
@@ -1011,7 +1028,9 @@ const styles = StyleSheet.create({
     borderBottomColor: 色.区切り,
   },
   title: { fontSize: 24, fontWeight: 'bold', color: 色.墨_1A },
-  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // 並びは絵の大きさのまま、押せる範囲だけ 10px ずつ広げる（RN-web は hitSlop が効かない）
+  addBtn: { padding: 10, margin: -10 },
+  追加の絵: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',

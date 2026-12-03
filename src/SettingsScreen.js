@@ -814,6 +814,17 @@ const SettingsScreen = () => {
                         aria-label={規則.タグの見た目(タグ) + ' を削除'}
                         onPress={() => removeTagTemplate(タグ)}
                         style={({ hovered }) => [
+                          // 押せる範囲を 18×20 から 36×36 へ（12/4 QA）。並びと見た目はそのまま（負の余白で戻す）。
+                          // 上下と右は、隣のタグとの間（8px）の半分までにとどめる。越えると、上の段のタグの × を押したつもりで
+                          // 下の段のタグを消す
+                          {
+                            paddingVertical: 8,
+                            marginVertical: -8,
+                            paddingLeft: 8,
+                            marginLeft: -8,
+                            paddingRight: 10,
+                            marginRight: -10,
+                          },
                           hovered && { opacity: 0.7 },
                           IS_WEB && { cursor: 'pointer' },
                         ]}
@@ -870,6 +881,7 @@ const SettingsScreen = () => {
               </View>
             </View>
             <Switch
+              aria-label="入力したマスを自動でロック"
               value={自動ロックする}
               onValueChange={set自動ロックする}
               trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
@@ -890,6 +902,7 @@ const SettingsScreen = () => {
                 </View>
               </View>
               <Switch
+                aria-label="保存のときに出欠を確認する"
                 value={保存時に出欠を確認する}
                 onValueChange={set保存時に出欠を確認する}
                 trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
@@ -968,6 +981,7 @@ const SettingsScreen = () => {
                 </View>
               </View>
               <Switch
+                aria-label="矢所の記録機能を有効化"
                 value={enableArrowLocation}
                 onValueChange={setEnableArrowLocation}
                 trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
@@ -1053,6 +1067,7 @@ const SettingsScreen = () => {
                   </View>
                 </View>
                 <Switch
+                  aria-label="管理者モード"
                   value={isAdminMode}
                   onValueChange={(入れる) => {
                     if (入れる) {

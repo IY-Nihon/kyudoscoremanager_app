@@ -147,7 +147,8 @@ function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り,
             accessibilityRole="button"
             accessibilityLabel={見せる ? '入力した字を隠す' : '入力した字を表示'}
             aria-label={見せる ? '入力した字を隠す' : '入力した字を表示'}
-            style={{ padding: 4 }}
+            // 押せる範囲は 44px 四方（前は 28px）。欄の中の並びは前と同じ 28px のまま
+            style={{ padding: 12, margin: -8 }}
           >
             <Icons.Ionicons name={見せる ? 'eye-off' : 'eye'} size={20} color={色.灰} />
           </Pressable>
@@ -1097,7 +1098,7 @@ const LoginScreen = () => {
               )}
               {画面の種類 === 'login_group' && (
                 <View style={styles.helpLinks}>
-                  <Pressable onPress={() => 忘れた窓を置く('email')}>
+                  <Pressable onPress={() => 忘れた窓を置く('email')} style={styles.助けの押す範囲}>
                     {function (state) {
                       return (
                         <Text style={[styles.helpLink, state.hovered && IS_WEB && { color: 色.金_明るい }]}>
@@ -1107,6 +1108,7 @@ const LoginScreen = () => {
                     }}
                   </Pressable>
                   <Pressable
+                    style={styles.助けの押す範囲}
                     onPress={() =>
                       Alert.alert(
                         '通知',
@@ -1123,7 +1125,7 @@ const LoginScreen = () => {
                       );
                     }}
                   </Pressable>
-                  <Pressable onPress={() => 忘れた窓を置く('password')}>
+                  <Pressable onPress={() => 忘れた窓を置く('password')} style={styles.助けの押す範囲}>
                     {function (state) {
                       return (
                         <Text style={[styles.helpLink, state.hovered && IS_WEB && { color: 色.金_明るい }]}>
@@ -1140,11 +1142,11 @@ const LoginScreen = () => {
           /* 新規作成のときしか出しておらず、個人で入る部員や、 */
           /* 登録の前に読みたい人には辿り着く道が無かった */}
           <View style={styles.法の帯}>
-            <Pressable onPress={() => 法.開く(法.規約のURL)}>
+            <Pressable onPress={() => 法.開く(法.規約のURL)} style={styles.法の押す範囲}>
               <Text style={styles.法のリンク}>利用規約</Text>
             </Pressable>
             <Text style={styles.法の仕切り}>・</Text>
-            <Pressable onPress={() => 法.開く(法.プライバシーのURL)}>
+            <Pressable onPress={() => 法.開く(法.プライバシーのURL)} style={styles.法の押す範囲}>
               <Text style={styles.法のリンク}>プライバシーポリシー</Text>
             </Pressable>
           </View>
@@ -1164,6 +1166,7 @@ const LoginScreen = () => {
           <View style={styles.footer}>
             {画面の種類 === 'register' ? (
               <Pressable
+                style={styles.下のリンクの押す範囲}
                 onPress={() => {
                   if (Googleのメール) Googleをやめる();
                   画面の種類を置く('login_group');
@@ -1183,7 +1186,7 @@ const LoginScreen = () => {
                 }}
               </Pressable>
             ) : (
-              <Pressable onPress={() => 画面の種類を置く('register')}>
+              <Pressable onPress={() => 画面の種類を置く('register')} style={styles.下のリンクの押す範囲}>
                 {function (state) {
                   return (
                     <Text
@@ -1349,6 +1352,16 @@ const styles = StyleSheet.create({
   Googleの字: { fontSize: 16, fontWeight: '600', color: 色.墨_1F },
   Googleの添え: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 8, lineHeight: 16 },
   footer: { alignItems: 'center', marginTop: 24 },
+  // 字だけのリンクの押す範囲（12/4 QA：高さ 18〜23px しか無かった）。余白を足して同じだけ負の余白で戻す（並びも見た目もそのまま）。
+  // 上下は隣のリンクとの間の半分まで（忘れたの 3 つは間 12px、規約の下の断り書きとは 8px）
+  下のリンクの押す範囲: {
+    paddingVertical: 10,
+    marginVertical: -10,
+    paddingHorizontal: 12,
+    marginHorizontal: -12,
+  },
+  法の押す範囲: { paddingVertical: 7, marginVertical: -7, paddingHorizontal: 8, marginHorizontal: -8 },
+  助けの押す範囲: { paddingVertical: 6, marginVertical: -6, paddingHorizontal: 12, marginHorizontal: -12 },
   法の帯: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 20 },
   // 目立たせないが、探して見つからないほど薄くはしない。
   // 地 #030508 に対して #a09880 は比 6.0 ある

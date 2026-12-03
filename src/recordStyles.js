@@ -29,16 +29,20 @@ const styles = StyleSheet.create({
   syncContainer: { flexDirection: 'row', alignItems: 'center' },
   // 群（ライブ／立ちの増減／表示の大きさ）どうしは離し、群の中はくっつける
   navRight: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  // 上の段の小さいボタン（リセット・共有・ライブ・〇射）は、見た目の地を中の View に置き、押す部品だけ上下に広げて
+  // 同じだけ負の余白で戻す（並びも見た目もそのまま。押せる高さは 42〜44px。前は 24〜30px。12/4 QA）。
+  // 段の上下の余白（6px）と、群の真ん中寄せでできる隙間の中に収まる幅にしてある。RN-web は hitSlop が効かない
+  縦に広げる: { paddingVertical: 8, marginVertical: -8 },
+  resetBtnの押す範囲: { zIndex: 10001, marginRight: 2, paddingVertical: 6, marginVertical: -6 },
   resetBtn: {
-    zIndex: 10001,
     backgroundColor: 色.赤,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 6,
-    marginRight: 2,
   },
   resetBtnText: { color: 色.白, fontWeight: 'bold', fontSize: 12 },
   // ライブをリンクで配るボタン。ライブ中だけ出る
+  共有の押す範囲: { marginRight: 6, paddingVertical: 8, marginVertical: -8 },
   shareBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -47,7 +51,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 6,
     gap: 3,
-    marginRight: 6,
   },
   shareBtnText: { color: 色.青, fontSize: 11, fontWeight: 'bold' },
   liveBtn: {
@@ -70,7 +73,9 @@ const styles = StyleSheet.create({
   zoomBtn増: { paddingRight: 10, marginRight: -9 },
   shotsToggle: {
     paddingHorizontal: 2,
-    paddingVertical: 4,
+    // 押せる高さは 44px（前は 28px）。並びは前と同じ（4px の余白のぶん）
+    paddingVertical: 12,
+    marginVertical: -8,
     zIndex: 10001,
     minWidth: 34,
     alignItems: 'center',
