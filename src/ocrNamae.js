@@ -316,7 +316,7 @@ function 名簿で名寄せ(rawText, roster, candidates) {
  * 同じ名簿の人に寄った行が2つ以上あれば、2つ目からを「もしかして」に落とす。
  * 読めた文字が名簿の表記と完全に同じ行を残す（無ければ先の行）。
  *
- * @param {{status:string, match?:object, rawText?:string}[]} rows 名寄せの結果（順に）
+ * @param {{status:string, match?:any, rawText?:string, options?:any[], 重なり?:boolean}[]} rows 名寄せの結果（順に）
  * @returns 同じ長さの配列
  */
 function 重なりを外す(rows) {
@@ -357,6 +357,7 @@ function 当たった名前(結果) {
 }
 
 module.exports = {
+  異体字の表,
   splitName,
   stripSpace,
   normalize,

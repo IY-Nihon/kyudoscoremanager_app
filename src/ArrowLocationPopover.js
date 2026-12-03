@@ -6,12 +6,11 @@ const { 色 } = iroの組;
  * 閉じるのは「完了」か外を押したとき。矢所はその人の列の arrowLocations に、的の中心を 0・半径を 1 とした座標で入る
  */
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, Pressable, Alert, Dimensions, StyleSheet } from './rn';
+import { View, Text, Modal, TouchableOpacity, Pressable, Alert, StyleSheet, useWindowDimensions } from './rn';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useストアの一部 } from './storeSlice';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // 的の種類と、選ぶボタンの名前
 const 的の種類たち = [
@@ -58,15 +57,23 @@ export const ArrowLocationPopover = ({
   const 表示する矢所 =
     archer && Array.isArray(archer.arrowLocations) ? archer.arrowLocations : arrowLocations;
 
-  // タップを検知するタッチエリア（親View）のサイズは常に 320x320 とします
-  const touchAreaSize = 320;
+  // タップを検知するタッチエリア（親View）は 320x320。狭い画面（340px 以下）では窓からはみ出すので、
+  // 窓の余白を詰めてタッチエリアと的を同じ割合で縮める（2026-12-03 本人。広い画面は前のまま）
+  const { width: 画面の幅 } = useWindowDimensions();
+  const 狭い = 画面の幅 <= 340;
+  const 窓の幅 = Math.min(360, 画面の幅 * 0.88);
+  const 窓の余白 = 狭い ? 10 : 16;
+  const 倍 = 狭い ? Math.min(1, (窓の幅 - 窓の余白 * 2) / 320) : 1;
+  const touchAreaSize = Math.round(320 * 倍);
   const touchAreaRadius = touchAreaSize / 2;
 
   // 的のサイズ設定
-  // 霞的36cm/星的36cmは基準サイズ (240px)、星的24cmは縮小サイズ (160px)
+  // 霞的36cm/星的36cmは基準サイズ (240px)、星的24cmは縮小サイズ (160px)。狭い画面では上の倍で縮める
   const isHoshi24 = arrowTargetType === 'hoshi24';
-  const targetSize = isHoshi24 ? 160 : 240;
+  const targetSize = Math.round((isHoshi24 ? 160 : 240) * 倍);
   const targetRadius = targetSize / 2;
+  /** 的の中の丸（輪・星）の直径を、的と同じ割合で縮める */
+  const 縮めた = (直径) => Math.round(直径 * 倍);
 
   // プレビュー中（マウスホバー／指のドラッグ中）の未確定位置
   const [previewPos, setPreviewPos] = useState(null);
@@ -198,7 +205,13 @@ export const ArrowLocationPopover = ({
         <View
           style={[
             styles.targetBase,
-            { width: 240, height: 240, borderRadius: 120, backgroundColor: 色.黒, pointerEvents: 'none' },
+            {
+              width: targetSize,
+              height: targetSize,
+              borderRadius: targetRadius,
+              backgroundColor: 色.的の黒,
+              pointerEvents: 'none',
+            },
           ]}
         >
           {霞的の輪.map((直径, 番) => (
@@ -207,10 +220,10 @@ export const ArrowLocationPopover = ({
               style={[
                 styles.targetLayer,
                 {
-                  width: 直径,
-                  height: 直径,
-                  borderRadius: 直径 / 2,
-                  backgroundColor: 番 % 2 === 0 ? 色.白 : 色.黒,
+                  width: 縮めた(直径),
+                  height: 縮めた(直径),
+                  borderRadius: 縮めた(直径) / 2,
+                  backgroundColor: 番 % 2 === 0 ? 色.的の白 : 色.的の黒,
                   pointerEvents: 'none',
                 },
               ]}
@@ -225,13 +238,19 @@ export const ArrowLocationPopover = ({
           style={[
             styles.targetBase,
             styles.hoshiBase,
-            { width: 240, height: 240, borderRadius: 120, pointerEvents: 'none' },
+            { width: targetSize, height: targetSize, borderRadius: targetRadius, pointerEvents: 'none' },
           ]}
         >
           <View
             style={[
               styles.targetLayer,
-              { width: 60, height: 60, borderRadius: 30, backgroundColor: 色.黒, pointerEvents: 'none' },
+              {
+                width: 縮めた(60),
+                height: 縮めた(60),
+                borderRadius: 縮めた(60) / 2,
+                backgroundColor: 色.的の黒,
+                pointerEvents: 'none',
+              },
             ]}
           />
         </View>
@@ -243,13 +262,19 @@ export const ArrowLocationPopover = ({
           style={[
             styles.targetBase,
             styles.hoshiBase,
-            { width: 160, height: 160, borderRadius: 80, pointerEvents: 'none' },
+            { width: targetSize, height: targetSize, borderRadius: targetRadius, pointerEvents: 'none' },
           ]}
         >
           <View
             style={[
               styles.targetLayer,
-              { width: 40, height: 40, borderRadius: 20, backgroundColor: 色.黒, pointerEvents: 'none' },
+              {
+                width: 縮めた(40),
+                height: 縮めた(40),
+                borderRadius: 縮めた(40) / 2,
+                backgroundColor: 色.的の黒,
+                pointerEvents: 'none',
+              },
             ]}
           />
         </View>
@@ -262,7 +287,7 @@ export const ArrowLocationPopover = ({
       <View style={styles.modalOverlay}>
         <Pressable style={styles.backdropTouch} onPress={onClose} />
 
-        <View style={styles.popoverContainer}>
+        <View style={[styles.popoverContainer, { width: 窓の幅, padding: 窓の余白 }]}>
           {/* ヘッダー */}
           <View style={styles.header}>
             <Text style={styles.headerTitle}>矢所の記録 ({`${題の射番 + 1}射目`})</Text>
@@ -296,11 +321,11 @@ export const ArrowLocationPopover = ({
           </View>
 
           {/* 的と入力エリア */}
-          <View style={styles.targetWrapper}>
+          <View style={[styles.targetWrapper, 狭い && { width: touchAreaSize, height: touchAreaSize }]}>
             {/* タッチ可能な入力コンテナ (的より広い領域をタップ可能にする) */}
             <View
               ref={touchAreaRef}
-              style={styles.touchArea}
+              style={[styles.touchArea, 狭い && { width: touchAreaSize, height: touchAreaSize }]}
               onMouseMove={handleMouseMove}
               onMouseLeave={handleMouseLeave}
               onMouseUp={handleMouseUp}
@@ -413,7 +438,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
   },
   popoverContainer: {
-    width: SCREEN_WIDTH * 0.88,
     maxWidth: 360,
     backgroundColor: 色.白,
     borderRadius: 16,
@@ -491,9 +515,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.1)',
   },
   hoshiBase: {
-    backgroundColor: 色.白,
+    backgroundColor: 色.的の白,
     borderWidth: 1,
-    borderColor: 色.黒,
+    borderColor: 色.的の黒,
   },
   arrowMarker: {
     position: 'absolute',

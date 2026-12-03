@@ -1093,3 +1093,41 @@ test('計算：全角のカンマは桁の区切り、数字の間の空白は�
   assert.ok(計算する('1 2 + 3').error);
   assert.strictEqual(計算する('12 + 3').答え, 15);
 });
+
+test('聞き返し（2026-12-03 本人）：名前が違えば名前だけ。同じ名前（字の違いだけも）には学年・区分、それでも同じなら最後に来た日を添える', () => {
+  const 区分たち = [{ id: 'd1', name: 'A班' }];
+  const 名簿 = [
+    人('田中 太郎', { id: 't2', grade: 2, divisionIds: ['d1'] }),
+    人('田中 太郎', { id: 't1', grade: 1 }),
+    人('齋藤 花子', { id: 's1', grade: 3 }),
+    人('斎藤 花子', { id: 's2', grade: 3 }),
+    人('山田 一郎', { id: 'y1', grade: 2 }),
+    人('山田 次郎', { id: 'y2', grade: 2 }),
+  ];
+  const 記録たち = [
+    { id: 'r1', date: new Date(2026, 10, 3).getTime(), archers: [{ memberId: 's1', name: '齋藤 花子', marks: ['○'] }] },
+    { id: 'r2', date: new Date(2026, 10, 20).getTime(), archers: [{ memberId: 's2', name: '斎藤 花子', marks: ['×'] }] },
+  ];
+  const 選び = { 区分たち };
+  // 同姓同名：学年と区分
+  const 田中 = 一人の成績(名簿, 記録たち, '田中太郎', undefined, 選び);
+  assert.deepEqual(田中.候補, ['田中 太郎（2年・A班）', '田中 太郎（1年）']);
+  assert.match(田中.error, /grade/);
+  // 「2年の田中」：学年で決まる
+  assert.equal(一人の成績(名簿, 記録たち, '田中太郎', undefined, { 区分たち, 絞り: '2年' }).error, undefined);
+  assert.equal(一人の成績(名簿, 記録たち, '田中太郎', undefined, { 区分たち, 絞り: 'A班' }).error, undefined);
+  assert.equal(一人の成績(名簿, 記録たち, '田中太郎', undefined, { 区分たち, 絞り: '1' }).error, undefined);
+  // 字の違いだけで学年も同じ：最後に来た日
+  const 斎藤 = 一人の成績(名簿, 記録たち, 'さいとう', undefined, 選び);
+  assert.equal(斎藤.error, '選手が見つかりませんでした。', '読みでは引かない');
+  const 斎藤2 = 一人の成績(名簿, 記録たち, '斉藤花子', undefined, 選び);
+  assert.equal(斎藤2.error, '選手が見つかりませんでした。', '斉と斎は別の字');
+  const 斎藤3 = 一人の成績(名簿, [], '斎藤', undefined, 選び);
+  assert.deepEqual(斎藤3.候補, ['齋藤 花子（3年・まだ記録に出ていない）', '斎藤 花子（3年・まだ記録に出ていない）']);
+  const 斎藤4 = 一人の成績(名簿, 記録たち, '斎藤', undefined, 選び);
+  assert.deepEqual(斎藤4.候補, ['齋藤 花子（3年・最後に来た日 2026年11月3日）', '斎藤 花子（3年・最後に来た日 2026年11月20日）']);
+  // 名前が違えば名前だけ（前のまま）
+  const 山田 = 一人の成績(名簿, 記録たち, '山田', undefined, 選び);
+  assert.deepEqual(山田.候補, ['山田 一郎', '山田 次郎']);
+  assert.doesNotMatch(山田.error, /grade/);
+});

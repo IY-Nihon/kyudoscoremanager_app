@@ -176,6 +176,49 @@ const saveButtonPos = (pos) => {
   }
 };
 
+/**
+ * AI が道具（データの取得など）を使っている間に、「考え中...」の代わりに出す字（2026-12-03 本人。言葉は画面の決まりどおり）。
+ * 一度に複数の道具を呼んだときは 1 つ目で決める
+ */
+const 道具を使っている間の字 = (呼ばれた) => {
+  const 名 = Array.isArray(呼ばれた) && 呼ばれた[0] && 呼ばれた[0].name;
+  switch (名) {
+    case 'getAllMembersStats':
+    case 'getDetailedMemberStats':
+    case 'aggregateStats':
+    case 'getPositionStats':
+    case 'compareMemberStats':
+    case 'compareShotRanges':
+      return '成績を集計中...';
+    case 'getAttendanceStats':
+      return '出欠を集計中...';
+    case 'getArrowLocationStats':
+      return '矢所を集計中...';
+    case 'getEquipmentTrend':
+      return '弓具の記録を確認中...';
+    case 'getSessionsByDate':
+    case 'searchSessions':
+    case 'countSessionParticipation':
+      return '記録を検索中...';
+    case 'makeBalancedTeams':
+      return 'チーム分けを計算中...';
+    case 'listMembers':
+      return 'メンバーを確認中...';
+    case 'showFigure':
+      return '図を作成中...';
+    case 'calculate':
+      return '計算中...';
+    case 'navigateToScreen':
+    case 'startTutorial':
+      return '画面を準備中...';
+    case 'addMember':
+    case 'addMembers':
+      return '登録の内容を準備中...';
+    default:
+      return 'データを確認中...';
+  }
+};
+
 /** 初めの案内（部員登録）で開いたときの挨拶 */
 const 部員登録の挨拶 =
   'こんにちは！メンバー登録をお手伝いします。🎯\n例えば「1年の山田 太郎 男子 を追加して」のように入力して送信してみてください。';
@@ -335,6 +378,8 @@ const AIChatBot = () => {
     set会話の持ち主(保存の鍵);
   }, [入れ替え中, 保存の鍵]);
   const [isLoading, setIsLoading] = useState(false);
+  // 道具を使っている間の字（空なら「考え中...」）
+  const [道具の様子, 道具の様子を置く] = useState('');
   const [retryCountdown, setRetryCountdown] = useState(0);
 
   // 流し読みのあいだは端末に書かない（1 かけらごとに 50 件の JSON を書いていた。D7）。答え終わったら 1 回書く
@@ -567,6 +612,7 @@ const AIChatBot = () => {
     setMessages(newMessages);
     末尾の近く.current = true; // 自分で聞いたのだから、返事は追いかける
     setIsLoading(true);
+    道具の様子を置く('');
 
     let attempt = 0;
     const MAX_RETRY = 1;
@@ -946,6 +992,7 @@ const AIChatBot = () => {
 
         while (calls && calls.length > 0 && loopCount < 5) {
           loopCount++;
+          道具の様子を置く(道具を使っている間の字(calls));
           const functionResponses = [];
           let hasPendingAction = false;
           const pendingActionCards = [];
@@ -1464,7 +1511,10 @@ const AIChatBot = () => {
               functionResponses.push({
                 functionResponse: {
                   name: call.name,
-                  response: 弓具の前後(members, sessions, String(call.args.memberName || '')),
+                  response: 弓具の前後(members, sessions, String(call.args.memberName || ''), {
+                    絞り: call.args.grade,
+                    区分たち: useScoreStore.getState().divisions || [],
+                  }),
                 },
               });
             } else if (call.name === 'getDetailedMemberStats') {
@@ -1474,7 +1524,9 @@ const AIChatBot = () => {
                 members,
                 タグ絞り.記録たち,
                 String(call.args.memberName || ''),
-                期間にする(call.args.dateFrom, call.args.dateTo)
+                期間にする(call.args.dateFrom, call.args.dateTo),
+                // 同じ名前の人を聞き返したあとの学年・区分（2026-12-03 本人）
+                { 絞り: call.args.grade, 区分たち: useScoreStore.getState().divisions || [] }
               );
               functionResponses.push({
                 functionResponse: {
@@ -1488,13 +1540,15 @@ const AIChatBot = () => {
                 },
               });
             } else if (call.name === 'getArrowLocationStats') {
-              const { memberName, dateFrom, dateTo, targetType, tags } = call.args;
+              const { memberName, dateFrom, dateTo, targetType, tags, grade } = call.args;
               const タグ絞り = タグで絞った記録(tags);
               const statsData = 矢所の成績(members, タグ絞り.記録たち, String(memberName || ''), {
                 dateFrom,
                 dateTo,
                 targetType,
                 tags,
+                grade,
+                区分たち: useScoreStore.getState().divisions || [],
               });
               functionResponses.push({
                 functionResponse: {
@@ -1969,6 +2023,7 @@ const AIChatBot = () => {
     } // end while
 
     setIsLoading(false);
+    道具の様子を置く('');
     setRetryCountdown(0);
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
   };
@@ -1984,6 +2039,9 @@ const AIChatBot = () => {
           styles.floatingButton,
           getShadowStyle({ shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 }),
           { transform: pan.getTranslateTransform() },
+          // チャットを開いている間は消す（パソコン・タブレットではチャットの横に暗く残り、押しても何も起きなかった。
+          // 2026-12-03 本人）。外さずに隠すので、置いた角と案内の目印はそのまま。閉じたら元の位置に出る
+          modalVisible ? { display: 'none' } : null,
         ]}
         {...panResponder.panHandlers}
         testID="AIを開く"
@@ -2022,7 +2080,10 @@ const AIChatBot = () => {
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
+                  // 答えを待っている間は消せない（消しても答えが後から足されて、消したはずの会話に混ざる。2026-12-03 本人）
+                  disabled={isLoading}
                   onPress={() => {
+                    if (isLoading) return;
                     setMessages(defaultMessages);
                     saveChatHistory(defaultMessages, 保存の鍵);
                   }}
@@ -2030,7 +2091,8 @@ const AIChatBot = () => {
                   accessibilityRole="button"
                   accessibilityLabel="会話履歴を消去"
                   aria-label="会話履歴を消去"
-                  style={{ padding: 4 }}
+                  accessibilityState={{ disabled: isLoading }}
+                  style={{ padding: 4, opacity: isLoading ? 0.35 : 1 }}
                 >
                   <Ionicons name="trash-outline" size={20} color={色.灰} />
                 </TouchableOpacity>
@@ -2187,7 +2249,7 @@ const AIChatBot = () => {
                   <Text style={styles.modelText}>
                     {retryCountdown > 0
                       ? `少し待っています... ${retryCountdown}秒後にもう一度送ります`
-                      : '考え中...'}
+                      : 道具の様子 || '考え中...'}
                   </Text>
                 </View>
               )}

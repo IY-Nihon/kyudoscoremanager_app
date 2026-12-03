@@ -24,6 +24,16 @@ const 性別で絞る引数 = {
 };
 
 /**
+ * 同じ名前の人を見分ける学年・区分（2026-12-03 本人）。名前で人が決まらず聞き返したあと、利用者が「2年の田中」のように
+ * 学年か区分で答えたときに渡す（一人の成績・矢所・弓具の 3 つの道具で同じ）
+ */
+const 学年か区分の引数 = {
+  type: 'STRING',
+  description:
+    '同じ名前の人が何人かいて聞き返したあと、利用者が学年か区分で答えたときに、その学年か区分の名前をそのまま渡す（例: "2年"、"M1"、"卒業生"、区分の名前）。聞き返していないときは渡さない',
+};
+
+/**
  * 道具の宣言（模型の tools にそのまま渡す形）。
  * @param {number} 学年の数 在籍の学年の数（大学なら 4。団体の種類で変わる。src/gakunen.js）
  */
@@ -461,6 +471,7 @@ function 道具の宣言(学年の数) {
             type: 'OBJECT',
             properties: {
               memberName: { type: 'STRING', description: '部員の名前' },
+              grade: 学年か区分の引数,
             },
             required: ['memberName'],
           },
@@ -473,6 +484,7 @@ function 道具の宣言(学年の数) {
             type: 'OBJECT',
             properties: {
               memberName: { type: 'STRING', description: '選手の名前' },
+              grade: 学年か区分の引数,
               dateFrom: { type: 'STRING', description: '期間の開始日 (YYYY-MM-DD形式)。省くと全期間' },
               dateTo: { type: 'STRING', description: '期間の終了日 (YYYY-MM-DD形式)。省くと全期間' },
               tags: タグで絞る引数,
@@ -488,6 +500,7 @@ function 道具の宣言(学年の数) {
             type: 'OBJECT',
             properties: {
               memberName: { type: 'STRING', description: '選手の名前' },
+              grade: 学年か区分の引数,
               dateFrom: { type: 'STRING', description: '期間の開始日 (YYYY-MM-DD形式)。省くと全期間' },
               dateTo: { type: 'STRING', description: '期間の終了日 (YYYY-MM-DD形式)。省くと全期間' },
               targetType: {

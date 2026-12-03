@@ -32,7 +32,7 @@ export const ArrowLocationView = ({ arrowLocations = [], size = 200, targetType,
               width: targetVisualSize,
               height: targetVisualSize,
               borderRadius: targetVisualRadius,
-              backgroundColor: 色.黒,
+              backgroundColor: 色.的の黒,
             },
           ]}
         >
@@ -46,7 +46,7 @@ export const ArrowLocationView = ({ arrowLocations = [], size = 200, targetType,
                   width: (targetVisualSize * 六分の) / 6,
                   height: (targetVisualSize * 六分の) / 6,
                   borderRadius: (targetVisualRadius * 六分の) / 6,
-                  backgroundColor: 六分の % 2 === 1 ? 色.白 : 色.黒,
+                  backgroundColor: 六分の % 2 === 1 ? 色.的の白 : 色.的の黒,
                 },
               ]}
             />
@@ -67,7 +67,7 @@ export const ArrowLocationView = ({ arrowLocations = [], size = 200, targetType,
           <View
             style={[
               styles.targetLayer,
-              { width: starSize, height: starSize, borderRadius: starSize / 2, backgroundColor: 色.黒 },
+              { width: starSize, height: starSize, borderRadius: starSize / 2, backgroundColor: 色.的の黒 },
             ]}
           />
         </View>
@@ -191,9 +191,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.05)',
   },
   hoshiBase: {
-    backgroundColor: 色.白,
+    backgroundColor: 色.的の白,
     borderWidth: 1,
-    borderColor: 色.黒,
+    borderColor: 色.的の黒,
   },
   marker: {
     position: 'absolute',

@@ -203,6 +203,8 @@ const HistoryScreen = () => {
     見ている記録.id === ゴミ箱の記録 &&
     !sessions.some((記録1件) => 記録1件 && 記録1件.id === 見ている記録.id) &&
     trash.some((記録1件) => 記録1件 && 記録1件.id === 見ている記録.id);
+  // 表の ○× とロックを押して直せるか。ゴミ箱の中の記録は見るだけ（帯にもそう書いてある。2026-12-03 本人）
+  const 表を直せる = 直せる && !ゴミ箱を見ている;
   // 記録詳細から一覧へ戻る（画面の「戻る」と同じ）。ゴミ箱から来たなら、ゴミ箱へ戻す
   const 一覧へ戻る = () => {
     setHistoryViewMode('list');
@@ -765,8 +767,8 @@ const HistoryScreen = () => {
                           shots={本数}
                           {...見立て[順]}
                           横並び
-                          isReadOnly={!直せる}
-                          isAdminMode={直せる}
+                          isReadOnly={!表を直せる}
+                          isAdminMode={表を直せる}
                           onToggleMark={印を切り替える}
                           onToggleLock={鍵を切り替える}
                         />
@@ -797,8 +799,8 @@ const HistoryScreen = () => {
                             archer={射手}
                             shots={本数}
                             {...見立て[順]}
-                            isReadOnly={!直せる}
-                            isAdminMode={直せる}
+                            isReadOnly={!表を直せる}
+                            isAdminMode={表を直せる}
                             onToggleMark={印を切り替える}
                             onToggleLock={鍵を切り替える}
                           />
@@ -1058,7 +1060,7 @@ const HistoryScreen = () => {
     if (選んだ記録.size !== 0) 削除の確認を出す(true);
   };
   const 印を切り替える = (射手ID, 番) => {
-    if (!見ている記録 || !直せる) return;
+    if (!見ている記録 || !表を直せる) return;
     const 直した = 見ている記録.archers.map((射手) => {
       if (射手.id === 射手ID) {
         const 印 = [...射手.marks];
@@ -1071,7 +1073,7 @@ const HistoryScreen = () => {
     updateSession(見ている記録.id, { archers: 直した });
   };
   const 鍵を切り替える = (射手ID, 塊) => {
-    if (!見ている記録 || !直せる) return;
+    if (!見ている記録 || !表を直せる) return;
     const 元 = 見ている記録.archers || [];
     const 押した列 = 元.findIndex((射手) => 射手.id === 射手ID);
     if (押した列 === -1) return;

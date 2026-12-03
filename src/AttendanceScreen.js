@@ -801,7 +801,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  memberInfoMain: { flex: 1, minWidth: 0 },
+  // 名前の右に 8px 空ける（長い名前が出席率の数字にくっつかない。2026-12-03 本人）
+  memberInfoMain: { flex: 1, minWidth: 0, marginRight: 8 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   genderDot: { fontSize: 10 },
   // 長い名前は折り返す。縮まない字だと、右の数字と矢印を画面の外へ押し出す

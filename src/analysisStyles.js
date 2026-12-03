@@ -80,9 +80,11 @@ const styles = StyleSheet.create({
   ratioBtnText: { fontSize: 11, color: 色.灰, fontWeight: 'bold' },
   ratioBtnTextActive: { color: 色.白 },
   ratioHintText: { fontSize: 10, color: 色.灰, marginTop: 8, textAlign: 'center' },
-  customShotsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 },
+  // 狭い画面・大きい字では欄が潰れないよう折り返す（「〇射以上」の行。2026-12-03 本人）
+  customShotsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 8, gap: 6 },
   customShotsInput: {
     flex: 1,
+    minWidth: 80,
     height: 32,
     backgroundColor: 色.白,
     borderRadius: 8,
