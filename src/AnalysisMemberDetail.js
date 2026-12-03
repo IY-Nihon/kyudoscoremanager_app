@@ -440,6 +440,7 @@ const 部員の詳細の窓 = ({
                                   },
                                 ])
                               }
+                              accessibilityLabel={'「' + 型.名前 + '」を削除'}
                               style={{ paddingVertical: 6, paddingRight: 8, paddingLeft: 2 }}
                             >
                               <Text style={{ color: 基本色.灰, fontSize: 13, fontWeight: 'bold' }}>×</Text>

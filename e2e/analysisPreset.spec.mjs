@@ -121,7 +121,9 @@ async function 押す(page, 文) {
   return false;
 }
 
-test('ひな型：組み合わせを名前で残し、解除しても呼び出せる', async ({ page }) => {
+test('ひな型：組み合わせを名前で残し、解除しても呼び出せ、削除できる', async ({ page }) => {
+  const 画面の例外 = [];
+  page.on('pageerror', (e) => 画面の例外.push(String((e && e.message) || e)));
   await 入る(page);
   expect(await 押す(page, '分析')).toBe(true);
   await page.waitForTimeout(2500);
@@ -162,6 +164,22 @@ test('ひな型：組み合わせを名前で残し、解除しても呼び出�
   const 本文 = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
   expect(本文).toContain('立ちの結果分布');
   expect(本文).toContain('立数');
+
+  // 名前の隣の × で削除できる。11/28 の配信から、受け取りの名前の取り違えで押すと落ちていた（12/4 に直した）
+  const ひな型の数 = () =>
+    page.evaluate(() => {
+      const s =
+        JSON.parse((globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}')
+          ?.state || {};
+      return (s.比較のひな型 || []).filter((x) => x.名前 === '検査のひな型').length;
+    });
+  expect(await ひな型の数()).toBe(1);
+  const 消すボタン = page.getByLabel('「検査のひな型」を削除');
+  await 消すボタン.first().scrollIntoViewIfNeeded();
+  await 消すボタン.first().click();
+  await page.getByTestId('窓のボタン-削除').first().click();
+  await expect.poll(ひな型の数, { timeout: 10_000, message: 'ひな型が消えていない' }).toBe(0);
+  expect(画面の例外.filter((m) => /TypeError|is not a function/.test(m)), '削除で落ちた').toEqual([]);
 
   // 後片付け。次に流したときへ持ち越さない
   await page.evaluate(() => {
