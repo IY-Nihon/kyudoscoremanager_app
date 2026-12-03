@@ -328,7 +328,7 @@ function 便りをまとめる(便たち) {
   const 束 = new Map();
   for (const 便 of Array.isArray(便たち) ? 便たち : []) {
     if (!便) continue;
-    const 鍵 = (便.where || '') + ' ' + (便.message || '');
+    const 鍵 = (便.where || '') + '\0' + (便.message || '');
     let まとめ = 束.get(鍵);
     if (!まとめ) {
       まとめ = {

@@ -367,8 +367,13 @@ function URLから荷を取る(URL文字列) {
   for (const 組 of 文.slice(場所 + 1).split('&')) {
     const 等 = 組.indexOf('=');
     if (等 < 0) continue;
-    // encodeURIComponent された「共有」も受ける
-    const 鍵 = decodeURIComponent(組.slice(0, 等));
+    // encodeURIComponent された「共有」も受ける。形の崩れた %（「%E5」だけなど）は投げるので、その組は飛ばす
+    let 鍵;
+    try {
+      鍵 = decodeURIComponent(組.slice(0, 等));
+    } catch {
+      continue;
+    }
     if (鍵 === '共有') return 組.slice(等 + 1);
   }
   return null;

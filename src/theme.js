@@ -70,6 +70,7 @@ const BG_MAP = Object.assign({}, ACCENT, {
   '#f0f0f0': '#2c2c2e',
   '#f8f8f8': '#2c2c2e',
   '#f9f9fb': '#2c2c2e',
+  '#f7f7fa': '#2c2c2e', // 進級の窓の組の見出し・個人の見るだけの欄・マウスを乗せた行（色.地_F7F7FA。無いと白い字が白い地に乗る）
   '#f8f9ff': '#2c2c2e',
   '#f0f0ff': '#2c2c2e',
 

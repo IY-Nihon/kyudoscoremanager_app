@@ -83,7 +83,8 @@ function 日付の文字(日付の元) {
 /**
  * その日の、その部員の出欠。出欠画面（AttendanceScreen）の決まりそのもの。
  *
- *   ・その日の記録に射手（途中交代も）として出ていれば「出席」
+ *   ・その日の記録に射手（途中交代も）として出ていれば「出席」。ただし遅刻・早退の印が付いていればそのまま
+ *     遅刻・早退（来た回数に入るので出席率は変わらない。2026-12-03 本人）。欠席の印は付け間違いとみて出席
  *   ・出ていなくても、記録の出欠に印（遅刻・早退・欠席・出席）が付いていればそれ
  *   ・記録が無い（または印が無い）正規練習日は、現役（src/gakunen.js の 現役か）なら「欠席」。未来の日は数えない
  *   ・正規練習日でもなく記録も無い日は「無し」
@@ -113,14 +114,19 @@ function その日の出欠(記録たち, 練習日, 部員, 日付, 今日, 現
   }
   /** @type {'present'|'late'|'early'|'absent'|'none'} */
   let 状態 = 'none';
+  let 射った = false;
+  let 遅刻の印 = false;
+  let 早退の印 = false;
   for (const 記録 of その日の記録) {
-    if (Array.isArray(記録.archers) && 記録.archers.some((射手) => 射に出ているか(射手, 部員ID)))
-      return 'present';
+    if (Array.isArray(記録.archers) && 記録.archers.some((射手) => 射に出ているか(射手, 部員ID))) 射った = true;
     const 印 = 記録.attendance && 記録.attendance[部員ID];
+    if (印 === 'late') 遅刻の印 = true;
+    if (印 === 'early') 早退の印 = true;
     if (印 && 印 !== 'none') {
       if (印 !== 'present' || 状態 === 'none') 状態 = 印;
     }
   }
+  if (射った) return 遅刻の印 ? 'late' : 早退の印 ? 'early' : 'present';
   if (状態 === 'none' && 練習日 && 練習日[日付]) {
     // 現役生のみ、記録がない場合に「欠席」とする（現役かは出席率の分母と同じ見方）
     return 現役か(部員 || {}, 日付) ? 'absent' : 'none';

@@ -142,7 +142,13 @@ function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り,
           }}
         />
         {合言葉 ? (
-          <Pressable onPress={() => 見せるを置く(!見せる)} style={{ padding: 4 }}>
+          <Pressable
+            onPress={() => 見せるを置く(!見せる)}
+            accessibilityRole="button"
+            accessibilityLabel={見せる ? '入力した字を隠す' : '入力した字を表示'}
+            aria-label={見せる ? '入力した字を隠す' : '入力した字を表示'}
+            style={{ padding: 4 }}
+          >
             <Icons.Ionicons name={見せる ? 'eye-off' : 'eye'} size={20} color={色.灰} />
           </Pressable>
         ) : null}

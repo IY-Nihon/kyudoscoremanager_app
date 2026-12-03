@@ -226,6 +226,13 @@ test('リンク：作って読み戻せる', () => {
   assert.strictEqual(共有の荷を解く(URLから荷を取る(URL)).名前, '朝練');
 });
 
+test('リンク：「#」の後ろに形の崩れた % があっても投げず、ほかの組から荷を取る', () => {
+  const 荷 = 共有の荷を組む({ 種: 'たね', 名前: '朝練', 役: 閲覧, 鍵が要るか: !1 });
+  assert.strictEqual(URLから荷を取る('https://kyudoscoremanager.web.app/record#%E5=1&共有=' + 荷), 荷);
+  assert.strictEqual(URLから荷を取る('https://kyudoscoremanager.web.app/record#%=1'), null);
+  assert.strictEqual(URLから荷を取る('https://kyudoscoremanager.web.app/record#%E5%85%B1%E6%9C%89=' + 荷), 荷, '逃がした「共有」');
+});
+
 test('リンク：荷は「#」の後ろに置く（配り元の記録に残さない）', () => {
   const 荷 = 共有の荷を組む({ 種: 'たね', 名前: '朝練', 役: 編集, 鍵が要るか: !0 });
   const URL = リンクを作る('https://kyudoscoremanager.web.app/', 荷);

@@ -191,10 +191,12 @@ const AttendanceScreen = () => {
     今日: todayStr,
     現役か: isActiveInYear,
   })
-    .map(({ 部員, 出席, 遅刻, 早退, 欠席, 来た回数, 出席率 }) => ({
+    .map(({ 部員, 出席, 遅刻, 早退, 欠席, 来た回数, 練習日数, 出席率 }) => ({
       ...部員,
       rate: 出席率,
       presentCount: 来た回数,
+      // 横の分数の分母。出席率と同じ（今日までの練習日。未来の予定日は入れない）
+      practiceDayCount: 練習日数,
       lateCount: 遅刻,
       earlyCount: 早退,
       absentCount: 欠席,
@@ -494,7 +496,7 @@ const AttendanceScreen = () => {
                 <View style={styles.statInfo}>
                   <Text style={styles.rateText}>{部員.rate.toFixed(1)}%</Text>
                   <Text style={styles.countsText}>
-                    {部員.presentCount}/{filteredPracticeDays.length}
+                    {部員.presentCount}/{部員.practiceDayCount}
                   </Text>
                 </View>
                 <Icons.Ionicons

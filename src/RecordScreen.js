@@ -757,6 +757,10 @@ const RecordScreen = () => {
       window.removeEventListener('touchcancel', 終わる);
     };
   }, [掴んだ列]);
+  // 並べ替えの手は作り直さないので、縦横は毎回の描画で入れ替える箱から読む（作った時の値のままだと、
+  // 縦横を切り替えたあと指の縦横を取り違える）
+  const 横に並べるのref = React.useRef(横に並べる);
+  横に並べるのref.current = 横に並べる;
   if (!並べ替えの手.current)
     並べ替えの手.current = PanResponder.create({
       // 掴んでいないときは何も奪わない。ふつうのスクロールと押すが効く
@@ -772,14 +776,14 @@ const RecordScreen = () => {
       },
       onPanResponderMove: (_e, 動き) => {
         // 札を指に付いてこさせる。名前の並びの端からの座標に直して置く
+        const 横 = 横に並べるのref.current;
         const 行 = 名の行のnode.current;
         if (行 && typeof 行.getBoundingClientRect === 'function') {
           const 枠 = 行.getBoundingClientRect();
-          const ずれ =
-            typeof window === 'undefined' ? 0 : (横に並べる ? window.scrollY : window.scrollX) || 0;
-          set指の横((横に並べる ? 動き.moveY : 動き.moveX) - ((横に並べる ? 枠.top : 枠.left) + ずれ));
+          const ずれ = typeof window === 'undefined' ? 0 : (横 ? window.scrollY : window.scrollX) || 0;
+          set指の横((横 ? 動き.moveY : 動き.moveX) - ((横 ? 枠.top : 枠.left) + ずれ));
         }
-        const 番 = 測る手.current ? 測る手.current(横に並べる ? 動き.moveY : 動き.moveX) : null;
+        const 番 = 測る手.current ? 測る手.current(横 ? 動き.moveY : 動き.moveX) : null;
         if (番 !== null && 番 !== 落とす先のref.current) {
           落とす先のref.current = 番;
           set落とす先(番);
