@@ -63,7 +63,11 @@ const styles = StyleSheet.create({
   liveBtnText: { fontSize: 12, color: 色.青, fontWeight: 'bold' },
   liveBtnTextActive: { color: 色.白 },
   zoomContainer: { flexDirection: 'row', alignItems: 'center', gap: 0 },
-  zoomBtn: { padding: 1 },
+  // 射数の −・＋：見た目（24×26px）はそのまま、押せる範囲だけ上下と外側へ広げる（余白を足した分だけ外へずらす。
+  // 真ん中の「〇射」の側へは広げない。2026-12-04 本人）
+  zoomBtn: { padding: 1, paddingVertical: 10, marginVertical: -9 },
+  zoomBtn減: { paddingLeft: 10, marginLeft: -9 },
+  zoomBtn増: { paddingRight: 10, marginRight: -9 },
   shotsToggle: {
     paddingHorizontal: 2,
     paddingVertical: 4,

@@ -14,6 +14,11 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 16,
     maxHeight: '88%',
     minHeight: '50%',
+    // iPad の横向きなど広い画面では、幅 600px で真ん中に置く（出欠の確認の画面と同じ幅。2026-12-04 本人）。
+    // スマホは前のまま横いっぱい
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',

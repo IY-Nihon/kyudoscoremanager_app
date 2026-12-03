@@ -1277,7 +1277,7 @@ const RecordScreen = () => {
                 accessibilityRole="button"
                 accessibilityLabel="射数を4本減らす"
                 aria-label="射数を4本減らす"
-                style={styles.zoomBtn}
+                style={[styles.zoomBtn, styles.zoomBtn減]}
               >
                 <Icons.Ionicons
                   name="remove-circle-outline"
@@ -1303,7 +1303,7 @@ const RecordScreen = () => {
                 accessibilityRole="button"
                 accessibilityLabel="射数を4本増やす"
                 aria-label="射数を4本増やす"
-                style={styles.zoomBtn}
+                style={[styles.zoomBtn, styles.zoomBtn増]}
               >
                 <Icons.Ionicons
                   name="add-circle-outline"
