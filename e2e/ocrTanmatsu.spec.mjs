@@ -153,6 +153,15 @@ test.describe('確認画面', () => {
     );
 
     await 案内を止める(page);
+    // 待つ間の段階（12/4）：端末で読んでいる間に「この端末で○×を読み取る（読み取り中）」が一度は描かれたか。
+    // 息継ぎが scheduler.yield だけだと、読み終わるまで React の描き直しが回ってこず、一度も出なかった
+    await page.addInitScript(() => {
+      window.__端末の段を見た = false;
+      new MutationObserver(() => {
+        const 札 = document.querySelector('[data-testid="ocr-dankai-端末"]');
+        if (札 && /読み取り中/.test(札.getAttribute('aria-label') || '')) window.__端末の段を見た = true;
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
     await page.goto('/');
     await 画面が出るまで待つ(page);
     await 入り口が決まるまで待つ(page);
@@ -264,6 +273,9 @@ test.describe('確認画面', () => {
 
     // 端末で読めた印（画面には出ない）
     await expect(page.getByTestId('ocr-yomitori-tanmatsu')).toBeAttached({ timeout: 120_000 });
+    expect(await page.evaluate(() => window.__端末の段を見た), '端末で読む間に段が描き直されなかった').toBe(
+      true
+    );
     // 射数は写真に合わせる（団体の設定は8射、板は20射）
     await expect(page.getByText('射数を8射から20射に合わせます', { exact: false })).toBeVisible();
     // 迷ったマス（確からしさ 0.55 未満）。畳み込みの網（2026-10-09）は、全結合の網が 0.42 で迷っていた

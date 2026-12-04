@@ -78,8 +78,17 @@ const styles = StyleSheet.create({
 
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
   centerText: { marginTop: 14, fontSize: 14, color: 色.墨_66 },
+  // 待つ間の段階（2026-12-04。src/ocrDankai.js）。済んだ段・今の段・まだの段を上から
+  段の見出し: { fontSize: 15, fontWeight: '600', color: 色.文字, marginBottom: 14 },
+  段の並び: { alignSelf: 'stretch', maxWidth: 360, width: '100%', gap: 12 },
+  段の行: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  段の印: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
+  段の名: { fontSize: 14, color: 色.文字, lineHeight: 20 },
+  段の名_今: { fontWeight: '600' },
+  段の名_まだ: { color: 色.墨_66 },
+  段の添え: { fontSize: 12, color: 色.墨_66, marginTop: 2, fontVariant: ['tabular-nums'] },
   // 読み取り中に待った秒と、閉じても読み続けることの説明（2026-11-20）
-  待った秒の字: { marginTop: 8, fontSize: 13, color: 色.墨_66, fontVariant: ['tabular-nums'] },
+  待った秒の字: { marginTop: 16, fontSize: 13, color: 色.墨_66, fontVariant: ['tabular-nums'] },
   待つ間の説明: { marginTop: 10, fontSize: 13, color: 色.墨_66, textAlign: 'center', lineHeight: 20 },
   // 読み取り中の「やめる」（2026-11-25）。確かめの画面の「撮り直す」と同じ控えめな形
   やめるボタン: {

@@ -10,21 +10,31 @@
  * 休むこと自体に 1〜4ms かかる（setTimeout は 5 段重なると 4ms に切り上がる）ので、
  * 短い計算の中から何百回も呼ぶと、休む時間のほうが長くなる（列ごとの行の当てはめで
  * 実際にそうなり、1.1 秒が 3.7 秒になった）。
- * scheduler.yield があれば（Chrome 129〜）そちら。続きを優先して戻してくれる
+ * scheduler.yield があれば（Chrome 129〜）そちら。続きを優先して戻してくれる。
+ *
+ * ただし scheduler.yield だけで休むと、順番待ちの仕事より続きが先に戻るので、React の描き直し
+ * （MessageChannel で順番を待つ）が読み終わるまで回ってこない。2026-12-04 に実測：CPU 6 倍遅い見当で
+ * 27 秒読む間、待つ間の段（ocrDankai）も待った秒も 1 回も変わらなかった。setTimeout で休むと出た。
+ * そこで 500ms に 1 回は setTimeout で休み、待っている描き直しを先に通す
  */
 const 今 = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-const 休む = () =>
+const 先に戻る休み = () =>
   typeof globalThis.scheduler !== 'undefined' && typeof globalThis.scheduler.yield === 'function'
     ? globalThis.scheduler.yield()
     : new Promise((r) => setTimeout(r, 0));
+const 順番を譲る休み = () => new Promise((r) => setTimeout(r, 0));
 
 let 前に休んだ = 0;
+let 前に譲った = 0;
 
-/** 前に休んでから 30ms 経っていれば、主スレッドに一息つかせる */
+/** 前に休んでから 30ms 経っていれば、主スレッドに一息つかせる。500ms に 1 回は描き直しに順番を譲る */
 export async function 息継ぎ() {
   if (今() > 締め切り) throw new Error(時間切れの訳);
   if (今() - 前に休んだ < 30) return;
-  await 休む();
+  if (今() - 前に譲った >= 500) {
+    await 順番を譲る休み();
+    前に譲った = 今();
+  } else await 先に戻る休み();
   前に休んだ = 今();
 }
 

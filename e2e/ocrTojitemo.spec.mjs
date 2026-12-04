@@ -79,7 +79,9 @@ async function 読み始める(page) {
   await (await 選ぶ).setFiles('docs/ocr-samples/hitotsu.png');
   await expect(page.getByText('1枚目', { exact: true })).toBeVisible();
   await page.getByText('この画像で解析する', { exact: true }).click();
-  await expect(page.getByText('AIが立ち順表を読み取っています...', { exact: true })).toBeVisible();
+  await expect(page.getByText('立ち順表を読み取っています', { exact: true })).toBeVisible();
+  // 待つ間の段階（12/4）：今の段（AI の読み取り）に回る印
+  await expect(page.getByTestId('ocr-dankai-立ち順')).toHaveAttribute('aria-label', /読み取り中/);
 }
 
 test.describe('閉じても読み続ける', () => {
@@ -144,7 +146,7 @@ test.describe('閉じても読み続ける', () => {
     await expect(page.getByText('画像から立ち順を登録', { exact: true })).toBeHidden();
     // 開き直す（同じ読み取りにつなぎ直す。新しく読まない）
     await page.getByText('画像', { exact: true }).first().click();
-    await expect(page.getByText('AIが立ち順表を読み取っています...', { exact: true })).toBeVisible();
+    await expect(page.getByText('立ち順表を読み取っています', { exact: true })).toBeVisible();
     中継.開ける();
     await expect(page.getByText('記録表に反映する', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('架空二(ゲスト)', { exact: true })).toBeVisible();
@@ -161,7 +163,7 @@ test.describe('閉じても読み続ける', () => {
     await page.getByTestId('ocr-yameru').click();
     await expect(page.getByTestId('アプリの窓')).toContainText('読み取りを中止しますか？');
     await page.getByTestId('窓のボタン-続ける').click();
-    await expect(page.getByText('AIが立ち順表を読み取っています...', { exact: true })).toBeVisible();
+    await expect(page.getByText('立ち順表を読み取っています', { exact: true })).toBeVisible();
     // やめる。写真は残り、すぐ読み直せる
     await page.getByTestId('ocr-yameru').click();
     await page.getByTestId('窓のボタン-読み取りを中止').click();

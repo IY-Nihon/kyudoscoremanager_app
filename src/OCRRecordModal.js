@@ -45,6 +45,8 @@ const {
 const { 札で立にまとめる } = require('./ocrTachiFuda');
 // 待つ間の説明・失敗の文・閉じたあとに届いた帯の決まり（閉じても読み続ける。2026-11-20）
 const 待ち = require('./ocrMatsu');
+// 待つ間に出す段階（2026-12-04 本人「今」）
+const 段階 = require('./ocrDankai');
 
 /**
  * 立の区切り（記録表の灰色の細い列・間隔）を 1 つ作る。記録画面の「間隔」と同じ形（storeBoard の addSeparator）。
@@ -360,6 +362,8 @@ const OCRRecordModal = ({
   今の段階.current = step;
   // 読み取り中に待った秒（待つ間の画面に出す）
   const [待った秒, set待った秒] = useState(0);
+  // 読みの回ごとの段階（src/ocrDankai.js）。閉じても読み続ける回があるので回ごとに持ち、今の回の分だけ出す
+  const [段たち, set段たち] = useState({});
   // 写真を選ぶ画面の流し（読めなかったとき、下にある訳の文まで送る）
   const 選ぶ画面の流し = React.useRef(null);
   // 「撮り直す」を押したあと。次に足した写真で、前の写真を差し替える（前は足していた）
@@ -721,6 +725,14 @@ const OCRRecordModal = ({
     };
     かかった時間.current = { 始め: Date.now(), Gemini: 0, Geminiの回数: 0 };
     Geminiの答えたち.current = [];
+    /** この回の段を始める（前の段は閉じる）。ほかの回の段はこの回と裏で読み続けている回だけ残す */
+    const 段へ = (鍵) =>
+      set段たち((前) => {
+        const 残す = {};
+        if (裏の読み.current && 前[裏の読み.current.回]) 残す[裏の読み.current.回] = 前[裏の読み.current.回];
+        return { ...残す, [この回]: 段階.段を始める(前[この回] || [], 鍵, Date.now()) };
+      });
+    段へ(mode === 'record' ? '形' : '立ち順');
     setStep('analyzing');
     setErrorMsg('');
 
@@ -848,6 +860,7 @@ const OCRRecordModal = ({
           try {
             const 起こした = await 画像の道具.写真を逆さにする(images[0].base64);
             最初の止め.abort();
+            段へ('向き');
             読む写真 = [{ ...images[0], base64: 起こした }];
             parsed = await 読ませる(prompt);
             起こして読んだ = true;
@@ -901,6 +914,7 @@ const OCRRecordModal = ({
         // 列の位置（x）も組ごとに左右がばらばらになった（10/11）
         if (!起こして読んだ && (await 逆さのノート)) {
           try {
+            段へ('向き');
             const 起こした = await 画像の道具.写真を逆さにする(images[0].base64);
             読む写真 = [{ ...images[0], base64: 起こした }];
             parsed = await 読ませる(prompt);
@@ -926,8 +940,10 @@ const OCRRecordModal = ({
         let 端末をあきらめた = false;
         /** @type {number|null} */
         let 端末の上限 = null;
+        let 端末で読んだ回数 = 0;
         const 端末で = async (チーム, 箱たち, 行数, 帯の数) => {
           if (!IS_WEB || 端末をあきらめた) return 端末で読む(チーム, 箱たち, 行数, 帯の数);
+          段へ(端末で読んだ回数++ === 0 ? '端末' : '端末2');
           if (端末の上限 == null) {
             端末の上限 = 端末の時間の上限();
             console.log('[OCRRecordModal] 端末の読み取りの上限:', Math.round(端末の上限 / 1000), '秒');
@@ -991,6 +1007,7 @@ const OCRRecordModal = ({
           const 注文 = 読み直しの注文();
           if (!注文) break;
           console.log('[OCRRecordModal] 読み直す:', 差し替え.訳 || '板の数が違う', 注文);
+          段へ('人数');
           try {
             const 二度目 = await 読ませる(
               記録の形の指示文({
@@ -1026,6 +1043,7 @@ const OCRRecordModal = ({
           生のteams.every((チーム) => !チーム || チーム.cellStyle !== '1射')
         ) {
           console.log('[OCRRecordModal] 端末で読めないので箱を聞く:', 差し替え.訳 || '');
+          段へ('箱');
           try {
             const 箱の返事 = await 読ませる(板の箱の指示文({ 板の数: 生のteams.length }));
             console.log('[OCRRecordModal] 箱の返事:', JSON.stringify(箱の返事).slice(0, 400));
@@ -1068,6 +1086,7 @@ const OCRRecordModal = ({
                   '最初',
                   生のteams.map((チーム) => チーム.rows.length)
                 );
+                段へ('人数');
                 try {
                   const 三度目 = 形で読んだ(
                     await 読ませる(
@@ -1124,6 +1143,7 @@ const OCRRecordModal = ({
         // 黄色の断りつきで出す（形の指示文に替える前と同じ）
         if (差し替え.読み取り元 !== '端末') {
           console.log('[OCRRecordModal] 端末で読めないので、○× つきで読み直す:', 差し替え.訳 || '');
+          段へ('印');
           try {
             const 印つき = teamsにする(
               await 読ませる(
@@ -1929,14 +1949,56 @@ const OCRRecordModal = ({
 
           {step === 'analyzing' && (
             <View style={styles.centerBox}>
-              <ActivityIndicator size="large" color={色.青} />
-              <Text style={styles.centerText}>
-                {混み待ち
-                  ? 'AIが混み合っています。少し待ってからもう一度読みます...'
-                  : mode === 'record'
-                    ? 'AIが記録表を読み取っています...'
-                    : 'AIが立ち順表を読み取っています...'}
+              <Text style={styles.段の見出し}>
+                {mode === 'record' ? '記録表を読み取っています' : '立ち順表を読み取っています'}
               </Text>
+              {/* 段階（2026-12-04 本人。src/ocrDankai.js）。済んだ段に印とかかった秒、今の段に回る印、まだの段は薄く */}
+              <View style={styles.段の並び} testID="ocr-dankai">
+                {段階
+                  .見せる並び(
+                    段たち[読みの回.current] || [],
+                    段階.予定の段(mode, IS_WEB && mode === 'record')
+                  )
+                  .map((段) => (
+                    <View
+                      key={段.鍵}
+                      style={styles.段の行}
+                      testID={`ocr-dankai-${段.鍵}`}
+                      accessibilityLabel={`${段.名}（${段.様子 === '済み' ? '済み' : 段.様子 === '今' ? '読み取り中' : 'これから'}）`}
+                    >
+                      <View style={styles.段の印}>
+                        {段.様子 === '今' ? (
+                          <ActivityIndicator size="small" color={色.青} />
+                        ) : (
+                          <Ionicons
+                            name={段.様子 === '済み' ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={20}
+                            color={段.様子 === '済み' ? 色.緑 : 色.灰_明るい}
+                          />
+                        )}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.段の名,
+                            段.様子 === '今' && styles.段の名_今,
+                            段.様子 === 'まだ' && styles.段の名_まだ,
+                          ]}
+                        >
+                          {段.名}
+                        </Text>
+                        {段.様子 === '済み' && 段.秒 != null ? (
+                          <Text style={styles.段の添え}>{段.秒} 秒</Text>
+                        ) : null}
+                        {段.様子 === '今' && 混み待ち ? (
+                          <Text style={styles.段の添え}>
+                            AIが混み合っているので、少し待ってからもう一度送ります
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  ))}
+              </View>
               {/* 待った秒と、閉じても読み続けること（2026-11-20 本人「閉じても読み続ける」。src/ocrMatsu.js） */}
               {待った秒 > 0 ? (
                 <Text testID="ocr-matta-byou" style={styles.待った秒の字}>
