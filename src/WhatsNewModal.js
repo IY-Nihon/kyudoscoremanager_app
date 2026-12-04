@@ -28,7 +28,7 @@ const { getShadowStyle } = require('./shadowStyle');
 // 「NOTICE_VERSION が最新の項目と一致し、形がそろっている」ことは
 // test/updateNotice.test.js が見張っている。
 // eslint-disable-next-line no-unused-vars -- 画面では使わない。検査（test/autoLock.test.js）が字で読む
-const 最後に配信した版 = '2026-11-28-02';
+const 最後に配信した版 = '2026-12-04-01';
 // お知らせの版。新しい項目を足したら、必ずこれを最新の項目の 版 に合わせる。
 // 「次のお知らせが来るまで表示しない」を選んだ端末でも、この値が変わるとまた出る
 const NOTICE_VERSION = '2026-12-04-01';
@@ -43,7 +43,6 @@ const LAST_SEEN_KEY = 'whatsNewLastSeenVersion';
 // そこで線を引くため、順番が崩れると線の位置が狂う（検査で見ている）
 const NOTICE_ITEMS = [
   {
-    // 未配信。配る日に、日付と版をその日にそろえる
     date: '2026/12/04',
     版: '2026-12-04-01',
     title: 'アプリの起動と、分析の切り替えが速くなりました',
