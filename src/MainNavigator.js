@@ -135,6 +135,21 @@ const styles = StyleSheet.create({
     backgroundColor: 基本色.青,
   },
 });
+/**
+ * 上のタブの、キーボードで移ったときの枠（:focus-visible）を、広げた押す部品（四角）ではなく中の丸い箱に出す
+ *（12/4 の点検・本人「直す」。押す部品を上下に広げたので、枠が帯から四角くはみ出していた）。web のときだけ
+ */
+function タブの枠を中へ() {
+  if (typeof document === 'undefined' || !document.head || document.getElementById('uetab-waku')) return;
+  const 型 = document.createElement('style');
+  型.id = 'uetab-waku';
+  型.textContent =
+    '[data-uetab]:focus-visible{outline:none}' +
+    `[data-uetab]:focus-visible>div{outline:2px solid ${基本色.青};outline-offset:1px}`;
+  document.head.appendChild(型);
+}
+タブの枠を中へ();
+
 const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
   // 帯の幅で並べ方を決める。どのタブも「絵＋名前」にすると、団体の 6 タブは 340〜360px、
   // 個人の 5 タブは 305px ほど要る（最近の携帯の 360px 以上は収まる）。収まらない狭い端末だけ、
@@ -187,7 +202,9 @@ const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
                 aria-label={字}
                 accessibilityLabel={字}
                 accessibilityState={{ selected: 今ここ }}
-                // 押す部品は見た目より上下に広い（押せる高さ 34→44px。12/4 本人）。見た目は中の箱が持つ
+                // 押す部品は見た目より上下に広い（押せる高さ 34→44px。12/4 本人）。見た目は中の箱が持つ。
+                // Tab キーで移ったときの枠も中の丸い箱に出す（下の タブの枠を中へ）
+                dataSet={{ uetab: '1' }}
                 style={({ pressed }) => [styles.tabButtonHirosa, pressed && { opacity: 0.7 }]}
               >
                 {({ hovered }) => (

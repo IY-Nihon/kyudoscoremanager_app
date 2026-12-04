@@ -59,7 +59,10 @@ test('消すと、団体の中身がぜんぶ deleted_accounts へ写ってか�
   assert.deepEqual(写し.group, { groupName: '検査高校' });
   assert.deepEqual(写し.account, { id: 団体, email: 'g@example.com' });
   assert.deepEqual(写し.private, { consent: { 版: '2026-08-31' } });
-  assert.ok(写し.expireAt - 写し.deletedAt === 保管日数 * 86400000, '保管の期限が30日でない');
+  // 消した日時は雲の時刻（決まりが request.time と同じかを見る）。期限は書かない（毎晩の仕事が 保管日数 で数える）
+  assert.ok(写し.deletedAt && typeof 写し.deletedAt.toMillis === 'function', '消した日時が雲の時刻でない');
+  assert.equal(写し.expireAt, undefined, '期限を端末で書いている');
+  assert.equal(保管日数, 30);
   assert.equal(写し.件数.sessions, 2);
   assert.equal(雲.値(`deleted_accounts/${団体}/sessions`, 'ses-2').title, '練習2');
   assert.equal(雲.値(`deleted_accounts/${団体}/members`, 'm1').name, '部員1');

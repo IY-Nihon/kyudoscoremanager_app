@@ -552,19 +552,14 @@ service cloud.firestore {
     // 書けるのは自分の団体IDの下だけ。group_accounts が残っているうちに書く順になっている。
     // 持ち主が書くのは、入り直して間もないときだけ。親の文書（形を確かめる）を先に書き、下位はそのあと（親が無いと書けない。2026-12-04 本人）
     match /deleted_accounts/{groupId} {
-      // 親の文書の形。src/accountDeletion.js が書く項目だけで、期限（expireAt）は 35 日先まで
-      //（アプリは 30 日先をミリ秒で書く。端末の時計のずれを少し見込む）
+      // 親の文書の形。src/accountDeletion.js が書く項目だけ。消した日時（deletedAt）は雲の時刻（serverTimestamp）だけ。
+      // 消す期限（30 日後）は書かせず、毎晩のバックアップの仕事が deletedAt から数える（12/4 の点検・本人「雲の時刻で決める」。
+      // 前は端末の時計で期限を書かせ 35 日先までに絞っていたので、時計が 5 日以上進んだ端末は削除できなかった）
       function deletedAccountShapeOk(d) {
-        return d.keys().hasOnly(['id', 'email', '団体名', 'deletedAt', 'expireAt', 'group', 'account', 'private', '件数'])
+        return d.keys().hasOnly(['id', 'email', '団体名', 'deletedAt', 'group', 'account', 'private', '件数'])
           && d.get('id', '') == groupId
           && d.get('email', '') == callerEmail()
-          && (d.get('deletedAt', null) is number || d.get('deletedAt', null) is timestamp)
-          && ((d.get('expireAt', null) is number
-               && d.expireAt > request.time.toMillis()
-               && d.expireAt <= request.time.toMillis() + 35 * 86400 * 1000)
-              || (d.get('expireAt', null) is timestamp
-                  && d.expireAt > request.time
-                  && d.expireAt <= request.time + duration.value(35, 'd')));
+          && d.get('deletedAt', null) == request.time;
       }
       allow read: if isAdmin();
       allow create, update: if isAdmin()

@@ -90,7 +90,6 @@ async function 団体を消す(道具, 注文) {
   const 内緒 = await Firestore.getDocs(Firestore.collection(db, `group_accounts/${団体ID}/private`));
   const 内緒の一覧 = [];
   内緒.forEach((文書) => 内緒の一覧.push({ id: 文書.id, 値: 文書.data() }));
-  const 今 = Date.now();
   const 群 = 団体の文書.exists() ? 団体の文書.data() : null;
   // 親の文書を先に書いてから、下位を写す。決まりは親が無いと下位を書かせない（途中で止まっても、親の無い写しを残さない）
   await 載せる((束ね) =>
@@ -98,9 +97,9 @@ async function 団体を消す(道具, 注文) {
       id: 団体ID,
       email,
       団体名: (群 && (群.name || 群.groupName)) || null,
-      deletedAt: 今,
-      // これを過ぎたら毎晩のバックアップの仕事が消す（バックアップの倉庫の scripts/prune-expired.mjs）
-      expireAt: 今 + 保管日数 * 86400000,
+      // 雲の時刻で書く（決まりもそれだけ通す）。毎晩のバックアップの仕事（バックアップの倉庫の scripts/prune-expired.mjs）が、
+      // この 保管日数 後を過ぎたら消す。期限は書かない（端末の時計がずれていると、削除そのものが断られた。12/4 の点検）
+      deletedAt: Firestore.serverTimestamp(),
       group: 群,
       account: 口座の文書.exists() ? 口座の文書.data() : null,
       private: Object.fromEntries(内緒の一覧.map(({ id, 値 }) => [id, 値])),
