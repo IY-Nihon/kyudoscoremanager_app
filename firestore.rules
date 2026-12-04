@@ -338,9 +338,14 @@ service cloud.firestore {
       // 団体名・登録日・同意の記録。**その団体のメールアドレスで入っている
       // 本人だけ**が読み書きする。親の email と突き合わせて確かめる
       match /private/{doc} {
-        allow read, write: if isAdmin()
+        allow read, create, update: if isAdmin()
           || ((verifiedEmail() || (callerEmail() != '' && inGracePeriod()))
               && sameOwnerAccount(get(/databases/$(database)/documents/group_accounts/$(groupId)).data));
+        // 消すのは、入り直して間もないときだけ（アカウントの削除。src/accountDeletion.js が入り直してから消す。2026-12-04 本人）
+        allow delete: if isAdmin()
+          || ((verifiedEmail() || (callerEmail() != '' && inGracePeriod()))
+              && sameOwnerAccount(get(/databases/$(database)/documents/group_accounts/$(groupId)).data)
+              && recentLogin());
       }
     }
 
@@ -437,6 +442,7 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.resource.data.memberId))
           && existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.resource.data.memberId));
         allow delete: if isGroupOwner(groupId)
+          && recentLogin()
           && exists(/databases/$(database)/documents/deleted_accounts/$(groupId));
       }
 
@@ -554,14 +560,34 @@ service cloud.firestore {
     // 30日残して、毎晩のバックアップの仕事が消す（バックアップの倉庫の scripts/prune-expired.mjs。2026-12-04 から。
     // 前は scripts/prune-deleted-accounts.mjs を手で）。
     // 読めるのは管理者だけ。持ち主も、写したあとは読めない（消したものは戻せない）。
-    // 書けるのは自分の団体IDの下だけ。group_accounts が残っているうちに書く順になっている
+    // 書けるのは自分の団体IDの下だけ。group_accounts が残っているうちに書く順になっている。
+    // 持ち主が書くのは、入り直して間もないときだけ。親の文書（形を確かめる）を先に書き、下位はそのあと（親が無いと書けない。2026-12-04 本人）
     match /deleted_accounts/{groupId} {
+      // 親の文書の形。src/accountDeletion.js が書く項目だけで、期限（expireAt）は 35 日先まで
+      //（アプリは 30 日先をミリ秒で書く。端末の時計のずれを少し見込む）
+      function deletedAccountShapeOk(d) {
+        return d.keys().hasOnly(['id', 'email', '団体名', 'deletedAt', 'expireAt', 'group', 'account', 'private', '件数'])
+          && d.get('id', '') == groupId
+          && d.get('email', '') == callerEmail()
+          && (d.get('deletedAt', null) is number || d.get('deletedAt', null) is timestamp)
+          && ((d.get('expireAt', null) is number
+               && d.expireAt > request.time.toMillis()
+               && d.expireAt <= request.time.toMillis() + 35 * 86400 * 1000)
+              || (d.get('expireAt', null) is timestamp
+                  && d.expireAt > request.time
+                  && d.expireAt <= request.time + duration.value(35, 'd')));
+      }
       allow read: if isAdmin();
-      allow create, update: if isAdmin() || isGroupOwner(groupId);
+      allow create, update: if isAdmin()
+        || (isGroupOwner(groupId) && recentLogin() && deletedAccountShapeOk(request.resource.data));
       allow delete: if isAdmin();
       match /{sub}/{docId} {
         allow read: if isAdmin();
-        allow create, update: if isAdmin() || isGroupOwner(groupId);
+        allow create, update: if isAdmin()
+          || (isGroupOwner(groupId)
+              && recentLogin()
+              && exists(/databases/$(database)/documents/deleted_accounts/$(groupId))
+              && sub in ['sessions', 'members', 'alumni', 'trash', 'config', 'officialPracticeDays', 'member_lookup']);
         allow delete: if isAdmin();
       }
     }

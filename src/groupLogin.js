@@ -135,7 +135,11 @@ async function 団体で入る(道具, 団体ID, 合言葉) {
   if (中身.previousEmail) {
     const 前ので = await 入ってみる(FirebaseAuth, auth, 中身.previousEmail, 合言葉);
     if (前ので) {
-      await 帳面を書く({ id: 団体の鍵, email: 中身.previousEmail });
+      // 前のアドレスが確認済みなら、確認済みの印も残す。落とすと、部員は団体の確認が済んでいないとみなされ、
+      // 持ち主が次に入り直して印を書き直すまで入れない（決まりの groupVerified）
+      const 戻し = { id: 団体の鍵, email: 中身.previousEmail };
+      if (前ので.user && 前ので.user.emailVerified === true) 戻し.verified = true;
+      await 帳面を書く(戻し);
       return { id: 団体の鍵, メール: 中身.previousEmail };
     }
   }

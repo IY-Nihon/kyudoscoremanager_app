@@ -84,9 +84,6 @@ async function 団体を消す(道具, 注文) {
     束.forEach((文書) => 一覧.push({ id: 文書.id, 値: 文書.data() }));
     下位の中身[名] = 一覧;
     件数[名] = 一覧.length;
-    for (const { id, 値 } of 一覧) {
-      await 載せる((束ね) => 束ね.set(Firestore.doc(db, `${先}/${名}`, id), 値));
-    }
   }
   const 団体の文書 = await Firestore.getDoc(Firestore.doc(db, 'groups', 団体ID));
   const 口座の文書 = await Firestore.getDoc(Firestore.doc(db, 'group_accounts', 団体ID));
@@ -95,13 +92,14 @@ async function 団体を消す(道具, 注文) {
   内緒.forEach((文書) => 内緒の一覧.push({ id: 文書.id, 値: 文書.data() }));
   const 今 = Date.now();
   const 群 = 団体の文書.exists() ? 団体の文書.data() : null;
+  // 親の文書を先に書いてから、下位を写す。決まりは親が無いと下位を書かせない（途中で止まっても、親の無い写しを残さない）
   await 載せる((束ね) =>
     束ね.set(Firestore.doc(db, 'deleted_accounts', 団体ID), {
       id: 団体ID,
       email,
       団体名: (群 && (群.name || 群.groupName)) || null,
       deletedAt: 今,
-      // これを過ぎたら運営者の道具が消す（scripts/prune-deleted-accounts.mjs）
+      // これを過ぎたら毎晩のバックアップの仕事が消す（バックアップの倉庫の scripts/prune-expired.mjs）
       expireAt: 今 + 保管日数 * 86400000,
       group: 群,
       account: 口座の文書.exists() ? 口座の文書.data() : null,
@@ -109,6 +107,12 @@ async function 団体を消す(道具, 注文) {
       件数,
     })
   );
+  await 送る();
+  for (const 名 of 写す下位) {
+    for (const { id, 値 } of 下位の中身[名]) {
+      await 載せる((束ね) => 束ね.set(Firestore.doc(db, `${先}/${名}`, id), 値));
+    }
+  }
   await 送る();
 
   // ── 2. 消す ──

@@ -104,6 +104,20 @@ test('group_accounts は、ほかの削除より後に消える', async () => {
   assert.ok(写し >= 0 && 写し < 順(`groups/${団体}/sessions`, 'ses-1'), '写す前に消している');
 });
 
+test('写しは親の文書を先に書き、下位はそのあと別の一括で（決まりは親が無いと下位を書かせない）', async () => {
+  const { store, 雲 } = 用意();
+  const 結果 = await store.getState().deleteGroupAccount('seikai');
+  assert.ok(結果.ok, 結果.訳);
+  const 一括たち = 雲.記録.filter((h) => Array.isArray(h.操作));
+  const 親か = (x) => x.種類 === 'set' && x.道 === 'deleted_accounts' && x.id === 団体;
+  const 下位か = (x) => x.種類 === 'set' && String(x.道).startsWith(`deleted_accounts/${団体}/`);
+  const 親の一括 = 一括たち.findIndex((h) => h.操作.some(親か));
+  const 下位の一括 = 一括たち.findIndex((h) => h.操作.some(下位か));
+  assert.ok(親の一括 >= 0 && 下位の一括 >= 0, '写しが無い');
+  // 決まりの exists() は一括の前の様子を見るので、同じ一括に入れても通らない
+  assert.ok(親の一括 < 下位の一括, '親を書く前か同じ一括で、下位を写している');
+});
+
 test('パスワードが違えば、何も消えない', async () => {
   const { store, 雲 } = 用意();
   const 結果 = await store.getState().deleteGroupAccount('machigai');

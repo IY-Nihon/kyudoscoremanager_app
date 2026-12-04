@@ -18,7 +18,7 @@ const { 団体で入る, 切り替えを頼む, 前のアドレスを残す日�
  * 偽の Firestore と認証。口座は { メール: パスワード }。口座の番号（uid）はメールから作る
  * （口座.uid で上書きできる。「元に戻す」は同じ口座のまま、アドレスだけが前のものに戻る）
  */
-function 用意({ 帳面, 口座, 非公開 = null, 番号 = {}, 書けない = false, 送れない = null }) {
+function 用意({ 帳面, 口座, 非公開 = null, 番号 = {}, 書けない = false, 送れない = null, 確認済み = [] }) {
   const 表 = new Map([['group_accounts/100001', Object.assign({}, 帳面)]]);
   if (非公開) 表.set('group_accounts/100001/private/consent', Object.assign({}, 非公開));
   const した = [];
@@ -43,7 +43,7 @@ function 用意({ 帳面, 口座, 非公開 = null, 番号 = {}, 書けない = 
     signInWithEmailAndPassword: (auth, メール, 合言葉) => {
       した.push(['入る', メール]);
       if (口座[メール] !== 合言葉) throw Object.assign(new Error('no'), { code: 'auth/invalid-credential' });
-      認証.今 = { email: メール, uid: 番号[メール] || 'uid-' + メール };
+      認証.今 = { email: メール, uid: 番号[メール] || 'uid-' + メール, emailVerified: 確認済み.includes(メール) };
       return { user: 認証.今 };
     },
     verifyBeforeUpdateEmail: (user, 宛先) => {
@@ -126,6 +126,17 @@ test('「元に戻す」が押されていれば、前のアドレスで入り�
   });
   assert.deepStrictEqual(await 団体で入る(道具, '100001', 'pw'), { id: '100001', メール: 'a@example.com' });
   assert.deepStrictEqual(帳面の中身(表), { id: '100001', email: 'a@example.com' });
+});
+
+test('「元に戻す」で戻った前のアドレスが確認済みなら、確認済みの印も残す（落とすと部員が入れない）', async () => {
+  const { 道具, 表 } = 用意({
+    帳面: { id: '100001', email: 'b@example.com', previousEmail: 'a@example.com', ownerUid: 'u1', verified: true },
+    口座: { 'a@example.com': 'pw' },
+    番号: { 'a@example.com': 'u1' },
+    確認済み: ['a@example.com'],
+  });
+  assert.deepStrictEqual(await 団体で入る(道具, '100001', 'pw'), { id: '100001', メール: 'a@example.com' });
+  assert.deepStrictEqual(帳面の中身(表), { id: '100001', email: 'a@example.com', verified: true });
 });
 
 test('切り替えて 30 日が過ぎたら、次のログインで前のアドレスを帳面から消す', async () => {
