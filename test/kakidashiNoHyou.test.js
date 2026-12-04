@@ -199,3 +199,38 @@ test('書き出す内容：書く人のいる記録だけを新しい順に。�
   assert.strictEqual(全部.記録.length, 2);
   assert.strictEqual(全部.人数, 3);
 });
+
+// ── 名簿に残る卒業・退部の人は「卒業生」の組（2026-12-03 本人）──
+const { 名簿を分ける } = require('../src/kakidashiNoHyou');
+
+test('名簿を分ける：名簿に残る卒業・退部の人は卒業生の組。前の形の卒業の印も卒業生', () => {
+  const 名簿に残る = [
+    { id: 'n1', name: '今 一郎', grade: 2 },
+    { id: 'n2', name: '卒 二郎', grade: 4, enrollment: '卒業' },
+    { id: 'n3', name: '退 三郎', grade: 2, enrollment: '退部' },
+    { id: 'n4', name: '戻 四郎', grade: 3, enrollment: '在籍', isAlumni: true },
+    { id: 'n5', name: '古 五郎', grade: 4, isAlumni: true },
+    null,
+  ];
+  const 卒業生の名簿 = [{ id: 'a1', name: '昔 六郎' }];
+  const { 現役たち: 今, 卒業生たち: 卒 } = 名簿を分ける(名簿に残る, 卒業生の名簿);
+  assert.deepStrictEqual(
+    今.map((人) => 人.id),
+    ['n1', 'n4']
+  );
+  assert.deepStrictEqual(
+    卒.map((人) => 人.id),
+    ['a1', 'n2', 'n3', 'n5']
+  );
+  // 渡さなくても落ちない
+  assert.deepStrictEqual(名簿を分ける(undefined, undefined), { 現役たち: [], 卒業生たち: [] });
+});
+
+test('名簿に残る退部の人の射は、卒業生を含めるを入れたときだけ書く', () => {
+  const 名簿に残る = [名簿[0], { ...名簿[2], enrollment: '退部' }];
+  const 分けた = 名簿を分ける(名簿に残る, []);
+  assert.deepStrictEqual(名前の列({ ...分けた }), ['山田 太郎']);
+  assert.deepStrictEqual(名前の列({ ...分けた, 卒業生を含める: true }), ['山田 太郎', '佐藤 次郎']);
+  // 前の分け方（名簿の人を全部今のメンバーにする）では、切っても出ていた
+  assert.deepStrictEqual(名前の列({ 現役たち: 名簿に残る, 卒業生たち: [] }), ['山田 太郎', '佐藤 次郎']);
+});
