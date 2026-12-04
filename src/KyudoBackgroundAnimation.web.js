@@ -38,7 +38,8 @@ const KyudoBackgroundAnimation = () => {
       }
 
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(幅, 高さ);
+      // 3 つ目の false：canvas の CSS の大きさ（100%）はそのままにする。大きさが変わる間も入れ物に合わせて伸び縮みする（下の handleResize）
+      renderer.setSize(幅, 高さ, false);
 
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(50, 幅 / 高さ, 0.1, 100);
@@ -184,11 +185,19 @@ const KyudoBackgroundAnimation = () => {
       arrowPairGroup.rotation.x = 0.45;
       arrowPairGroup.rotation.y = -0.6;
 
+      // 動く量は時間で決める（2026-12-04 本人）。前は 1 こまごとに一定量だったので、こまが落ちると止まって見え、
+      // 120Hz の画面では 2 倍の速さで動いていた。量は 60 こま／秒の 1 こま分を基準にして、こまの間の長さで掛ける
+      const 一こま = 1000 / 60;
+      // 裏に回って戻ったときなど、こまの間が長く空いたときに一度に進めすぎない（100ms＝6 こま分まで）
+      const 一度に進める上限 = 100;
       let 時 = 0;
-      const animate = () => {
+      let 前の時刻 = null;
+      const animate = (時刻) => {
         if (!active) return;
         animationFrameId = requestAnimationFrame(animate);
-        時 += 0.004;
+        const こま数 = 前の時刻 === null ? 1 : Math.min(Math.max(時刻 - 前の時刻, 0), 一度に進める上限) / 一こま;
+        前の時刻 = 時刻;
+        時 += 0.004 * こま数;
 
         arrowPairGroup.rotation.y = 時 * 0.4;
         arrowPairGroup.rotation.z = Math.sin(時 * 0.25) * 0.12;
@@ -196,9 +205,9 @@ const KyudoBackgroundAnimation = () => {
 
         const arr = stars.geometry.attributes.position.array;
         for (let 番 = 0; 番 < count; 番++) {
-          arr[番 * 3 + 1] -= speeds[番];
+          arr[番 * 3 + 1] -= speeds[番] * こま数;
           if (arr[番 * 3 + 1] < -5) {
-            arr[番 * 3 + 1] = 5;
+            arr[番 * 3 + 1] += 10;
           }
         }
         stars.geometry.attributes.position.needsUpdate = true;
@@ -206,7 +215,8 @@ const KyudoBackgroundAnimation = () => {
         renderer.render(scene, camera);
       };
 
-      animate();
+      // 最初のこまから requestAnimationFrame の時刻で数える
+      animationFrameId = requestAnimationFrame(animate);
     };
 
     // three.js を読む（一度読めば window.THREE に残る）
@@ -222,19 +232,34 @@ const KyudoBackgroundAnimation = () => {
       initThree();
     }
 
+    // 大きさが変わったとき：縦横の比はすぐ合わせ（軽い）、描く面の作り直し（重い）は変わり終わってから 1 回だけ（2026-12-04 本人）。
+    // 前はキーボードの開け閉めで高さが変わるたびに作り直し、そのたびにこまが落ちていた。
+    // 待つ間は canvas が CSS で入れ物いっぱいに伸び縮みするので、比は合ったまま少しぼやけるだけ
+    const 落ち着くまで = 200;
+    let 作り直しの待ち = null;
+    const 面を作り直す = () => {
+      作り直しの待ち = null;
+      if (!active || !containerRef.current || !renderer) return;
+      const 幅 = containerRef.current.offsetWidth;
+      const 高さ = containerRef.current.offsetHeight;
+      if (幅 > 0 && 高さ > 0) renderer.setSize(幅, 高さ, false);
+    };
     const handleResize = () => {
       if (!containerRef.current || !camera || !renderer) return;
       const 幅 = containerRef.current.offsetWidth;
       const 高さ = containerRef.current.offsetHeight;
+      if (!(幅 > 0 && 高さ > 0)) return;
       camera.aspect = 幅 / 高さ;
       camera.updateProjectionMatrix();
-      renderer.setSize(幅, 高さ);
+      if (作り直しの待ち) clearTimeout(作り直しの待ち);
+      作り直しの待ち = setTimeout(面を作り直す, 落ち着くまで);
     };
     window.addEventListener('resize', handleResize);
 
     return () => {
       active = false;
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      if (作り直しの待ち) clearTimeout(作り直しの待ち);
       window.removeEventListener('resize', handleResize);
       if (renderer) renderer.dispose();
     };
