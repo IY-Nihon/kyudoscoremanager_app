@@ -26,9 +26,8 @@ const 送るのを待つ時間 = 10000;
  * 「その日時から◯日後に消す」ではない。createdAt に掛けると、送った端から
  * 消えてしまう。消したい時刻そのものを別の項目に入れる。
  *
- * 実際に消えるのは、Firebase 側で errorReports の expireAt に自動削除を
- * 設定したあと（scripts/set-error-report-ttl.mjs）。設定していなければ
- * この項目はただの日付として残るだけで、害は無い。
+ * 消すのは、毎晩のバックアップの仕事（バックアップの倉庫の scripts/prune-expired.mjs。2026-12-04 から）。
+ * expireAt を過ぎた便りを消す。Firebase の自動削除（TTL）は無料枠では使えない（scripts/set-error-report-ttl.mjs）。
  */
 const 便りを置く日数 = 90;
 

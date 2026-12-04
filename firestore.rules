@@ -551,7 +551,8 @@ service cloud.firestore {
 
     // 消した団体アカウントの写し。設定の「アカウントを削除する」で、団体の持ち主が
     // 自分の団体の中身をここへ写してから元を消す（src/accountDeletion.js）。
-    // 30日残して運営者の道具（scripts/prune-deleted-accounts.mjs）が消す。
+    // 30日残して、毎晩のバックアップの仕事が消す（バックアップの倉庫の scripts/prune-expired.mjs。2026-12-04 から。
+    // 前は scripts/prune-deleted-accounts.mjs を手で）。
     // 読めるのは管理者だけ。持ち主も、写したあとは読めない（消したものは戻せない）。
     // 書けるのは自分の団体IDの下だけ。group_accounts が残っているうちに書く順になっている
     match /deleted_accounts/{groupId} {
