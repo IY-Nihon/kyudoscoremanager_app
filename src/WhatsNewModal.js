@@ -43,7 +43,6 @@ const LAST_SEEN_KEY = 'whatsNewLastSeenVersion';
 // そこで線を引くため、順番が崩れると線の位置が狂う（検査で見ている）
 const NOTICE_ITEMS = [
   {
-    // 日付と版は仮（配る日にそろえる）
     date: '2026/12/05',
     版: '2026-12-05-01',
     title: '小さなボタンが押しやすくなりました',
