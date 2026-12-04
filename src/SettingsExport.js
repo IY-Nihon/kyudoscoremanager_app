@@ -251,9 +251,9 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                   {!自分の分だけ && (
                     <>
                       <View style={確かめの形.切り替え}>
-                        <Text style={確かめの形.切り替えの字}>卒業生を含める</Text>
+                        <Text style={確かめの形.切り替えの字}>卒業・退部したメンバーも含める</Text>
                         <Switch
-                          aria-label="卒業生を含める"
+                          aria-label="卒業・退部したメンバーも含める"
                           value={卒業生を含める}
                           onValueChange={卒業生を含めるを置く}
                           trackColor={{ false: 色.灰_明るい, true: 色.緑 }}

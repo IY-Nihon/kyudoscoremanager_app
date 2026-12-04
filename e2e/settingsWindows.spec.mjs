@@ -69,10 +69,10 @@ test('書き出し：窓が開き、年度を動かせ、すべてのデータ�
   const はじめの人数 = await 人数();
   // メンバー以外・卒業生を入れると、人数は減らない
   await page.locator('[aria-label="メンバー以外を含める"]').click();
-  await page.locator('[aria-label="卒業生を含める"]').click();
+  await page.locator('[aria-label="卒業・退部したメンバーも含める"]').click();
   expect(await 人数(), 'スイッチを入れたら人数が減った').toBeGreaterThanOrEqual(はじめの人数);
   await page.locator('[aria-label="メンバー以外を含める"]').click();
-  await page.locator('[aria-label="卒業生を含める"]').click();
+  await page.locator('[aria-label="卒業・退部したメンバーも含める"]').click();
   expect(await 人数(), 'スイッチを戻しても人数が戻らない').toBe(はじめの人数);
   await page.getByText('詳細を見る', { exact: true }).click();
   await expect(page.getByText('詳細を閉じる', { exact: true })).toBeVisible();
