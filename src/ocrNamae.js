@@ -154,10 +154,13 @@ function matchArcherName(rawText, candidates) {
     return { status: 'ambiguous', options: exact };
   }
 
-  // 2. 姓+識別子（括弧書き）一致
+  // 2. 姓+識別子（括弧書き）一致。姓も識別子も異体字をそろえて照らす（2026-12-04。前は書かれた字のまま比べ、
+  //    「齋藤(健)」が姓で当たらずに下の救済へ落ち、別の人〈斎藤 光太郎〉に決まっていた）
   if (searchSei && searchDisambig) {
-    const bySei = candidates.filter((候補) => splitName(候補.name).sei === searchSei);
-    const withDisambig = bySei.filter((候補) => splitName(候補.name).mei.startsWith(searchDisambig));
+    const normSei = normalize(searchSei);
+    const normDisambig = normalize(searchDisambig);
+    const bySei = candidates.filter((候補) => normalize(splitName(候補.name).sei) === normSei);
+    const withDisambig = bySei.filter((候補) => normalize(splitName(候補.name).mei).startsWith(normDisambig));
     if (withDisambig.length === 1) return { status: 'matched', match: withDisambig[0] };
     if (bySei.length > 0) return { status: 'ambiguous', options: bySei };
   }
@@ -221,7 +224,11 @@ function matchArcherName(rawText, candidates) {
         Math.abs(候補の名.length - text.length) <= 1)
     );
   });
-  if (partial.length === 1) return { status: 'matched', match: partial[0], fuzzy: true };
+  if (partial.length === 1) {
+    // 1 字だけの一致では決めない（「山」→山田 のように、字の一部で別の人に決まりうる。2026-12-04）
+    if (text.length < 2) return { status: 'ambiguous', options: partial, fuzzy: true };
+    return { status: 'matched', match: partial[0], fuzzy: true };
+  }
 
   // 5. 編集距離（Levenshtein Distance）による漢字書き間違い救済
   let bestFuzzyMatches = [];
@@ -288,8 +295,19 @@ function 名簿で名寄せ(rawText, roster, candidates) {
       //（「田」→田中、「宇」→宇田、「菊原」→柏原 のように、字の一部や似た字で寄せる）
       // 「もしかして」で止めて、人に決めてもらう
       const 素 = (値) => 文字だけ(normalize(値));
+      // 読めた字が「姓(名の頭)」で、照合の人の姓と名の頭に合うときも決まり（2026-12-04。前は「もしかして」で止めていた）
+      const 括弧付き一致 = (() => {
+        const m = String(rawText || '')
+          .trim()
+          .match(/^([^\s(（]+)[(（]([^)）]+)[)）]$/);
+        if (!m) return false;
+        const p = splitName(一人.name);
+        const 識別 = 素(m[2]);
+        return Boolean(識別) && 素(p.sei) === 素(m[1]) && 素(p.mei).startsWith(識別);
+      })();
       const 同じ字 =
-        素(rawText) && [一人.name, splitName(一人.name).sei].some((名) => 素(名) === 素(rawText));
+        Boolean(素(rawText)) &&
+        ([一人.name, splitName(一人.name).sei].some((名) => 素(名) === 素(rawText)) || 括弧付き一致);
       return 同じ字
         ? { status: 'matched', match: 一人, 照合: 'AI' }
         : { status: 'ambiguous', options: [一人], 照合: 'AI' };

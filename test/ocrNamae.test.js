@@ -127,3 +127,38 @@ test('当たった名前：名寄せの結果の match から名前を取る（�
   ]);
   assert.deepStrictEqual(重なり.map(当たった名前), ['山田 太郎', '']);
 });
+
+test('姓＋識別子（括弧書き）は異体字でもそろえて照らす。前は 齋藤(健) が別の人（斎藤 光太郎）に決まっていた', () => {
+  const 二人 = [
+    { id: 'x1', name: '斎藤 光太郎', isAlumni: false },
+    { id: 'x2', name: '斎藤 健', isAlumni: false },
+    { id: 'x3', name: '山田 太郎', isAlumni: false },
+  ];
+  assert.strictEqual(matchArcherName('齋藤(健)', 二人).match.id, 'x2');
+  assert.strictEqual(matchArcherName('齋藤(光)', 二人).match.id, 'x1');
+  // 識別子に当たる人がいなければ、同じ姓の人から選んでもらう（前は 斎藤 光太郎 に決まっていた）
+  const r = matchArcherName('齋藤(太)', 二人);
+  assert.strictEqual(r.status, 'ambiguous');
+  assert.deepStrictEqual(r.options.map((o) => o.id).sort(), ['x1', 'x2']);
+});
+
+test('1 字だけの部分一致では決めずに「もしかして」（前は 山 → 山田 太郎 に決まっていた）', () => {
+  const r = matchArcherName('山', 名簿);
+  assert.strictEqual(r.status, 'ambiguous');
+  assert.deepStrictEqual(
+    r.options.map((o) => o.id),
+    ['m1']
+  );
+  // 2 字以上の部分一致は今までどおり決める
+  assert.strictEqual(matchArcherName('山田太', 名簿).match.id, 'm1');
+});
+
+test('照合（roster）の人の 姓(名の頭) と読めた字が同じなら決める（前は「もしかして」で止めていた）', () => {
+  assert.strictEqual(名簿で名寄せ('山田(太)', '山田 太郎', 名簿).match.id, 'm1');
+  assert.strictEqual(名簿で名寄せ('山田（太）', '山田 太郎', 名簿).match.id, 'm1');
+  // 名の頭が違えば「もしかして」のまま
+  assert.strictEqual(名簿で名寄せ('山田(次)', '山田 太郎', 名簿).status, 'ambiguous');
+  // 異体字でも同じ字とみなす
+  const 斎藤 = [{ id: 'x1', name: '斎藤 光太郎', isAlumni: false }];
+  assert.strictEqual(名簿で名寄せ('齋藤(光)', '斎藤 光太郎', 斎藤).match.id, 'x1');
+});
