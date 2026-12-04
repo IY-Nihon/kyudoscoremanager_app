@@ -535,7 +535,7 @@ test('逆引き表：同時に 2 本走らせない。走っている間に変�
   assert.deepStrictEqual(store.getState().個人IDの表, { m1: 'K7MP3X', m2: 'AB2CDE' });
 });
 
-test('部員として入る：登録メールアドレスの確認が済んでいない団体には、猶予が過ぎたら匿名の利用者を作らずに断る', async () => {
+test('部員として入る：登録メールアドレスの確認が済んでいない団体には、匿名の利用者を作らずに断る', async () => {
   const { 雲 } = 用意();
   const 合言葉 = 'd'.repeat(32);
   雲.置く('group_accounts', 団体, { id: 団体, email: 'owner@example.com' });
@@ -545,10 +545,8 @@ test('部員として入る：登録メールアドレスの確認が済んで�
   let 匿名 = 0;
   const FirebaseAuth = { signInAnonymously: () => void 匿名++ };
   const { 部員として入る } = require('../src/groupLogin');
-  // 猶予（今ある団体は配信から 1 週間）が過ぎたあと
-  const 猶予のあと = Date.parse(require('../src/mailKakunin').猶予の終わり + 'T00:00:00Z') + 1000;
   await assert.rejects(
-    部員として入る({ Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証, 今: 猶予のあと }, 団体, 合言葉),
+    部員として入る({ Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証 }, 団体, 合言葉),
     /確認が済んでいない/
   );
   assert.equal(匿名, 0, '匿名の利用者を作った');

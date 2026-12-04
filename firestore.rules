@@ -51,13 +51,8 @@ service cloud.firestore {
       return callerEmail() != '' && request.auth.token.email_verified == true;
     }
 
-    // 今ある団体の確認の猶予（配信から 1 週間。2026-11-03 本人）。この日までは、確認の済んでいない団体も今までどおり使える。
-    // 新しい団体は確認が済まないと作れない（create）ので、確認の済んでいない団体は配信の前からある団体だけ。
-    // 日付は src/mailKakunin.js の 猶予の終わり と同じにする（test/mailKakunin.test.js が見張る）。
-    // 配信の日に「配信日＋7 日」へ書き直す（npm run deploy:rules が、近すぎ・遠すぎの日付なら止める）
-    function inGracePeriod() {
-      return request.time < timestamp.date(2026, 11, 10);
-    }
+    // 今ある団体の確認の猶予（2026-11-10 まで）と 4 桁の個人ID（2026-12-02 まで）は終わった。
+    // 日付で分けていた関数（inGracePeriod・legacyIdUsable）は、終わったあとの 12/4 に外した（本人）
 
     // 使い捨てメールアドレスか（2026-11-03 本人：使い捨てのアドレスでは団体を作れない）。
     // 一覧は src/suteMail.js と同じ（test/suteMail.test.js が見張る。直すときは向こうを直して、ここへ写す）
@@ -76,12 +71,6 @@ service cloud.firestore {
     function disposableDomain() {
       let parts = callerEmail().lower().split('@')[1].split('[.]');
       return listedDomain(parts, 0) || listedDomain(parts, 1) || listedDomain(parts, 2);
-    }
-
-    // 4 桁の個人ID を使える終わり（配信から 1 か月。2026-11-03 本人）。src/kojinId.js の 古い形を使える終わり と同じ日。
-    // 新しい個人ID は、見間違えやすい字を除いた大文字と数字の 6 字（4 桁は団体ID を知れば数分で総当たりできた）
-    function legacyIdUsable() {
-      return request.time < timestamp.date(2026, 12, 3);
     }
 
     // 団体の確認が済んでいるか（帳面の verified）。持ち主が確認を済ませると、アプリが帳面に書く。
@@ -109,9 +98,9 @@ service cloud.firestore {
             || data.get('pendingUid', '') == request.auth.uid);
     }
 
-    // 団体アカウント本人か（SEC-3）。確認の済んだメールで入っているときだけ（今ある団体は猶予のあいだも）
+    // 団体アカウント本人か（SEC-3）。確認の済んだメールで入っているときだけ
     function isGroupOwner(groupId) {
-      return (verifiedEmail() || (callerEmail() != '' && inGracePeriod()))
+      return verifiedEmail()
         && sameOwnerAccount(get(/databases/$(database)/documents/group_accounts/$(groupId)).data);
     }
 
@@ -146,9 +135,9 @@ service cloud.firestore {
         && claim() != null
         && claim().data.groupId == groupId
         && memberEnrolled(groupId, claim().data.memberId)
-        // 4 桁の個人ID で入った証は、使える終わり（12/3）で止める。招待の証（32 字）・6 字の証は当たらない
-        && (!string(claim().data.get('personalId', '')).matches('^[0-9]{4}$') || legacyIdUsable())
-        && (groupVerified(groupId) || inGracePeriod());
+        // 4 桁の個人ID で入った証は止める（4 桁は 12/3 で終わった）。招待の証（32 字）・6 字の証は当たらない
+        && !string(claim().data.get('personalId', '')).matches('^[0-9]{4}$')
+        && groupVerified(groupId);
     }
 
     // 管理者の印（2026-11-14・11/18 本人）。中継（kyudo-chukei の POST /kanri）が、管理者の合言葉が合ったときに
@@ -339,11 +328,11 @@ service cloud.firestore {
       // 本人だけ**が読み書きする。親の email と突き合わせて確かめる
       match /private/{doc} {
         allow read, create, update: if isAdmin()
-          || ((verifiedEmail() || (callerEmail() != '' && inGracePeriod()))
+          || (verifiedEmail()
               && sameOwnerAccount(get(/databases/$(database)/documents/group_accounts/$(groupId)).data));
         // 消すのは、入り直して間もないときだけ（アカウントの削除。src/accountDeletion.js が入り直してから消す。2026-12-04 本人）
         allow delete: if isAdmin()
-          || ((verifiedEmail() || (callerEmail() != '' && inGracePeriod()))
+          || (verifiedEmail()
               && sameOwnerAccount(get(/databases/$(database)/documents/group_accounts/$(groupId)).data)
               && recentLogin());
       }
@@ -351,8 +340,8 @@ service cloud.firestore {
 
     // 所属クレーム。書くのは中継（kyudo-chukei の POST /kojin）だけ（H1・2026-11-04）。
     // 中継が、匿名の口座の証・回数の上限（通信元ごと・団体ごと）・App Check の印を確かめてから、
-    // サービスアカウントで逆引き表を引き、ここの前の決まりと同じこと（6 字か 12/2 までの 4 桁か・招待の期限・
-    // 団体の確認済みか猶予中か）を確かめて書く。前は端末が書いていたので、匿名の口座をいくらでも作って
+    // サービスアカウントで逆引き表を引き、ここの前の決まりと同じこと（6 字か・招待の期限・
+    // 団体の確認済みか）を確かめて書く。前は端末が書いていたので、匿名の口座をいくらでも作って
     // 逆引き表を総当たりでき、回数の上限も掛けられなかった（決まりは失敗を数えられない）。
     // 端末は自分の証を読む（自分の個人IDを出す）・消す（ログアウト）だけ
     match /member_claims/{uid} {

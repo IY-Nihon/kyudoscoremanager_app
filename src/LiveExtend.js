@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   ボタンの字: { color: 色.白, fontSize: 16, fontWeight: 'bold' },
   キャンセル: { paddingVertical: 13, alignItems: 'center', marginTop: 6 },
   キャンセルの字: { color: 色.文字_二, fontSize: 14 },
-  // 帯はメールの確認の帯・4 桁の帯（src/KojinIdModal.js）と同じ形
+  // 帯は 4 桁の帯（src/KojinIdModal.js）と同じ形
   帯: {
     backgroundColor: 色.文字,
     paddingTop: 10,

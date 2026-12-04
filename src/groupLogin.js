@@ -346,15 +346,14 @@ async function 部員として入る(
 ) {
   const { FirebaseAuth, auth } = 道具;
   if (!IDの形か(団体の鍵) || !IDの形か(鍵)) throw new Error(見つからないとき);
-  // 12/3 を過ぎた 4 桁は、雲に問い合わせる前に分かる言葉で断る（前は英語の「Missing or insufficient permissions.」）
+  // 4 桁（12/3 で終わった）は、雲に問い合わせる前に分かる言葉で断る（前は英語の「Missing or insufficient permissions.」）
   const 個 = require('./kojinId');
-  if (個.古い形.test(鍵) && !個.古い形を使えるか(道具.今)) throw new Error(四桁は終わりの文);
+  if (個.古い形.test(鍵)) throw new Error(四桁は終わりの文);
   // 登録メールアドレスの確認が済んでいない団体には入れない（決まりも止める。2026-11-03）。
   // 匿名の利用者を作る前に、理由を言って断る（帳面は誰でも読める。読めないときは進めて、決まりに任せる）
   const 確 = require('./mailKakunin');
-  // 今ある団体は猶予のあいだ入れる（決まりも同じ）
-  if ((await 確.団体の確認は済んだか(道具, 団体の鍵)) === false && !確.猶予中か(道具.今))
-    throw new Error(確.団体がまだの文);
+  // 今ある団体の猶予（11/10 まで）は終わった（日付で分ける道は 12/4 に外した）
+  if ((await 確.団体の確認は済んだか(道具, 団体の鍵)) === false) throw new Error(確.団体がまだの文);
   // すでに匿名で入っている端末（入り直しの窓）では、signInAnonymously は今の口座をそのまま返す
   const 前の人 = auth.currentUser;
   await FirebaseAuth.signInAnonymously(auth);

@@ -12,17 +12,16 @@ const { 色 } = require('./iro.js');
  */
 
 const React = require('react');
-const { Modal, Pressable, ScrollView, Text, View, StyleSheet } = require('./rn');
+const { Pressable, ScrollView, Text, View, StyleSheet } = require('./rn');
 const { useScoreStore } = require('./useScoreStore');
 const 確 = require('./mailKakunin');
-const { useSafeAreaInsets } = require('react-native-safe-area-context');
 
 const 道具を取る = () => require('./db').雲の道具();
 const 入り直しを下ろす = { 入り直しが要る: false, 入り直しをあとに: false, 再ログインの案内: null };
 
 const MailKakuninScreen = ({ 様子, 閉じる }) => {
-  // 猶予中（帯から開いた）も持ち主の確認の画面。閉じる があれば「あとで」で戻れる
-  const 持ち主 = 様子 === '持ち主がまだ' || 様子 === '猶予中';
+  // 閉じる があれば「あとで」で戻れる（前は猶予の帯から窓で開いた。猶予は終わり 12/4 に帯を外した）
+  const 持ち主 = 様子 === '持ち主がまだ';
   const [作業中, 作業中を置く] = React.useState(false);
   const [知らせ, 知らせを置く] = React.useState('');
   const [難点, 難点を置く] = React.useState('');
@@ -90,9 +89,7 @@ const MailKakuninScreen = ({ 様子, 閉じる }) => {
         {持ち主 ? (
           <>
             <Text style={styles.説明}>
-              {様子 === '猶予中'
-                ? `団体のアカウントを使い続けるには、登録メールアドレスの確認が要ります。${確.猶予の最後の日()}までに確認が済まないと、記録やメンバーなどが使えなくなります（部員も入れなくなります）。`
-                : '団体のアカウントを使うには、登録メールアドレスの確認が要ります。確認が済むまで、記録やメンバーなどは使えません（部員も入れません）。'}
+              団体のアカウントを使うには、登録メールアドレスの確認が要ります。確認が済むまで、記録やメンバーなどは使えません（部員も入れません）。
             </Text>
             <Text style={styles.宛先}>{メール}</Text>
             <Text style={styles.説明}>
@@ -143,49 +140,7 @@ const MailKakuninScreen = ({ 様子, 閉じる }) => {
   );
 };
 
-/**
- * 今ある団体の猶予のあいだ、画面の下に出す帯。押すと確認の画面を窓で開く（「あとで」で閉じる）
- */
-const 確認の帯 = () => {
-  const [開く, 開くを置く] = React.useState(false);
-  // iPhone の下の帯（ホームの線）の分だけ空ける
-  const 余白 = useSafeAreaInsets();
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        testID="メールの確認の帯"
-        style={[styles.帯, { paddingBottom: 10 + (余白.bottom || 0) }]}
-        onPress={() => 開くを置く(true)}
-      >
-        <Text style={styles.帯の字}>
-          {`登録メールアドレスの確認をお願いします（${確.猶予の最後の日()}まで。過ぎると使えなくなります）`}
-        </Text>
-        <Text style={styles.帯の押す}>確認する</Text>
-      </Pressable>
-      <Modal visible={開く} transparent animationType="fade" onRequestClose={() => 開くを置く(false)}>
-        <View style={styles.窓の外}>
-          <MailKakuninScreen 様子="猶予中" 閉じる={() => 開くを置く(false)} />
-        </View>
-      </Modal>
-    </>
-  );
-};
-
 const styles = StyleSheet.create({
-  // 画面のいちばん下に、ふつうの段として置く（画面がその分だけ縮み、記録画面の下のボタンに重ならない）
-  帯: {
-    backgroundColor: 色.文字,
-    paddingTop: 10,
-    paddingBottom: 10,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  帯の字: { flex: 1, color: 色.白, fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  帯の押す: { color: 色.橙, fontSize: 14, fontWeight: 'bold' },
-  窓の外: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   流し: { flex: 1, width: '100%' },
   流しの中: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   箱: { width: '100%', maxWidth: 420, backgroundColor: 色.白, borderRadius: 14, padding: 18 },
@@ -210,4 +165,4 @@ const styles = StyleSheet.create({
   出るの字: { color: 色.文字_二, fontSize: 14 },
 });
 
-module.exports = { MailKakuninScreen, 確認の帯 };
+module.exports = { MailKakuninScreen };

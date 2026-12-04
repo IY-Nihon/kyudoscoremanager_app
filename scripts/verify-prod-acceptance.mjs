@@ -335,13 +335,8 @@ try {
     検査('一覧', '未認証：メールで団体を引けない', 403, await メールで引く(自分の台帳.email, null));
   }
 
-  // ── 4c. メールの確認（2026-11-03）。検証環境だけ（口座を作って消す）。猶予のあいだと後で期待が変わる
+  // ── 4c. メールの確認（2026-11-03）。検証環境だけ（口座を作って消す）。猶予は 12/4 に外した
   if (書いてよい) {
-    const 決まり = fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-    const 日 = 決まり.match(
-      /function inGracePeriod\(\) \{\s*return request\.time < timestamp\.date\((\d{4}), (\d{1,2}), (\d{1,2})\)/
-    );
-    const 猶予中 = !!日 && Date.now() < Date.UTC(Number(日[1]), Number(日[2]) - 1, Number(日[3]));
     const 宛先 = `kakunin-${Date.now()}@example.com`;
     const 番 = String(800000 + Math.floor(Math.random() * 99999));
     const 合 = 検証のパスワード();
@@ -377,8 +372,8 @@ try {
     作った口座.push(鍵);
     検査(
       '確認',
-      `確認前の持ち主は${猶予中 ? '猶予のあいだは読める' : '猶予のあとは何もできない'}`,
-      猶予中 ? 200 : 403,
+      '確認前の持ち主は何もできない',
+      403,
       await st(`/groups/${番}/members`, { token: 鍵 })
     );
     // 片付け（確認済みに戻して消す）

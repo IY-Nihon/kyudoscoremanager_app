@@ -876,7 +876,7 @@ const LoginScreen = () => {
                       絵="person"
                       誤り={欄の誤り.個人ID}
                       誤りを消す={誤りを消す('個人ID')}
-                      // 新しい個人ID は大文字と数字の 6 字（src/kojinId.js）。前の 4 桁も使える終わりまでは入れる
+                      // 個人ID は大文字と数字の 6 字（src/kojinId.js）。前の 4 桁は 12/3 から入れない
                       placeholder="例: K7MP3X"
                       value={個人IDの入力}
                       // 整えてから 6 字で切る（全角・見えない空白・前後の空白を直す。前は欄の maxLength が先に切り、

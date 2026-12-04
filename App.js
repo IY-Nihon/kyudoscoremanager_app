@@ -4,7 +4,7 @@ import { View, Platform, AppState, StyleSheet } from './src/rn';
 import { useScoreStore } from './src/useScoreStore';
 import { MainNavigator } from './src/MainNavigator';
 import { LoginScreen } from './src/LoginScreen';
-import { MailKakuninScreen, 確認の帯 } from './src/MailKakuninScreen';
+import { MailKakuninScreen } from './src/MailKakuninScreen';
 import { 四桁の帯 } from './src/KojinIdModal';
 import { ライブの期限の帯 } from './src/LiveExtend';
 import { LoadingScreen } from './src/LoadingScreen';
@@ -190,17 +190,6 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   // 端末のログインの口座（uid）。入り直して口座が戻った・替わったら、メールの確認を見直す（下の効果）
   const [口座, 口座を置く] = useState(null);
-  // 猶予の終わり（11/10 9:00）をまたいで開いたままでも、終わった時刻に確認を見直す。
-  // 見直さないと、決まりに断られるたびに入り直しの窓が出て、入り直しても断られ続けた
-  const [猶予の見直し, 猶予の見直しを置く] = useState(0);
-  useEffect(() => {
-    const 確 = require('./src/mailKakunin');
-    const 残り = 確.猶予の終わりの時刻 - Date.now();
-    if (残り <= 0) return undefined;
-    // 時計の上限（約 24.8 日）を越えるとすぐ鳴るので、越えるときは途中で鳴らして掛け直す
-    const 時計 = setTimeout(() => 猶予の見直しを置く((回) => 回 + 1), Math.min(残り + 1000, 2000000000));
-    return () => clearTimeout(時計);
-  }, [猶予の見直し]);
 
   useEffect(() => {
     setHasMounted(true);
@@ -279,7 +268,7 @@ export default function App() {
 
   // 登録メールアドレスの確認（2026-11-03 本人：確認が済むまで団体は何もできない）。
   // 持ち主はログインのメールが確認済みか、部員は団体の帳面の verified を見る。止めるのは決まりで、ここは画面を替えるだけ
-  // 見直すのは、開いたとき・入り直して口座が戻ったとき（口座）・猶予が終わったとき（猶予の見直し）
+  // 見直すのは、開いたとき・入り直して口座が戻ったとき（口座）。今ある団体の猶予（11/10 まで）は終わり、日付で見直す道は 12/4 に外した
   useEffect(() => {
     if (!isHydrated || !authReady || !activeGroupId || 共有の来客) return undefined;
     let 外した = false;
@@ -312,21 +301,21 @@ export default function App() {
           });
           return;
         }
-        // 今ある団体は猶予のあいだ使える（帯で確認を頼む）。猶予が過ぎたら確認の画面だけ
+        // 確認が済むまでは確認の画面だけ
         if (様子 === '済み') 確.帳面に確認済みを書く(道具, activeGroupId).catch(() => {});
         return 置く(様子, 確かめた);
       }
       if (activeRole === 'member') {
         // 読めないとき（null）は止めない（雲の側で決まりが止める）
         const 済み = await 確.団体の確認は済んだか(道具, activeGroupId);
-        return 置く(済み === false && !確.猶予中か() ? '団体がまだ' : '済み');
+        return 置く(済み === false ? '団体がまだ' : '済み');
       }
       置く('済み');
     })();
     return () => {
       外した = true;
     };
-  }, [isHydrated, authReady, activeGroupId, activeRole, 共有の来客, 口座, 猶予の見直し]);
+  }, [isHydrated, authReady, activeGroupId, activeRole, 共有の来客, 口座]);
 
   // 部員の認証方式を変更したため、古い方式でログイン中の端末は一度だけ入り直してもらう。
   // 端末に個人IDを保存していない＝所属を証明できないため、そのままでは全ての
@@ -380,7 +369,7 @@ export default function App() {
       isHydrated &&
       activeGroupId &&
       authReady &&
-      (メールの確認 === '済み' || メールの確認 === '猶予中' || 共有の来客)
+      (メールの確認 === '済み' || 共有の来客)
     ) {
       console.log('[App] Initializing data for group:', activeGroupId);
       // ライブを置く枝の合言葉。団体IDそのままだと総当たりで覗かれるので、
@@ -458,11 +447,9 @@ export default function App() {
                 <View style={styles.画面の場所}>
                   <MainNavigator />
                 </View>
-                {/* 下の帯はふつう 1 本。メールの確認を先に（4 桁の個人ID の帯は確認が済んでから。src/KojinIdModal.js）。
-                    ライブのリンクの期限の帯（残り 30 分。src/LiveExtend.js）は、出ている間だけ 4 桁の帯と重なることがある */}
-                {メールの確認 === '猶予中' ? (
-                  <確認の帯 />
-                ) : 共有の来客 ? null : (
+                {/* 下の帯：4 桁の個人ID の帯（src/KojinIdModal.js）。ライブのリンクの期限の帯（残り 30 分。src/LiveExtend.js）は、
+                    出ている間だけ 4 桁の帯と重なることがある。メールの確認の猶予の帯は、猶予が終わったので 12/4 に外した */}
+                {共有の来客 ? null : (
                   <>
                     <ライブの期限の帯 />
                     <四桁の帯 />

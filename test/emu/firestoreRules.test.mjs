@@ -15,7 +15,6 @@ import {
   時刻を書く,
   決まりを置く,
   決まりの字,
-  猶予のあとの決まり,
 } from './emu.mjs';
 
 const 団体 = '100001';
@@ -79,10 +78,10 @@ test('B1 乗っ取り：切り替えの途中に、空いたアドレスで作�
     '切り替え待ちを書き換えられた'
   );
   assert.equal((await 消す(乗っ取り, `group_accounts/${団体}`)).通った, false, '帳面を消せた');
-  assert.equal((await 読む(乗っ取り, `groups/${団体}`)).通った, false, '猶予のあいだに中身を読めた');
+  assert.equal((await 読む(乗っ取り, `groups/${団体}`)).通った, false, '中身を読めた');
   assert.equal((await 読む(乗っ取り, `group_accounts/${団体}/private/consent`)).通った, false);
-  // 切り替えを頼んだ本人（確認の済んでいない口座でも）は、猶予のあいだ今までどおり使え、頼み直せる
-  assert.ok((await 読む(確認前の持ち主, `groups/${団体}`)).通った, '頼んだ本人が締め出された');
+  // 切り替えを頼んだ本人（確認の済んでいない口座）は、中身は読めないが、切り替えは頼み直せる（確認の画面の案内）
+  assert.equal((await 読む(確認前の持ち主, `groups/${団体}`)).通った, false, '確認前の持ち主が中身を読めた');
   assert.ok(
     (
       await 書く(
@@ -394,39 +393,34 @@ test('C 個人ID：名簿・卒業生の文書に足す・変えるは断る。�
   );
 });
 
-test('B4・猶予のあと：4 桁の証は止まる。確認の済んでいない持ち主は使えない', async () => {
-  await 決まりを置く(猶予のあとの決まり());
-  try {
-    await 団体を用意する({ 証の個人ID: '1234' });
-    assert.equal((await 読む(部員, `groups/${団体}`)).通った, false, '12/3 を過ぎても 4 桁の証で読めた');
-    await 書く('owner', `member_claims/anon-5`, { groupId: 団体, memberId: 'm1', personalId: 'K7MP3X' });
-    assert.ok((await 読む({ uid: 'anon-5' }, `groups/${団体}`)).通った, '6 字の証で読めない');
-    await 書く('owner', `member_claims/anon-6`, {
-      groupId: 団体,
-      memberId: 'm1',
-      personalId: 'z'.repeat(32),
-    });
-    assert.ok((await 読む({ uid: 'anon-6' }, `groups/${団体}`)).通った, '招待の証で読めない');
-    assert.equal(
-      (await 読む(確認前の持ち主, `groups/${団体}`)).通った,
-      false,
-      '猶予のあとに確認前の持ち主が読めた'
-    );
-    // 確認前の持ち主でも、切り替え（メールアドレスを直す）は頼める（確認の画面の案内）
-    assert.ok(
-      (
-        await 書く(
-          確認前の持ち主,
-          `group_accounts/${団体}`,
-          { pendingEmail: 'new@example.jp', pendingUid: 'owner-1' },
-          { merge: true }
-        )
-      ).通った
-    );
-    assert.ok((await 読む(持ち主, `groups/${団体}`)).通った);
-  } finally {
-    await 決まりを置く();
-  }
+test('B4：4 桁の証は止まる（12/3 から）。確認の済んでいない持ち主は使えない（猶予は 11/10 まで）', async () => {
+  await 団体を用意する({ 証の個人ID: '1234' });
+  assert.equal((await 読む(部員, `groups/${団体}`)).通った, false, '4 桁の証で読めた');
+  await 書く('owner', `member_claims/anon-5`, { groupId: 団体, memberId: 'm1', personalId: 'K7MP3X' });
+  assert.ok((await 読む({ uid: 'anon-5' }, `groups/${団体}`)).通った, '6 字の証で読めない');
+  await 書く('owner', `member_claims/anon-6`, {
+    groupId: 団体,
+    memberId: 'm1',
+    personalId: 'z'.repeat(32),
+  });
+  assert.ok((await 読む({ uid: 'anon-6' }, `groups/${団体}`)).通った, '招待の証で読めない');
+  assert.equal(
+    (await 読む(確認前の持ち主, `groups/${団体}`)).通った,
+    false,
+    '確認前の持ち主が読めた'
+  );
+  // 確認前の持ち主でも、切り替え（メールアドレスを直す）は頼める（確認の画面の案内）
+  assert.ok(
+    (
+      await 書く(
+        確認前の持ち主,
+        `group_accounts/${団体}`,
+        { pendingEmail: 'new@example.jp', pendingUid: 'owner-1' },
+        { merge: true }
+      )
+    ).通った
+  );
+  assert.ok((await 読む(持ち主, `groups/${団体}`)).通った);
 });
 
 test('消すときの順：持ち主は控えを書いてから中身・帳面を消せる。控えは持ち主も読めない', async () => {
