@@ -732,7 +732,8 @@ const OCRRecordModal = ({
         if (裏の読み.current && 前[裏の読み.current.回]) 残す[裏の読み.current.回] = 前[裏の読み.current.回];
         return { ...残す, [この回]: 段階.段を始める(前[この回] || [], 鍵, Date.now()) };
       });
-    段へ(mode === 'record' ? '形' : '立ち順');
+    // 段階は記録表だけ（立ち順表は AI が 1 回読むだけなので段の行を出さない。src/ocrDankai.js）
+    if (mode === 'record') 段へ('形');
     setStep('analyzing');
     setErrorMsg('');
 
@@ -1952,19 +1953,25 @@ const OCRRecordModal = ({
               <Text style={styles.段の見出し}>
                 {mode === 'record' ? '記録表を読み取っています' : '立ち順表を読み取っています'}
               </Text>
-              {/* 段階（2026-12-04 本人。src/ocrDankai.js）。済んだ段に印とかかった秒、今の段に回る印、まだの段は薄く */}
-              <View style={styles.段の並び} testID="ocr-dankai">
-                {段階
-                  .見せる並び(
-                    段たち[読みの回.current] || [],
-                    段階.予定の段(mode, IS_WEB && mode === 'record')
-                  )
-                  .map((段) => (
+              {/* 段階（2026-12-04 本人。src/ocrDankai.js）。済んだ段に印とかかった秒、今の段に回る印、まだの段は薄く。
+                  立ち順表は AI が 1 回読むだけなので段の行は出さず、回る印だけ（12/4 本人） */}
+              {mode !== 'record' ? (
+                <View style={styles.段の無い印}>
+                  <ActivityIndicator size="large" color={色.青} />
+                  {混み待ち ? (
+                    <Text style={styles.段の添え}>
+                      AIが混み合っているので、少し待ってからもう一度送ります
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                <View style={styles.段の並び} testID="ocr-dankai">
+                  {段階.見せる並び(段たち[読みの回.current] || [], 段階.予定の段(IS_WEB)).map((段) => (
                     <View
                       key={段.鍵}
                       style={styles.段の行}
                       testID={`ocr-dankai-${段.鍵}`}
-                      accessibilityLabel={`${段.名}（${段.様子 === '済み' ? '済み' : 段.様子 === '今' ? '読み取り中' : 'これから'}）`}
+                      accessibilityLabel={段.名}
                     >
                       <View style={styles.段の印}>
                         {段.様子 === '今' ? (
@@ -1998,7 +2005,8 @@ const OCRRecordModal = ({
                       </View>
                     </View>
                   ))}
-              </View>
+                </View>
+              )}
               {/* 待った秒と、閉じても読み続けること（2026-11-20 本人「閉じても読み続ける」。src/ocrMatsu.js） */}
               {待った秒 > 0 ? (
                 <Text testID="ocr-matta-byou" style={styles.待った秒の字}>

@@ -80,6 +80,7 @@ const styles = StyleSheet.create({
   centerText: { marginTop: 14, fontSize: 14, color: 色.墨_66 },
   // 待つ間の段階（2026-12-04。src/ocrDankai.js）。済んだ段・今の段・まだの段を上から
   段の見出し: { fontSize: 15, fontWeight: '600', color: 色.文字, marginBottom: 14 },
+  段の無い印: { alignItems: 'center', gap: 8, marginTop: 4 },
   段の並び: { alignSelf: 'stretch', maxWidth: 360, width: '100%', gap: 12 },
   段の行: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   段の印: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },

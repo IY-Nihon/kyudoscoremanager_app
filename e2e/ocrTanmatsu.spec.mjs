@@ -153,13 +153,14 @@ test.describe('確認画面', () => {
     );
 
     await 案内を止める(page);
-    // 待つ間の段階（12/4）：端末で読んでいる間に「この端末で○×を読み取る（読み取り中）」が一度は描かれたか。
+    // 待つ間の段階（12/4）：端末で読んでいる間に「○×を読み取っています」が一度は描かれたか。
     // 息継ぎが scheduler.yield だけだと、読み終わるまで React の描き直しが回ってこず、一度も出なかった
     await page.addInitScript(() => {
       window.__端末の段を見た = false;
       new MutationObserver(() => {
         const 札 = document.querySelector('[data-testid="ocr-dankai-端末"]');
-        if (札 && /読み取り中/.test(札.getAttribute('aria-label') || '')) window.__端末の段を見た = true;
+        if (札 && /読み取っています/.test(札.getAttribute('aria-label') || ''))
+          window.__端末の段を見た = true;
       }).observe(document, { subtree: true, childList: true, attributes: true });
     });
     await page.goto('/');

@@ -80,8 +80,8 @@ async function 読み始める(page) {
   await expect(page.getByText('1枚目', { exact: true })).toBeVisible();
   await page.getByText('この画像で解析する', { exact: true }).click();
   await expect(page.getByText('立ち順表を読み取っています', { exact: true })).toBeVisible();
-  // 待つ間の段階（12/4）：今の段（AI の読み取り）に回る印
-  await expect(page.getByTestId('ocr-dankai-立ち順')).toHaveAttribute('aria-label', /読み取り中/);
+  // 待つ間の段階（12/4 本人）：立ち順表は AI が 1 回読むだけなので、段の行は出さない
+  await expect(page.getByTestId('ocr-dankai')).toHaveCount(0);
 }
 
 test.describe('閉じても読み続ける', () => {
