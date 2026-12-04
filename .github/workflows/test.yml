@@ -47,4 +47,4 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: 決まり（模擬環境）
-        run: npx --yes firebase-tools emulators:exec --only firestore,database --project demo-kyudo "node --test test/emu/*.test.mjs"
+        run: npx --yes firebase-tools@15.16.0 emulators:exec --only firestore,database --project demo-kyudo "node --test test/emu/*.test.mjs"

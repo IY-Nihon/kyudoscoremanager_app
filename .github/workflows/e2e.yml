@@ -107,7 +107,8 @@ jobs:
         env:
           KEY: ${{ secrets.STG_SERVICE_ACCOUNT_KEY }}
         run: |
-          npm i -g firebase-tools --no-audit --no-fund
+          # 手元と同じ版に固める（新しい版が出たときに、黙って CI だけ動きが変わらないように。12/4）
+          npm i -g firebase-tools@15.16.0 --no-audit --no-fund
           echo "FIREBASE_CLI=$(npm root -g)/firebase-tools/lib/bin/firebase.js" >> "$GITHUB_ENV"
           printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
