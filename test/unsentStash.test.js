@@ -78,3 +78,39 @@ test('個人ログインの鍵は本人ごと（2026-12-04）。本人の分か�
   assert.equal(控.控えの鍵('abc123', 'x', 'member'), 'ABC123:member');
   assert.equal(控.控えの鍵('abc123', 'x', 'group', 'm1'), 'ABC123:group');
 });
+
+test('前の形の個人ログインの控えは、本人の分だけ戻し、ほかの人の分は控えに残す（12/4 の点検）', () => {
+  const 控え = {
+    'ABC123:member': {
+      退避した時刻: 5,
+      sessions: [
+        { ...記録('a1', false), createdBy: 'A' },
+        { ...記録('b1', false), createdBy: 'B' },
+        記録('古い', false), // 作った人の印が無い（前の版の記録）
+      ],
+      members: [{ ...記録('B', false) }, { ...記録('A', false) }],
+      alumni: [記録('卒', false)],
+      trash: [{ ...記録('t1', false), createdBy: 'B' }],
+    },
+  };
+  const 選ぶ = 控.前の形の控えから本人の分('B');
+  const { 控え: 残り, 手元, 戻した数 } = 控.控えを戻す(控え, 'ABC123:member', { sessions: [] }, 選ぶ);
+  assert.equal(戻した数, 3);
+  assert.deepEqual(手元.sessions.map((一つ) => 一つ.id), ['b1']);
+  assert.deepEqual(手元.members.map((一つ) => 一つ.id), ['B']);
+  assert.deepEqual(手元.trash.map((一つ) => 一つ.id), ['t1']);
+  // A の記録・印の無い記録・卒業生の行は、同じ鍵に残る（A か団体アカウントが入ったときに戻す）
+  const 箱 = 残り['ABC123:member'];
+  assert.deepEqual(箱.sessions.map((一つ) => 一つ.id).sort(), ['a1', '古い']);
+  assert.deepEqual(箱.members.map((一つ) => 一つ.id), ['A']);
+  assert.deepEqual(箱.alumni.map((一つ) => 一つ.id), ['卒']);
+  assert.equal(箱.退避した時刻, 5);
+  // 本人の分が無ければ、何も戻さず控えも変えない
+  const 何も = 控.控えを戻す(控え, 'ABC123:member', {}, 控.前の形の控えから本人の分('C'));
+  assert.equal(何も.手元, null);
+  assert.equal(何も.控え, 控え);
+  // 選ぶを渡さなければ、今までどおり全部戻して鍵を消す
+  const 全部 = 控.控えを戻す(控え, 'ABC123:member', {});
+  assert.equal(全部.戻した数, 7);
+  assert.equal(全部.控え['ABC123:member'], undefined);
+});

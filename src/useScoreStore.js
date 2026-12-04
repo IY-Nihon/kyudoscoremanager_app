@@ -599,15 +599,24 @@ const useScoreStore = zustand.create()(
         /** 入った団体の控え（ログアウトのときに残した、送れていない記録）を手元へ戻す */
         未送信の控えを戻す: () => {
           const 様子 = 状態();
-          const 鍵たち = [
-            未送信.控えの鍵(様子.publicGroupId, 様子.activeGroupId, 様子.activeRole, 様子.myMemberId),
-            // 前の版は個人ログインを本人で分けていなかった。その形で残した控えも戻す
-            未送信.控えの鍵(様子.publicGroupId, 様子.activeGroupId, 様子.activeRole),
-          ].filter((鍵, 番, 並び) => 鍵 && 並び.indexOf(鍵) === 番);
+          const 本人の鍵 = 未送信.控えの鍵(
+            様子.publicGroupId,
+            様子.activeGroupId,
+            様子.activeRole,
+            様子.myMemberId
+          );
+          // 前の版は個人ログインを本人で分けていなかった（鍵「団体:member」）。その形の控えは、個人ログインなら
+          // 本人の分だけ、団体アカウントなら残りぜんぶを戻す（ほかの人の記録をその人の名で送らない。12/4 の点検）
+          const 前の形の鍵 = 未送信.控えの鍵(様子.publicGroupId, 様子.activeGroupId, 'member');
+          const 戻す先 = [[本人の鍵, null]];
+          if (様子.activeRole === 'member')
+            戻す先.push([前の形の鍵, 未送信.前の形の控えから本人の分(様子.myMemberId)]);
+          else if (様子.activeRole === 'group' || !様子.activeRole) 戻す先.push([前の形の鍵, null]);
           let 合計 = 0;
-          for (const 鍵 of 鍵たち) {
+          for (const [鍵, 選ぶ] of 戻す先) {
+            if (!鍵 || (鍵 === 本人の鍵 && 選ぶ)) continue;
             const 今 = 状態();
-            const { 控え, 手元, 戻した数 } = 未送信.控えを戻す(今.未送信の控え, 鍵, 今);
+            const { 控え, 手元, 戻した数 } = 未送信.控えを戻す(今.未送信の控え, 鍵, 今, 選ぶ);
             if (!手元) continue;
             書く(Object.assign({ 未送信の控え: 控え }, 手元));
             合計 += 戻した数;

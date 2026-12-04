@@ -76,20 +76,44 @@ function 控えに入れる(控え, 鍵, 状態) {
 /**
  * 入った直後に呼ぶ。その団体の控えがあれば手元へ重ね、控えからは外す。
  * 戻したものは 未同期 のまま（次の同期で送られる）。手元に同じ id があれば新しいほうを残す。
+ * 選ぶ（(種, 一つ) => boolean）を渡すと、選んだものだけを戻し、ほかは同じ鍵の控えに残す
  * 返り値: { 控え, 手元: { sessions, members, alumni, trash } | null, 戻した数 }
  */
-function 控えを戻す(控え, 鍵, 状態) {
+function 控えを戻す(控え, 鍵, 状態, 選ぶ) {
   const 元 = 控え && typeof 控え === 'object' ? 控え : {};
   const 箱 = 鍵 ? 元[鍵] : null;
   if (!箱 || !件数(箱)) return { 控え: 元, 手元: null, 戻した数: 0 };
+  const 戻す箱 = {};
+  const 残す箱 = { 退避した時刻: 箱.退避した時刻 };
+  for (const 種 of 種類) {
+    const 一覧 = Array.isArray(箱[種]) ? 箱[種] : [];
+    戻す箱[種] = typeof 選ぶ === 'function' ? 一覧.filter((一つ) => 選ぶ(種, 一つ)) : 一覧;
+    残す箱[種] = typeof 選ぶ === 'function' ? 一覧.filter((一つ) => !選ぶ(種, 一つ)) : [];
+  }
+  if (!件数(戻す箱)) return { 控え: 元, 手元: null, 戻した数: 0 };
   const 手元 = {};
   for (const 種 of 種類) {
-    const 戻すもの = (箱[種] || []).map((一つ) => Object.assign({}, 一つ, { syncStatus: 未同期 }));
+    const 戻すもの = 戻す箱[種].map((一つ) => Object.assign({}, 一つ, { syncStatus: 未同期 }));
     手元[種] = 重ねる(Array.isArray(状態 && 状態[種]) ? 状態[種] : [], 戻すもの);
   }
   const 残り = Object.assign({}, 元);
-  delete 残り[鍵];
-  return { 控え: 残り, 手元, 戻した数: 件数(箱) };
+  if (件数(残す箱)) 残り[鍵] = 残す箱;
+  else delete 残り[鍵];
+  return { 控え: 残り, 手元, 戻した数: 件数(戻す箱) };
 }
 
-module.exports = { 控えの鍵, 控えに入れる, 控えを戻す, 件数, 送れていないもの };
+/**
+ * 前の版（12/4 より前）の個人ログインの控え（鍵「団体:member」）は、本人を分けていない。同じ端末で別のメンバーが
+ * 残した記録が混ざっていることがある。入った本人には、本人が作った記録（createdBy）と本人の名簿の行だけを戻す
+ *（ほかの人の記録を送ると、決まりが断り続けて入り直しの窓が出続ける）。残りは、その人か団体アカウントが入ったときに戻す
+ * @param {string} 部員ID 今入っている人
+ */
+const 前の形の控えから本人の分 = (部員ID) => (種, 一つ) => {
+  const 自分 = String(部員ID || '');
+  if (!自分 || !一つ) return false;
+  if (種 === 'sessions' || 種 === 'trash') return String(一つ.createdBy || '') === 自分;
+  if (種 === 'members') return String(一つ.id || '') === 自分;
+  return false;
+};
+
+module.exports = { 控えの鍵, 控えに入れる, 控えを戻す, 前の形の控えから本人の分, 件数, 送れていないもの };
