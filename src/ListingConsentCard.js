@@ -81,7 +81,7 @@ function 掲載の選び({ 選び, 選びを置く, 置き場 = '掲載' }) {
       </View>
       {選び.載せ方 === '団体名' ? (
         <View style={{ gap: 4 }}>
-          <Text style={{ fontSize: 12, color: 色.文字_二 }}>載せる名前（正式な名前に直せます）</Text>
+          <Text style={{ fontSize: 12, color: 色.文字_二 }}>載せる名前（正式な名前に編集できます）</Text>
           <TextInput
             testID={`${置き場}-名前`}
             value={選び.載せる名前}

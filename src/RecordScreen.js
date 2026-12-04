@@ -1102,7 +1102,7 @@ const RecordScreen = () => {
               >
                 <Icons.Ionicons name="create-outline" size={13} color={基本色.白} />
                 <Text style={[styles.liveStatusText, { flex: 1 }]} numberOfLines={1}>
-                  履歴の記録を直しています{題 ? '：' + 題 : ''}
+                  履歴の記録を編集しています{題 ? '：' + 題 : ''}
                 </Text>
                 <TouchableOpacity
                   onPress={() => 戻る(true)}
