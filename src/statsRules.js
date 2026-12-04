@@ -32,11 +32,21 @@
  * @param {number} 射目 0始まりの射の添字
  * @returns {string|undefined}
  */
+/** 中身のある入れ物か（交代が 1 つでも入っているか。配列を作らずに見る） */
+function 中身があるか(物) {
+  if (!物 || typeof 物 !== 'object') return false;
+  for (const _ in 物) return true;
+  return false;
+}
+
 function その射の部員id(射手, 射目) {
   if (!射手) return undefined;
   let id = 射手.memberId;
   const 交代 = 射手.substitutions;
   const 交代のid = 射手.substitutionIds;
+  // 交代の無い射手は、そのまま返す（2026-12-04。前は交代の無い人でも 1 射ごとに位置の Set と並べ替えを作り、
+  // 分析の期間を「すべて」にすると 1 秒ほど固まっていた。結果は下の道と同じ）
+  if (!中身があるか(交代) && !中身があるか(交代のid)) return id == null || id === '' ? undefined : id;
   // 交代の位置は substitutions 側にだけ入っていることがある（相手がゲストのとき）。
   // 位置を取りこぼすと、交代後の射を交代前の人に付けてしまう
   const 位置たち = new Set();
@@ -236,6 +246,24 @@ function 型を並べる(型) {
 }
 
 /**
+ * その行（射手）に、その部員の射が 1 つでも入り得るか。その射の部員id が返し得る id は、
+ * memberId か substitutionIds の値だけ（名前だけの交代は id を作らない）なので、どれにも当たらなければ入り得ない
+ */
+function その人が入り得る行か(射手, 部員id) {
+  if (部員id == null || 部員id === '') return false;
+  const 字 = String(部員id);
+  if (射手.memberId != null && 射手.memberId !== '' && String(射手.memberId) === 字) return true;
+  const 交代のid = 射手.substitutionIds;
+  if (交代のid && typeof 交代のid === 'object') {
+    for (const 鍵 in 交代のid) {
+      const 値 = 交代のid[鍵];
+      if (値 != null && 値 !== '' && String(値) === 字) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * ある部員の成績を、記録の一覧から数える。
  *
  * 分析画面の順位も、詳細の比較相手も、ここを通す。
@@ -273,6 +301,9 @@ function 成績を数える(記録たち, 部員id) {
     if (!記録 || !Array.isArray(記録.archers)) continue;
     for (const 射手 of 記録.archers) {
       if (!射手 || !Array.isArray(射手.marks)) continue;
+      // その人が 1 射も入り得ない行（列の持ち主でも、交代で入った人でもない）は、射ごとに調べずに飛ばす（2026-12-04。
+      // 全員ぶん数えると、1 人ごとに全員の全射を調べていた。どの数にも足されない行なので結果は同じ）
+      if (!その人が入り得る行か(射手, 部員id)) continue;
 
       射手.marks.forEach((印, 射目) => {
         if (!引いた射か(印)) return;

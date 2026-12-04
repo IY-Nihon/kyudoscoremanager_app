@@ -453,3 +453,39 @@ test('記録の情報を変える窓：統計に含めるの入り切りは、�
   assert.match(窓, /統計に入れるを置く\(session\.includeInStats !== false\)/);
   assert.strictEqual(集計に入れるか({ id: '古い記録' }), true);
 });
+
+// ── 速くした道（2026-12-04）：交代の無い射手は作らずに返す・その人が入り得ない行は飛ばす。結果は前と同じ ──
+test('交代の無い射手：memberId をそのまま返す（空の交代の入れ物も同じ）。空の id は undefined', () => {
+  const { その射の部員id } = require('../src/statsRules');
+  assert.strictEqual(その射の部員id({ memberId: 'm1' }, 3), 'm1');
+  assert.strictEqual(その射の部員id({ memberId: 'm1', substitutions: {}, substitutionIds: {} }, 3), 'm1');
+  assert.strictEqual(その射の部員id({ memberId: 'm1', substitutionIds: null }, 0), 'm1');
+  assert.strictEqual(その射の部員id({ memberId: '' }, 0), undefined);
+  assert.strictEqual(その射の部員id({}, 0), undefined);
+  // 名前だけの交代（ゲスト）は今までどおり、交代のあとは id 無し
+  assert.strictEqual(その射の部員id({ memberId: 'm1', substitutions: { 2: 'ゲスト' } }, 1), 'm1');
+  assert.strictEqual(その射の部員id({ memberId: 'm1', substitutions: { 2: 'ゲスト' } }, 2), undefined);
+});
+
+test('成績を数える：交代で入った人の射は、ほかの人の行でも数える・数の id と字の id は同じ人', () => {
+  const { 成績を数える } = require('../src/statsRules');
+  const 記録 = {
+    archers: [
+      { memberId: 'm1', marks: ['○', '○', '×', '○'], substitutionIds: { 2: 'm9' } },
+      { memberId: 'm2', marks: ['×', '×', '×', '×'] },
+      { memberId: 7, marks: ['○', '×', '', ''] },
+    ],
+  };
+  // m9 は m1 の行の 3・4 射目だけ（×・○）
+  const m9 = 成績を数える([記録], 'm9');
+  assert.strictEqual(m9.shots, 2);
+  assert.strictEqual(m9.hits, 1);
+  // m1 は交代の前の 2 射だけ
+  assert.strictEqual(成績を数える([記録], 'm1').shots, 2);
+  // 数の id（7）は字の '7' でも同じ人
+  assert.strictEqual(成績を数える([記録], '7').hits, 1);
+  assert.strictEqual(成績を数える([記録], 7).shots, 2);
+  // 誰の行にもいない人・空の id は 0
+  assert.strictEqual(成績を数える([記録], 'm5').shots, 0);
+  assert.strictEqual(成績を数える([記録], '').shots, 0);
+});
