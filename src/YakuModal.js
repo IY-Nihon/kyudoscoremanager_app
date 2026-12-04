@@ -11,7 +11,8 @@
  */
 
 const React = require('react');
-const { View, Text, TextInput, Pressable, Modal, StyleSheet, ScrollView, Switch } = require('./rn');
+const { HiroiSwitch } = require('./HiroiSwitch');
+const { View, Text, TextInput, Pressable, Modal, StyleSheet, ScrollView } = require('./rn');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
 const 役の決まり = require('./yaku');
@@ -146,7 +147,7 @@ function YakuModal({ 見える, 閉じる }) {
                     </Text>
                   ) : null}
                 </View>
-                <Switch
+                <HiroiSwitch
                   testID={`役の部品-${部品.鍵}`}
                   accessibilityLabel={部品.名}
                   value={直す役.部品.includes(部品.鍵)}

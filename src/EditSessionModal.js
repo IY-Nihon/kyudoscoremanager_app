@@ -2,7 +2,8 @@
 
 const { 色 } = require('./iro.js');
 const React = require('react');
-const { View, Modal, StyleSheet, Text, TouchableOpacity, TextInput, Switch, ScrollView } = require('./rn');
+const { HiroiSwitch } = require('./HiroiSwitch');
+const { View, Modal, StyleSheet, Text, TouchableOpacity, TextInput, ScrollView } = require('./rn');
 const { IS_IOS } = require('./IS_WEB');
 const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
@@ -291,7 +292,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                   <View style={{ width: 20 }} />
                   <View style={{ alignItems: 'center' }}>
                     <Text style={styles.label}>統計に含める</Text>
-                    <Switch
+                    <HiroiSwitch
                       aria-label="統計に含める"
                       value={統計に入れる}
                       onValueChange={統計に入れるを置く}

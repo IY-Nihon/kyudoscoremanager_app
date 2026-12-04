@@ -80,6 +80,8 @@ const styles = StyleSheet.create({
   },
   tabItems: { flexDirection: 'row', backgroundColor: 基本色.地_濃い, borderRadius: 24, padding: 3 },
   // 左右の余白は、帯の幅に合わせて並べ方（tabBarLayout）が決める
+  // 押す部品の見えない余白。帯（tabItems）の内側の余白 3px を越えて上下へ 5px ずつ広げ、押せる高さを 44px にする
+  tabButtonHirosa: { paddingVertical: 5, marginVertical: -5 },
   tabButton: {
     paddingVertical: 8,
     borderRadius: 20,
@@ -169,8 +171,6 @@ const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
             return (
               <Pressable
                 key={番}
-                // 使い方の案内が指す先。繰り返しの中なのでフックは使えない
-                ref={(node) => 案内.setTutorialTargetNode(`タブ.${道.name}`, node)}
                 onPress={() => {
                   const 合図 = nav.emit({ type: 'tabPress', target: 道.key, canPreventDefault: true });
                   // 不具合の便りに載せる。どの画面で起きたかが分かると原因を絞れる
@@ -187,38 +187,46 @@ const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
                 aria-label={字}
                 accessibilityLabel={字}
                 accessibilityState={{ selected: 今ここ }}
-                style={({ pressed, hovered }) => [
-                  { paddingHorizontal: 並べ方.余白 },
-                  styles.tabButton,
-                  今ここ && styles.tabButtonActive,
-                  !今ここ && hovered && styles.tabButtonHover,
-                  pressed && { opacity: 0.7 },
-                ]}
+                // 押す部品は見た目より上下に広い（押せる高さ 34→44px。12/4 本人）。見た目は中の箱が持つ
+                style={({ pressed }) => [styles.tabButtonHirosa, pressed && { opacity: 0.7 }]}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  {絵がある && (
-                    <View style={styles.tabIconBox}>
-                      <タブの絵 名前={道.name} 大きさ={絵の大きさ} 色={色} />
-                      {印を出す && <View style={styles.badgeDot} />}
+                {({ hovered }) => (
+                  <View
+                    // 使い方の案内が指す先は見た目の箱（押す範囲を広げても、囲む枠は前と同じ）。繰り返しの中なのでフックは使えない
+                    ref={(node) => 案内.setTutorialTargetNode(`タブ.${道.name}`, node)}
+                    style={[
+                      { paddingHorizontal: 並べ方.余白 },
+                      styles.tabButton,
+                      今ここ && styles.tabButtonActive,
+                      !今ここ && hovered && styles.tabButtonHover,
+                    ]}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      {絵がある && (
+                        <View style={styles.tabIconBox}>
+                          <タブの絵 名前={道.name} 大きさ={絵の大きさ} 色={色} />
+                          {印を出す && <View style={styles.badgeDot} />}
+                        </View>
+                      )}
+                      {名前を出す && (
+                        <Text
+                          style={[
+                            styles.tabText,
+                            絵がある && styles.tabTextBesideIcon,
+                            今ここ && styles.tabTextActive,
+                          ]}
+                        >
+                          {字}
+                        </Text>
+                      )}
+                      {!絵がある && 印を出す && <View style={styles.badgeDotBesideText} />}
                     </View>
-                  )}
-                  {名前を出す && (
-                    <Text
-                      style={[
-                        styles.tabText,
-                        絵がある && styles.tabTextBesideIcon,
-                        今ここ && styles.tabTextActive,
-                      ]}
-                    >
-                      {字}
-                    </Text>
-                  )}
-                  {!絵がある && 印を出す && <View style={styles.badgeDotBesideText} />}
-                </View>
-                {!名前を出す && (
-                  <Text selectable={false} style={styles.tabTextHidden}>
-                    {字}
-                  </Text>
+                    {!名前を出す && (
+                      <Text selectable={false} style={styles.tabTextHidden}>
+                        {字}
+                      </Text>
+                    )}
+                  </View>
                 )}
               </Pressable>
             );

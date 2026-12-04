@@ -15,6 +15,7 @@ const {
 const { タグの見た目 } = require('./syncRules');
 const _xlsx = require('./excelExport');
 const React = require('react');
+const { HiroiSwitch } = require('./HiroiSwitch');
 const {
   View,
   Text,
@@ -25,7 +26,6 @@ const {
   Modal,
   TextInput,
   Pressable,
-  Switch,
 } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
@@ -252,7 +252,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                     <>
                       <View style={確かめの形.切り替え}>
                         <Text style={確かめの形.切り替えの字}>卒業・退部したメンバーも含める</Text>
-                        <Switch
+                        <HiroiSwitch
                           aria-label="卒業・退部したメンバーも含める"
                           value={卒業生を含める}
                           onValueChange={卒業生を含めるを置く}
@@ -261,7 +261,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                       </View>
                       <View style={確かめの形.切り替え}>
                         <Text style={確かめの形.切り替えの字}>メンバー以外（ゲスト・相手校）を含める</Text>
-                        <Switch
+                        <HiroiSwitch
                           aria-label="メンバー以外を含める"
                           value={部員以外を含める}
                           onValueChange={部員以外を含めるを置く}

@@ -3,6 +3,7 @@
 const { 色: 基本色 } = require('./iro.js');
 const themeMod = require('./theme');
 const React = require('react');
+const { HiroiSwitch } = require('./HiroiSwitch');
 const { KanriAikotobaModal } = require('./KanriAikotobaModal');
 const { YakuModal } = require('./YakuModal');
 const {
@@ -11,7 +12,6 @@ const {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Switch,
   Alert,
   Modal,
   TextInput,
@@ -570,7 +570,7 @@ const SettingsScreen = () => {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <HiroiSwitch
                     aria-label={`${yearStartMonth}月1日の進級の確認`}
                     value={promotionCheck}
                     onValueChange={setPromotionCheck}
@@ -594,7 +594,7 @@ const SettingsScreen = () => {
                       </Text>
                     </View>
                   </View>
-                  <Switch
+                  <HiroiSwitch
                     aria-label="期を使う"
                     value={useTerm}
                     onValueChange={setUseTerm}
@@ -683,7 +683,7 @@ const SettingsScreen = () => {
                         </Text>
                       </View>
                     </View>
-                    <Switch
+                    <HiroiSwitch
                       aria-label="最後の学年の次は卒業"
                       value={customGraduate}
                       onValueChange={setCustomGraduate}
@@ -880,7 +880,7 @@ const SettingsScreen = () => {
                 </Text>
               </View>
             </View>
-            <Switch
+            <HiroiSwitch
               aria-label="入力したマスを自動でロック"
               value={自動ロックする}
               onValueChange={set自動ロックする}
@@ -901,7 +901,7 @@ const SettingsScreen = () => {
                   </Text>
                 </View>
               </View>
-              <Switch
+              <HiroiSwitch
                 aria-label="保存のときに出欠を確認する"
                 value={保存時に出欠を確認する}
                 onValueChange={set保存時に出欠を確認する}
@@ -980,7 +980,7 @@ const SettingsScreen = () => {
                   </Text>
                 </View>
               </View>
-              <Switch
+              <HiroiSwitch
                 aria-label="矢所の記録機能を有効化"
                 value={enableArrowLocation}
                 onValueChange={setEnableArrowLocation}
@@ -1066,7 +1066,7 @@ const SettingsScreen = () => {
                     </Text>
                   </View>
                 </View>
-                <Switch
+                <HiroiSwitch
                   aria-label="管理者モード"
                   value={isAdminMode}
                   onValueChange={(入れる) => {
