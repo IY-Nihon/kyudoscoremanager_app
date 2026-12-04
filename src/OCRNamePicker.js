@@ -3,7 +3,7 @@
 const { 色 } = require('./iro.js');
 const React = require('react');
 const { Text, StyleSheet, TextInput, View, TouchableOpacity, Modal, ScrollView } = require('./rn');
-const { Ionicons } = require('@expo/vector-icons');
+const { Ionicons } = require('./ionicons-only');
 // 見た目の決まりは読み取りの窓と同じ
 const { styles } = require('./ocrStyles');
 

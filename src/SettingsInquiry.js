@@ -20,7 +20,7 @@ const { IS_IOS, IS_WEB } = require('./IS_WEB');
 const { styles } = require('./settingsStyles');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { use横流し } = require('./yokoNagashi');
 const { db, auth } = require('./db');
 const { メールを整える } = require('./totonoeru');

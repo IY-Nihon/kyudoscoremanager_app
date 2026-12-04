@@ -11,7 +11,7 @@
 
 const { 色 } = require('./iro.js');
 const { View, Text, Pressable } = require('./rn');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { 届いた帯の文 } = require('./ocrMatsu');
 
 /**

@@ -23,7 +23,7 @@ const 組 = require('./teamGrouping');
 const 窓 = require('./AppDialog');
 const 航 = require('@react-navigation/native');
 const { UIConfig } = require('./uiConfig');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
 const { EditSessionModal } = require('./EditSessionModal');
 // 戻るボタンで記録詳細を閉じる（窓は src/rn.js の Modal が同じことをする）

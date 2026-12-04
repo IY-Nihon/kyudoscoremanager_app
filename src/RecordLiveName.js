@@ -6,7 +6,7 @@ const { View, ScrollView, Text, Modal, TextInput, Alert, TouchableOpacity } = re
 const { useScoreStore, ライブ名に使えない字 } = require('./useScoreStore');
 const 役の決まり = require('./yaku');
 const ExpoHaptics = require('expo-haptics');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 
 /**
  * 記録画面の「ライブの名前」の窓（2026-10-05 に RecordScreen.js から切り出した）。

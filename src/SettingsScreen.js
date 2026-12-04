@@ -30,7 +30,7 @@ const { 団体の種類を選ぶ } = require('./GroupTypePicker');
 const { 区分の設定, 学年の並びの設定 } = require('./DivisionSettings');
 const 案内 = require('./TutorialGuide');
 const { 使い方の選び窓 } = require('./UsageChooser');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const ReactNativeSafeAreaContext = require('react-native-safe-area-context');
 // 書き出しの窓（期間・形・絞り込み・CSV と Excel）は別のファイル（2026-10-05）
 const { データの書き出し窓 } = require('./SettingsExport');

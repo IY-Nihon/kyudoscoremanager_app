@@ -12,7 +12,7 @@ const Svg = Svgの部品.default ?? Svgの部品;
 const { ArrowLocationView } = require('./ArrowLocationView');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 
 /**
  * SVG の字の字体。Web の SVG の字は親の CSS を受け継ぐので、大きく出す窓（画面の外側に描かれる）では

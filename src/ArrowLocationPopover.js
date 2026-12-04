@@ -7,7 +7,7 @@ const { 色 } = iroの組;
  */
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, Pressable, Alert, StyleSheet, useWindowDimensions } from './rn';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './ionicons-only';
 
 import { useストアの一部 } from './storeSlice';
 

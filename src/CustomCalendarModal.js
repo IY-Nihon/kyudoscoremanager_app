@@ -4,7 +4,17 @@ const { 色 } = require('./iro.js');
 const React = require('react');
 const { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } = require('./rn');
 const { getShadowStyle } = require('./shadowStyle');
-const DateFns = require('date-fns');
+// date-fns は使う 7 つだけを関数ごとに読む。入口をまるごと読むと 250 ほどの関数を
+// まとめて束に入れていた（約 140KB。2026-12-04 本人 ⑧「起動を速くするのは小さくするだけ」）
+const DateFns = {
+  getDate: require('date-fns/getDate').getDate,
+  getDaysInMonth: require('date-fns/getDaysInMonth').getDaysInMonth,
+  getMonth: require('date-fns/getMonth').getMonth,
+  getYear: require('date-fns/getYear').getYear,
+  setDate: require('date-fns/setDate').setDate,
+  setMonth: require('date-fns/setMonth').setMonth,
+  setYear: require('date-fns/setYear').setYear,
+};
 const 一段の高さ = 44;
 // 選んだ段（真ん中）の上下に空ける段の数。最初と最後の値も真ん中まで回せるように
 const 上下の段 = 2;

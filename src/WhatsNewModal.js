@@ -15,7 +15,7 @@ const { useState, useEffect, useRef } = React;
 const { Text, StyleSheet, View, TouchableOpacity, Modal, ScrollView } = require('./rn');
 
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-const { Ionicons } = require('@expo/vector-icons');
+const { Ionicons } = require('./ionicons-only');
 const { getShadowStyle } = require('./shadowStyle');
 
 // ─────────────────────────────────────────
@@ -31,7 +31,7 @@ const { getShadowStyle } = require('./shadowStyle');
 const 最後に配信した版 = '2026-11-28-02';
 // お知らせの版。新しい項目を足したら、必ずこれを最新の項目の 版 に合わせる。
 // 「次のお知らせが来るまで表示しない」を選んだ端末でも、この値が変わるとまた出る
-const NOTICE_VERSION = '2026-11-28-02';
+const NOTICE_VERSION = '2026-12-04-01';
 const STORAGE_KEY = 'whatsNewDismissedVersion';
 // 最後に開いたときの版。閉じるたびに書く。
 // どこから下が「前に読んだぶん」かの線を引くためだけに使う。
@@ -42,6 +42,15 @@ const LAST_SEEN_KEY = 'whatsNewLastSeenVersion';
 // 新しい順に並べる。上から「前に見た版より新しいか」を数えて、
 // そこで線を引くため、順番が崩れると線の位置が狂う（検査で見ている）
 const NOTICE_ITEMS = [
+  {
+    // 未配信。配る日に、日付と版をその日にそろえる
+    date: '2026/12/04',
+    版: '2026-12-04-01',
+    title: 'アプリを開くのが少し速くなりました',
+    points: [
+      '読み込むアプリの大きさを約2割小さくしました。初めて開くときや、新しい版に入れ替わった直後の読み込みが速くなります（電波が弱い場所ほど効きます）。',
+    ],
+  },
   {
     date: '2026/11/28',
     版: '2026-11-28-02',

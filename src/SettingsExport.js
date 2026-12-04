@@ -33,7 +33,7 @@ const 学 = require('./gakunen');
 const { styles } = require('./settingsStyles');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { CustomCalendarModal } = require('./CustomCalendarModal');
 const { use横流し } = require('./yokoNagashi');
 

@@ -7,7 +7,7 @@ const { IS_WEB } = require('./IS_WEB');
 // 見た目の決まりは、切り出した窓と分け合うので別のファイル（2026-10-05）
 const { styles } = require('./recordStyles');
 const ExpoHaptics = require('expo-haptics');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 
 /**
  * 記録画面の「表示の拡大率」の窓（2026-10-05 に RecordScreen.js から切り出した。動きは変えていない）。

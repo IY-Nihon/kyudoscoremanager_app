@@ -9,7 +9,7 @@
  */
 const React = require('react');
 const { View, Text, TouchableOpacity, ScrollView, Modal, StyleSheet, Alert } = require('./rn');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 const { 手順を作る } = require('./tutorialSteps');
 const { 見える記録数 } = require('./syncRules');

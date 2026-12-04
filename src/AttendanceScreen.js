@@ -13,7 +13,7 @@ const {
   Modal,
   StyleSheet,
 } = require('./rn');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 const 学 = require('./gakunen');
 const { use団体の決まり } = require('./useGakunen');

@@ -11,7 +11,7 @@
  */
 const React = require('react');
 const { View, TextInput, Pressable, StyleSheet } = require('./rn');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
 

@@ -20,7 +20,7 @@ const {
   PanResponder,
 } = require('./rn');
 
-const { Ionicons } = require('@expo/vector-icons');
+const { Ionicons } = require('./ionicons-only');
 const { AIMascot } = require('./AIMascot');
 const 学 = require('./gakunen');
 const { ChatMemberCard } = require('./ChatMemberCard');

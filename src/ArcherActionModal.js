@@ -13,7 +13,7 @@ const {
   Dimensions,
   Pressable,
 } = require('./rn');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 
 const { use入れ替える組 } = require('./useIrekae');

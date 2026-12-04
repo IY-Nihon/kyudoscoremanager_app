@@ -18,7 +18,7 @@ const 学 = require('./gakunen');
 
 const { use入れ替える組 } = require('./useIrekae');
 const { useストアの一部 } = require('./storeSlice');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { IS_IOS } = require('./IS_WEB');
 const { 立の数, 立の頭の射, 学年でまとめる } = require('./syncRules');
 /**

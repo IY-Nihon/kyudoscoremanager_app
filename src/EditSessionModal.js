@@ -4,7 +4,7 @@ const { 色 } = require('./iro.js');
 const React = require('react');
 const { View, Modal, StyleSheet, Text, TouchableOpacity, TextInput, Switch, ScrollView } = require('./rn');
 const { IS_IOS } = require('./IS_WEB');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
 const { CustomCalendarModal } = require('./CustomCalendarModal');
 

@@ -21,7 +21,7 @@ const { use入れ替える組 } = require('./useIrekae');
 
 const DocumentPicker = require('expo-document-picker');
 const ImagePicker = require('expo-image-picker');
-const { Ionicons } = require('@expo/vector-icons');
+const { Ionicons } = require('./ionicons-only');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { IS_WEB } = require('./IS_WEB');
 // 見た目の決まりは別のファイル（2026-10-05）

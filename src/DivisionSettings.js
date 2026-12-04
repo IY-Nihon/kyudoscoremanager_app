@@ -11,7 +11,7 @@
 const React = require('react');
 const { Text, View, Pressable, TextInput, Alert, StyleSheet } = require('./rn');
 const { 色 } = require('./iro.js');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
 const 区 = require('./kubun');

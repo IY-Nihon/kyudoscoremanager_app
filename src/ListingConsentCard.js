@@ -14,7 +14,7 @@ const { 色 } = require('./iro.js');
 
 const React = require('react');
 const { View, Text, TextInput, Pressable } = require('./rn');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 const 決まり = require('./listingConsent');
 const { styles: 設定の見た目 } = require('./settingsStyles');

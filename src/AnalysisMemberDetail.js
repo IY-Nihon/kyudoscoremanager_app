@@ -12,7 +12,7 @@ const 集 = require('./statsRules');
 // 比較のひな型（よく見る組み合わせ）の決まり
 const ひ = require('./comparePresets');
 const { 出す } = require('./AppDialog');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const Svgの部品 = require('react-native-svg');
 const Svg = require('react-native-svg').default ?? require('react-native-svg');
 const { ArrowLocationView } = require('./ArrowLocationView');

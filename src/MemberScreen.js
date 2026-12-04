@@ -28,7 +28,7 @@ const { use引いて更新 } = require('./hikiOroshi');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
 const 案内 = require('./TutorialGuide');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { getShadowStyle } = require('./shadowStyle');
 const { CustomCalendarModal } = require('./CustomCalendarModal');
 // 端末の日付で「YYYY-MM-DD」。toISOString は世界標準時なので、日本では朝 9 時より前だと前の日になる

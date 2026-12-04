@@ -4,7 +4,7 @@ const { 色 } = require('./iro.js');
 const React = require('react');
 const { View, Text, StyleSheet, Animated } = require('./rn');
 const { useScoreStore } = require('./useScoreStore');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { getShadowStyle } = require('./shadowStyle');
 
 /**

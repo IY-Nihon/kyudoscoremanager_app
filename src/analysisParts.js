@@ -7,7 +7,7 @@ const { View, Text, TouchableOpacity } = require('./rn');
 const 集 = require('./statsRules');
 // 弓具を変えた前後で的中率がどう動いたか（src/equipmentTrend.js）
 const 弓 = require('./equipmentTrend');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 // 見た目の決まりは分析画面と同じ
 const { styles } = require('./analysisStyles');
 

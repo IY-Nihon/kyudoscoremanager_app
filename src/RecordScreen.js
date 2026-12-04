@@ -37,7 +37,7 @@ const { LabelColumn } = require('./LabelColumn');
 const { UIConfig } = require('./uiConfig');
 const ExpoHaptics = require('expo-haptics');
 const { ArcherActionModal } = require('./ArcherActionModal');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { SaveSessionModal } = require('./SaveSessionModal');
 // 使い慣れた団体に、保存の直後に「紹介に載せてよいか」を 1 回聞く札（2026-10-09。src/listingConsent.js）
 const { 掲載の札 } = require('./ListingConsentCard');

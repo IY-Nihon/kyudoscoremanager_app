@@ -25,11 +25,11 @@ const 読み直す間 = [5000, 15000, 45000];
  * @returns {Promise<boolean>} 読めたら true。全部だめなら false（例外は出さない）
  */
 async function アイコンの字体を読んでおく(道具 = {}) {
-  const 読む = 道具.読む || (() => require('@expo/vector-icons').Ionicons.loadFont());
+  const 読む = 道具.読む || (() => require('./ionicons-only').Ionicons.loadFont());
   const 待つ = 道具.待つ || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const 読めているか =
     道具.読めているか ||
-    (() => require('expo-font').isLoaded(require('@expo/vector-icons').Ionicons.getFontFamily()));
+    (() => require('expo-font').isLoaded(require('./ionicons-only').Ionicons.getFontFamily()));
   for (let 回 = 0; ; 回++) {
     if (読めているか()) return true;
     try {

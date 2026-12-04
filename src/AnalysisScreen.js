@@ -17,7 +17,7 @@ const { use引いて更新 } = require('./hikiOroshi');
 const { 控えを読む, 控えを書く, 控えの値, use位置の控え } = require('./yominaoshiHikae');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { CustomCalendarModal } = require('./CustomCalendarModal');
 const { use横流し } = require('./yokoNagashi');
 const Svgの部品 = require('react-native-svg');

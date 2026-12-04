@@ -9,7 +9,7 @@ const { useScoreStore } = require('./useScoreStore');
 const { useShallow } = require('zustand/react/shallow');
 // 読み上げが読む言葉。射位の呼び方もここが持つ
 const 読み = require('./a11yLabels');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { formatMemberName } = require('./formatMemberName');
 /**
  * 記録表の 1 列（射手・区切り・計）の、上の数と ○× のマス。名前の行は各画面が別に描く。

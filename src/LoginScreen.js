@@ -36,7 +36,7 @@ const {
 const { 何度か送る } = require('./memberInvite');
 const FirebaseAuth = require('firebase/auth');
 const Firestore = require('firebase/firestore');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const { GoogleLogo } = require('./GoogleLogo');
 const { getShadowStyle } = require('./shadowStyle');
 // 規約・プライバシーポリシーの住所と開き方。使っているのに読み込んでおらず、

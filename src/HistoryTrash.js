@@ -4,7 +4,7 @@ const { 色 } = require('./iro.js');
 const { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, Alert, Pressable } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
-const Icons = require('@expo/vector-icons');
+const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
 
 /**
