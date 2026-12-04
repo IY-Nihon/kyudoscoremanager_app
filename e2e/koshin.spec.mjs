@@ -161,6 +161,14 @@ async function 端末を作る(browser, 名) {
   page.on('pageerror', (e) => 誤り.push(`[${名}] pageerror ${String(e).slice(0, 220)}`));
   await 案内を止める(page);
   await 出欠の確認を切る(page);
+  // 案内を止める はお知らせを今の版（新しい版）で止めるので、前の版（版の違う NOTICE_VERSION）ではお知らせが出る。
+  // 出たら閉じる（12/4：新しいお知らせを足した日から、前の版の団体の端末で「記録」が押せず 15 分で落ちた）
+  await page.addLocatorHandler(
+    page.getByText('次のお知らせが来るまで表示しない', { exact: true }),
+    async () => {
+      await page.getByText('閉じる', { exact: true }).last().click();
+    }
+  );
   const 端 = { 名, 場, page, 誤り };
   端末たち.push(端);
   return 端;
