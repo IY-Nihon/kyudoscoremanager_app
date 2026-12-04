@@ -83,8 +83,10 @@ const 下位 = ['sessions', 'members', 'alumni', 'trash', 'config', 'officialPra
 
 const 全部 = await 全部読む('deleted_accounts');
 const いま = Date.now();
+// 期限は expireAt（前のアプリ）か、消した日時（deletedAt。2026-12-05 からのアプリは雲の時刻で書き、期限は書かない）の 30 日後
+const 期限を出す = (d) => 数(d, 'expireAt') || (数(d, 'deletedAt') ? 数(d, 'deletedAt') + 30 * 86400000 : 0);
 const 期限切れ = 全部.filter((d) => {
-  const e = 数(d, 'expireAt');
+  const e = 期限を出す(d);
   return e > 0 && e <= いま;
 });
 
@@ -92,7 +94,7 @@ console.log(`接続先: ${企画}`);
 console.log(`削除した団体の写し ${全部.length} 件のうち、保管期間の過ぎたもの ${期限切れ.length} 件\n`);
 for (const d of 全部) {
   const id = d.name.split('/').pop();
-  const 期限 = 数(d, 'expireAt');
+  const 期限 = 期限を出す(d);
   console.log(`  ${id}  削除 ${日(数(d, 'deletedAt'))}  期限 ${日(期限)}  ${期限 <= いま ? '← 消す' : ''}`);
 }
 if (期限切れ.length === 0) {
