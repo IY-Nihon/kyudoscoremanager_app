@@ -684,7 +684,8 @@ const 部員の詳細の窓 = ({
                             fontSize: 10,
                             fontWeight: 'bold',
                             marginBottom: 4,
-                            color: 基本色.文字_二,
+                            // 1 人目（この画面の人）は、表と図と同じ青（12/4 本人。前は 1 人目だけ黒い字だった）
+                            color: 基本色.青,
                             textAlign: 'center',
                           }}
                           numberOfLines={1}
