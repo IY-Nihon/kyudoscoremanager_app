@@ -259,7 +259,26 @@ const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
  * × は帯を消し、預けた結果を捨てる合図を送る（記録画面の窓が受ける）
  */
 const 読み取りの届いた帯の置き場 = ({ 航路のref }) => {
-  const 届いた = useScoreStore((状態) => 状態.読み取りの帯);
+  const 写真の帯 = useScoreStore((状態) => 状態.読み取りの帯);
+  // 出欠の画面の予定表の読み取り（2026-12-05 本人）。写真の帯が出ている間は後に回す
+  const 予定表の帯 = useScoreStore((状態) => 状態.予定表の帯);
+  if (!写真の帯 && 予定表の帯)
+    return (
+      <読み取りの届いた帯
+        届いた={予定表の帯}
+        見る={() => {
+          if (航路のref.isReady()) 航路のref.navigate('出欠');
+          useScoreStore.setState({ 予定表の帯: null });
+        }}
+        捨てる={() =>
+          useScoreStore.setState((前) => ({
+            予定表の帯: null,
+            予定表を捨てる合図: 前.予定表を捨てる合図 + 1,
+          }))
+        }
+      />
+    );
+  const 届いた = 写真の帯;
   return (
     <読み取りの届いた帯
       届いた={届いた}

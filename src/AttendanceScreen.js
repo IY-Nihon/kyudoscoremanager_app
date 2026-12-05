@@ -28,6 +28,8 @@ const firestore = require('firebase/firestore');
 // 出欠の自動判定。交代で入った人も数えるため、決まりは切り出してある
 const { 日付の文字, その日の出欠, 練習日で数える, その年度に現役だったか } = require('./attendanceRules');
 const 予 = require('./yoteihyou');
+const 航 = require('@react-navigation/native');
+const 待ち = require('./ocrMatsu');
 // Web-safe lazy imports to prevent null.default crash on web
 var _docPickerModule = null;
 var _fsModule = null;
@@ -70,6 +72,69 @@ const AttendanceScreen = () => {
   const [loadingMsg, setLoadingMsg] = React.useState(null);
   const [selectedMember, setSelectedMember] = React.useState(null);
   const [aiPreviewItems, setAiPreviewItems] = React.useState(null);
+  // 予定表の読み取り（2026-12-05 本人「記録表と全部そろえる」）。前は画面全体の幕で塞ぎ、秒もやめる手も無かった。
+  // 画面の中の枠で、待った秒・説明・「キャンセル」を出す。ほかのタブに移っても読み続け（タブは閉じても残る）、
+  // 移っている間に終わったら、どの画面にいても下の帯で知らせる（店の 予定表の帯。src/MainNavigator.js が描く）
+  const [予定表を読んでいる, 予定表を読んでいるを置く] = React.useState(null); // 始めた時刻（ミリ秒）
+  const [予定表の待った秒, 予定表の待った秒を置く] = React.useState(0);
+  // ほかのタブにいる間に読めなかったときの文。戻ったら枠に出す（窓は出さない）
+  const [予定表の誤り, 予定表の誤りを置く] = React.useState(null);
+  // 読み取りの回。キャンセルで進め、前の回の答えは捨てる
+  const 予定表の回 = React.useRef(0);
+  const 予定表の止め = React.useRef(null);
+  const 出欠にいる = 航.useIsFocused();
+  const 出欠にいるref = React.useRef(出欠にいる);
+  出欠にいるref.current = 出欠にいる;
+  const 予定表の帯 = useScoreStore((状態) => 状態.予定表の帯);
+  const 予定表を捨てる合図 = useScoreStore((状態) => 状態.予定表を捨てる合図);
+  React.useEffect(() => {
+    if (!予定表を読んでいる) return undefined;
+    const 時計 = setInterval(
+      () => 予定表の待った秒を置く(Math.floor((Date.now() - 予定表を読んでいる) / 1000)),
+      1000
+    );
+    return () => clearInterval(時計);
+  }, [予定表を読んでいる]);
+  // 帯の × か、出しておく長さが過ぎたら、読めた日の一覧を捨てる（記録表の読み取りと同じ 15 分）
+  const 捨てた合図 = React.useRef(予定表を捨てる合図);
+  React.useEffect(() => {
+    if (予定表を捨てる合図 === 捨てた合図.current) return;
+    捨てた合図.current = 予定表を捨てる合図;
+    setAiPreviewItems(null);
+    予定表の誤りを置く(null);
+    待ち.預けた読み取りを置く(false, '予定表');
+  }, [予定表を捨てる合図]);
+  React.useEffect(() => {
+    if (!予定表の帯) return undefined;
+    const 時計 = setTimeout(
+      () =>
+        useScoreStore.setState((前) => ({ 予定表の帯: null, 予定表を捨てる合図: 前.予定表を捨てる合図 + 1 })),
+      待ち.帯を出しておく長さ
+    );
+    return () => clearTimeout(時計);
+  }, [予定表の帯]);
+  // 出欠の画面に戻ったら（帯の［見る］でも、タブを押しても）帯は要らない。一覧は画面に出ている
+  React.useEffect(() => {
+    if (出欠にいる && 予定表の帯) useScoreStore.setState({ 予定表の帯: null });
+    if (出欠にいる && !予定表を読んでいる) 待ち.預けた読み取りを置く(false, '予定表');
+  }, [出欠にいる, 予定表の帯, 予定表を読んでいる]);
+  const 予定表の読み取りをやめる = () => {
+    予定表の回.current += 1;
+    if (予定表の止め.current) 予定表の止め.current.abort();
+    予定表を読んでいるを置く(null);
+    待ち.預けた読み取りを置く(false, '予定表');
+  };
+  // 読み終えたときの知らせ。出欠の画面にいれば今までどおり窓で、ほかのタブにいれば帯と枠の文で
+  const 予定表の結果を知らせる = (成功, 見出し, 文) => {
+    if (出欠にいるref.current) {
+      if (!成功) Alert.alert(見出し, 文);
+      待ち.預けた読み取りを置く(false, '予定表');
+      return;
+    }
+    if (!成功) 予定表の誤りを置く(文);
+    setTab('days');
+    useScoreStore.setState({ 予定表の帯: { 成功, モード: '予定表' } });
+  };
   // 予定表を読んだログの番号。保存した・やめたのログから指す（src/improvementLog.js）
   const 予定表の記録id = React.useRef(null);
   /** 読み取りのあと（保存した・やめた）を、改善のためのログに残す。待たない */
@@ -214,16 +279,27 @@ const AttendanceScreen = () => {
   const handlePickPDF = async () => {
     // アプリの改善のため、読ませたファイルと結果を、成功・失敗に関わらず取っておく（src/improvementLog.js）
     let 予定表の記録 = null;
+    // この回の番号。キャンセルで進んだら、この回の答えと知らせは捨てる
+    let 回 = -1;
+    // 読み始めた時刻（長く待ったあとの切れを、電波ではなく AI の遅さとみなす。記録表と同じ 60 秒）
+    let 始め = 0;
     try {
       const res = await docPicker.getDocumentAsync({
         type: ['application/pdf', 'image/*'],
         copyToCacheDirectory: true,
       });
       if (res.canceled) return;
+      予定表の回.current += 1;
+      回 = 予定表の回.current;
+      予定表の止め.current = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      予定表の誤りを置く(null);
+      予定表の待った秒を置く(0);
+      始め = Date.now();
+      予定表を読んでいるを置く(始め);
+      待ち.預けた読み取りを置く(true, '予定表');
       const asset = res.assets[0];
       const mimeType =
         asset.mimeType || (asset.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
-      setLoadingMsg('予定表を読み込み中...');
       let base64 = '';
       // アプリの改善のために、送ったファイルも取っておく（src/improvementLog.js）
       let 送ったファイル = null;
@@ -256,6 +332,7 @@ const AttendanceScreen = () => {
       const 中継 = require('./geminiChukei');
       const aiResponse = await 中継.中継へfetch('/v1beta/models/gemini-3.6-flash:generateContent', {
         method: 'POST',
+        ...(予定表の止め.current ? { signal: 予定表の止め.current.signal } : {}),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [
@@ -271,6 +348,7 @@ const AttendanceScreen = () => {
           generationConfig: { temperature: 0.1 },
         }),
       });
+      if (回 !== 予定表の回.current) return;
       if (!aiResponse.ok) {
         const errText = await aiResponse.text();
         // 生の英文は利用者に見せない。原因を追えるよう、便りにだけ残す
@@ -295,6 +373,7 @@ const AttendanceScreen = () => {
         );
       }
       const data = await aiResponse.json();
+      if (回 !== 予定表の回.current) return;
       // 形が少し違う答え（```json で囲む・{ days: [...] } で包む・日付だけの並び）も読む（src/yoteihyou.js）
       const validatedItems = 予.予定表の答えを読む(data.candidates?.[0]?.content?.parts?.[0]?.text || '');
       if (予定表の記録) {
@@ -303,8 +382,10 @@ const AttendanceScreen = () => {
       }
       if (validatedItems.length > 0) {
         setAiPreviewItems(validatedItems);
+        予定表の結果を知らせる(true);
       } else {
-        Alert.alert(
+        予定表の結果を知らせる(
+          false,
           'お知らせ',
           '予定表から練習日を見つけられませんでした。日付の入った予定表か確認してください。'
         );
@@ -312,15 +393,20 @@ const AttendanceScreen = () => {
     } catch (誤り) {
       const 文 = String((誤り && 誤り.message) || 誤り);
       if (予定表の記録) 予定表の記録.中身.誤り = 文.slice(0, 300);
-      // 通信が切れたときの英文（Failed to fetch など）は、分かる文に替える
-      Alert.alert(
+      // キャンセルした回（止めた通信の誤りも）は知らせない
+      if (回 !== -1 && 回 !== 予定表の回.current) return;
+      // 通信が切れたときの英文（Failed to fetch など）は、分かる文に替える。長く待ったあとの切れは AI の遅さ（記録表と同じ）
+      予定表の結果を知らせる(
+        false,
         '予定表を読めませんでした',
         /network|failed to fetch|load failed/i.test(文)
-          ? '通信エラーが発生しました。電波の良い場所で再度お試しください。'
+          ? 始め && Date.now() - 始め >= 待ち.遅さとみなす長さ
+            ? 'AIの答えが遅く、通信が途中で切れました。混み合っている可能性があります。少し待ってからもう一度お試しください。'
+            : '通信エラーが発生しました。電波の良い場所で再度お試しください。'
           : 文
       );
     } finally {
-      setLoadingMsg(null);
+      if (回 === 予定表の回.current) 予定表を読んでいるを置く(null);
       // 読めたファイルは、結果に関わらず取っておく。待たない
       if (予定表の記録) {
         const { 中身, ファイル, base64: 元, 型 } = 予定表の記録;
@@ -511,11 +597,12 @@ const AttendanceScreen = () => {
             <View>
               <Text style={styles.aiTitle}>AIで予定表をスキャンして自動入力</Text>
               <Text style={styles.aiDescription}>
-                練習予定表（PDF/画像）をAIが解析し、カレンダーへ自動的に登録します。
+                予定表（PDF/画像）をAIが解析し、カレンダーへ自動的に登録します。
               </Text>
             </View>
             <TouchableOpacity
-              style={styles.aiActionBtn}
+              style={[styles.aiActionBtn, 予定表を読んでいる ? { opacity: 0.4 } : null]}
+              disabled={!!予定表を読んでいる}
               onPress={() => {
                 handlePickPDF();
               }}
@@ -523,6 +610,43 @@ const AttendanceScreen = () => {
               <Text style={styles.aiActionBtnText}>ファイルを選択</Text>
             </TouchableOpacity>
           </View>
+          {予定表を読んでいる ? (
+            <View testID="予定表の読み取り中" style={[styles.aiSection, { alignItems: 'center' }]}>
+              <Text style={[styles.aiTitle, { textAlign: 'center' }]}>予定表を読み取っています</Text>
+              <ActivityIndicator size="large" color={色.青} style={{ marginVertical: 10 }} />
+              {予定表の待った秒 > 0 ? (
+                <Text testID="予定表の待った秒" style={{ fontSize: 13, color: 色.灰 }}>
+                  {予定表の待った秒} 秒
+                </Text>
+              ) : null}
+              {予定表の待った秒 >= 待ち.説明を出す秒 ? (
+                <Text
+                  testID="予定表の待つ間の説明"
+                  style={{ fontSize: 12, color: 色.灰, textAlign: 'center', lineHeight: 18, marginTop: 6 }}
+                >
+                  {待ち.待つ間の説明}
+                </Text>
+              ) : null}
+              <TouchableOpacity
+                testID="予定表の読み取りをキャンセル"
+                accessibilityRole="button"
+                aria-label="読み取りをキャンセル"
+                onPress={予定表の読み取りをやめる}
+                style={[styles.aiActionBtn, { backgroundColor: 色.灰, marginTop: 12, alignSelf: 'center' }]}
+              >
+                <Text style={styles.aiActionBtnText}>キャンセル</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+          {予定表の誤り && !予定表を読んでいる ? (
+            <View
+              testID="予定表の読み取りの誤り"
+              style={[styles.aiSection, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}
+            >
+              <Icons.Ionicons name="warning" size={16} color={色.赤} />
+              <Text style={{ flex: 1, fontSize: 13, color: 色.赤, lineHeight: 19 }}>{予定表の誤り}</Text>
+            </View>
+          ) : null}
           {aiPreviewItems && (
             <View
               style={[

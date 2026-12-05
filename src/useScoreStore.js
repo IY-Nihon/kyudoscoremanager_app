@@ -356,6 +356,10 @@ const useScoreStore = zustand.create()(
         // 帯の［見る］で記録画面の読み取りの窓を開く合図・× か時間切れで預けた結果を捨てる合図（数えるだけ）
         読み取りの窓を開く合図: 0,
         読み取りを捨てる合図: 0,
+        // 出欠の画面の予定表の読み取りが、ほかのタブにいる間に終わった（{ 成功, モード: '予定表' }）。同じ帯で知らせる（2026-12-05 本人）。
+        // ［見る］で出欠の画面へ。× か時間切れで、読めた日の一覧を捨てる合図。控えには残さない
+        予定表の帯: null,
+        予定表を捨てる合図: 0,
         setMemberAuthVersion: (版) => 書く({ memberAuthVersion: 版 }),
         setFocusedMemberId: (id) => 書く({ focusedMemberId: id }),
         /** 部員の端末：ログインに使った個人ID を、自分の所属の証（member_claims/{uid}）から読む（1 回だけ） */
@@ -506,7 +510,12 @@ const useScoreStore = zustand.create()(
               // ログアウトを促し、入り直しの窓は同じ人だけ）、入れ替わっても記録を失わず混ぜない：
               // 送れていない記録は前の人の控えへ（ログアウトと同じ）、ライブからは抜けて控えの鍵ごとに覚え
               //（同じ人で戻ったら入り直す）、ライブの合言葉は捨てる。記録中の盤面と AI の会話は残す
-              const 前の鍵 = 未送信.控えの鍵(前.publicGroupId, 前.activeGroupId, 前.activeRole, 前.myMemberId);
+              const 前の鍵 = 未送信.控えの鍵(
+                前.publicGroupId,
+                前.activeGroupId,
+                前.activeRole,
+                前.myMemberId
+              );
               書く({
                 未送信の控え: 未送信.控えに入れる(前.未送信の控え, 前の鍵, 前),
                 ライブの続きたち:
@@ -1254,7 +1263,9 @@ const useScoreStore = zustand.create()(
                 !役の決まり.名簿から外せるか(状態(), id)
             )
           )
-            return { 誤り: '運営の役の人が卒業します。進級は、団体アカウントか運営の役の人が行ってください。' };
+            return {
+              誤り: '運営の役の人が卒業します。進級は、団体アカウントか運営の役の人が行ってください。',
+            };
           // 期は使う団体だけ進める（使わない団体の値を動かすと、使っているように見える）
           const 期を使う = 学.設定から読む(設定).useTerm;
           const 次の期 = (Number(設定.currentFreshmanTerm) || 状態().currentFreshmanTerm || 0) + 1;

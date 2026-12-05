@@ -16,7 +16,7 @@ const 立ち順の返事 = {
 };
 
 /** 中継の読み取りを門で止める。門を開けたら 返事 を返す（状態 503 なら混雑の断り） */
-async function 中継を止めておく(page, 状態 = 200) {
+async function 中継を止めておく(page, 状態 = 200, 答え = 立ち順の返事) {
   let 開ける;
   const 門 = new Promise((r) => (開ける = r));
   let 呼ばれた = 0;
@@ -43,7 +43,7 @@ async function 中継を止めておく(page, 状態 = 200) {
         body: JSON.stringify({
           candidates: [
             {
-              content: { role: 'model', parts: [{ text: JSON.stringify(立ち順の返事) }] },
+              content: { role: 'model', parts: [{ text: JSON.stringify(答え) }] },
               finishReason: 'STOP',
             },
           ],
@@ -96,7 +96,7 @@ test.describe('閉じても読み続ける', () => {
     // 10 秒を過ぎたら説明（混んでいる日は 1〜3 分・閉じても読み続ける）
     await expect(page.getByTestId('ocr-matta-byou')).toBeVisible();
     await expect(page.getByTestId('ocr-matsu-setsumei')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('ocr-matsu-setsumei')).toContainText('閉じても読み続け');
+    await expect(page.getByTestId('ocr-matsu-setsumei')).toContainText('ほかのタブに移っても読み続け');
     // 閉じる（戻るの確かめは出さない）。まだ届いていないので帯は無い
     await page.getByTestId('ocr-tojiru').click();
     await expect(page.getByText('画像から立ち順を登録', { exact: true })).toBeHidden();
@@ -104,7 +104,7 @@ test.describe('閉じても読み続ける', () => {
     // 届く
     中継.開ける();
     await expect(page.getByTestId('読み取りの届いた帯')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('立ち順の読み取りが届きました');
+    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('立ち順の読み取りが完了しました');
     await page.getByTestId('読み取りの届いた帯-見る').click();
     await expect(page.getByText('記録表に反映する', { exact: true })).toBeVisible();
     await expect(page.getByText('架空一(ゲスト)', { exact: true })).toBeVisible();
@@ -128,7 +128,7 @@ test.describe('閉じても読み続ける', () => {
     await expect(page).toHaveURL(/\/history/);
     中継.開ける();
     await expect(page.getByTestId('読み取りの届いた帯')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('立ち順の読み取りが届きました');
+    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('立ち順の読み取りが完了しました');
     await page.getByTestId('読み取りの届いた帯-見る').click();
     await expect(page).not.toHaveURL(/\/history/);
     await expect(page.getByText('記録表に反映する', { exact: true })).toBeVisible();
@@ -229,10 +229,85 @@ test.describe('閉じても読み続ける', () => {
     await expect.poll(() => 中継.呼ばれた()).toBe(1);
     await page.waitForTimeout(1500);
     await page.getByText('記録', { exact: true }).first().click();
-    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('立ち順の読み取りが届きました', {
+    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('立ち順の読み取りが完了しました', {
       timeout: 30_000,
     });
     await page.getByTestId('読み取りの届いた帯-見る').click();
     await expect(page.getByText('記録表に反映する', { exact: true })).toBeVisible();
+  });
+});
+
+/** 出欠の画面の予定表の読み取り（2026-12-05 本人「記録表と全部そろえる」） */
+const 予定表の返事 = [
+  { date: '2026-12-20', reason: '練習' },
+  { date: '2026-12-21', reason: '練習' },
+];
+async function 予定表を読み始める(page) {
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, '100007', 検証のパスワード());
+  await page.getByText('出欠', { exact: true }).first().click();
+  await page.getByText('練習日設定', { exact: true }).click();
+  const 選ぶ = page.waitForEvent('filechooser');
+  await page.getByText('ファイルを選択', { exact: true }).click();
+  await (await 選ぶ).setFiles('docs/ocr-samples/hitotsu.png');
+  await expect(page.getByTestId('予定表の読み取り中')).toBeVisible();
+  await expect(page.getByText('予定表を読み取っています', { exact: true })).toBeVisible();
+}
+
+test.describe('予定表もほかのタブに移っても読み続ける', () => {
+  test.use({ storageState: 'e2e/.auth/100007.json' });
+
+  test('待つ間は画面の中で秒と説明とキャンセル、ほかのタブで完了したら帯、[見る] で一覧', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const 中継 = await 中継を止めておく(page, 200, 予定表の返事);
+    await 予定表を読み始める(page);
+    await expect(page.getByTestId('予定表の待った秒')).toBeVisible();
+    await expect(page.getByTestId('予定表の待つ間の説明')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('予定表の待つ間の説明')).toContainText('アプリは閉じないでください');
+    // ほかのタブへ移ってから完了する
+    await page.getByText('履歴', { exact: true }).first().click();
+    await expect(page).toHaveURL(/\/history/);
+    中継.開ける();
+    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('予定表の読み取りが完了しました', {
+      timeout: 30_000,
+    });
+    await page.getByTestId('読み取りの届いた帯-見る').click();
+    await expect(page).toHaveURL(/\/attendance/);
+    await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeVisible();
+    await expect(page.getByText('2026-12-20', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('読み取りの届いた帯')).toHaveCount(0);
+    expect(中継.呼ばれた()).toBe(1);
+  });
+
+  test('キャンセルすると枠が消え、あとで答えが来ても一覧も帯も出ない', async ({ page }) => {
+    test.setTimeout(120_000);
+    const 中継 = await 中継を止めておく(page, 200, 予定表の返事);
+    await 予定表を読み始める(page);
+    await page.getByTestId('予定表の読み取りをキャンセル').click();
+    await expect(page.getByTestId('予定表の読み取り中')).toHaveCount(0);
+    中継.開ける();
+    await page.waitForTimeout(3000);
+    await expect(page.getByText('解析結果プレビュー', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('読み取りの届いた帯')).toHaveCount(0);
+  });
+
+  test('ほかのタブにいる間に読めなかったら、帯と、戻った画面の赤い字で知らせる（窓は出さない）', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const 中継 = await 中継を止めておく(page, 503);
+    await 予定表を読み始める(page);
+    await page.getByText('履歴', { exact: true }).first().click();
+    中継.開ける();
+    await expect(page.getByTestId('読み取りの届いた帯')).toContainText('予定表の読み取りができませんでした', {
+      timeout: 30_000,
+    });
+    await page.getByTestId('読み取りの届いた帯-見る').click();
+    await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています');
   });
 });
