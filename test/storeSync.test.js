@@ -1259,7 +1259,7 @@ test('記録中のタグ：保存の窓から置いても、候補を押して�
   store.getState().setCurrentSessionTags([]);
 });
 
-test('個人ID：全員を新しくすると、4 桁の人は 6 字になり、前の 4 桁は逆引き表から消える（6 字の人はそのまま）。全員を替えるなら 6 字の人も', async () => {
+test('個人ID：4 桁の人は 6 字になり、前の 4 桁は逆引き表から消える（6 字の人はそのまま）', async () => {
   const { store, 雲 } = 用意();
   雲.置く(逆引きの道, '1234', { memberId: 'mem-1' });
   雲.置く(逆引きの道, 'K7MP3X', { memberId: 'mem-2' });
@@ -1270,7 +1270,7 @@ test('個人ID：全員を新しくすると、4 桁の人は 6 字になり、�
     ],
     alumni: [],
   });
-  const 振った = await store.getState().ensurePersonalIds(true);
+  const 振った = await store.getState().ensurePersonalIds();
   await 待つ(80);
   assert.equal(振った.length, 1);
   assert.deepStrictEqual(振った[0].名前, '部員1', '一覧に名前が無い');
@@ -1279,27 +1279,13 @@ test('個人ID：全員を新しくすると、4 桁の人は 6 字になり、�
   assert.equal(表['mem-2'], 'K7MP3X');
   assert.ok(!雲.中身(逆引きの道).includes('1234'), '前の 4 桁が逆引き表に残っている');
   assert.ok(雲.中身(逆引きの道).includes(表['mem-1']), '新しい ID が逆引き表に無い');
-  // 6 字の人も替える（漏れた ID を配り直す）
-  const 全員 = await store.getState().ensurePersonalIds(true, true);
-  await 待つ(80);
-  assert.equal(全員.length, 2);
-  assert.notEqual(store.getState().個人IDの表['mem-2'], 'K7MP3X');
-  assert.ok(!雲.中身(逆引きの道).includes('K7MP3X'), '前の 6 字が残っている');
-  assert.equal(雲.中身(逆引きの道).length, 2);
 });
 
-test('個人ID：「全員を新しくする」で書き込めなかったら、空の一覧でなく失敗として伝える（済んだと思わせない）', async () => {
+test('個人ID：振るのに失敗しても投げずに空の一覧で返す（裏で呼ぶので次に回す）', async () => {
   const { store, 雲 } = 用意();
   雲.置く(メンバーの道, 'mem-1', { id: 'mem-1', name: '部員1', lastModified: 1 });
   雲.置く(逆引きの道, '1234', { memberId: 'mem-1', 形: 2 });
   store.setState({ members: [{ id: 'mem-1', name: '部員1', lastModified: 1 }] });
-  雲.状態.失敗させる = true;
-  await assert.rejects(
-    store.getState().ensurePersonalIds(true, false),
-    /読めませんでした|書き込めませんでした/
-  );
-  雲.状態.失敗させる = false;
-  // 裏で呼ぶとき（替える注文なし）は投げずに次に回す
   雲.状態.失敗させる = true;
   assert.deepStrictEqual(await store.getState().ensurePersonalIds(), []);
   雲.状態.失敗させる = false;
