@@ -241,6 +241,37 @@ const MemberScreen = () => {
     );
     return true;
   };
+  // 個人ID を 1 人だけ新しくする（2026-12-06 本人。文も本人が決めた）。前の ID で入っている端末は追い出す
+  const [個人IDを替えている, 個人IDを替えているを置く] = React.useState(false);
+  const 個人IDを新しくするか = (部員) => {
+    if (!部員 || 個人IDを替えている) return;
+    Alert.alert(
+      '確認',
+      `${部員.name || ''}さんの個人IDを新しくしますか？前のIDではログインできなくなり、いま前のIDで入っている端末もログインし直しになります。`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '新しくする',
+          onPress: async () => {
+            個人IDを替えているを置く(true);
+            try {
+              const { 追い出した } = await useScoreStore.getState().一人の個人IDを新しくする(部員.id);
+              Alert.alert(
+                '',
+                追い出した
+                  ? '新しい個人IDにしました。本人に伝えてください。'
+                  : '新しい個人IDにしました。本人に伝えてください。ただ、前のIDで入っている端末を止められませんでした。電波の良い場所で、もう一度「新しくする」を押してください。'
+              );
+            } catch (誤り) {
+              Alert.alert('できませんでした', (誤り && 誤り.message) || '個人IDを新しくできませんでした');
+            } finally {
+              個人IDを替えているを置く(false);
+            }
+          },
+        },
+      ]
+    );
+  };
   const 削除を確かめる = (部員ID, 名前) => {
     if (運営の人を外せない(部員ID)) return;
     const 文 = `${名前} さんを削除しますか？`;
@@ -461,12 +492,38 @@ const MemberScreen = () => {
             {編集中の部員 && 個人IDを引く(編集中の部員) ? (
               <>
                 <Text style={styles.label}>個人ID (自動採番)</Text>
-                <View style={[styles.input, { justifyContent: 'center', opacity: 0.6 }]}>
-                  <Text style={{ fontSize: 16 }}>
-                    {個人IDを見られる || 編集中の部員.id === myMemberId
-                      ? 個人IDを引く(編集中の部員)
-                      : '******** (管理者のみ表示)'}
-                  </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={[styles.input, { flex: 1, justifyContent: 'center', opacity: 0.6 }]}>
+                    <Text style={{ fontSize: 16 }} testID="編集中の個人ID">
+                      {個人IDを見られる || 編集中の部員.id === myMemberId
+                        ? 個人IDを引く(編集中の部員)
+                        : '******** (管理者のみ表示)'}
+                    </Text>
+                  </View>
+                  {/* 1 人ずつ新しくする（2026-12-06 本人）。ID を見られる人（管理者モード）だけ。個人ログインの本人の編集には出さない */}
+                  {個人IDを見られる && !(activeRole === 'member' && 編集中の部員.id === myMemberId) ? (
+                    <Pressable
+                      testID="個人IDを新しくする"
+                      accessibilityRole="button"
+                      disabled={個人IDを替えている}
+                      onPress={() => 個人IDを新しくするか(編集中の部員)}
+                      style={({ hovered }) => [
+                        {
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                          borderRadius: 8,
+                          backgroundColor: 色.地_濃い,
+                          opacity: 個人IDを替えている ? 0.5 : 1,
+                        },
+                        hovered && { opacity: 0.8 },
+                        IS_WEB && { cursor: 'pointer' },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 14, color: 色.青, fontWeight: 'bold' }}>
+                        {個人IDを替えている ? '新しくしています…' : '新しくする'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               </>
             ) : null}

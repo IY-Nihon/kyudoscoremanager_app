@@ -5,7 +5,6 @@ import { useScoreStore } from './src/useScoreStore';
 import { MainNavigator } from './src/MainNavigator';
 import { LoginScreen } from './src/LoginScreen';
 import { MailKakuninScreen } from './src/MailKakuninScreen';
-import { 四桁の帯 } from './src/KojinIdModal';
 import { ライブの期限の帯 } from './src/LiveExtend';
 import { LoadingScreen } from './src/LoadingScreen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -447,14 +446,9 @@ export default function App() {
                 <View style={styles.画面の場所}>
                   <MainNavigator />
                 </View>
-                {/* 下の帯：4 桁の個人ID の帯（src/KojinIdModal.js）。ライブのリンクの期限の帯（残り 30 分。src/LiveExtend.js）は、
-                    出ている間だけ 4 桁の帯と重なることがある。メールの確認の猶予の帯は、猶予が終わったので 12/4 に外した */}
-                {共有の来客 ? null : (
-                  <>
-                    <ライブの期限の帯 />
-                    <四桁の帯 />
-                  </>
-                )}
+                {/* 下の帯：ライブのリンクの期限の帯（残り 30 分。src/LiveExtend.js）。メールの確認の猶予の帯は猶予が終わったので
+                    12/4 に、4 桁の個人ID の帯は本番の 4 桁を全部 6 字に替えたので 12/6 に外した */}
+                {共有の来客 ? null : <ライブの期限の帯 />}
                 <OfflineIndicator />
                 <WhatsNewModal />
               </React.Fragment>

@@ -4,8 +4,8 @@
  *   node scripts/emu-chukei.mjs        （npm run e2e:emu が立てる。港 8788）
  *
  * 部員のログイン（POST /kojin）は、中継の本物の手（../chukei/src/kojin.mjs の 部員を確かめる）をそのまま使う。
- * 管理者の合言葉（/kanri）と部員（自分）の記録（/jibun。3 段目）・ライブの期限を延ばす（/enchou。B3）も本物の手
- *（kanri.mjs・jibun.mjs・enchou.mjs）を使う。Realtime Database もエミュレーターへ向ける（Bearer owner で決まりを通らずに書く）。
+ * 管理者の合言葉（/kanri）と部員（自分）の記録（/jibun。3 段目）・ライブの期限を延ばす（/enchou。B3）・
+ * 個人ID を替えた人の前の証を消す（/akashi。12/6）も本物の手（kanri.mjs・jibun.mjs・enchou.mjs・akashi.mjs）を使う。Realtime Database もエミュレーターへ向ける（Bearer owner で決まりを通らずに書く）。
  * 違うのは宛先だけ：Firestore はエミュレーター（Bearer owner で決まりを通らずに読み書きする）、
  * サービスアカウントの証は取りに行かない（その場で作った鍵で署名し、取りに行く先を横取りして owner を返す）。
  * ログインの証（ID トークン）は、エミュレーターのものは署名が無いので中身だけ読む。
@@ -26,6 +26,7 @@ const { 部員を確かめる } = await import(pathToFileURL(path.join(中継の
 const { 管理者を確かめる } = await import(pathToFileURL(path.join(中継の場所, 'src', 'kanri.mjs')).href);
 const { 自分の記録を返す } = await import(pathToFileURL(path.join(中継の場所, 'src', 'jibun.mjs')).href);
 const { 期限を延ばす } = await import(pathToFileURL(path.join(中継の場所, 'src', 'enchou.mjs')).href);
+const { 古い証を消す } = await import(pathToFileURL(path.join(中継の場所, 'src', 'akashi.mjs')).href);
 /** 管理者の合言葉の置き場（本物は D1。ここは中継の代わりが生きている間だけ） */
 const 合言葉の表 = new Map();
 const 合言葉の置き場 = {
@@ -97,7 +98,7 @@ http
     };
     if (受.method === 'OPTIONS') return 答える(204, {});
     const 道 = (受.url || '').split('?')[0];
-    if (道 !== '/kojin' && 道 !== '/kanri' && 道 !== '/jibun' && 道 !== '/enchou')
+    if (道 !== '/kojin' && 道 !== '/kanri' && 道 !== '/jibun' && 道 !== '/enchou' && 道 !== '/akashi')
       return 答える(503, { error: 'エミュレーターでは AI を使えません（検証環境で試してください）' });
     const 本人 = 証を読む(受.headers.authorization);
     if (!本人) return 答える(401, { error: 'ログインの証がありません' });
@@ -111,6 +112,15 @@ http
     try {
       if (道 === '/jibun') {
         const { 状態, 中身 } = await 自分の記録を返す(
+          頼み,
+          { FIREBASE_SA_KEYS: JSON.stringify({ [本人.aud]: 偽の鍵 }) },
+          本人,
+          { 送る }
+        );
+        return 答える(状態, 中身);
+      }
+      if (道 === '/akashi') {
+        const { 状態, 中身 } = await 古い証を消す(
           頼み,
           { FIREBASE_SA_KEYS: JSON.stringify({ [本人.aud]: 偽の鍵 }) },
           本人,
@@ -151,5 +161,7 @@ http
     }
   })
   .listen(港, '127.0.0.1', () =>
-    console.log(`[emu-chukei] http://127.0.0.1:${港} で待っています（/kojin・/kanri・/jibun・/enchou）`)
+    console.log(
+      `[emu-chukei] http://127.0.0.1:${港} で待っています（/kojin・/kanri・/jibun・/enchou・/akashi）`
+    )
   );

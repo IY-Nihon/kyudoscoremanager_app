@@ -48,7 +48,12 @@ const GROUPS = [
 ];
 
 const uuid = (g, i) => `mem-${g}-${String(i).padStart(3, '0')}`;
-const pid = (g, i) => String(1000 + Number(g.slice(-2)) * 10 + i); // 4桁・団体内で一意
+// 6 字（src/kojinId.js の 使う字）・団体内で一意。4 桁は 12/3 で終わった（12/6 に 6 字へ）。例 100007 の部員1 → TAHAAB
+const 使う字 = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const pid = (g, i) => {
+  const 団 = Number(g.slice(-2));
+  return 'TA' + 使う字[団 % 31] + 'A' + 使う字[Math.floor(i / 31) % 31] + 使う字[i % 31];
+};
 
 // 団体IDを引数で渡すと、その団体だけを作る。
 // 全部に書き込むと、検査が積み上げた記録（100003 の3件など）まで

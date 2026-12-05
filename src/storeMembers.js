@@ -569,6 +569,70 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
     }
   },
   /**
+   * 1 人の個人ID を新しくする（メンバーの編集の「新しくする」。2026-12-06 本人：漏れたときなど）。
+   * 前の ID の行と、その人の招待リンクの行は「消した」印にする（番号は使用済みとして残る）。前の ID で入っている端末は、
+   * 中継（POST /akashi）が所属の証を消して追い出す（本人の端末も新しい ID で入り直し。12/6 本人「追い出す」）。
+   * ライブの合言葉も作り直す（追い出した端末に残った合言葉で、ライブに入れないように。卒業・退部と同じ）。
+   * できるのは個人ID を見られる人（団体のアカウントと「メンバー」を持つ役。どちらも管理者モード）
+   * @param {string} memberId
+   * @returns {Promise<{個人ID: string, 追い出した: boolean}>} できなければ投げる（文は画面にそのまま出す）
+   */
+  一人の個人IDを新しくする: async (memberId) => {
+    const 団体 = 状態().activeGroupId;
+    if (!団体 || !memberId || !役の決まり.できるか(状態(), '個人IDを見る'))
+      throw new Error('個人IDは、管理者モードのときだけ新しくできます');
+    if (!(await waitForDb())) throw new Error('準備ができていません。少し待ってからもう一度お試しください');
+    let 読んだ = null;
+    try {
+      読んだ = await 逆引き表を読む(団体);
+    } catch (誤り) {
+      console.warn('[Store] 一人の個人IDを新しくする: 逆引き表を読めませんでした', 誤り && 誤り.message);
+    }
+    if (!読んだ || !読んだ.雲から)
+      throw new Error('いまの個人IDを読めませんでした。電波の良い場所でもう一度お試しください');
+    if (状態().activeGroupId !== 団体) throw new Error('ログインしている団体が変わりました');
+    const 使っている = new Set([...読んだ.行たち.map((行) => 行.個人ID), ...(読んだ.使った番号 || [])]);
+    const 新しいID = 個人ID.個人IDを作る([...使っている]);
+    const 一括 = Firestore.writeBatch(Firebaseの器.db);
+    const 行の場所 = (鍵) => Firestore.doc(Firebaseの器.db, `groups/${団体}/member_lookup`, 鍵);
+    一括.set(行の場所(新しいID), { memberId, 形: 個人ID.逆引きの形, updatedAt: new Date() });
+    // その人の前の行（4 桁・6 字・招待リンク）はみな消した印に
+    for (const 行 of 読んだ.行たち)
+      if (行.memberId === memberId) 一括.set(行の場所(行.個人ID), 個人ID.消した行());
+    try {
+      await 一括.commit();
+    } catch (誤り) {
+      console.error('[Store] 個人IDを書けませんでした:', 誤り);
+      throw new Error('新しい個人IDを書き込めませんでした。何も替わっていません。もう一度お試しください', {
+        cause: 誤り,
+      });
+    }
+    if (状態().activeGroupId === 団体)
+      書く({
+        個人IDの表: 個人IDの表を作る([
+          ...読んだ.行たち.filter((行) => 行.memberId !== memberId),
+          { memberId, 個人ID: 新しいID },
+        ]),
+      });
+    // 前の ID で入っている端末を追い出す（今の ID に合わない証だけを中継が消す。src は kyudo-chukei の akashi.mjs）
+    let 追い出した = false;
+    try {
+      const 中継 = require('./geminiChukei');
+      if (中継.中継がある()) {
+        const 返り = await 中継.中継へfetch('/akashi', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 団体, memberId }),
+        });
+        追い出した = !!返り && 返り.ok;
+      }
+    } catch (誤り) {
+      console.warn('[Store] 前の個人IDの端末を追い出せませんでした', 誤り && 誤り.message);
+    }
+    Promise.resolve(状態().ライブの合言葉を作り直す()).catch(() => {});
+    return { 個人ID: 新しいID, 追い出した };
+  },
+  /**
    * 個人ID を確かめ、持っていない人・使えない ID の人に振る（逆引き表に書く。団体ログインの端末だけ）。
    *   古い桁も替える … まだ 4 桁の人も 6 字に替える（設定の「全員の個人IDを新しくする」）
    *   全員を替える … 6 字の人も替える（漏れた ID を配り直すため。2026-11-04）

@@ -164,7 +164,7 @@ const 団体のパスワードを変える窓 = ({ 見える, 閉じる }) => {
   );
 };
 
-// 「全員の個人IDを新しくする」の窓（src/KojinIdModal.js）と同じ形
+// 前の「全員の個人IDを新しくする」の窓（12/6 に外した）と同じ形
 const styles = StyleSheet.create({
   外: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   流し: { flex: 1, width: '100%' },

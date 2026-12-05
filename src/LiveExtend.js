@@ -195,7 +195,7 @@ function ライブの期限の帯() {
 }
 
 const styles = StyleSheet.create({
-  // 窓は「全員の個人IDを新しくする」の窓（src/KojinIdModal.js）と同じ形
+  // 窓は団体のパスワードを変える窓（src/GroupPasswordModal.js）と同じ形
   外: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   流し: { flex: 1, width: '100%' },
   流しの中: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   ボタンの字: { color: 色.白, fontSize: 16, fontWeight: 'bold' },
   キャンセル: { paddingVertical: 13, alignItems: 'center', marginTop: 6 },
   キャンセルの字: { color: 色.文字_二, fontSize: 14 },
-  // 帯は 4 桁の帯（src/KojinIdModal.js）と同じ形
+  // 帯は前の 4 桁の個人ID の帯（12/6 に外した）と同じ形
   帯: {
     backgroundColor: 色.文字,
     paddingTop: 10,

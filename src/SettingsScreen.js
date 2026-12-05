@@ -29,6 +29,7 @@ const 学 = require('./gakunen');
 const { 団体の種類を選ぶ } = require('./GroupTypePicker');
 const { 区分の設定, 学年の並びの設定 } = require('./DivisionSettings');
 const 案内 = require('./TutorialGuide');
+const { 戻るで閉じる } = require('./backToClose');
 const { 使い方の選び窓 } = require('./UsageChooser');
 const Icons = require('./ionicons-only');
 const ReactNativeSafeAreaContext = require('react-native-safe-area-context');
@@ -42,7 +43,6 @@ const { auth, db } = require('./db');
 const FirebaseAuth = require('firebase/auth');
 const Firestore = require('firebase/firestore');
 const { 団体から出る } = require('./groupLogin');
-const { 個人IDを新しくする窓 } = require('./KojinIdModal');
 const { 団体のパスワードを変える窓 } = require('./GroupPasswordModal');
 // ログアウトの確認の文言は src/logoutPrompt.js にある（画面を動かさずに
 // 出し分けを検査できるようにするため）
@@ -53,7 +53,16 @@ const {
   shouldTrySendFirst: 先に送信すべきか,
 } = require('./logoutPrompt');
 
-const SettingsScreen = () => {
+/** 中の画面の題（一覧から押して入る。2026-12-06 本人：よく触るスイッチは一覧、一度決めれば終わりのものは中へ） */
+const 中の画面の題 = {
+  団体の設定: '団体の設定',
+  タグ: 'タグ',
+  ヘルプ: '使い方・ヘルプ',
+  アカウント: 'アカウント',
+};
+const 外観の名たち = { light: 'ライト', dark: 'ダーク', system: '端末に合わせる' };
+
+const SettingsScreen = ({ navigation } = {}) => {
   const { mode: themeMode, setThemeMode: setThemeModeFn } = themeMod.useThemeMode();
   const {
     currentFreshmanTerm = 1,
@@ -151,6 +160,26 @@ const SettingsScreen = () => {
   // いつも付けるタグ（保存のしかた）は、記録を付けられる人みんな（11/19 本人：個人ログインの部員の端末にも出す）
   const 付けられる = useScoreStore((状態) => 役の決まり.できるか(状態, '記録を付ける'));
   const 管理者モードに入れる = useScoreStore((状態) => 役の決まり.管理者モードに入れるか(状態));
+  // 保存した記録を直せる役（合言葉の要る操作なので、今入っているかでなく役で見る）。記録を直すときも自動ロックと矢所を使う
+  const 直せる = useScoreStore(
+    (状態) =>
+      状態.activeRole === 'group' ||
+      役の決まり.役で持つか(役の決まり.自分の役id(状態), 役の決まり.自分の部品(状態), '記録を直す')
+  );
+  // 管理者モードの 1 行の説明。部員は持っている操作だけを書く（12/6 本人）
+  const 管理者モードの説明 = useScoreStore((状態) => {
+    if (状態.activeRole === 'group') return '記録の編集や個人IDの確認に使います';
+    const 持つ = (名) => 役の決まり.役で持つか(役の決まり.自分の役id(状態), 役の決まり.自分の部品(状態), 名);
+    const 使い道 = [持つ('記録を直す') && '記録の編集', 持つ('個人IDを見る') && '個人IDの確認'].filter(
+      Boolean
+    );
+    return 使い道.length ? 使い道.join('や') + 'に使います' : '部員の役を決めるときに使います';
+  });
+  // 自動ロック・矢所は記録を付けられる人か直せる人、出欠の確認は付けられる人（見るだけには出さない。12/6 本人）
+  const 道具を使える = 付けられる || 直せる;
+  const タグの中がある = 設定できる || (付けられる && tagTemplates.length > 0);
+  const タグの説明 = 設定できる ? '定型文・いつも付けるタグ' : 'いつも付けるタグ';
+  const 記録の節を出す = 道具を使える || 付けられる || タグの中がある;
   const 合言葉を変えられる = useScoreStore((状態) => 役の決まり.できるか(状態, '管理者の合言葉を変える'));
   const 役を決められる = useScoreStore((状態) => 役の決まり.できるか(状態, '役を決める'));
   const 自分の役の名 = useScoreStore(
@@ -174,19 +203,9 @@ const SettingsScreen = () => {
   const [ガイドの窓, ガイドの窓を出す] = React.useState(false);
   const [使い方の窓, 使い方の窓を出す] = React.useState(false);
   const [ログアウトの窓, ログアウトの窓を出す] = React.useState(false);
-  // 「全員の個人IDを新しくする」の窓（src/KojinIdModal.js）
-  const [個人IDの窓, 個人IDの窓を出す] = React.useState(false);
   const [パスワードの窓, パスワードの窓を出す] = React.useState(false);
   // 部員の端末の、ログインに使った個人ID（自分の所属の証から読む。名簿の文書には個人ID を置かない）
   const 自分の個人ID = useScoreStore((状態) => 状態.自分の個人ID);
-  // 今のメンバーに 4 桁の個人ID の人が残っているか（src/KojinIdModal.js の 四桁の帯 と同じ数え方）
-  const 四桁が残っている = useScoreStore((状態) => {
-    const 表 = 状態.個人IDの表;
-    // 表を読めていないうちは出さない（前は「分からないので出す」で、全員 6 字の団体でも入ってすぐの少しの間だけ出ていた。
-    // 2026-11-13 本人。画面の下の 四桁の帯 と同じく、4 桁の人がいると分かってから出す）
-    if (!表 || Object.keys(表).length === 0) return false;
-    return (状態.members || []).some((人) => 人 && 人.id && /^\d{4}$/.test(String(表[人.id] || '')));
-  });
   React.useEffect(() => {
     if (activeRole === 'member' && !自分の個人ID) useScoreStore.getState().自分の個人IDを読む();
   }, [activeRole, 自分の個人ID]);
@@ -231,10 +250,38 @@ const SettingsScreen = () => {
     if (!削除の窓) setShowPw(false);
   }, [削除の窓]);
   const [inquiryVisible, setInquiryVisible] = React.useState(false);
+  // 中の画面（null＝一覧）。戻るボタンで一覧へ。ほかのタブへ移ったとき・設定のタブをもう一度押したとき・
+  // 使い方の案内が始まったときも一覧へ（案内は一覧の行を指す。中の画面のままだと目印が見つからず止まる）
+  const [中の画面, 中の画面を置く] = React.useState(null);
+  戻るで閉じる(中の画面 !== null, () => 中の画面を置く(null));
+  const 案内中 = 案内.use案内中();
+  React.useEffect(() => {
+    if (案内中) 中の画面を置く(null);
+  }, [案内中]);
+  React.useEffect(() => {
+    if (!navigation || typeof navigation.addListener !== 'function') return undefined;
+    const 外す = [
+      navigation.addListener('blur', () => 中の画面を置く(null)),
+      navigation.addListener('tabPress', () => {
+        if (navigation.isFocused()) 中の画面を置く(null);
+      }),
+    ];
+    return () => 外す.forEach((一つ) => 一つ && 一つ());
+  }, [navigation]);
+  const 流す = React.useRef(null);
+  React.useEffect(() => {
+    if (流す.current && typeof 流す.current.scrollTo === 'function')
+      流す.current.scrollTo({ y: 0, animated: false });
+  }, [中の画面]);
+  const [外観の窓, 外観の窓を出す] = React.useState(false);
+  const 外観の名 = 外観の名たち[themeMode] || 外観の名たち.light;
   const [種類の窓, 種類の窓を出す] = React.useState(false);
   // 学年の無い団体（社会人の会・道場）には、進級の確認・期を使う・現在の期を出さない
   const 今の決まり = 学.決まりを作る(groupType);
   const 学年なし = 今の決まり.学年なし;
+  const 団体の設定の説明 = 学年なし
+    ? '団体名・種類・年度・区分など'
+    : '団体名・種類・進級・期・年度・区分など';
   const [月の窓, 月の窓を出す] = React.useState(false);
   // 種類を選んだとき。新しい種類に無い学年の人がいれば、「その他」になることを確かめてから変える
   const 種類を選んだ = (種類) => {
@@ -295,7 +342,7 @@ const SettingsScreen = () => {
   };
   const 節 = (題, 中身) => (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{題}</Text>
+      {題 ? <Text style={styles.sectionTitle}>{題}</Text> : null}
       <View style={styles.sectionContainer}>{中身}</View>
     </View>
   );
@@ -319,865 +366,972 @@ const SettingsScreen = () => {
       </View>
     </Pressable>
   );
+  const 中への行 = (絵, 題, 説明, 名, 色 = 基本色.青) => (
+    <Pressable // 使い方の案内が指す先。行の名前をそのまま目印にする
+      ref={(node) => 案内.setTutorialTargetNode(`設定.${題}`, node)}
+      testID={'設定の中へ-' + 名}
+      accessibilityRole="button"
+      style={({ hovered }) => [styles.item, hovered && styles.hovered, IS_WEB && { cursor: 'pointer' }]}
+      onPress={() => 中の画面を置く(名)}
+    >
+      <View style={[styles.itemLeft, { flex: 1 }]}>
+        <Icons.Ionicons name={絵} size={22} color={色} style={styles.itemIcon} />
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.itemText}>{題}</Text>
+          {説明 ? <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>{説明}</Text> : null}
+        </View>
+      </View>
+      <Icons.Ionicons name="chevron-forward" size={18} color={基本色.区切り} />
+    </Pressable>
+  );
   return (
     <ReactNativeSafeAreaContext.SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-      <ScrollView style={styles.container}>
-        <Text style={styles.headerTitle}>設定</Text>
-        {節(
-          'アカウント',
+      <ScrollView style={styles.container} ref={流す}>
+        {中の画面 === null ? (
           <>
-            <View style={[styles.item, styles.itemStack]}>
-              <View style={styles.itemLeft}>
-                <Icons.Ionicons name="business-outline" size={22} color={基本色.青} style={styles.itemIcon} />
-                <Text style={styles.itemText}>団体ID / 団体名</Text>
-              </View>
-              <Text style={[styles.timestamp, styles.timestampStack]}>
-                {activeGroupId || '---'}
-                {' / '}
-                {activeGroupName || '未設定'}
-              </Text>
-            </View>
-            <View style={styles.item}>
-              <View style={styles.itemLeft}>
-                <Icons.Ionicons name="person-outline" size={22} color={基本色.藍} style={styles.itemIcon} />
-                <Text style={styles.itemText}>ログイン種別</Text>
-              </View>
-              <Text style={styles.timestamp}>
-                {activeRole === 'group'
-                  ? '団体アカウント'
-                  : `メンバー (${(() => {
-                      const 自分 = members.find((部員) => 部員.id === myMemberId);
-                      return 自分の個人ID
-                        ? `ID: ${自分の個人ID} / ${(自分 && 自分.name) || myMemberName || ''}`
-                        : myMemberName || myMemberId || '---';
-                    })()})`}
-              </Text>
-            </View>
-            {/* 個人ログインの人の役（2026-11-19。決めるのは団体の管理者。src/yaku.js） */}
-            {activeRole === 'member' ? (
-              <View style={styles.item} testID="自分の役">
-                <View style={styles.itemLeft}>
-                  <Icons.Ionicons name="ribbon-outline" size={22} color={基本色.藍} style={styles.itemIcon} />
-                  <Text style={styles.itemText}>役</Text>
-                </View>
-                <Text style={[styles.timestamp, { flexShrink: 1, textAlign: 'right', marginLeft: 12 }]}>
-                  {自分の役の名}
-                </Text>
-              </View>
-            ) : null}
-            {断られた記録の数 > 0 ? (
-              <View style={styles.item} testID="断られた記録">
-                <View style={[styles.itemLeft, { flex: 1 }]}>
-                  <Icons.Ionicons
-                    name="cloud-offline-outline"
-                    size={22}
-                    color={基本色.赤}
-                    style={styles.itemIcon}
-                  />
-                  <Text style={{ flex: 1, fontSize: 13, color: 基本色.赤, lineHeight: 19 }}>
-                    {`送れない記録が ${断られた記録の数} 件あります（団体にすでにある記録への送り直しが断られました）。団体の担当者に伝えてください。`}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
-            {送れない記録の数 > 0 ? (
-              <View style={styles.item} testID="送れない記録">
-                <View style={[styles.itemLeft, { flex: 1 }]}>
-                  <Icons.Ionicons
-                    name="cloud-offline-outline"
-                    size={22}
-                    color={基本色.赤}
-                    style={styles.itemIcon}
-                  />
-                  <Text style={{ flex: 1, fontSize: 13, color: 基本色.赤, lineHeight: 19 }}>
-                    {`いまの役では送れない記録が ${送れない記録の数} 件あります。団体の管理者に役を戻してもらうと送られます。`}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
-            {/* 初めての人向けの案内。初回は自動で出るが、ここからいつでも見返せる。 */
-            /* ライブ中は始めない（案内中の書き換えが全員の画面に流れてしまう） */}
-            {/* 最初から全部か、知りたいところだけかを選ぶ窓を開く（src/UsageChooser.js） */}
-            {行('school-outline', '使い方を見る', () => 使い方の窓を出す(true))}
-            {行('help-circle-outline', '運用ガイド・ヘルプ', () => ガイドの窓を出す(true))}
-            {/* 団体のパスワードを変える（2026-11-26 U1 本人「管理者モードでなくても出す」。今のパスワードで確かめる。
-                src/GroupPasswordModal.js） */}
-            {activeRole === 'group' &&
-              行('lock-closed-outline', '団体のパスワードを変える', () => パスワードの窓を出す(true))}
-            {activeRole === 'group' ? (
-              <団体のパスワードを変える窓
-                見える={パスワードの窓}
-                閉じる={() => パスワードの窓を出す(false)}
-              />
-            ) : null}
-            {行(
-              'log-out-outline',
-              'ログアウト',
-              () => {
-                // ログアウトは手元の記録を全部捨てるので、送れていないものが
-                // 何件あるかを先に数えて確認に出す。送信するかどうかは
-                // 利用者が押してから
-                残った未送信を設定(useScoreStore.getState().countUnsynced());
-                ログアウトの段階を設定('確認');
-                ログアウトの窓を出す(true);
-              },
-              基本色.赤,
+            <Text style={styles.headerTitle}>設定</Text>
+            {/* いちばん上の札：団体ID / 団体名・ログインの種類・役（名前は今のまま。ログイン画面と使い方の一覧が引いている） */}
+            {節(
               null,
-              true
-            )}
-            {/* 個人ID を新しくする（2026-11-04 本人：管理者モードにしなくても使える。押したときに団体のパスワードを聞き、
-                新しい ID の一覧をその場で出す。6 字の人も替えられる。src/KojinIdModal.js） */}
-            {/* 全員が 6 字になったら出さない（2026-11-08 本人）。表を読めていないうちも出さない（2026-11-13 本人） */}
-            {activeRole === 'group' &&
-              四桁が残っている &&
-              行('key-outline', '全員の個人IDを新しくする', () => 個人IDの窓を出す(true))}
-            {activeRole === 'group' ? (
-              <個人IDを新しくする窓 見える={個人IDの窓} 閉じる={() => 個人IDの窓を出す(false)} />
-            ) : null}
-            {/* 団体アカウントで、管理者モードのときだけ出す。押すと警告の窓へ */}
-            {activeRole === 'group' &&
-              isAdminMode &&
-              行(
-                'trash-outline',
-                'アカウントを削除する',
-                () => {
-                  削除の合言葉を設定('');
-                  削除の失敗を設定('');
-                  削除の段階を設定('');
-                  削除の窓を開く(true);
-                },
-                基本色.赤,
-                null,
-                true
-              )}
-          </>
-        )}
-        {節(
-          '表示',
-          <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
-            <View style={[styles.itemLeft, { marginBottom: 10 }]}>
-              <Icons.Ionicons
-                name="contrast-outline"
-                size={22}
-                color={基本色.藍}
-                style={{ marginRight: 12 }}
-              />
-              <View>
-                <Text style={styles.itemText}>外観</Text>
-                <Text style={{ fontSize: 12, color: 基本色.灰, marginTop: 2 }}>
-                  画面全体の配色を切り替えます
-                </Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
-              <TouchableOpacity
-                style={[styles.radioBtn, themeMode === 'light' && styles.radioBtnActive]}
-                onPress={() => setThemeModeFn('light')}
-              >
-                <Text style={[styles.radioBtnText, themeMode === 'light' && styles.radioBtnTextActive]}>
-                  ライト
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.radioBtn, themeMode === 'dark' && styles.radioBtnActive]}
-                onPress={() => setThemeModeFn('dark')}
-              >
-                <Text style={[styles.radioBtnText, themeMode === 'dark' && styles.radioBtnTextActive]}>
-                  ダーク
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.radioBtn, themeMode === 'system' && styles.radioBtnActive]}
-                onPress={() => setThemeModeFn('system')}
-              >
-                <Text style={[styles.radioBtnText, themeMode === 'system' && styles.radioBtnTextActive]}>
-                  端末に合わせる
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-        {/* 団体アカウントだけの節（個人ログインでは出さない） */}
-        {設定できる &&
-          節(
-            '基本設定',
-            <>
-              <View style={styles.item}>
-                <View style={[styles.itemLeft, { flex: 1 }]}>
-                  <Icons.Ionicons
-                    name="business-outline"
-                    size={22}
-                    color={基本色.青}
-                    style={styles.itemIcon}
-                  />
-                  <Text style={styles.itemText}>
-                    {'団体ID: '}
-                    {activeGroupId}
-                  </Text>
-                </View>
-              </View>
-              <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
-                <View style={[styles.itemLeft, { marginBottom: 8 }]}>
-                  <Icons.Ionicons name="pencil-outline" size={22} color={基本色.青} style={styles.itemIcon} />
-                  <Text style={styles.itemText}>団体名</Text>
-                </View>
-                <TextInput
-                  aria-label="団体名"
-                  style={styles.filterInput}
-                  placeholder="団体名を入力"
-                  value={activeGroupName || ''}
-                  onChangeText={updateGroupName}
-                />
-              </View>
-              <Pressable
-                style={({ hovered }) => [
-                  styles.item,
-                  hovered && { backgroundColor: 基本色.地_F7F7FA },
-                  IS_WEB && { cursor: 'pointer' },
-                ]}
-                accessibilityRole="button"
-                aria-label={'団体の種類 ' + 学.種類の説明(groupType || 学.既定の種類)}
-                onPress={() => 種類の窓を出す(true)}
-              >
-                {/* 値（「社会人の会・道場（学年なし）」）が長いので、名前は縮めず、値の側を縮めて折り返す */}
-                <View style={[styles.itemLeft, { flexShrink: 0, marginRight: 12 }]}>
-                  <Icons.Ionicons name="school-outline" size={22} color={基本色.紫} style={styles.itemIcon} />
-                  <Text style={styles.itemText}>団体の種類</Text>
-                </View>
-                <View style={{ flex: 1, alignItems: 'flex-end', marginRight: 4 }}>
-                  <Text style={{ fontSize: 14, color: 基本色.灰, textAlign: 'right' }}>
-                    {学.決まりを作る(groupType).種類の名前}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: 基本色.灰, textAlign: 'right' }}>
-                    {学.学年の幅の名前(groupType || 学.既定の種類)}
-                  </Text>
-                </View>
-                <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰_薄い} />
-              </Pressable>
-              {!学年なし && (
-                <View style={styles.item}>
-                  <View style={[styles.itemLeft, { flex: 1 }]}>
+              <>
+                <View style={[styles.item, styles.itemStack]}>
+                  <View style={styles.itemLeft}>
                     <Icons.Ionicons
-                      name="sparkles-outline"
+                      name="business-outline"
+                      size={22}
+                      color={基本色.青}
+                      style={styles.itemIcon}
+                    />
+                    <Text style={styles.itemText}>団体ID / 団体名</Text>
+                  </View>
+                  <Text style={[styles.timestamp, styles.timestampStack]}>
+                    {activeGroupId || '---'}
+                    {' / '}
+                    {activeGroupName || '未設定'}
+                  </Text>
+                </View>
+                <View style={styles.item}>
+                  <View style={styles.itemLeft}>
+                    <Icons.Ionicons
+                      name="person-outline"
                       size={22}
                       color={基本色.藍}
                       style={styles.itemIcon}
                     />
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text style={styles.itemText}>{`${yearStartMonth}月1日の進級の確認`}</Text>
-                      <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                        {`${yearStartMonth}月1日に進級の画面を出します。卒業・留年する人を選んでから、全員の学年を上げます`}
-                      </Text>
-                    </View>
+                    <Text style={styles.itemText}>ログイン種別</Text>
                   </View>
-                  <HiroiSwitch
-                    aria-label={`${yearStartMonth}月1日の進級の確認`}
-                    value={promotionCheck}
-                    onValueChange={setPromotionCheck}
-                    trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
-                  />
+                  <Text style={styles.timestamp}>
+                    {activeRole === 'group'
+                      ? '団体アカウント'
+                      : `メンバー (${(() => {
+                          const 自分 = members.find((部員) => 部員.id === myMemberId);
+                          return 自分の個人ID
+                            ? `ID: ${自分の個人ID} / ${(自分 && 自分.name) || myMemberName || ''}`
+                            : myMemberName || myMemberId || '---';
+                        })()})`}
+                  </Text>
                 </View>
-              )}
-              {!学年なし && (
-                <View style={styles.item}>
-                  <View style={[styles.itemLeft, { flex: 1 }]}>
-                    <Icons.Ionicons
-                      name="ribbon-outline"
-                      size={22}
-                      color={基本色.紫}
-                      style={styles.itemIcon}
-                    />
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text style={styles.itemText}>期を使う</Text>
-                      <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                        切ると、期をどこにも出しません
-                      </Text>
-                    </View>
-                  </View>
-                  <HiroiSwitch
-                    aria-label="期を使う"
-                    value={useTerm}
-                    onValueChange={setUseTerm}
-                    trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
-                  />
-                </View>
-              )}
-              {!学年なし && useTerm && (
-                <View style={styles.item}>
-                  <View style={[styles.itemLeft, { flex: 1 }]}>
-                    <View style={[styles.itemIcon, { width: 22 }]} />
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text style={styles.itemText}>現在の期 (新入生)</Text>
-                      <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                        新入生（1年生）が何期生にあたるかを設定します
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.stepperContainer}>
-                    <TextInput
-                      aria-label="新入生の期"
-                      style={[styles.stepperValue, { width: 40, textAlign: 'center', padding: 0 }]}
-                      value={String(currentFreshmanTerm)}
-                      onChangeText={(文) => {
-                        const 数 = parseInt(文.replace(/[^0-9]/g, ''));
-                        if (isNaN(数)) {
-                          if (文 === '') {
-                            updateCurrentFreshmanTerm(0);
-                          }
-                        } else {
-                          updateCurrentFreshmanTerm(数);
-                        }
-                      }}
-                      keyboardType="number-pad"
-                    />
-                    <Text style={{ fontSize: 14, color: 基本色.灰, marginRight: 8 }}>期</Text>
-                    <View style={styles.stepperControls}>
-                      <Pressable
-                        style={({ hovered }) => [
-                          styles.stepperBtn,
-                          hovered && { backgroundColor: 基本色.灰_明るい },
-                        ]}
-                        // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityLabel="減らす"
-                        aria-label="減らす"
-                        onPress={() => updateCurrentFreshmanTerm(Math.max(1, currentFreshmanTerm - 1))}
-                      >
-                        <Icons.Ionicons name="remove" size={20} color={基本色.青} />
-                      </Pressable>
-                      <View style={styles.stepperDivider} />
-                      <Pressable
-                        style={({ hovered }) => [
-                          styles.stepperBtn,
-                          hovered && { backgroundColor: 基本色.灰_明るい },
-                        ]}
-                        // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityLabel="増やす"
-                        aria-label="増やす"
-                        onPress={() => updateCurrentFreshmanTerm(currentFreshmanTerm + 1)}
-                      >
-                        <Icons.Ionicons name="add" size={20} color={基本色.青} />
-                      </Pressable>
-                    </View>
-                  </View>
-                </View>
-              )}
-              {今の決まり.自分で決める ? (
-                <>
-                  <学年の並びの設定 />
-                  <View style={styles.item}>
-                    <View style={[styles.itemLeft, { flex: 1 }]}>
+                {/* 個人ログインの人の役（2026-11-19。決めるのは団体の管理者。src/yaku.js） */}
+                {activeRole === 'member' ? (
+                  <View style={styles.item} testID="自分の役">
+                    <View style={styles.itemLeft}>
                       <Icons.Ionicons
-                        name="school-outline"
+                        name="ribbon-outline"
                         size={22}
-                        color={基本色.紫}
+                        color={基本色.藍}
                         style={styles.itemIcon}
                       />
-                      <View style={{ flex: 1, paddingRight: 8 }}>
-                        <Text style={styles.itemText}>最後の学年の次は卒業</Text>
-                        <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                          切ると、最後の学年の人は進級してもそのまま残ります
-                        </Text>
-                      </View>
+                      <Text style={styles.itemText}>役</Text>
                     </View>
-                    <HiroiSwitch
-                      aria-label="最後の学年の次は卒業"
-                      value={customGraduate}
-                      onValueChange={setCustomGraduate}
-                      trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
-                    />
-                  </View>
-                  <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
-                    <View style={[styles.itemLeft, { marginBottom: 8 }]}>
-                      <Icons.Ionicons
-                        name="people-outline"
-                        size={22}
-                        color={基本色.青}
-                        style={styles.itemIcon}
-                      />
-                      <Text style={styles.itemText}>呼び方</Text>
-                    </View>
-                    <View
-                      style={{ flexDirection: 'row', gap: 8 }}
-                      accessibilityRole="radiogroup"
-                      aria-label="呼び方"
-                    >
-                      {[
-                        { 値: 'school', 名: '部員・男子／女子・退部' },
-                        { 値: 'club', 名: '会員・男性／女性・退会' },
-                      ].map(({ 値, 名 }) => (
-                        <Pressable
-                          key={値}
-                          accessibilityRole="radio"
-                          aria-checked={customWording === 値}
-                          onPress={() => setCustomWording(値)}
-                          style={({ hovered }) => [
-                            {
-                              flex: 1,
-                              paddingVertical: 10,
-                              paddingHorizontal: 6,
-                              borderRadius: 8,
-                              alignItems: 'center',
-                              backgroundColor: customWording === 値 ? 基本色.青 : 基本色.地,
-                            },
-                            hovered && customWording !== 値 && { backgroundColor: 基本色.地_濃い },
-                            IS_WEB && { cursor: 'pointer' },
-                          ]}
-                        >
-                          <Text
-                            style={{ fontSize: 12, color: customWording === 値 ? 基本色.白 : 基本色.文字 }}
-                          >
-                            {名}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                </>
-              ) : null}
-              <Pressable
-                style={({ hovered }) => [
-                  styles.item,
-                  hovered && { backgroundColor: 基本色.地_F7F7FA },
-                  IS_WEB && { cursor: 'pointer' },
-                ]}
-                accessibilityRole="button"
-                aria-label={`年度の始まり ${yearStartMonth}月`}
-                onPress={() => 月の窓を出す(true)}
-              >
-                <View style={[styles.itemLeft, { flex: 1 }]}>
-                  <Icons.Ionicons
-                    name="calendar-outline"
-                    size={22}
-                    color={基本色.青}
-                    style={styles.itemIcon}
-                  />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.itemText}>年度の始まり</Text>
-                    <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                      進級の画面を出す日と、分析・出欠・書き出しの「年度」の区切り
+                    <Text style={[styles.timestamp, { flexShrink: 1, textAlign: 'right', marginLeft: 12 }]}>
+                      {自分の役の名}
                     </Text>
                   </View>
-                </View>
-                <Text
-                  style={{ fontSize: 15, color: 基本色.灰, marginRight: 4 }}
-                >{`${yearStartMonth}月`}</Text>
-                <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰_薄い} />
-              </Pressable>
-              <区分の設定 />
-              <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 12,
-                  }}
+                ) : null}
+                {断られた記録の数 > 0 ? (
+                  <View style={styles.item} testID="断られた記録">
+                    <View style={[styles.itemLeft, { flex: 1 }]}>
+                      <Icons.Ionicons
+                        name="cloud-offline-outline"
+                        size={22}
+                        color={基本色.赤}
+                        style={styles.itemIcon}
+                      />
+                      <Text style={{ flex: 1, fontSize: 13, color: 基本色.赤, lineHeight: 19 }}>
+                        {`送れない記録が ${断られた記録の数} 件あります（団体にすでにある記録への送り直しが断られました）。団体の担当者に伝えてください。`}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+                {送れない記録の数 > 0 ? (
+                  <View style={styles.item} testID="送れない記録">
+                    <View style={[styles.itemLeft, { flex: 1 }]}>
+                      <Icons.Ionicons
+                        name="cloud-offline-outline"
+                        size={22}
+                        color={基本色.赤}
+                        style={styles.itemIcon}
+                      />
+                      <Text style={{ flex: 1, fontSize: 13, color: 基本色.赤, lineHeight: 19 }}>
+                        {`いまの役では送れない記録が ${送れない記録の数} 件あります。団体の管理者に役を戻してもらうと送られます。`}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+                {/* 履歴と分析に自分の記録だけが出る役（前の「表示される記録について」。続きは使い方の一覧へ写した） */}
+                {自分の分だけ ? (
+                  <View style={styles.item} testID="自分の分だけ">
+                    <View style={[styles.itemLeft, { flex: 1 }]}>
+                      <Icons.Ionicons
+                        name="information-circle-outline"
+                        size={22}
+                        color={基本色.橙}
+                        style={styles.itemIcon}
+                      />
+                      <Text style={{ flex: 1, fontSize: 13, color: 基本色.墨_66 }}>
+                        履歴と分析には、自分の記録だけが出ます
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+              </>
+            )}
+            {/* 記録のしかた：試合や練習の前後に触るスイッチ。使えない役（見るだけなど）には出さない（12/6 本人） */}
+            {記録の節を出す &&
+              節(
+                '記録のしかた',
+                <>
+                  {道具を使える && (
+                    <View
+                      ref={(node) => 案内.setTutorialTargetNode('設定.自動ロック', node)}
+                      style={styles.item}
+                    >
+                      <View style={[styles.itemLeft, { flex: 1 }]}>
+                        <Icons.Ionicons
+                          name="lock-closed-outline"
+                          size={22}
+                          color={基本色.緑}
+                          style={styles.itemIcon}
+                        />
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.itemText}>入力したマスを自動でロック</Text>
+                          <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                            入力して3秒でロック。長押しで解除します
+                          </Text>
+                        </View>
+                      </View>
+                      <HiroiSwitch
+                        aria-label="入力したマスを自動でロック"
+                        value={自動ロックする}
+                        onValueChange={set自動ロックする}
+                        trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
+                      />
+                    </View>
+                  )}
+                  {付けられる && (
+                    <View style={styles.item}>
+                      <View style={[styles.itemLeft, { flex: 1 }]}>
+                        <Icons.Ionicons
+                          name="checkbox-outline"
+                          size={22}
+                          color={基本色.緑}
+                          style={styles.itemIcon}
+                        />
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.itemText}>保存のときに出欠を確認する</Text>
+                          <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                            「終了・保存」のときに出欠を確かめます
+                          </Text>
+                        </View>
+                      </View>
+                      <HiroiSwitch
+                        aria-label="保存のときに出欠を確認する"
+                        value={保存時に出欠を確認する}
+                        onValueChange={set保存時に出欠を確認する}
+                        trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
+                      />
+                    </View>
+                  )}
+                  {道具を使える && (
+                    <>
+                      <View // 使い方の案内が指す先。この行は 行() を通らない作りなので、
+                        // ここで直接登録する
+                        ref={(node) => 案内.setTutorialTargetNode('設定.矢所も記録する', node)}
+                        style={styles.item}
+                      >
+                        <View style={[styles.itemLeft, { flex: 1 }]}>
+                          <Icons.Ionicons
+                            name="location-outline"
+                            size={22}
+                            color={基本色.緑}
+                            style={styles.itemIcon}
+                          />
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={styles.itemText}>矢所も記録する</Text>
+                            <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                              ○×のあとに、当たった場所も残せます
+                            </Text>
+                          </View>
+                        </View>
+                        <HiroiSwitch
+                          aria-label="矢所も記録する"
+                          value={enableArrowLocation}
+                          onValueChange={setEnableArrowLocation}
+                          trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
+                        />
+                      </View>
+                      {enableArrowLocation && (
+                        <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                          <View style={[styles.itemLeft, { marginBottom: 8 }]}>
+                            <Icons.Ionicons
+                              name="disc-outline"
+                              size={22}
+                              color={基本色.緑}
+                              style={styles.itemIcon}
+                            />
+                            <Text style={styles.itemText}>使用する的の種類</Text>
+                          </View>
+                          <View style={styles.flexRow}>
+                            <TouchableOpacity
+                              onPress={() => setArrowTargetType('kasumi36')}
+                              style={[
+                                styles.radioBtn,
+                                arrowTargetType === 'kasumi36' && styles.radioBtnActive,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.radioBtnText,
+                                  arrowTargetType === 'kasumi36' && styles.radioBtnTextActive,
+                                ]}
+                              >
+                                霞的
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => setArrowTargetType('hoshi36')}
+                              style={[
+                                styles.radioBtn,
+                                arrowTargetType === 'hoshi36' && styles.radioBtnActive,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.radioBtnText,
+                                  arrowTargetType === 'hoshi36' && styles.radioBtnTextActive,
+                                ]}
+                              >
+                                星的
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => setArrowTargetType('hoshi24')}
+                              style={[
+                                styles.radioBtn,
+                                arrowTargetType === 'hoshi24' && styles.radioBtnActive,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.radioBtnText,
+                                  arrowTargetType === 'hoshi24' && styles.radioBtnTextActive,
+                                ]}
+                              >
+                                星的(八寸)
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      )}
+                    </>
+                  )}
+                  {タグの中がある && 中への行('pricetags-outline', 'タグ', タグの説明, 'タグ', 基本色.橙)}
+                </>
+              )}
+            {(設定できる || 管理者モードに入れる) &&
+              節(
+                '団体',
+                <>
+                  {設定できる && 中への行('business-outline', '団体の設定', 団体の設定の説明, '団体の設定')}
+                  {管理者モードに入れる && (
+                    <>
+                      <View
+                        style={styles.item}
+                        // 使い方の案内から指せるように登録する
+                        ref={(node) => 案内.setTutorialTargetNode('設定.管理者モード', node)}
+                      >
+                        <View style={[styles.itemLeft, { flex: 1 }]}>
+                          <Icons.Ionicons
+                            name="shield-checkmark-outline"
+                            size={22}
+                            color={基本色.赤}
+                            style={styles.itemIcon}
+                          />
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={styles.itemText}>管理者モード</Text>
+                            <Text
+                              style={{ fontSize: 11, color: 基本色.灰, marginTop: 2, flexShrink: 1 }}
+                              numberOfLines={0}
+                            >
+                              {管理者モードの説明}
+                            </Text>
+                          </View>
+                        </View>
+                        <HiroiSwitch
+                          aria-label="管理者モード"
+                          value={isAdminMode}
+                          onValueChange={(入れる) => {
+                            if (入れる) {
+                              管理者の合言葉の窓を出す('入る');
+                            } else {
+                              setAdminMode(false);
+                              // 中継の「管理者」の印も消す（届かなくても 12 時間で切れる）
+                              require('./kanriAikotoba')
+                                .管理者から出る(activeGroupId)
+                                .catch(() => {});
+                            }
+                          }}
+                          trackColor={{ false: 基本色.灰_明るい, true: 基本色.赤 }}
+                        />
+                      </View>
+                      {合言葉を変えられる && (
+                        <TouchableOpacity
+                          style={styles.item}
+                          accessibilityRole="button"
+                          testID="管理者の合言葉を変える"
+                          onPress={() => 管理者の合言葉の窓を出す('変える')}
+                        >
+                          <View style={[styles.itemLeft, { flex: 1 }]}>
+                            <Icons.Ionicons
+                              name="key-outline"
+                              size={22}
+                              color={基本色.赤}
+                              style={styles.itemIcon}
+                            />
+                            <Text style={styles.itemText}>管理者の合言葉を変える</Text>
+                          </View>
+                          <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰} />
+                        </TouchableOpacity>
+                      )}
+                      {/* 部員の役（2026-11-19）。決めるのは団体の口座か運営の役の人で、管理者モードのときだけ（11/25 本人。src/YakuModal.js） */}
+                      {役を決められる && (
+                        <TouchableOpacity
+                          style={styles.item}
+                          accessibilityRole="button"
+                          testID="部員の役を開く"
+                          onPress={() => 役の窓を出す(true)}
+                        >
+                          <View style={[styles.itemLeft, { flex: 1 }]}>
+                            <Icons.Ionicons
+                              name="people-outline"
+                              size={22}
+                              color={基本色.赤}
+                              style={styles.itemIcon}
+                            />
+                            <Text style={styles.itemText}>部員の役</Text>
+                          </View>
+                          <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰} />
+                        </TouchableOpacity>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            {節(
+              'そのほか',
+              <>
+                {/* 外観は 1 行。押すと 3 つから選ぶ（12/6 本人） */}
+                <Pressable
+                  testID="外観"
+                  accessibilityRole="button"
+                  aria-label={'外観 ' + 外観の名}
+                  style={({ hovered }) => [
+                    styles.item,
+                    hovered && styles.hovered,
+                    IS_WEB && { cursor: 'pointer' },
+                  ]}
+                  onPress={() => 外観の窓を出す(true)}
                 >
                   <View style={styles.itemLeft}>
                     <Icons.Ionicons
-                      name="pricetags-outline"
+                      name="contrast-outline"
                       size={22}
-                      color={基本色.橙}
+                      color={基本色.藍}
                       style={styles.itemIcon}
                     />
-                    <Text style={styles.itemText}>タグの定型文</Text>
+                    <Text style={styles.itemText}>外観</Text>
                   </View>
-                </View>
-                {/* 足す・消すだけ。いつも付けるタグは「保存のしかた」で選ぶ（11/19 本人。部員の端末でも選べるように） */}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                  {tagTemplates.map((タグ) => (
-                    <View
-                      key={`template-${タグ}`}
-                      style={{
-                        backgroundColor: 基本色.地_濃い,
-                        borderRadius: 16,
-                        paddingLeft: 12,
-                        paddingRight: 6,
-                        paddingVertical: 4,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <Text style={{ fontSize: 13, color: 基本色.黒 }}>
-                        {/* しまう形は「#合宿」だが、画面では # を付けない */}
-                        {規則.タグの見た目(タグ)}
-                      </Text>
-                      <Pressable // 絵だけのボタン。どのタグを消すのかまで読ませる
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityLabel={規則.タグの見た目(タグ) + ' を削除'}
-                        aria-label={規則.タグの見た目(タグ) + ' を削除'}
-                        onPress={() => removeTagTemplate(タグ)}
-                        style={({ hovered }) => [
-                          // 押せる範囲を 18×20 から 36×36 へ（12/4 QA）。並びと見た目はそのまま（負の余白で戻す）。
-                          // 上下と右は、隣のタグとの間（8px）の半分までにとどめる。越えると、上の段のタグの × を押したつもりで
-                          // 下の段のタグを消す
-                          {
-                            paddingVertical: 8,
-                            marginVertical: -8,
-                            paddingLeft: 8,
-                            marginLeft: -8,
-                            paddingRight: 10,
-                            marginRight: -10,
-                          },
-                          hovered && { opacity: 0.7 },
-                          IS_WEB && { cursor: 'pointer' },
-                        ]}
-                      >
-                        <Icons.Ionicons name="close-circle" size={18} color={基本色.灰} />
-                      </Pressable>
-                    </View>
-                  ))}
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TextInput
-                    aria-label="新しいタグ"
-                    style={[styles.filterInput, { flex: 1, paddingVertical: 8 }]}
-                    placeholder="新しいタグを追加"
-                    value={タグの下書き}
-                    onChangeText={タグの下書きを置く}
-                    onSubmitEditing={下書きのタグを足す}
-                  />
-                  <Pressable
-                    style={({ hovered }) => [
-                      {
-                        backgroundColor: 基本色.青,
-                        borderRadius: 8,
-                        paddingHorizontal: 16,
-                        justifyContent: 'center',
-                      },
-                      hovered && { backgroundColor: 基本色.青_濃い },
-                      IS_WEB && { cursor: 'pointer' },
-                    ]}
-                    onPress={下書きのタグを足す}
-                  >
-                    <Text style={{ color: 基本色.白, fontWeight: 'bold' }}>追加</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </>
-          )}
-        <掲載の設定 />
-        {節(
-          '入力の保護',
-          <View ref={(node) => 案内.setTutorialTargetNode('設定.自動ロック', node)} style={styles.item}>
-            <View style={[styles.itemLeft, { flex: 1 }]}>
-              <Icons.Ionicons
-                name="lock-closed-outline"
-                size={22}
-                color={基本色.緑}
-                style={styles.itemIcon}
-              />
-              <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={styles.itemText}>入力したマスを自動でロック</Text>
-                <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                  入力して3秒たつと押しても変わらなくなります。編集するときは長押しで、そのマスだけロックが解除されます。1立が全部埋まったときは、間隔・計も自動でロックされます
-                </Text>
-              </View>
-            </View>
-            <HiroiSwitch
-              aria-label="入力したマスを自動でロック"
-              value={自動ロックする}
-              onValueChange={set自動ロックする}
-              trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
-            />
-          </View>
-        )}
-        {節(
-          '保存のしかた',
-          <>
-            <View style={styles.item}>
-              <View style={[styles.itemLeft, { flex: 1 }]}>
-                <Icons.Ionicons name="checkbox-outline" size={22} color={基本色.緑} style={styles.itemIcon} />
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.itemText}>保存のときに出欠を確認する</Text>
-                  <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                    「終了・保存」を押したときに出欠の確認を出します。切ると、そのまま保存の画面へ進みます。記録に出ている人は出欠画面で出席として数えられますが、遅刻・早退の区別は付かなくなります
-                  </Text>
-                </View>
-              </View>
-              <HiroiSwitch
-                aria-label="保存のときに出欠を確認する"
-                value={保存時に出欠を確認する}
-                onValueChange={set保存時に出欠を確認する}
-                trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
-              />
-            </View>
-            {/* いつも付けるタグ（端末ごと。11/13 本人）。タグの定型文から選ぶ。前は基本設定のタグの定型文を押して選んだ */}
-            {付けられる && tagTemplates.length > 0 && (
-              <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
-                <View style={[styles.itemLeft, { marginBottom: 2 }]}>
-                  <Icons.Ionicons
-                    name="pricetags-outline"
-                    size={22}
-                    color={基本色.緑}
-                    style={styles.itemIcon}
-                  />
-                  <Text style={styles.itemText}>いつも付けるタグ</Text>
-                </View>
-                <Text style={{ fontSize: 11, color: 基本色.灰, marginBottom: 8, marginLeft: 36 }}>
-                  選んだタグは、保存のとき最初から入ります（この端末だけ。保存のときに外せます）
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginLeft: 36 }}>
-                  {tagTemplates.map((タグ) => {
-                    // 定型文は # 付きでしまう。前の形（# 無し）が残っていても選べるように、そろえてから比べる
-                    const 選んだ = いつも付けるタグ.includes(規則.normalizeTag(タグ));
-                    return (
-                      <Pressable
-                        key={`itsumo-${タグ}`}
-                        accessibilityRole="button"
-                        aria-label={
-                          規則.タグの見た目(タグ) +
-                          (選んだ ? ' をいつも付けるタグから外す' : ' をいつも付けるタグにする')
-                        }
-                        aria-pressed={選んだ}
-                        onPress={() => いつも付けるタグを入れ替える(タグ)}
-                        style={({ hovered }) => [
-                          {
-                            backgroundColor: 選んだ ? 基本色.青 : 基本色.地_濃い,
-                            borderRadius: 16,
-                            paddingHorizontal: 12,
-                            paddingVertical: 6,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 3,
-                          },
-                          hovered && { opacity: 0.85 },
-                          IS_WEB && { cursor: 'pointer' },
-                        ]}
-                      >
-                        {選んだ && <Icons.Ionicons name="pin" size={13} color={基本色.白} />}
-                        <Text style={{ fontSize: 13, color: 選んだ ? 基本色.白 : 基本色.黒 }}>
-                          {規則.タグの見た目(タグ)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+                  <View style={styles.itemRight}>
+                    <Text style={{ fontSize: 15, color: 基本色.灰, marginRight: 4 }}>{外観の名}</Text>
+                    <Icons.Ionicons name="chevron-forward" size={18} color={基本色.区切り} />
+                  </View>
+                </Pressable>
+                {行(
+                  'share-outline',
+                  'データをExcel形式で書き出し',
+                  () => {
+                    書き出しの窓を出す(true);
+                  },
+                  基本色.緑
+                )}
+                {中への行(
+                  'help-circle-outline',
+                  '使い方・ヘルプ',
+                  '使い方・運用ガイド・お問い合わせ',
+                  'ヘルプ',
+                  基本色.橙
+                )}
+                {activeRole === 'group' &&
+                  中への行(
+                    'person-circle-outline',
+                    'アカウント',
+                    '団体のパスワード・アカウントの削除',
+                    'アカウント'
+                  )}
+                {行(
+                  'log-out-outline',
+                  'ログアウト',
+                  () => {
+                    // ログアウトは手元の記録を全部捨てるので、送れていないものが
+                    // 何件あるかを先に数えて確認に出す。送信するかどうかは
+                    // 利用者が押してから
+                    残った未送信を設定(useScoreStore.getState().countUnsynced());
+                    ログアウトの段階を設定('確認');
+                    ログアウトの窓を出す(true);
+                  },
+                  基本色.赤,
+                  null,
+                  true
+                )}
+              </>
             )}
-          </>
-        )}
-        {節(
-          '矢所の記録',
-          <>
-            <View // 使い方の案内が指す先。この行は 行() を通らない作りなので、
-              // ここで直接登録する
-              ref={(node) => 案内.setTutorialTargetNode('設定.矢所の記録機能を有効化', node)}
-              style={styles.item}
-            >
-              <View style={[styles.itemLeft, { flex: 1 }]}>
-                <Icons.Ionicons name="location-outline" size={22} color={基本色.緑} style={styles.itemIcon} />
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.itemText}>矢所の記録機能を有効化</Text>
-                  <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
-                    記録時に矢所も記録できるようにします
-                  </Text>
-                </View>
-              </View>
-              <HiroiSwitch
-                aria-label="矢所の記録機能を有効化"
-                value={enableArrowLocation}
-                onValueChange={setEnableArrowLocation}
-                trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
-              />
-            </View>
-            {enableArrowLocation && (
-              <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
-                <View style={[styles.itemLeft, { marginBottom: 8 }]}>
-                  <Icons.Ionicons name="disc-outline" size={22} color={基本色.緑} style={styles.itemIcon} />
-                  <Text style={styles.itemText}>使用する的の種類</Text>
-                </View>
-                <View style={styles.flexRow}>
-                  <TouchableOpacity
-                    onPress={() => setArrowTargetType('kasumi36')}
-                    style={[styles.radioBtn, arrowTargetType === 'kasumi36' && styles.radioBtnActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.radioBtnText,
-                        arrowTargetType === 'kasumi36' && styles.radioBtnTextActive,
-                      ]}
-                    >
-                      霞的
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setArrowTargetType('hoshi36')}
-                    style={[styles.radioBtn, arrowTargetType === 'hoshi36' && styles.radioBtnActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.radioBtnText,
-                        arrowTargetType === 'hoshi36' && styles.radioBtnTextActive,
-                      ]}
-                    >
-                      星的
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setArrowTargetType('hoshi24')}
-                    style={[styles.radioBtn, arrowTargetType === 'hoshi24' && styles.radioBtnActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.radioBtnText,
-                        arrowTargetType === 'hoshi24' && styles.radioBtnTextActive,
-                      ]}
-                    >
-                      星的(八寸)
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-          </>
-        )}
-        {管理者モードに入れる &&
-          節(
-            '管理者設定',
-            <>
-              <View
-                style={styles.item}
-                // 使い方の案内から指せるように登録する
-                ref={(node) => 案内.setTutorialTargetNode('設定.管理者モード', node)}
-              >
-                <View style={[styles.itemLeft, { flex: 1 }]}>
-                  <Icons.Ionicons
-                    name="shield-checkmark-outline"
-                    size={22}
-                    color={基本色.赤}
-                    style={styles.itemIcon}
-                  />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.itemText}>管理者モード</Text>
-                    <Text
-                      style={{ fontSize: 11, color: 基本色.灰, marginTop: 2, flexShrink: 1 }}
-                      numberOfLines={0}
-                    >
-                      {activeRole === 'member'
-                        ? '管理者の合言葉で入ります。保存済みの記録をあとから編集できます。各メンバーの個人IDも表示されます'
-                        : '管理者の合言葉で入ります。保存済みの記録をあとから編集できます。各メンバーの個人IDも表示されます。部員の役を決められます'}
-                    </Text>
-                  </View>
-                </View>
-                <HiroiSwitch
-                  aria-label="管理者モード"
-                  value={isAdminMode}
-                  onValueChange={(入れる) => {
-                    if (入れる) {
-                      管理者の合言葉の窓を出す('入る');
-                    } else {
-                      setAdminMode(false);
-                      // 中継の「管理者」の印も消す（届かなくても 12 時間で切れる）
-                      require('./kanriAikotoba')
-                        .管理者から出る(activeGroupId)
-                        .catch(() => {});
-                    }
-                  }}
-                  trackColor={{ false: 基本色.灰_明るい, true: 基本色.赤 }}
-                />
-              </View>
-              {合言葉を変えられる && (
-                <TouchableOpacity
-                  style={styles.item}
-                  accessibilityRole="button"
-                  testID="管理者の合言葉を変える"
-                  onPress={() => 管理者の合言葉の窓を出す('変える')}
-                >
-                  <View style={[styles.itemLeft, { flex: 1 }]}>
-                    <Icons.Ionicons name="key-outline" size={22} color={基本色.赤} style={styles.itemIcon} />
-                    <Text style={styles.itemText}>管理者の合言葉を変える</Text>
-                  </View>
-                  <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰} />
-                </TouchableOpacity>
-              )}
-              {/* 部員の役（2026-11-19）。決めるのは団体の口座か運営の役の人で、管理者モードのときだけ（11/25 本人。src/YakuModal.js） */}
-              {役を決められる && (
-                <TouchableOpacity
-                  style={styles.item}
-                  accessibilityRole="button"
-                  testID="部員の役を開く"
-                  onPress={() => 役の窓を出す(true)}
-                >
-                  <View style={[styles.itemLeft, { flex: 1 }]}>
-                    <Icons.Ionicons
-                      name="people-outline"
-                      size={22}
-                      color={基本色.赤}
-                      style={styles.itemIcon}
-                    />
-                    <Text style={styles.itemText}>部員の役</Text>
-                  </View>
-                  <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰} />
-                </TouchableOpacity>
-              )}
-            </>
-          )}
-        {節(
-          'データ管理',
-          <>
-            {自分の分だけ && (
-              <View
-                style={{
-                  paddingHorizontal: 16,
-                  paddingVertical: 12,
-                  backgroundColor: 基本色.黄の地_3,
-                  marginBottom: 8,
-                  borderRadius: 8,
-                  marginHorizontal: 16,
+            <View style={styles.footer}>
+              <Text style={styles.statusText}>
+                {'● '}
+                {isNetworkOnline ? '接続済み' : '未接続'}
+                {' | '}
+                {lastSyncTime ? `最終同期: ${new Date(lastSyncTime).toLocaleString('ja-JP')}` : syncStatus}
+              </Text>
+              {/* 多くのアプリと同じく、バージョン表記の足元に小さく置く。 */
+              /* 一覧の行にすると設定画面が煩雑になるが、無くすと */
+              /* 「読める場所」が登録画面の一度きりになってしまう */}
+              <Pressable
+                onPress={() => {
+                  const 法 = require('./legalDocs');
+                  require('./AppDialog').出す('法的情報', '', [
+                    { text: '利用規約', onPress: () => 法.開く(法.規約のURL) },
+                    { text: 'プライバシーポリシー', onPress: () => 法.開く(法.プライバシーのURL) },
+                    { text: '閉じる', style: 'cancel' },
+                  ]);
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                  <Icons.Ionicons name="information-circle-outline" size={18} color={基本色.橙} />
-                  <Text style={{ fontSize: 13, fontWeight: 'bold', color: 基本色.橙, marginLeft: 4 }}>
-                    表示される記録について
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 12, color: 基本色.墨_66, lineHeight: 18 }}>
-                  このログインでは、履歴と分析に自分の記録だけが表示されます。ライブ記録などで全員の分を付けて保存すると、全員の記録は団体に保存され、この端末には自分の分だけが残ります。
-                </Text>
-              </View>
+                <Text style={styles.legalText}>利用規約・プライバシーポリシー</Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <>
+            {/* 中の画面の頭。戻るボタン（ブラウザ・Android）でも一覧へ戻る */}
+            <Pressable
+              testID="設定へ戻る"
+              accessibilityRole="button"
+              aria-label="設定へ戻る"
+              onPress={() => 中の画面を置く(null)}
+              style={({ hovered }) => [
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  alignSelf: 'flex-start',
+                  paddingHorizontal: 10,
+                  paddingTop: 14,
+                  paddingBottom: 4,
+                },
+                hovered && { opacity: 0.7 },
+                IS_WEB && { cursor: 'pointer' },
+              ]}
+            >
+              <Icons.Ionicons name="chevron-back" size={22} color={基本色.青} />
+              <Text style={{ fontSize: 17, color: 基本色.青 }}>設定</Text>
+            </Pressable>
+            <Text style={[styles.headerTitle, { marginTop: 4 }]}>{中の画面の題[中の画面]}</Text>
+            {中の画面 === '団体の設定' && (
+              <>
+                {節(
+                  null,
+                  <>
+                    <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                      <View style={[styles.itemLeft, { marginBottom: 8 }]}>
+                        <Icons.Ionicons
+                          name="pencil-outline"
+                          size={22}
+                          color={基本色.青}
+                          style={styles.itemIcon}
+                        />
+                        <Text style={styles.itemText}>団体名</Text>
+                      </View>
+                      <TextInput
+                        aria-label="団体名"
+                        style={styles.filterInput}
+                        placeholder="団体名を入力"
+                        value={activeGroupName || ''}
+                        onChangeText={updateGroupName}
+                      />
+                    </View>
+                    <Pressable
+                      style={({ hovered }) => [
+                        styles.item,
+                        hovered && { backgroundColor: 基本色.地_F7F7FA },
+                        IS_WEB && { cursor: 'pointer' },
+                      ]}
+                      accessibilityRole="button"
+                      aria-label={'団体の種類 ' + 学.種類の説明(groupType || 学.既定の種類)}
+                      onPress={() => 種類の窓を出す(true)}
+                    >
+                      {/* 値（「社会人の会・道場（学年なし）」）が長いので、名前は縮めず、値の側を縮めて折り返す */}
+                      <View style={[styles.itemLeft, { flexShrink: 0, marginRight: 12 }]}>
+                        <Icons.Ionicons
+                          name="school-outline"
+                          size={22}
+                          color={基本色.紫}
+                          style={styles.itemIcon}
+                        />
+                        <Text style={styles.itemText}>団体の種類</Text>
+                      </View>
+                      <View style={{ flex: 1, alignItems: 'flex-end', marginRight: 4 }}>
+                        <Text style={{ fontSize: 14, color: 基本色.灰, textAlign: 'right' }}>
+                          {学.決まりを作る(groupType).種類の名前}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: 基本色.灰, textAlign: 'right' }}>
+                          {学.学年の幅の名前(groupType || 学.既定の種類)}
+                        </Text>
+                      </View>
+                      <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰_薄い} />
+                    </Pressable>
+                    {!学年なし && (
+                      <View style={styles.item}>
+                        <View style={[styles.itemLeft, { flex: 1 }]}>
+                          <Icons.Ionicons
+                            name="sparkles-outline"
+                            size={22}
+                            color={基本色.藍}
+                            style={styles.itemIcon}
+                          />
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={styles.itemText}>{`${yearStartMonth}月1日の進級の確認`}</Text>
+                            <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                              {`${yearStartMonth}月1日に進級の画面を出します`}
+                            </Text>
+                          </View>
+                        </View>
+                        <HiroiSwitch
+                          aria-label={`${yearStartMonth}月1日の進級の確認`}
+                          value={promotionCheck}
+                          onValueChange={setPromotionCheck}
+                          trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
+                        />
+                      </View>
+                    )}
+                    {!学年なし && (
+                      <View style={styles.item}>
+                        <View style={[styles.itemLeft, { flex: 1 }]}>
+                          <Icons.Ionicons
+                            name="ribbon-outline"
+                            size={22}
+                            color={基本色.紫}
+                            style={styles.itemIcon}
+                          />
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={styles.itemText}>期を使う</Text>
+                            <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                              切ると、期をどこにも出しません
+                            </Text>
+                          </View>
+                        </View>
+                        <HiroiSwitch
+                          aria-label="期を使う"
+                          value={useTerm}
+                          onValueChange={setUseTerm}
+                          trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
+                        />
+                      </View>
+                    )}
+                    {!学年なし && useTerm && (
+                      <View style={styles.item}>
+                        <View style={[styles.itemLeft, { flex: 1 }]}>
+                          <View style={[styles.itemIcon, { width: 22 }]} />
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={styles.itemText}>現在の期 (新入生)</Text>
+                            <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                              新入生（1年生）が何期生か
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.stepperContainer}>
+                          <TextInput
+                            aria-label="新入生の期"
+                            style={[styles.stepperValue, { width: 40, textAlign: 'center', padding: 0 }]}
+                            value={String(currentFreshmanTerm)}
+                            onChangeText={(文) => {
+                              const 数 = parseInt(文.replace(/[^0-9]/g, ''));
+                              if (isNaN(数)) {
+                                if (文 === '') {
+                                  updateCurrentFreshmanTerm(0);
+                                }
+                              } else {
+                                updateCurrentFreshmanTerm(数);
+                              }
+                            }}
+                            keyboardType="number-pad"
+                          />
+                          <Text style={{ fontSize: 14, color: 基本色.灰, marginRight: 8 }}>期</Text>
+                          <View style={styles.stepperControls}>
+                            <Pressable
+                              style={({ hovered }) => [
+                                styles.stepperBtn,
+                                hovered && { backgroundColor: 基本色.灰_明るい },
+                              ]}
+                              // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+                              accessible
+                              accessibilityRole="button"
+                              accessibilityLabel="減らす"
+                              aria-label="減らす"
+                              onPress={() => updateCurrentFreshmanTerm(Math.max(1, currentFreshmanTerm - 1))}
+                            >
+                              <Icons.Ionicons name="remove" size={20} color={基本色.青} />
+                            </Pressable>
+                            <View style={styles.stepperDivider} />
+                            <Pressable
+                              style={({ hovered }) => [
+                                styles.stepperBtn,
+                                hovered && { backgroundColor: 基本色.灰_明るい },
+                              ]}
+                              // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+                              accessible
+                              accessibilityRole="button"
+                              accessibilityLabel="増やす"
+                              aria-label="増やす"
+                              onPress={() => updateCurrentFreshmanTerm(currentFreshmanTerm + 1)}
+                            >
+                              <Icons.Ionicons name="add" size={20} color={基本色.青} />
+                            </Pressable>
+                          </View>
+                        </View>
+                      </View>
+                    )}
+                    {今の決まり.自分で決める ? (
+                      <>
+                        <学年の並びの設定 />
+                        <View style={styles.item}>
+                          <View style={[styles.itemLeft, { flex: 1 }]}>
+                            <Icons.Ionicons
+                              name="school-outline"
+                              size={22}
+                              color={基本色.紫}
+                              style={styles.itemIcon}
+                            />
+                            <View style={{ flex: 1, paddingRight: 8 }}>
+                              <Text style={styles.itemText}>最後の学年の次は卒業</Text>
+                              <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                                切ると、最後の学年の人はそのまま残ります
+                              </Text>
+                            </View>
+                          </View>
+                          <HiroiSwitch
+                            aria-label="最後の学年の次は卒業"
+                            value={customGraduate}
+                            onValueChange={setCustomGraduate}
+                            trackColor={{ false: 基本色.灰_明るい, true: 基本色.緑 }}
+                          />
+                        </View>
+                        <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                          <View style={[styles.itemLeft, { marginBottom: 8 }]}>
+                            <Icons.Ionicons
+                              name="people-outline"
+                              size={22}
+                              color={基本色.青}
+                              style={styles.itemIcon}
+                            />
+                            <Text style={styles.itemText}>呼び方</Text>
+                          </View>
+                          <View
+                            style={{ flexDirection: 'row', gap: 8 }}
+                            accessibilityRole="radiogroup"
+                            aria-label="呼び方"
+                          >
+                            {[
+                              { 値: 'school', 名: '部員・男子／女子・退部' },
+                              { 値: 'club', 名: '会員・男性／女性・退会' },
+                            ].map(({ 値, 名 }) => (
+                              <Pressable
+                                key={値}
+                                accessibilityRole="radio"
+                                aria-checked={customWording === 値}
+                                onPress={() => setCustomWording(値)}
+                                style={({ hovered }) => [
+                                  {
+                                    flex: 1,
+                                    paddingVertical: 10,
+                                    paddingHorizontal: 6,
+                                    borderRadius: 8,
+                                    alignItems: 'center',
+                                    backgroundColor: customWording === 値 ? 基本色.青 : 基本色.地,
+                                  },
+                                  hovered && customWording !== 値 && { backgroundColor: 基本色.地_濃い },
+                                  IS_WEB && { cursor: 'pointer' },
+                                ]}
+                              >
+                                <Text
+                                  style={{
+                                    fontSize: 12,
+                                    color: customWording === 値 ? 基本色.白 : 基本色.文字,
+                                  }}
+                                >
+                                  {名}
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      </>
+                    ) : null}
+                    <Pressable
+                      style={({ hovered }) => [
+                        styles.item,
+                        hovered && { backgroundColor: 基本色.地_F7F7FA },
+                        IS_WEB && { cursor: 'pointer' },
+                      ]}
+                      accessibilityRole="button"
+                      aria-label={`年度の始まり ${yearStartMonth}月`}
+                      onPress={() => 月の窓を出す(true)}
+                    >
+                      <View style={[styles.itemLeft, { flex: 1 }]}>
+                        <Icons.Ionicons
+                          name="calendar-outline"
+                          size={22}
+                          color={基本色.青}
+                          style={styles.itemIcon}
+                        />
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.itemText}>年度の始まり</Text>
+                          <Text style={{ fontSize: 11, color: 基本色.灰, marginTop: 2 }}>
+                            進級の画面を出す月・「年度」の区切り
+                          </Text>
+                        </View>
+                      </View>
+                      <Text
+                        style={{ fontSize: 15, color: 基本色.灰, marginRight: 4 }}
+                      >{`${yearStartMonth}月`}</Text>
+                      <Icons.Ionicons name="chevron-forward" size={18} color={基本色.灰_薄い} />
+                    </Pressable>
+                    <区分の設定 />
+                  </>
+                )}
+                <掲載の設定 />
+              </>
             )}
-            {行(
-              'share-outline',
-              'データをExcel形式で書き出し',
-              () => {
-                書き出しの窓を出す(true);
-              },
-              基本色.緑
-            )}
-            {行('mail-outline', 'お問い合わせ', () => setInquiryVisible(true), 基本色.橙)}
+            {中の画面 === 'タグ' &&
+              節(
+                null,
+                <>
+                  {設定できる && (
+                    <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: 12,
+                        }}
+                      >
+                        <View style={styles.itemLeft}>
+                          <Icons.Ionicons
+                            name="pricetags-outline"
+                            size={22}
+                            color={基本色.橙}
+                            style={styles.itemIcon}
+                          />
+                          <Text style={styles.itemText}>タグの定型文</Text>
+                        </View>
+                      </View>
+                      {/* 足す・消すだけ。いつも付けるタグは「保存のしかた」で選ぶ（11/19 本人。部員の端末でも選べるように） */}
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                        {tagTemplates.map((タグ) => (
+                          <View
+                            key={`template-${タグ}`}
+                            style={{
+                              backgroundColor: 基本色.地_濃い,
+                              borderRadius: 16,
+                              paddingLeft: 12,
+                              paddingRight: 6,
+                              paddingVertical: 4,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <Text style={{ fontSize: 13, color: 基本色.黒 }}>
+                              {/* しまう形は「#合宿」だが、画面では # を付けない */}
+                              {規則.タグの見た目(タグ)}
+                            </Text>
+                            <Pressable // 絵だけのボタン。どのタグを消すのかまで読ませる
+                              accessible
+                              accessibilityRole="button"
+                              accessibilityLabel={規則.タグの見た目(タグ) + ' を削除'}
+                              aria-label={規則.タグの見た目(タグ) + ' を削除'}
+                              onPress={() => removeTagTemplate(タグ)}
+                              style={({ hovered }) => [
+                                // 押せる範囲を 18×20 から 36×36 へ（12/4 QA）。並びと見た目はそのまま（負の余白で戻す）。
+                                // 上下と右は、隣のタグとの間（8px）の半分までにとどめる。越えると、上の段のタグの × を押したつもりで
+                                // 下の段のタグを消す
+                                {
+                                  paddingVertical: 8,
+                                  marginVertical: -8,
+                                  paddingLeft: 8,
+                                  marginLeft: -8,
+                                  paddingRight: 10,
+                                  marginRight: -10,
+                                },
+                                hovered && { opacity: 0.7 },
+                                IS_WEB && { cursor: 'pointer' },
+                              ]}
+                            >
+                              <Icons.Ionicons name="close-circle" size={18} color={基本色.灰} />
+                            </Pressable>
+                          </View>
+                        ))}
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <TextInput
+                          aria-label="新しいタグ"
+                          style={[styles.filterInput, { flex: 1, paddingVertical: 8 }]}
+                          placeholder="新しいタグを追加"
+                          value={タグの下書き}
+                          onChangeText={タグの下書きを置く}
+                          onSubmitEditing={下書きのタグを足す}
+                        />
+                        <Pressable
+                          style={({ hovered }) => [
+                            {
+                              backgroundColor: 基本色.青,
+                              borderRadius: 8,
+                              paddingHorizontal: 16,
+                              justifyContent: 'center',
+                            },
+                            hovered && { backgroundColor: 基本色.青_濃い },
+                            IS_WEB && { cursor: 'pointer' },
+                          ]}
+                          onPress={下書きのタグを足す}
+                        >
+                          <Text style={{ color: 基本色.白, fontWeight: 'bold' }}>追加</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
+                  {/* いつも付けるタグ（端末ごと。11/13 本人）。タグの定型文から選ぶ。前は基本設定のタグの定型文を押して選んだ */}
+                  {付けられる && tagTemplates.length > 0 && (
+                    <View style={[styles.item, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                      <View style={[styles.itemLeft, { marginBottom: 2 }]}>
+                        <Icons.Ionicons
+                          name="pricetags-outline"
+                          size={22}
+                          color={基本色.緑}
+                          style={styles.itemIcon}
+                        />
+                        <Text style={styles.itemText}>いつも付けるタグ</Text>
+                      </View>
+                      <Text style={{ fontSize: 11, color: 基本色.灰, marginBottom: 8, marginLeft: 36 }}>
+                        保存のとき最初から入ります（この端末だけ）
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginLeft: 36 }}>
+                        {tagTemplates.map((タグ) => {
+                          // 定型文は # 付きでしまう。前の形（# 無し）が残っていても選べるように、そろえてから比べる
+                          const 選んだ = いつも付けるタグ.includes(規則.normalizeTag(タグ));
+                          return (
+                            <Pressable
+                              key={`itsumo-${タグ}`}
+                              accessibilityRole="button"
+                              aria-label={
+                                規則.タグの見た目(タグ) +
+                                (選んだ ? ' をいつも付けるタグから外す' : ' をいつも付けるタグにする')
+                              }
+                              aria-pressed={選んだ}
+                              onPress={() => いつも付けるタグを入れ替える(タグ)}
+                              style={({ hovered }) => [
+                                {
+                                  backgroundColor: 選んだ ? 基本色.青 : 基本色.地_濃い,
+                                  borderRadius: 16,
+                                  paddingHorizontal: 12,
+                                  paddingVertical: 6,
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 3,
+                                },
+                                hovered && { opacity: 0.85 },
+                                IS_WEB && { cursor: 'pointer' },
+                              ]}
+                            >
+                              {選んだ && <Icons.Ionicons name="pin" size={13} color={基本色.白} />}
+                              <Text style={{ fontSize: 13, color: 選んだ ? 基本色.白 : 基本色.黒 }}>
+                                {規則.タグの見た目(タグ)}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+                </>
+              )}
+            {中の画面 === 'ヘルプ' &&
+              節(
+                null,
+                <>
+                  {/* 最初から全部か、知りたいところだけかを選ぶ窓を開く（src/UsageChooser.js）。ライブ中は案内を始めない */}
+                  {行('school-outline', '使い方を見る', () => 使い方の窓を出す(true))}
+                  {行('help-circle-outline', '運用ガイド', () => ガイドの窓を出す(true))}
+                  {行('mail-outline', 'お問い合わせ', () => setInquiryVisible(true), 基本色.橙)}
+                </>
+              )}
+            {中の画面 === 'アカウント' &&
+              節(
+                null,
+                <>
+                  {/* 団体のパスワードを変える（2026-11-26 U1 本人「管理者モードでなくても出す」。今のパスワードで確かめる。
+                src/GroupPasswordModal.js） */}
+                  {activeRole === 'group' &&
+                    行('lock-closed-outline', '団体のパスワードを変える', () => パスワードの窓を出す(true))}
+                  {activeRole === 'group' ? (
+                    <団体のパスワードを変える窓
+                      見える={パスワードの窓}
+                      閉じる={() => パスワードの窓を出す(false)}
+                    />
+                  ) : null}
+                  {/* 団体アカウントにいつも出す。管理者モードでないときは案内だけ、入っていれば警告の窓へ（12/6 本人） */}
+                  {activeRole === 'group' &&
+                    行(
+                      'trash-outline',
+                      'アカウントを削除する',
+                      () => {
+                        if (!isAdminMode) {
+                          Alert.alert(
+                            'アカウントを削除する',
+                            'アカウントを削除するには、先に「管理者モード」をオンにしてください。'
+                          );
+                          return;
+                        }
+                        削除の合言葉を設定('');
+                        削除の失敗を設定('');
+                        削除の段階を設定('');
+                        削除の窓を開く(true);
+                      },
+                      基本色.赤,
+                      null,
+                      true
+                    )}
+                </>
+              )}
           </>
         )}
-        <View style={styles.footer}>
-          <Text style={styles.statusText}>
-            {'● '}
-            {isNetworkOnline ? '接続済み' : '未接続'}
-            {' | '}
-            {lastSyncTime ? `最終同期: ${new Date(lastSyncTime).toLocaleString('ja-JP')}` : syncStatus}
-          </Text>
-          {/* 多くのアプリと同じく、バージョン表記の足元に小さく置く。 */
-          /* 一覧の行にすると設定画面が煩雑になるが、無くすと */
-          /* 「読める場所」が登録画面の一度きりになってしまう */}
-          <Pressable
-            onPress={() => {
-              const 法 = require('./legalDocs');
-              require('./AppDialog').出す('法的情報', '', [
-                { text: '利用規約', onPress: () => 法.開く(法.規約のURL) },
-                { text: 'プライバシーポリシー', onPress: () => 法.開く(法.プライバシーのURL) },
-                { text: '閉じる', style: 'cancel' },
-              ]);
-            }}
-          >
-            <Text style={styles.legalText}>利用規約・プライバシーポリシー</Text>
-          </Pressable>
-        </View>
       </ScrollView>
       <データの書き出し窓 見える={書き出しの窓} 閉じる={() => 書き出しの窓を出す(false)} />
       <Modal
@@ -1205,7 +1359,7 @@ const SettingsScreen = () => {
                   '・記録・部員・卒業生・ゴミ箱・設定がすべて消え、団体IDでログインできなくなります。\n' +
                   '・部員も、この団体には入れなくなります。\n' +
                   '・削除後30日間は復旧のために運営者が保管し、その後に消去します。この画面から戻すことはできません。\n' +
-                  '・必要な記録は、先に「データ管理」から書き出してください。\n\n' +
+                  '・必要な記録は、先に「データをExcel形式で書き出し」で書き出してください。\n\n' +
                   '続けるには団体パスワードを入力してください。'}
               </Text>
               <View
@@ -1408,6 +1562,62 @@ const SettingsScreen = () => {
         </View>
       </Modal>
       <使い方の選び窓 見える={使い方の窓} 閉じる={() => 使い方の窓を出す(false)} />
+      <Modal visible={外観の窓} transparent animationType="fade" onRequestClose={() => 外観の窓を出す(false)}>
+        <View style={styles.modalBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => 外観の窓を出す(false)}
+          />
+          <View style={styles.modalContent} testID="外観の窓">
+            <Text style={styles.modalTitle}>外観</Text>
+            <View
+              style={{ alignSelf: 'stretch', marginBottom: 12 }}
+              accessibilityRole="radiogroup"
+              aria-label="外観"
+            >
+              {['light', 'dark', 'system'].map((値) => (
+                <Pressable
+                  key={値}
+                  accessibilityRole="radio"
+                  aria-checked={themeMode === 値}
+                  onPress={() => {
+                    setThemeModeFn(値);
+                    外観の窓を出す(false);
+                  }}
+                  style={({ hovered }) => [
+                    {
+                      height: 44,
+                      borderRadius: 8,
+                      marginBottom: 8,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: themeMode === 値 ? 基本色.青 : 基本色.地,
+                    },
+                    hovered && themeMode !== 値 && { backgroundColor: 基本色.地_濃い },
+                    IS_WEB && { cursor: 'pointer' },
+                  ]}
+                >
+                  <Text style={{ fontSize: 15, color: themeMode === 値 ? 基本色.白 : 基本色.文字 }}>
+                    {外観の名たち[値]}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              style={({ hovered }) => [
+                styles.modalBtn,
+                { backgroundColor: 基本色.地, width: '100%' },
+                hovered && { backgroundColor: 基本色.地_濃い },
+                IS_WEB && { cursor: 'pointer' },
+              ]}
+              onPress={() => 外観の窓を出す(false)}
+            >
+              <Text style={[styles.modalBtnText, { color: 基本色.青 }]}>閉じる</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
       <Modal
         visible={ガイドの窓}
         transparent
