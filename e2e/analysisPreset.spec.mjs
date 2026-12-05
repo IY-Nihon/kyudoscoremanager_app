@@ -138,10 +138,21 @@ test('ひな型：組み合わせを名前で残し、解除しても呼び出�
   await 押す(page, '完了');
   await page.waitForTimeout(1200);
 
-  // 名前を付けて残す
+  // 推移の比較の縦軸：既定は 0〜100%。「拡大」で寄せ、「縮小」で戻す（2026-12-05 本人）
+  const 拡大 = page.getByTestId('推移の拡大');
+  await expect(拡大).toHaveText('拡大');
+  await 拡大.click();
+  await expect(拡大).toHaveText('縮小');
+  await 拡大.click();
+  await expect(拡大).toHaveText('拡大');
+
+  // 名前が空のまま保存を押すと、窓ではなく欄の下に赤い字（2026-12-05 本人）。打てば消える
   const 名前欄 = page.getByPlaceholder('この組み合わせに名前を付けて残す');
   await expect(名前欄).toHaveCount(1);
+  expect(await 押す(page, '保存')).toBe(true);
+  await expect(page.getByTestId('入力の誤り-ひな型の名前')).toHaveText('名前を入力してください');
   await 名前欄.first().fill('検査のひな型');
+  await expect(page.getByTestId('入力の誤り-ひな型の名前')).toHaveCount(0);
   expect(await 押す(page, '保存')).toBe(true);
   await page.waitForTimeout(1500);
 

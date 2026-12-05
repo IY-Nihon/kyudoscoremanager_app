@@ -62,6 +62,11 @@ const 部員の詳細の窓 = ({
   const [isSelectingCompareTarget, setIsSelectingCompareTarget] = React.useState(false);
   // ひな型に付ける名前。窓を閉じたら捨てる（書きかけを持ち越さない）
   const [ひな型の名前, ひな型の名前を置く] = React.useState('');
+  // ひな型の名前が空のまま保存を押したら、欄の下に赤い字で出す（2026-12-05 本人。メンバーの名前と同じ。前は窓）
+  const [ひな型の名前の誤り, ひな型の名前の誤りを置く] = React.useState(null);
+  // 推移の比較の縦軸。既定は 0〜100%、「拡大」で値のある所に寄せる・「縮小」で戻す（2026-12-05 本人。
+  // AI アシスタントの図とは既定が逆）。CompareGraph は描くたびに作り直されるので、選びはここに置く
+  const [推移を拡大, 推移を拡大を置く] = React.useState(false);
   // 比較する相手も学年でまとめる。記録表の人の選択と同じ形にしてある。
   // 覚えるのは「閉じた学年」。開く側を決め打ちすると、想定外の学年が
   // 閉じたまま出て、中の人に辿り着けなくなる
@@ -87,7 +92,15 @@ const 部員の詳細の窓 = ({
     () => (詳細の部員 ? 推移を数える(詳細の部員.id) : []),
     [詳細の部員, 推移を数える]
   );
-  const CompareGraph = ({ baseData, baseName, compareTargets, selectedLabel, onSelectLabel }) => {
+  const CompareGraph = ({
+    baseData,
+    baseName,
+    compareTargets,
+    selectedLabel,
+    onSelectLabel,
+    拡大,
+    拡大を置く,
+  }) => {
     const COLORS = 比較の色たち;
     const allDataSets = [
       { name: baseName, data: baseData, color: 基本色.青, isBase: true },
@@ -124,6 +137,17 @@ const 部員の詳細の窓 = ({
     const paddingY = 20;
     const usableHeight = 110;
     const usableWidth = 250;
+    // 縦軸の幅。拡大のときは値のある所に寄せる（上下に 3 の余白・10 刻み・0〜100% の中。AI の図と同じ決め方）
+    const 率たち = allDataSets.flatMap((組) => 組.data.map((点) => Number(点.rate))).filter(Number.isFinite);
+    const 寄せる = 拡大 && 率たち.length > 0;
+    const 低 = 寄せる ? Math.max(0, Math.floor((Math.min(...率たち) - 3) / 10) * 10) : 0;
+    const 高 = 寄せる
+      ? Math.min(100, Math.max(低 + 10, Math.ceil((Math.max(...率たち) + 3) / 10) * 10))
+      : 100;
+    const 目盛たち = 寄せる
+      ? Array.from({ length: Math.round((高 - 低) / 10) + 1 }, (_, i) => 低 + i * 10)
+      : [0, 25, 50, 75, 100];
+    const 縦 = (率) => hHeight - (paddingY + ((率 - 低) / (高 - 低)) * usableHeight);
     const datasetsWithPoints = allDataSets.map((dataset) => {
       const points = [];
       allLabels.forEach((label, idx) => {
@@ -132,7 +156,7 @@ const 部員の詳細の窓 = ({
         if (item) {
           points.push({
             x: xVal,
-            y: hHeight - (paddingY + (item.rate / 100) * usableHeight),
+            y: 縦(item.rate),
             rate: item.rate,
             label,
           });
@@ -178,23 +202,17 @@ const 部員の詳細の窓 = ({
           </View>
         </View>
         <Svg width="100%" height={hHeight} viewBox="0 0 300 150">
-          {[0, 25, 50, 75, 100].map((目盛) => (
+          {目盛たち.map((目盛) => (
             <React.Fragment key={`grid-compare-${目盛}`}>
               <Svgの部品.Line
                 x1={paddingX}
-                y1={hHeight - (paddingY + (目盛 / 100) * usableHeight)}
+                y1={縦(目盛)}
                 x2={280}
-                y2={hHeight - (paddingY + (目盛 / 100) * usableHeight)}
+                y2={縦(目盛)}
                 stroke={基本色.地_濃い}
                 strokeWidth="1"
               />
-              <Svgの部品.Text
-                x={20}
-                y={hHeight - (paddingY + (目盛 / 100) * usableHeight) + 3}
-                fontSize="8"
-                fill={基本色.灰}
-                textAnchor="end"
-              >
+              <Svgの部品.Text x={20} y={縦(目盛) + 3} fontSize="8" fill={基本色.灰} textAnchor="end">
                 {目盛}
               </Svgの部品.Text>
             </React.Fragment>
@@ -256,6 +274,35 @@ const 部員の詳細の窓 = ({
             />
           ))}
         </Svg>
+        {拡大を置く ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 2 }}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={拡大 ? '縦軸を 0〜100% に戻す' : '縦軸を値のある所に寄せる'}
+              testID="推移の拡大"
+              onPress={() => 拡大を置く(!拡大)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={{
+                borderWidth: 1,
+                borderColor: 拡大 ? 基本色.青 : 基本色.地_濃い,
+                backgroundColor: 拡大 ? 基本色.青 : undefined,
+                borderRadius: 10,
+                paddingVertical: 2,
+                paddingHorizontal: 8,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: 拡大 ? 基本色.白 : 基本色.灰,
+                  fontWeight: 拡大 ? '600' : 'normal',
+                }}
+              >
+                {拡大 ? '縮小' : '拡大'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -454,48 +501,69 @@ const 部員の詳細の窓 = ({
                       </View>
                     ) : null}
                     {compareMembers.length > 0 ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
-                        <TextInput
-                          aria-label="組み合わせの名前"
-                          style={{
-                            flex: 1,
-                            height: 34,
-                            paddingHorizontal: 10,
-                            borderWidth: 1,
-                            borderColor: 基本色.地_濃い,
-                            borderRadius: 8,
-                            fontSize: 13,
-                            color: 基本色.文字,
-                            backgroundColor: 基本色.白,
-                          }}
-                          placeholder="この組み合わせに名前を付けて残す"
-                          placeholderTextColor={基本色.灰_薄い}
-                          value={ひな型の名前}
-                          onChangeText={ひな型の名前を置く}
-                          maxLength={20}
-                        />
-                        <TouchableOpacity
-                          onPress={() => {
-                            const 名 = (ひな型の名前 || '').trim();
-                            if (!名) {
-                              出す('ひな型', '名前を書いてください。');
-                              return;
-                            }
-                            比較のひな型を足す(
-                              名,
-                              compareMembers.map((相手) => 相手.id)
-                            );
-                            ひな型の名前を置く('');
-                          }}
-                          style={{
-                            paddingVertical: 8,
-                            paddingHorizontal: 14,
-                            backgroundColor: 基本色.青の地,
-                            borderRadius: 8,
-                          }}
-                        >
-                          <Text style={{ color: 基本色.青, fontSize: 13, fontWeight: 'bold' }}>保存</Text>
-                        </TouchableOpacity>
+                      <View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                          <TextInput
+                            aria-label="組み合わせの名前"
+                            style={{
+                              flex: 1,
+                              height: 34,
+                              paddingHorizontal: 10,
+                              borderWidth: 1,
+                              borderColor: ひな型の名前の誤り ? 基本色.赤 : 基本色.地_濃い,
+                              borderRadius: 8,
+                              fontSize: 13,
+                              color: 基本色.文字,
+                              backgroundColor: 基本色.白,
+                            }}
+                            placeholder="この組み合わせに名前を付けて残す"
+                            placeholderTextColor={基本色.灰_薄い}
+                            value={ひな型の名前}
+                            onChangeText={(字) => {
+                              ひな型の名前を置く(字);
+                              if (ひな型の名前の誤り) ひな型の名前の誤りを置く(null);
+                            }}
+                            maxLength={20}
+                          />
+                          <TouchableOpacity
+                            onPress={() => {
+                              const 名 = (ひな型の名前 || '').trim();
+                              if (!名) {
+                                ひな型の名前の誤りを置く('名前を入力してください');
+                                return;
+                              }
+                              ひな型の名前の誤りを置く(null);
+                              比較のひな型を足す(
+                                名,
+                                compareMembers.map((相手) => 相手.id)
+                              );
+                              ひな型の名前を置く('');
+                            }}
+                            style={{
+                              paddingVertical: 8,
+                              paddingHorizontal: 14,
+                              backgroundColor: 基本色.青の地,
+                              borderRadius: 8,
+                            }}
+                          >
+                            <Text style={{ color: 基本色.青, fontSize: 13, fontWeight: 'bold' }}>保存</Text>
+                          </TouchableOpacity>
+                        </View>
+                        {ひな型の名前の誤り ? (
+                          <Text
+                            style={{
+                              fontSize: 13,
+                              color: 基本色.赤,
+                              lineHeight: 19,
+                              marginTop: 4,
+                              marginLeft: 4,
+                            }}
+                            testID="入力の誤り-ひな型の名前"
+                            accessibilityLiveRegion="polite"
+                          >
+                            {ひな型の名前の誤り}
+                          </Text>
+                        ) : null}
                       </View>
                     ) : null}
                   </View>
@@ -645,6 +713,8 @@ const 部員の詳細の窓 = ({
                     }))}
                     selectedLabel={selectedModalTrendLabel}
                     onSelectLabel={setSelectedModalTrendLabel}
+                    拡大={推移を拡大}
+                    拡大を置く={推移を拡大を置く}
                   />
                   <View style={{ marginBottom: 20, marginTop: 20, alignItems: 'center' }}>
                     <Text
