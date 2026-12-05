@@ -335,6 +335,19 @@ export function 画面が変わるまで待つ(page, 目印, 上限 = 20000) {
 }
 
 /**
+ * 設定の中の画面を開く（2026-12-06 の作り直し。一覧の行を押す）。名は 団体の設定・タグ・ヘルプ・アカウント。
+ * 設定のタブに居るときに呼ぶ（ほかのタブへ移ると一覧に戻る）
+ */
+export async function 設定の中を開く(page, 名) {
+  const 行 = page.getByTestId(`設定の中へ-${名}`).locator('visible=true').first();
+  await 行.scrollIntoViewIfNeeded();
+  await 行.click();
+  await expect(page.getByTestId('設定へ戻る').locator('visible=true').first()).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
+/**
  * 管理者モードの窓が開いたあと、合言葉（またはパスワード）を入れて入る（2026-11-18）。
  * 中継に /kanri が無いとき（配る前の検証環境）は前の「管理者認証」の窓、あるとき（手元のエミュレーター・配ったあと）は
  * 管理者の合言葉の窓（初めてなら作る・あれば入る）。検査では合言葉をログインのパスワードと同じにする（同じでもよい：11/18 本人）

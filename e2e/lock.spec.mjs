@@ -307,13 +307,13 @@ test('矢所：ますを押すと、500ミリ秒後に矢所の窓が出る（�
   // 設定から矢所を入れる。画面から入れるのは、切り替えそのものも見るため
   await page.getByText('設定', { exact: true }).first().click();
   await page.waitForTimeout(1500);
-  const 行 = page.getByText('矢所の記録機能を有効化', { exact: true });
+  const 行 = page.getByText('矢所も記録する', { exact: true });
   await 行.scrollIntoViewIfNeeded().catch(() => {});
   await expect(行, '設定に矢所の行が無い').toBeVisible({ timeout: 15_000 });
   // 行の右側の切り替えを押す
   await page.evaluate(() => {
     const 行 = [...document.querySelectorAll('div')].find(
-      (e) => (e.textContent || '').trim() === '矢所の記録機能を有効化'
+      (e) => (e.textContent || '').trim() === '矢所も記録する'
     );
     let 親 = 行;
     for (let i = 0; i < 5 && 親; i++) {
@@ -341,8 +341,9 @@ test('矢所：ますを押すと、500ミリ秒後に矢所の窓が出る（�
   await 押す(page, await 真ん中(ます));
 
   // 窓は500ミリ秒後に出る。落ちるのもこのとき
-  // 設定の行（矢所の記録機能を有効化）とも当たるので、完全一致で選ぶ
-  await expect(page.getByText('矢所の記録', { exact: true }), '矢所の窓が出ない').toBeVisible({
+  // 窓の見出しは「矢所の記録 (8射目)」。前は完全一致の「矢所の記録」で探し、裏に残る設定の画面の節の名前に
+  // 当たって通っていた（12/6 に設定を作り直して節の名前が無くなり分かった）
+  await expect(page.getByText(/^矢所の記録 \(\d+射目\)$/), '矢所の窓が出ない').toBeVisible({
     timeout: 15_000,
   });
   expect(落ちた, '矢所の窓を出すときに落ちた: ' + 落ちた.join(' / ')).toEqual([]);

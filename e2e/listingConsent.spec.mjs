@@ -19,7 +19,7 @@
  * 書くのは 100003 の config/listing だけで、ほかの検査は読まない。前後で消す（持ち主として REST で入って消す）。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 設定の中を開く } from './helpers.mjs';
 import { configFor, signIn, req, fromFields, setDoc } from '../scripts/fb-rest.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -67,6 +67,8 @@ async function 設定へ(page) {
   // 一度開いた画面は裏に残り、その見出しの「設定」も字で当たるので、上のバーのタブを押す
   await page.getByRole('tab', { name: '設定' }).click();
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
+  // 紹介への掲載は「団体の設定」の中（12/6）
+  await 設定の中を開く(page, '団体の設定');
 }
 
 test('札：何を載せるかは未選択、載せる先は最初どちらもチェック。足りないと決められない。あとで・✕で閉じる', async ({

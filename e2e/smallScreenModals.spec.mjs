@@ -9,7 +9,7 @@
  * 開いて見るだけで保存はしない（団体には書き込まない扱い）。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 管理者の窓で入る } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 管理者の窓で入る, 設定の中を開く } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 const 合言葉 = 検証のパスワード();
@@ -19,7 +19,7 @@ test.use({ storageState: 'e2e/.auth/100001.json' });
 async function 管理者モードにする(page) {
   await page.getByText('設定', { exact: true }).first().click();
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
-  const もう入っている = await page.getByText('アカウントを削除する', { exact: true }).isVisible();
+  const もう入っている = await page.getByRole('switch', { name: '管理者モード' }).isChecked();
   if (もう入っている) return;
   await page.evaluate(() => {
     const 行 = [...document.querySelectorAll('div')].find(
@@ -128,8 +128,18 @@ for (const [向き, 幅, 高さ] of [
       await 押す('選択');
     });
     await 調べる('終了・保存', async () => (await 記録へ(), await 押す('終了・保存')));
-    await 調べる('運用ガイド', async () => (await 押す('設定'), await 押す('運用ガイド・ヘルプ')));
-    await 調べる('アカウントの削除', async () => (await 押す('設定'), await 押す('アカウントを削除する')));
+    await 調べる(
+      '運用ガイド',
+      async () => (await 押す('設定'), await 設定の中を開く(page, 'ヘルプ'), await 押す('運用ガイド'))
+    );
+    await 調べる(
+      'アカウントの削除',
+      async () => (
+        await 押す('設定'),
+        await 設定の中を開く(page, 'アカウント'),
+        await 押す('アカウントを削除する')
+      )
+    );
     await 調べる('ログアウト', async () => (await 押す('設定'), await 押す('ログアウト')));
     await 調べる('メンバーの新規登録', async () => {
       await 押す('メンバー');

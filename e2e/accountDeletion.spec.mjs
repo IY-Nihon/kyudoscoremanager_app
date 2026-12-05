@@ -4,8 +4,8 @@
  *   npx playwright test e2e/accountDeletion.spec.mjs
  *
  * 見るのは入口だけ。
- *   ・管理者モードがオフのときは行が無い
- *   ・オンにすると行が出て、押すと警告の窓が出る
+ *   ・行は設定の「アカウント」の中にいつも出る。管理者モードがオフのときに押すと案内だけ（12/6 本人）
+ *   ・オンにして押すと警告の窓が出る
  *   ・パスワードを入れるまで「削除する」は押せない
  *   ・キャンセルで閉じる
  * 実際に消す流れは test/accountDeletion.test.js（偽の Firestore）と
@@ -19,6 +19,7 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   管理者の窓で入る,
+  設定の中を開く,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -26,7 +27,7 @@ const 団体 = '100007';
 const 合言葉 = 検証のパスワード();
 test.use({ storageState: 'e2e/.auth/100007.json' });
 
-test('アカウントの削除：管理者モードのときだけ行が出て、警告の窓はパスワード無しでは進めない', async ({
+test('アカウントの削除：管理者モードでないときは案内だけ。オンにすると警告の窓が出て、パスワード無しでは進めない', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -39,10 +40,14 @@ test('アカウントの削除：管理者モードのときだけ行が出て�
   await page.getByText('設定', { exact: true }).first().click();
   await page.waitForTimeout(1500);
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
+  // 管理者モードでなくても行は出す。押すと案内だけで、警告の窓は出ない（12/6 本人）
+  await 設定の中を開く(page, 'アカウント');
+  await page.getByText('アカウントを削除する', { exact: true }).click();
   await expect(
-    page.getByText('アカウントを削除する', { exact: true }),
-    '管理者モードでないのに行がある'
-  ).toHaveCount(0);
+    page.getByText('アカウントを削除するには、先に「管理者モード」をオンにしてください。', { exact: true })
+  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('続けるには団体パスワードを入力してください。')).toHaveCount(0);
+  await page.getByTestId('設定へ戻る').click();
 
   // 管理者モードをオンにする（団体パスワードで認証）
   const 行 = page.getByText('管理者モード', { exact: true });
@@ -73,6 +78,7 @@ test('アカウントの削除：管理者モードのときだけ行が出て�
   await expect(欄).toHaveValue('');
   await 管理者の窓で入る(page, 合言葉);
 
+  await 設定の中を開く(page, 'アカウント');
   const 削除の行 = page.getByText('アカウントを削除する', { exact: true });
   await 削除の行.scrollIntoViewIfNeeded().catch(() => {});
   await expect(削除の行, '管理者モードなのに行が無い').toBeVisible({ timeout: 15_000 });
@@ -103,6 +109,8 @@ test('アカウントの削除：管理者モードのときだけ行が出て�
   await expect(page.getByText('続けるには団体パスワードを入力してください。')).toHaveCount(0, {
     timeout: 10_000,
   });
-  // 団体はそのまま
+  // 団体はそのまま。窓を閉じても中の画面（アカウント）に残り、戻ると一覧
+  await expect(削除の行).toBeVisible();
+  await page.getByTestId('設定へ戻る').click();
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible();
 });

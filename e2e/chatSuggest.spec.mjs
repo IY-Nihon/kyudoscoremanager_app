@@ -213,7 +213,8 @@ test('改善のため、チャットの質問と答えを送る', async ({ page 
   await page.getByTestId('AIに送る').click();
   await expect(page.getByText('的中は矢が的に当たることです。')).toBeVisible({ timeout: 30_000 });
   // 送った時点で質問だけを先に残し、答えのあとに別の記録で書き足す（2026-11-28。答えの記録は 先の記録 で 1 件目を指す）
-  const 答えの記録 = () => 送った.find((x) => x.種類 === 'チャット' && x.中身 && x.中身.段階 !== '質問を送った');
+  const 答えの記録 = () =>
+    送った.find((x) => x.種類 === 'チャット' && x.中身 && x.中身.段階 !== '質問を送った');
   await expect
     .poll(() => Boolean(答えの記録()), { timeout: 15_000, message: 'チャットの答えの記録を送っていない' })
     .toBe(true);

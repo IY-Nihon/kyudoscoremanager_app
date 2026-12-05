@@ -23,6 +23,7 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
   画面が変わるまで待つ,
+  設定の中を開く,
 } from './helpers.mjs';
 
 // 100001 は 1〜4 年の部員がいる（4 年は 1 人）
@@ -84,6 +85,7 @@ test('設定：団体の種類・進級の確認・期を使うが出て、種�
   await 開く(page);
   await page.getByRole('tab', { name: '設定' }).click();
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await 設定の中を開く(page, '団体の設定');
   await expect(page.getByText('4月1日の進級の確認', { exact: true })).toBeVisible();
   await expect(page.getByText('期を使う', { exact: true })).toBeVisible();
   await expect(page.getByText('4月1日の自動進級', { exact: true }), '前の切り替えは無い').toHaveCount(0);

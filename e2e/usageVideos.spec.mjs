@@ -3,7 +3,7 @@
  * 「画面でやってみる」でその手順だけ画面の上の案内が始まる。動画の無い手順は文だけ出す。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める } from './helpers.mjs';
+import { 案内を止める, 設定の中を開く } from './helpers.mjs';
 
 test.use({ storageState: 'e2e/.auth/100001.json' });
 
@@ -12,6 +12,7 @@ async function 一覧を開く(page) {
   await page.goto('/');
   await page.waitForTimeout(4000);
   await page.locator('text=設定').locator('visible=true').last().click();
+  await 設定の中を開く(page, 'ヘルプ');
   await page.getByText('使い方を見る', { exact: true }).click();
   await expect(page.getByTestId('使い方の選び窓')).toBeVisible();
 }

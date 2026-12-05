@@ -9,7 +9,13 @@
  * 団体には書き込まない（自分で作った団体しか触らない）。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 管理者の窓で入る } from './helpers.mjs';
+import {
+  案内を止める,
+  画面が出るまで待つ,
+  入り口が決まるまで待つ,
+  管理者の窓で入る,
+  設定の中を開く,
+} from './helpers.mjs';
 import { 検証環境でメールを確認済みにする } from '../scripts/fb-rest.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -89,7 +95,6 @@ test('団体アカウントを作って、設定から削除すると、その�
   // ── 設定 → 管理者モード ──
   await page.getByText('設定', { exact: true }).first().click();
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('アカウントを削除する', { exact: true })).toHaveCount(0);
   await page
     .getByText('管理者モード', { exact: true })
     .scrollIntoViewIfNeeded()
@@ -108,7 +113,8 @@ test('団体アカウントを作って、設定から削除すると、その�
   await 管理者の窓で入る(page, 合言葉);
 
   印('管理者モード');
-  // ── 消す ──
+  // ── 消す ──（アカウントの削除は「アカウント」の中。12/6）
+  await 設定の中を開く(page, 'アカウント');
   const 削除の行 = page.getByText('アカウントを削除する', { exact: true });
   await 削除の行.scrollIntoViewIfNeeded().catch(() => {});
   await 削除の行.click();

@@ -18,7 +18,13 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, こうなるまで待つ } from './helpers.mjs';
+import {
+  案内を止める,
+  画面が出るまで待つ,
+  入り口が決まるまで待つ,
+  こうなるまで待つ,
+  設定の中を開く,
+} from './helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { unzipSync, strFromU8 } = require('fflate');
@@ -127,6 +133,7 @@ test('お問い合わせ：空のまま送ると止まり、キャンセルで�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await page.getByText('設定', { exact: true }).first().click();
+  await 設定の中を開く(page, 'ヘルプ');
   await page.getByText('お問い合わせ', { exact: true }).first().click();
   const 本文 = page.getByLabel('お問い合わせ内容', { exact: true });
   await expect(本文).toBeVisible({ timeout: 10_000 });

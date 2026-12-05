@@ -190,7 +190,10 @@ test('ひな型：組み合わせを名前で残し、解除しても呼び出�
   await 消すボタン.first().click();
   await page.getByTestId('窓のボタン-削除').first().click();
   await expect.poll(ひな型の数, { timeout: 10_000, message: 'ひな型が消えていない' }).toBe(0);
-  expect(画面の例外.filter((m) => /TypeError|is not a function/.test(m)), '削除で落ちた').toEqual([]);
+  expect(
+    画面の例外.filter((m) => /TypeError|is not a function/.test(m)),
+    '削除で落ちた'
+  ).toEqual([]);
 
   // 後片付け。次に流したときへ持ち越さない
   await page.evaluate(() => {

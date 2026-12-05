@@ -23,6 +23,7 @@ import {
   団体で入る,
   個人で入る,
   管理者の窓で入る,
+  設定の中を開く,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
@@ -209,13 +210,21 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
     }
   );
   await 撮る(部員の頁, 部員の頁.getByTestId('送れない記録'), '4b-送れない記録', 情報);
-  // 使い方の一覧：見るだけには記録を付ける項目（記録を取る）を出さない（11/19 本人）
+  // 使い方の一覧：見るだけには記録を付ける項目（記録を取る）を出さない（11/19 本人）。使い方は「使い方・ヘルプ」の中（12/6）
+  await 設定の中を開く(部員の頁, 'ヘルプ');
   await 部員の頁.getByText('使い方を見る', { exact: true }).click();
   const 見るだけの使い方 = 部員の頁.getByTestId('使い方の選び窓');
   await expect(見るだけの使い方.getByTestId('使い方の組-履歴・分析')).toBeVisible();
   await expect(見るだけの使い方.getByTestId('使い方の組-記録を取る')).toHaveCount(0);
   await 見るだけの使い方.getByLabel('閉じる', { exact: true }).click();
   await expect(見るだけの使い方).toHaveCount(0);
+  await 部員の頁.getByTestId('設定へ戻る').click();
+  await expect(部員の頁.getByTestId('自分の役')).toBeVisible();
+  // 記録のしかたのスイッチ・タグは、記録を付けられない見るだけには出さない（12/6 本人）
+  await expect(部員の頁.getByRole('switch', { name: '入力したマスを自動でロック' })).toHaveCount(0);
+  await expect(部員の頁.getByRole('switch', { name: '保存のときに出欠を確認する' })).toHaveCount(0);
+  await expect(部員の頁.getByRole('switch', { name: '矢所も記録する' })).toHaveCount(0);
+  await expect(部員の頁.getByTestId('設定の中へ-タグ')).toHaveCount(0);
   // 管理者設定は出ない（見るだけには合言葉の要る部品が無い）
   await expect(部員の頁.getByText('管理者モード', { exact: true })).toHaveCount(0);
   // いつも付けるタグ（保存のしかた）は、記録を付けられない見るだけには出ない
@@ -243,6 +252,9 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   // 付けたのか分からなくなる）
   await 持ち主の場.close();
   // 記録を付けられる役の個人ログインでも、いつも付けるタグを「保存のしかた」で選べる（11/19 本人：部員の端末にも出す）
+  // 運営は記録を付けられるので、記録のしかたのスイッチが戻る
+  await expect(部員の頁.getByRole('switch', { name: '入力したマスを自動でロック' })).toHaveCount(1);
+  await 設定の中を開く(部員の頁, 'タグ');
   const 選ぶ札 = 部員の頁.locator('[aria-label$="をいつも付けるタグにする"]').first();
   await 選ぶ札.scrollIntoViewIfNeeded();
   const 札の名 = (await 選ぶ札.getAttribute('aria-label')).replace(' をいつも付けるタグにする', '');
@@ -253,6 +265,8 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   );
   // 使い方の一覧：運営には役に関係のある団体向け（メンバーの登録・管理者モード）を出し、団体の口座だけのもの
   // （登録メールアドレス）は出さない（11/19 本人）
+  await 部員の頁.getByTestId('設定へ戻る').click();
+  await 設定の中を開く(部員の頁, 'ヘルプ');
   await 部員の頁.getByText('使い方を見る', { exact: true }).click();
   const 使い方 = 部員の頁.getByTestId('使い方の選び窓');
   await 使い方.getByTestId('使い方の組-はじめに（ログイン・メンバー）').click();

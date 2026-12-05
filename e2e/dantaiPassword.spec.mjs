@@ -11,7 +11,13 @@
  */
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
+import {
+  案内を止める,
+  画面が出るまで待つ,
+  入り口が決まるまで待つ,
+  団体で入る,
+  設定の中を開く,
+} from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 検査の団体を作る } from './emu-dantai.mjs';
 
@@ -43,6 +49,7 @@ test('団体のパスワードを変えると、前のパスワードでは入�
   await 開く(page);
   await 団体で入る(page, 団体, 前);
   await page.getByRole('tab', { name: '設定' }).first().click();
+  await 設定の中を開く(page, 'アカウント');
   // 管理者モードでなくても出す（11/26 本人）
   await page.getByText('団体のパスワードを変える', { exact: true }).click();
   const 窓 = page.getByTestId('団体のパスワードの窓');

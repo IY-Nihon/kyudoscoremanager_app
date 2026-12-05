@@ -20,6 +20,7 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
   画面が変わるまで待つ,
+  設定の中を開く,
 } from './helpers.mjs';
 import { configFor, signIn, req, fromFields } from '../scripts/fb-rest.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
@@ -71,6 +72,7 @@ async function 開く(page) {
 async function 設定へ(page) {
   await page.getByRole('tab', { name: '設定' }).click();
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await 設定の中を開く(page, '団体の設定');
   const 欄 = page.getByTestId('区分の設定');
   await 欄.scrollIntoViewIfNeeded();
   return 欄;
