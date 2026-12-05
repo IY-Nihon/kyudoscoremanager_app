@@ -384,8 +384,10 @@ const 台本 = {
     用意: (t) => 管理者モードを入れる(t),
     見せる: async (t) => {
       await t.page.mouse.move(190, 300);
-      await t.page.mouse.wheel(0, -3000);
+      await t.page.mouse.wheel(0, 3000);
       await t.待つ(600);
+      // 12/6 から「アカウント」の中
+      await t.押す(t.page.getByTestId('設定の中へ-アカウント'), { 後: 1500 });
       await t.押す(t.字('アカウントを削除する'), { 後: 3000 });
     },
     後始末: async (t) => {
@@ -516,15 +518,16 @@ const 台本 = {
   },
 };
 
-/** ログインしていない端末で撮る台本。個人IDは検証環境の合成の値（scripts/seed-stg.mjs の 100007 の部員1） */
+/** ログインしていない端末で撮る台本。個人IDは検証環境の合成の値（100007 の部員1。検証環境の逆引き表の今の値） */
 const 入る前の台本 = {
   x14: {
     見せる: async (t) => {
       await t.押す(t.字('個人'), { 後: 800 });
       await t.押す(t.page.getByPlaceholder('例: 123456', { exact: true }), { 後: 200 });
       await t.page.keyboard.type('100007', { delay: 120 });
-      await t.押す(t.page.getByPlaceholder('例: 1234', { exact: true }), { 後: 200 });
-      await t.page.keyboard.type('1071', { delay: 150 });
+      // 個人ID は 6 字（4 桁は 12/3 で終わった。前は 1071 を打っていた。12/6 に撮り直す）
+      await t.押す(t.page.getByPlaceholder('例: K7MP3X', { exact: true }), { 後: 200 });
+      await t.page.keyboard.type('B6RDZ3', { delay: 150 });
       await t.待つ(500);
       await t.押す(t.字('ログイン'), { 後: 5000 });
     },

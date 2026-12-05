@@ -74,7 +74,8 @@ async function 設定へ(page) {
   await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
   await 設定の中を開く(page, '団体の設定');
   const 欄 = page.getByTestId('区分の設定');
-  await 欄.scrollIntoViewIfNeeded();
+  // 真ん中まで流す（下の方だと、右下の AI の丸いボタンに「足す」が隠れる。中の画面の下に余白がある。12/6）
+  await 欄.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   return 欄;
 }
 /** 欄に並んでいる区分の名前（上から） */

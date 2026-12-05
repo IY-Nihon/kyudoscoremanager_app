@@ -1330,6 +1330,8 @@ const SettingsScreen = ({ navigation } = {}) => {
                     )}
                 </>
               )}
+            {/* 下の余白。右下の AI の丸いボタンに、いちばん下の行（区分の「足す」など）が隠れないよう、上へ流せるようにする */}
+            <View style={{ height: 120 }} />
           </>
         )}
       </ScrollView>
