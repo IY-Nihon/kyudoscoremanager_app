@@ -9,7 +9,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { 図を作る, 使える形, 図の分を外す } = require('../src/chatFigures');
+const { 図を作る, 使える形, 図の分を外す, 既定の形 } = require('../src/chatFigures');
 const { 集計する } = require('../src/chatAggregate');
 const { 矢所の成績 } = require('../src/chatStats');
 
@@ -256,4 +256,134 @@ test('縦軸は既定で寄せる。「0% から」と頼まれた折れ線だ�
   assert.equal(図を作る('aggregateStats', 結果, '折れ線', '', { 零から: true }).縦軸, '零から');
   assert.equal(図を作る('aggregateStats', 結果, '表', '', { 零から: true }).縦軸, undefined);
   assert.equal(図を作る('aggregateStats', 結果, '棒').通算, 結果.全体.的中率);
+});
+
+// ── 2026-12-05 本人が見本を見て足した図（カード・帯・記録表・小さな折れ線・マス目・立ちの結果の棒） ──
+
+test('組分けは組ごとのカード（既定）と表', () => {
+  const 結果 = {
+    組: [
+      { 組: '1組', 部員: [{ 名前: '山田' }, { 名前: '佐藤' }], 見込みの的中率: 63.2 },
+      { 組: '2組', 部員: [{ 名前: '鈴木' }], 見込みの的中率: 61.5 },
+    ],
+  };
+  assert.deepStrictEqual(使える形('makeBalancedTeams', 結果), ['カード', '表']);
+  assert.strictEqual(既定の形(使える形('makeBalancedTeams', 結果)), 'カード');
+  const 図 = 図を作る('makeBalancedTeams', 結果, 'カード');
+  assert.strictEqual(図.形, 'カード');
+  assert.deepStrictEqual(図.組[0], { 名: '1組', 添え: '見込み 63.2%', 人たち: ['山田', '佐藤'] });
+});
+
+test('弓具は替えた日が 2 つ以上なら帯（古い順・その間の的中率）', () => {
+  const 結果 = {
+    一覧: [
+      { 変えた日: '2026-11-10', 弓力: '14kg', その弓具のあいだ: { 射数: 80, 的中率: 68.8 }, 差: 10.2 },
+      { 変えた日: '2026-09-01', 弓力: '13kg', その弓具のあいだ: { 射数: 120, 的中率: 58.6 }, 差: null },
+    ],
+  };
+  assert.deepStrictEqual(使える形('getEquipmentTrend', 結果), ['帯', '棒', '表']);
+  const 図 = 図を作る('getEquipmentTrend', 結果, '帯');
+  assert.deepStrictEqual(
+    図.区切り.map((区) => [区.始め, 区.名, 区.値]),
+    [
+      ['9/1', '13kg', 58.6],
+      ['11/10', '14kg', 68.8],
+    ]
+  );
+  // 1 つだけなら帯は出さない（前後が無い）
+  assert.deepStrictEqual(使える形('getEquipmentTrend', { 一覧: [結果.一覧[0]] }), ['棒', '表']);
+});
+
+test('記録 1 件は記録表（区切り・計の列と、載せない名前の列は出さない）', () => {
+  const { 記録表の図の元 } = require('../src/chatStats');
+  const 一件 = 記録('2026-12-03', [
+    列('山田', ['○', '○', '×', '○', '○', '', '', '']),
+    { id: 's', isSeparator: true, marks: [] },
+    列('佐藤', ['×', '○', '○', '○']),
+    { id: 't', isTotalCalculator: true, name: '計', marks: ['○', '○'] },
+    列('他校', ['○', '×', '×', '×']),
+  ]);
+  const 元 = 記録表の図の元(一件, { 載せない名前: '他校' });
+  assert.deepStrictEqual(
+    元.行.map((行) => 行.名),
+    ['山田', '佐藤']
+  );
+  const 結果 = { sessions: [{ date: '2026/12/3', title: '通常練習' }], _記録表: 元 };
+  assert.deepStrictEqual(使える形('getSessionsByDate', 結果), ['記録表', '表']);
+  const 図 = 図を作る('getSessionsByDate', 結果, '記録表');
+  assert.strictEqual(図.立の射数, 4);
+  assert.strictEqual(図.題, '2026/12/3 通常練習');
+  assert.deepStrictEqual(図.行[0].印たち, ['○', '○', '×', '○', '○', '', '', '']);
+  // 模型には _記録表 を渡さない
+  assert.strictEqual('_記録表' in 図の分を外す(結果), false);
+  // 2 件以上は今までどおり
+  assert.deepStrictEqual(使える形('getSessionsByDate', { sessions: [{}, {}] }), ['表', '折れ線']);
+});
+
+test('人×月は 4 人以上で小さな折れ線（全員ぶんの月の並び・値の無い月は null）', () => {
+  const 四人 = ['山田', '佐藤', '鈴木', '田中'];
+  const 結果 = 集計する(
+    四人.map(人),
+    [
+      記録(
+        '2026-09-05',
+        四人.map((名) => 列(名, ['○', '×', '○', '×']))
+      ),
+      記録(
+        '2026-10-03',
+        四人.slice(0, 3).map((名) => 列(名, ['○', '○', '○', '×']))
+      ),
+    ],
+    { 切り口: ['人', '月'] }
+  );
+  assert.deepStrictEqual(使える形('aggregateStats', 結果).slice(0, 1), ['小さな折れ線']);
+  const 図 = 図を作る('aggregateStats', 結果, '小さな折れ線');
+  assert.deepStrictEqual(図.名たち, ['9月', '10月']);
+  const 田中 = 図.系列.find((系) => 系.名 === '田中');
+  assert.deepStrictEqual(田中.値たち, [50, null]);
+  // 3 人までは折れ線 1 枚で足りる
+  const 三人 = 集計する(四人.slice(0, 3).map(人), 記録たち, { 切り口: ['人', '月'] });
+  assert.strictEqual(使える形('aggregateStats', 三人).includes('小さな折れ線'), false);
+});
+
+test('出欠の月ごとはマス目（既定）と表', () => {
+  const 結果 = {
+    月たち: ['2026-10', '2026-11'],
+    一覧: [
+      {
+        名前: '山田',
+        月ごと: [
+          { 月: '2026-10', 出席率: 90 },
+          { 月: '2026-11', 出席率: 75 },
+        ],
+      },
+      { 名前: '佐藤', 月ごと: [{ 月: '2026-11', 出席率: 50 }] },
+    ],
+  };
+  assert.strictEqual(既定の形(使える形('getAttendanceStats', 結果)), 'マス目');
+  const 図 = 図を作る('getAttendanceStats', 結果, 'マス目');
+  assert.deepStrictEqual(図.列, ['10月', '11月']);
+  assert.deepStrictEqual(図.行[1], { 名: '佐藤', 値たち: [null, 50] });
+});
+
+test('一人の成績の立ちの結果は横の棒（皆中→残念の順・回）', () => {
+  const 結果 = { name: '山田', 立ちの結果: { 皆中: 6, 三中: 12, 羽分: 15, 一中: 8, 残念: 2 } };
+  assert.deepStrictEqual(使える形('getDetailedMemberStats', 結果), ['棒', '表']);
+  const 図 = 図を作る('getDetailedMemberStats', 結果, '棒');
+  assert.strictEqual(図.単位, '回');
+  assert.strictEqual(図.向き, '横');
+  assert.deepStrictEqual(
+    図.並び.map((項) => [項.名, 項.値]),
+    [
+      ['皆中', 6],
+      ['三中', 12],
+      ['羽分', 15],
+      ['一中', 8],
+      ['残念', 2],
+    ]
+  );
+  assert.deepStrictEqual(
+    使える形('getDetailedMemberStats', { 立ちの結果: { 皆中: 0, 三中: 0, 羽分: 0, 一中: 0, 残念: 0 } }),
+    []
+  );
 });

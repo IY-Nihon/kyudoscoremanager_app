@@ -10,6 +10,7 @@ const { View, Text, TouchableOpacity, ScrollView, Modal, StyleSheet, useWindowDi
 const Svgの部品 = require('react-native-svg');
 const Svg = Svgの部品.default ?? Svgの部品;
 const { ArrowLocationView } = require('./ArrowLocationView');
+const { 足した形の中身 } = require('./ChatFigureMore');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
 const Icons = require('./ionicons-only');
@@ -791,7 +792,8 @@ function 中身({ 図, 大きく, 零を選ぶ, 零を選ぶを置く }) {
     return 図.向き === '横' ? <横の棒 図={図} 大きく={大きく} /> : <縦の棒と通算 図={図} 大きく={大きく} />;
   if (図.形 === '表') return <表 図={図} 大きく={大きく} />;
   if (図.形 === '矢所') return <矢所 図={図} 大きく={大きく} />;
-  return null;
+  // カード・記録表・マス目・帯・小さな折れ線（2026-12-05 本人。src/ChatFigureMore.js）
+  return <足した形の中身 図={図} 大きく={大きく} />;
 }
 
 /**
