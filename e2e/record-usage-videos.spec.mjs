@@ -13,7 +13,7 @@
  * 画面が変わったら撮り直す。
  */
 import { test } from '@playwright/test';
-import { 案内を止める, 自動ロックを入れる } from './helpers.mjs';
+import { 案内を止める, 自動ロックを入れる, 管理者の窓で入る } from './helpers.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
@@ -180,11 +180,16 @@ async function 管理者モードを入れる(t, { 映す = false } = {}) {
   if (映す) await t.押す(近い, { 後: 800 });
   else await 近い.click();
   await t.待つ(600);
-  const 欄 = t.page.getByLabel('管理者モードのパスワード');
-  await 欄.click();
-  await t.page.keyboard.type(合言葉, { delay: 映す ? 60 : 0 });
-  if (映す) await t.押す(t.字('認証'), { 後: 1500 });
-  else await t.字('認証').click();
+  // 管理者の合言葉の窓（11/14〜）。合言葉がもうある団体は「入る」の形。無ければ作る（映さない。道具の 管理者の窓で入る）
+  const 窓 = t.page.getByTestId('管理者の合言葉の窓');
+  const 欄 = 窓.getByLabel('管理者の合言葉');
+  await 欄.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {});
+  if (await 欄.isVisible().catch(() => false)) {
+    await 欄.click();
+    await t.page.keyboard.type(合言葉, { delay: 映す ? 60 : 0 });
+    if (映す) await t.押す(窓.getByTestId('管理者の合言葉を決める'), { 後: 1500 });
+    else await 窓.getByTestId('管理者の合言葉を決める').click();
+  } else await 管理者の窓で入る(t.page, 合言葉);
   await t.待つ(2500);
 }
 
