@@ -66,7 +66,9 @@ const NOTICE_ITEMS = [
     date: '2026/12/06',
     版: '2026-12-06-01',
     title: '予定表の読み取り中も、ほかのタブに移れるようになりました',
-    points: ['出欠の画面で予定表を読み取っている間に、ほかのタブへ移っても読み取りが続くようになりました。読み取りが終わると、画面の下にお知らせが出ます。'],
+    points: [
+      '出欠の画面で予定表を読み取っている間に、ほかのタブへ移っても読み取りが続くようになりました。読み取りが終わると、画面の下にお知らせが出ます。',
+    ],
   },
   {
     date: '2026/12/06',
@@ -1516,7 +1518,8 @@ const WhatsNewModal = () => {
   );
 };
 
-exports.WhatsNewModal = WhatsNewModal;
+// お試しの間はお知らせを出さない（src/otameshi.js）
+exports.WhatsNewModal = require('./otameshi').お試し中() ? () => null : WhatsNewModal;
 // 不具合の便りに載せる版。どの版で起きたかが分からないと直せない
 exports.NOTICE_VERSION = NOTICE_VERSION;
 

@@ -8,7 +8,19 @@
  * （作っている途中。notes 詳しく/otameshi-tsukurikata-1206.md）。
  * 単体の検査の土台（test/helpers/storeHarness.js）は firebase/… の名前を横取りして偽物を渡すので、ここを通っても効く。
  */
-exports.FirebaseApp = require('firebase/app');
-exports.Firestore = require('firebase/firestore');
-exports.FirebaseAuth = require('firebase/auth');
-exports.RTDB = require('firebase/database');
+const お試し = require('./otameshi');
+if (お試し.お試し中()) {
+  // お試しの間は端末の中の偽物（src/otameshiNoKumo.js）。本物の firebase/… は読み込まない
+  const 偽 = require('./otameshiNoKumo').お試しの雲を作る(お試し.お試しの種類());
+  exports.FirebaseApp = 偽.FirebaseApp;
+  exports.Firestore = 偽.Firestore;
+  exports.FirebaseAuth = 偽.FirebaseAuth;
+  exports.RTDB = 偽.RTDB;
+  exports.お試しの部 = 偽.部;
+} else {
+  exports.FirebaseApp = require('firebase/app');
+  exports.Firestore = require('firebase/firestore');
+  exports.FirebaseAuth = require('firebase/auth');
+  exports.RTDB = require('firebase/database');
+  exports.お試しの部 = null;
+}

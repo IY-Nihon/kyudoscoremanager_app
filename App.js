@@ -1,3 +1,6 @@
+// お試しモードの切り替え。ほかの部品が端末の控えを読む前に付け替えるので、いちばん上で読む（src/otameshi.js）
+import { お試し中 } from './src/otameshi';
+import { お試しの部 } from './src/kumo';
 import React, { useState, useEffect } from 'react';
 // react-native の部品は src/rn.js から取る（StyleSheet はダークモードの変換を通したもの）
 import { View, Platform, AppState, StyleSheet } from './src/rn';
@@ -49,6 +52,12 @@ export default function App() {
   const { theme } = useThemeMode();
   const isHydrated = useScoreStore((e) => e.isHydrated);
   const activeGroupId = useScoreStore((e) => e.activeGroupId);
+  // お試しの間は、架空の部に団体の口座で入っている形にする（src/otameshi.js・src/otameshiNoKumo.js）
+  useEffect(() => {
+    if (!isHydrated || !お試し中() || activeGroupId || !お試しの部) return;
+    const 部 = お試しの部;
+    useScoreStore.getState().setAuth(部.鍵, 'group', null, 'otameshi@example.invalid', 部.公開ID, 部.名前);
+  }, [isHydrated, activeGroupId]);
   // 共有リンクだけで来ている人。団体に入っていなくても記録画面を出す
   const 共有の来客 = useScoreStore((e) => e.共有の来客);
   // 登録メールアドレスの確認（src/mailKakunin.js）。済むまでアプリの画面を出さず、雲からも読まない

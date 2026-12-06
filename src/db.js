@@ -17,7 +17,8 @@ const 設定 = {
 };
 const firebaseApp = app.getApps().length > 0 ? app.getApp() : app.initializeApp(設定);
 // App Check の器。中継（Gemini）へ呼ぶときにも印を添える（src/geminiChukei.js。使わない束では null）
-const appCheck = setupAppCheck(firebaseApp);
+// お試しの間は作らない（reCAPTCHA の読み込みで雲へ通信する。src/otameshi.js）
+const appCheck = require('./otameshi').お試し中() ? null : setupAppCheck(firebaseApp);
 // オフラインの控えは、作るときに渡す。
 //
 // 以前は getFirestore のあとに enableIndexedDbPersistence を呼んでいた。

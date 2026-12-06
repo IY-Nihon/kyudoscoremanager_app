@@ -32,7 +32,8 @@ const 中継のURL = String(process.env.EXPO_PUBLIC_GEMINI_CHUKEI_URL || '')
   .replace(/\/+$/, '');
 
 /** 中継の宛先が設定されているか（無ければ AI 機能は使えない） */
-const 中継がある = () => !!中継のURL;
+// お試しの間は中継を使わない（本番と枠を共有している。src/otameshi.js）
+const 中継がある = () => !!中継のURL && !require('./otameshi').お試し中();
 
 /** いまログインしている人の証。ログインしていなければ null。取り直す … 手元の証を使わず取り直す */
 async function ログインの証(取り直す = false) {
