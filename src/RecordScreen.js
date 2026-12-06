@@ -288,12 +288,12 @@ const RecordScreen = () => {
   const 閲覧の知らせを出した = React.useRef(0);
   const 上の横流し = React.useRef(null);
   const 下の横流し = React.useRef(null);
-  // パソコンのマウスの車でも表を横へ流す（縦に余りが無いときだけ。名前の行はいつも横。src/yokoNagashi.js）
+  // パソコンのマウスの車でも表を横へ流す（縦に流せないときだけ。流せるときは横の棒の上で回したときだけ。src/yokoNagashi.js）
   const 縦の流し = React.useRef(null);
-  const 上の横の手 = use横流し({ 写す先: 上の横流し, 縦の流し });
-  const 下の横の手 = use横流し({ 写す先: 下の横流し });
+  const 上の横の手 = use横流し({ 写す先: 上の横流し, 縦の流し, 棒あり: true });
+  const 下の横の手 = use横流し({ 写す先: 下の横流し, 縦の流し });
   const 横並びの縦 = React.useRef(null);
-  const 横並びの横の手 = use横流し({ 縦の流し: 横並びの縦 });
+  const 横並びの横の手 = use横流し({ 縦の流し: 横並びの縦, 棒あり: true });
   // 知らせを消す時計は 1 つだけ。続けて知らせたとき、前の知らせの時計が後の知らせを早く消さないように止めてから掛け直す
   const 知らせの時計 = React.useRef(null);
   const 知らせる = (文) => {
@@ -1389,6 +1389,15 @@ const RecordScreen = () => {
         style={[styles.gridArea, { justifyContent: 'center', alignItems: 'center' }]}
         onLayout={(出来事) => {
           取っ手の区画の幅.current = 出来事.nativeEvent.layout.width;
+          // 初めて開いたときだけ、10 射が縦に収まる大きさにする（src/hajimeNoHyouji.js。横に並べた表では決めない）
+          const 店 = useScoreStore.getState();
+          if (!店.表示の大きさを決めた && !横に並べる) {
+            const 倍 = require('./hajimeNoHyouji').初めの表示の大きさ(出来事.nativeEvent.layout.height);
+            if (倍) {
+              店.setViewScale(倍);
+              案内.控えの表示の大きさを置き換える(倍);
+            }
+          }
         }}
       >
         {/* 帯を畳む取っ手。記録表の区画の中に置くので、上の帯があっても */

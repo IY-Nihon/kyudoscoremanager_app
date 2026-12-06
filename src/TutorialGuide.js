@@ -217,6 +217,18 @@ function use見本を重ねる(値) {
   if (!見本) return 値;
   return Object.assign({}, 値, 見本);
 }
+/**
+ * 記録表の最初の表示の大きさ（src/hajimeNoHyouji.js）を案内の途中で決めたとき、控えの大きさも置き換える。
+ * 初めて開くと案内が先に始まり、案内を閉じると控えの 100% に戻されて、決めた大きさが消えていた（12/7）
+ */
+function 控えの表示の大きさを置き換える(倍) {
+  const 案内の今 = use案内.getState();
+  if (!案内の今.進行中 || !案内の今.控え) return;
+  案内の今.控え.viewScale = 倍;
+  AsyncStorage.setItem(控えキー, JSON.stringify(案内の今.控え)).catch((誤り) =>
+    console.error('[TutorialGuide] 控えを書けませんでした:', 誤り)
+  );
+}
 /** 案内で触ったぶんを元に戻す */
 function 盤面を戻す(控え) {
   if (!控え) return;
@@ -805,6 +817,7 @@ exports.TutorialOverlay = TutorialOverlay;
 exports.useTutorialTarget = useTutorialTarget;
 exports.setTutorialTargetNode = setTutorialTargetNode;
 exports.startTutorial = startTutorial;
+exports.控えの表示の大きさを置き換える = 控えの表示の大きさを置き換える;
 /** 案内が動いているか。画面側が「案内中は畳まない」などの判断に使う */
 function use案内中() {
   return use案内((状態) => 状態.進行中);

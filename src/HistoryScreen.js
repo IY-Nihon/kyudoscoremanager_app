@@ -165,12 +165,12 @@ const HistoryScreen = () => {
   const [ゴミ箱の記録, setゴミ箱の記録] = React.useState(null);
   const 上の横流し = React.useRef(null);
   const 下の横流し = React.useRef(null);
-  // パソコンのマウスの車でも表を横へ流す（縦に余りが無いときだけ。名前の行はいつも横。src/yokoNagashi.js）
+  // パソコンのマウスの車でも表を横へ流す（縦に流せないときだけ。流せるときは横の棒の上で回したときだけ。src/yokoNagashi.js）
   const 縦の流し = React.useRef(null);
-  const 上の横の手 = use横流し({ 写す先: 上の横流し, 縦の流し });
-  const 下の横の手 = use横流し({ 写す先: 下の横流し });
+  const 上の横の手 = use横流し({ 写す先: 上の横流し, 縦の流し, 棒あり: true });
+  const 下の横の手 = use横流し({ 写す先: 下の横流し, 縦の流し });
   const 横並びの縦 = React.useRef(null);
-  const 横並びの横の手 = use横流し({ 縦の流し: 横並びの縦 });
+  const 横並びの横の手 = use横流し({ 縦の流し: 横並びの縦, 棒あり: true });
   const 上に合わせる = (出来事) => {
     const 横の位置 = 出来事.nativeEvent.contentOffset.x;
     下の横流し.current?.scrollTo({ x: 横の位置, animated: false });

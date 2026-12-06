@@ -82,8 +82,12 @@ test('端末の控えが壊れていたら、控えなしで起動し、壊れ�
   保存領域.set('壊れた', '{"state":{"archers":[{"name":');
   assert.strictEqual(await 控えの置き場.getItem('壊れた'), null);
   assert.strictEqual(保存領域.get('壊れた.壊れた控え'), '{"state":{"archers":[{"name":');
-  // ふつうの控えと、無い控えは今までどおり
+  // ふつうの控えと、無い控えは今までどおり。前の版の控えは、記録表の表示の大きさをもう決めたものとする（src/hajimeNoHyouji.js）
   保存領域.set('ふつう', '{"state":{"shotsPerRound":20}}');
-  assert.deepStrictEqual(await 控えの置き場.getItem('ふつう'), { state: { shotsPerRound: 20 } });
+  assert.deepStrictEqual(await 控えの置き場.getItem('ふつう'), {
+    state: { shotsPerRound: 20, 表示の大きさを決めた: true },
+  });
+  保存領域.set('決める前', '{"state":{"表示の大きさを決めた":false}}');
+  assert.deepStrictEqual(await 控えの置き場.getItem('決める前'), { state: { 表示の大きさを決めた: false } });
   assert.strictEqual(await 控えの置き場.getItem('無い'), null);
 });

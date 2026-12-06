@@ -208,6 +208,8 @@ const useScoreStore = zustand.create()(
         // 控え は直す前の盤面（archers など）で、終えるときに据え直す
         履歴の編集: null,
         viewScale: 1,
+        // 記録表の最初の表示の大きさを決めたか（初めて記録画面を開いたとき 10 射が縦に収まる大きさにする。src/hajimeNoHyouji.js）
+        表示の大きさを決めた: false,
         syncStatus: '未同期',
         lastSyncTime: null,
         // 差分の同期の境目（サーバーの時刻）。{ 団体, 記録, 部員, ごみ箱, 卒業生 }。
@@ -1118,7 +1120,7 @@ const useScoreStore = zustand.create()(
         進級の窓を後にする: () => 書く({ 進級の窓を閉じた: true }),
         setHistoryViewMode: (値) => 書く({ historyViewMode: 値 }),
         setSelectedHistorySessionId: (値) => 書く({ selectedHistorySessionId: 値 }),
-        setViewScale: (値) => 書く({ viewScale: Math.max(0.25, Math.min(2, 値)) }),
+        setViewScale: (値) => 書く({ viewScale: Math.max(0.25, Math.min(2, 値)), 表示の大きさを決めた: true }),
         setIsLiveActive: (入れる) => {
           書く({ isLiveActive: 入れる });
           if (入れる) {
@@ -1555,6 +1557,7 @@ const useScoreStore = zustand.create()(
           shotsPerRound: 状態の中身.shotsPerRound,
           activeSessionID: 状態の中身.activeSessionID,
           viewScale: 状態の中身.viewScale,
+          表示の大きさを決めた: 状態の中身.表示の大きさを決めた,
           includeInStats: 状態の中身.includeInStats,
           currentSessionTags: 状態の中身.currentSessionTags,
           いつも付けるタグ: 状態の中身.いつも付けるタグ,
