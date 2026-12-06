@@ -453,7 +453,7 @@ const OCRRecordModal = ({
   // お試しの確かめの画面に出し続ける断り（帯は数秒で消えるので、自分の写真が読み違えられたと思わせない）
   const お試しの見本の断り = お試し中 ? (
     <Text style={[styles.hint, { color: 色.橙_文字 }]} testID="ocr-otameshi-mihon">
-      {require('./otameshiYomitori').知らせの文}。団体を作ると、写真の ○× と名前を読み取ります。
+      {require('./otameshiYomitori').知らせの文}
     </Text>
   ) : null;
   // 端末が数えた列の数と、AI の人数が合わなかったときの断り（名札の無い列を AI が落とすことがある）
