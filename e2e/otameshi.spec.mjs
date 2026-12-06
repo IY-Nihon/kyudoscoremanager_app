@@ -201,3 +201,67 @@ test('AI は質問例だけ、架空の部の記録から答えと図を返す�
   await expect(page.getByText('記録を始めましょう')).toHaveCount(0);
   expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
 });
+
+test('お試しで記録して保存（出欠の確かめ）し、履歴から直し、分析を見られる。雲へは送らない', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => sessionStorage.setItem('kyudo-otameshi', '大学'));
+  const 雲への通信 = [];
+  page.on('request', (求め) => {
+    const 道 = new URL(求め.url());
+    if (/^https?:$/.test(道.protocol) && !['127.0.0.1', 'localhost'].includes(道.hostname))
+      雲への通信.push(求め.url());
+  });
+  const 控え = () =>
+    page.evaluate(() => {
+      const s =
+        JSON.parse((globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}')
+          .state || {};
+      const 記 = (s.sessions || []).find((x) => x && x.title === 'お試しの記録');
+      return {
+        記録の数: (s.sessions || []).length,
+        人数: 記 ? 記.archers.filter((a) => !a.isSeparator).length : 0,
+        出欠の数: 記 && 記.attendance ? Object.keys(記.attendance).length : 0,
+      };
+    });
+  await page.goto('/');
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+  await expect.poll(控え, { timeout: 30_000 }).toMatchObject({ 人数: 0 });
+  const はじめの数 = (await 控え()).記録の数;
+
+  // 写真（見本の答え）で 10 人を並べ、保存する。出欠の確かめで 1 人を遅刻に
+  await page.getByText('画像', { exact: true }).first().click();
+  await page.getByText('紙の記録', { exact: true }).click();
+  const 選ぶ = page.waitForEvent('filechooser');
+  await page.getByText('画像を選択', { exact: true }).click();
+  await (await 選ぶ).setFiles('docs/ocr-samples/hitotsu.png');
+  await page.getByText('この画像で解析する', { exact: true }).click();
+  await page.getByText('記録表に反映する', { exact: true }).click();
+  await expect(page.getByText('画像から記録を読み取る', { exact: true })).toBeHidden();
+  await page.getByText('終了・保存', { exact: true }).click();
+  await expect(page.getByText('出欠の最終確認', { exact: true })).toBeVisible();
+  await page.getByText('遅刻', { exact: true }).first().click();
+  await page.getByText('出欠を確定して次へ', { exact: true }).click();
+  await page.getByPlaceholder('大会名・練習名（例: ○○大会）').fill('お試しの記録');
+  await page.getByText('保存', { exact: true }).last().click();
+  await expect.poll(控え, { timeout: 20_000 }).toEqual({ 記録の数: はじめの数 + 1, 人数: 10, 出欠の数: 40 });
+
+  // 管理者モード（合言葉なし）で、履歴から記録画面で直す（1 人足して保存して戻る）
+  await page.getByRole('tab', { name: '設定' }).click();
+  await page.getByLabel('管理者モード').click();
+  await page.getByRole('tab', { name: '履歴' }).click();
+  await page.getByText('[お試しの記録]', { exact: false }).first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  await page.getByRole('button', { name: '記録画面で編集' }).click();
+  await expect(page.getByTestId('履歴の編集の帯')).toBeVisible({ timeout: 15_000 });
+  await page.getByText('人', { exact: true }).first().click();
+  await page.getByText('保存して戻る', { exact: true }).first().click();
+  await expect.poll(控え, { timeout: 20_000 }).toMatchObject({ 記録の数: はじめの数 + 1, 人数: 11 });
+
+  // 分析
+  await page.getByRole('tab', { name: '分析' }).click();
+  await expect(page.getByText('的中分析', { exact: true })).toBeVisible({ timeout: 15_000 });
+  expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
+});
