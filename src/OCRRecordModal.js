@@ -404,6 +404,8 @@ const OCRRecordModal = ({
   // 今の段階（確かめの窓を開いているあいだに読み取りが届いたかを、押したときに見る）。描くたびに合わせる
   const 今の段階 = React.useRef(step);
   今の段階.current = step;
+  // 閉じたあと、窓の中身をまだ最初の形に戻していない（閉じる動きが終わるのを待っている。閉じる・閉じ終わった）
+  const 戻し待ち = React.useRef(false);
   // 読み取り中に待った秒（待つ間の画面に出す）
   const [待った秒, set待った秒] = useState(0);
   // 読みの回ごとの段階（src/ocrDankai.js）。閉じても読み続ける回があるので回ごとに持ち、今の回の分だけ出す
@@ -500,12 +502,20 @@ const OCRRecordModal = ({
     読み取りの記録id.current = null;
     // 写真の画素の控え（1 枚で数十 MB）も手放す。読み続けるときは、端末の読み取りがまだ使うので残す
     if (!読み続ける && typeof 画像の道具.控えを手放す === 'function') 画像の道具.控えを手放す();
-    resetAll();
+    // 窓の中身を最初の形に戻すのは、閉じる動き（下へ滑る）が終わってから（閉じ終わった）。前はここで戻していて、
+    // 反映を押すたびに、滑っていく窓に「画像から立ち順を登録」の最初の画面が一瞬映った（12/6 ホームページの動画で気づいた）。
+    // 滑っている間は RN-web が窓に pointer-events: none を付けるので、残った「記録表に反映する」は押せない
+    戻し待ち.current = true;
     if (onClose) {
       onClose();
     }
   };
   const handleClose = () => 閉じる(false);
+  const 閉じ終わった = () => {
+    if (!戻し待ち.current) return;
+    戻し待ち.current = false;
+    resetAll();
+  };
 
   // 確かめの画面の「撮り直す」。今の写真は残し（向きを替えて読み直せる）、次に足した写真で差し替える
   const 撮り直す = () => {
@@ -561,6 +571,8 @@ const OCRRecordModal = ({
   // 開いたとき、閉じたあとも読み続けた読み取りがあれば、続きから見せる（届いていれば結果、まだなら読み取り中の画面）
   React.useEffect(() => {
     if (!visible) return;
+    // 閉じる動きが終わる前に開き直した（閉じ終わったが呼ばれていない）ときは、ここで最初の形に戻す
+    閉じ終わった();
     const 裏 = 裏の読み.current;
     if (!裏) return;
     裏の読み.current = null;
@@ -1872,7 +1884,13 @@ const OCRRecordModal = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={戻るで閉じるとき}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={戻るで閉じるとき}
+      onDismiss={閉じ終わった}
+    >
       <View style={styles.overlay}>
         <View
           style={[styles.container, getShadowStyle({ shadowOpacity: 0.15, shadowRadius: 12, elevation: 12 })]}
