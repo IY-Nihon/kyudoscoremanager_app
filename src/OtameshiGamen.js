@@ -19,8 +19,23 @@ const 部の説明 = Object.freeze({
 });
 
 /** ログイン画面の入口と、部を選ぶ窓 */
+/**
+ * ホームページの「登録せずに試す」（アプリの住所に ?otameshi）から来たか。来たら部を選ぶ窓を開いて出す（12/7 本人）。
+ * 印は住所から消す（読み込み直しや戻るで、また開かないように）
+ */
+function 住所でお試しを頼まれたか() {
+  if (typeof window === 'undefined' || !window.location || typeof URLSearchParams === 'undefined') return false;
+  const 印 = new URLSearchParams(window.location.search).has('otameshi');
+  if (印 && window.history && typeof window.history.replaceState === 'function') {
+    const 住所 = new URL(window.location.href);
+    住所.searchParams.delete('otameshi');
+    window.history.replaceState(window.history.state, '', 住所.pathname + 住所.search + 住所.hash);
+  }
+  return 印;
+}
+
 function お試しの入口() {
-  const [開いている, 開くを置く] = React.useState(false);
+  const [開いている, 開くを置く] = React.useState(住所でお試しを頼まれたか);
   const [選んだ, 選ぶ] = React.useState('大学');
   return (
     <View style={styles.入口}>

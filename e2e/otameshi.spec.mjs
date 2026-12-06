@@ -268,3 +268,14 @@ test('お試しで記録して保存（出欠の確かめ）し、履歴から�
   await expect(page.getByText('的中分析', { exact: true })).toBeVisible({ timeout: 15_000 });
   expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
 });
+
+test('ホームページの「登録せずに試す」（?otameshi）から来ると、部を選ぶ窓が開いて出る。印は住所から消える', async ({ page }) => {
+  await page.goto('/?otameshi');
+  await expect(page.getByTestId('お試しの部を選ぶ')).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => new URL(page.url()).search).toBe('');
+  // 閉じて読み込み直しても、もう開かない
+  await page.getByLabel('閉じる').click();
+  await page.reload();
+  await expect(page.getByTestId('お試しの入口')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('お試しの部を選ぶ')).toHaveCount(0);
+});
