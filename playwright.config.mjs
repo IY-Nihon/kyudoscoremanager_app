@@ -19,8 +19,15 @@ import { defineConfig, devices } from '@playwright/test';
 if (process.env.FB_EMULATOR === '1') await import('./e2e/emu-fetch.mjs');
 
 // 港と配り元は環境変数で差し替えられる。検査を流している最中に、
-// 別の束を別の港で試したいときに使う（既定はこれまでと同じ）
+// 別の束を別の港で試したいときに使う（既定はこれまでと同じ）。
+// 港は 8090 か 8091。検証環境の中継は決めた出どころしか通さない（chukei/wrangler.toml の ALLOWED_ORIGINS）。
+// ほかの港では個人ログイン（中継の /kojin）が CORS で断られ、下ごしらえの「団体100002に個人で入っておく」が
+// 90 秒待って落ち、残りの検査が 1 件も流れない（12/6 に 8093 で 3 回。手元のエミュレーターは中継も手元なので別）
 const 港 = Number(process.env.PW_PORT) || 8091;
+if (process.env.FB_EMULATOR !== '1' && ![8090, 8091].includes(港))
+  console.warn(
+    `PW_PORT=${港} は検証環境の中継が通さない港です。個人ログインの下ごしらえが落ちます（8090 か 8091 を使う）`
+  );
 const 配り元 = process.env.PW_DIST || 'dist';
 
 export default defineConfig({
