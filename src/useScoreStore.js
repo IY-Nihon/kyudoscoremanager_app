@@ -144,8 +144,8 @@ const useScoreStore = zustand.create()(
         }
       };
       return {
-        // 矢所の記録は既定でオフ。要る団体だけが設定で入れる
-        enableArrowLocation: false,
+        // 矢所の記録は既定でオフ。要る団体だけが設定で入れる。お試しは架空の記録に矢所があるので入れておく（12/7 本人）
+        enableArrowLocation: require('./otameshi').お試し中(),
         // 誤タップ防止。入れたますを少し経ってから閉じる。
         // 同期する中身ではなく、画面の上の守りなので archers には持たせない。
         // 既定はオフ（2026-09-13、使う人の指示。以前はオンだった。端末に残っている
@@ -184,7 +184,8 @@ const useScoreStore = zustand.create()(
         // 規約とプライバシーポリシーの同意を取り直す必要があるか。
         // 起動のたびにクラウドの記録から数え直すので、端末には残さない
         同意の確認が要る: false,
-        arrowTargetType: 'kasumi36',
+        // お試しの架空の記録の矢所は星的 36cm（src/otameshiNoBu.js）
+        arrowTargetType: require('./otameshi').お試し中() ? 'hoshi36' : 'kasumi36',
         activeArrowLocationEdit: null,
         activeGroupId: null,
         activeGroupName: null,

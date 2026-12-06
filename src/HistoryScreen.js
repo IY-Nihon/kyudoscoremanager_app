@@ -165,6 +165,12 @@ const HistoryScreen = () => {
   const [ゴミ箱の記録, setゴミ箱の記録] = React.useState(null);
   const 上の横流し = React.useRef(null);
   const 下の横流し = React.useRef(null);
+  // パソコンのマウスの車でも表を横へ流す（縦に余りが無いときだけ。名前の行はいつも横。src/yokoNagashi.js）
+  const 縦の流し = React.useRef(null);
+  const 上の横の手 = use横流し({ 写す先: 上の横流し, 縦の流し });
+  const 下の横の手 = use横流し({ 写す先: 下の横流し });
+  const 横並びの縦 = React.useRef(null);
+  const 横並びの横の手 = use横流し({ 縦の流し: 横並びの縦 });
   const 上に合わせる = (出来事) => {
     const 横の位置 = 出来事.nativeEvent.contentOffset.x;
     下の横流し.current?.scrollTo({ x: 横の位置, animated: false });
@@ -659,7 +665,12 @@ const HistoryScreen = () => {
               // 記録画面の横並びと同じ形。名前を左に固定し、○×は右へ伸びる。
               // 部品（LabelColumn / ArcherColumnView）は縦と同じものを、
               // 横並びの印を付けて使う
-              <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ flexGrow: 0 }}>
+              <ScrollView
+                ref={横並びの縦}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+                style={{ flexGrow: 0 }}
+              >
                 <View style={{ flexDirection: 'row', minWidth: '100%' }}>
                   <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
                     <View
@@ -749,6 +760,7 @@ const HistoryScreen = () => {
                     ))}
                   </View>
                   <ScrollView
+                    ref={横並びの横の手}
                     horizontal
                     showsHorizontalScrollIndicator
                     style={{ flexGrow: 0, flexShrink: 1 }}
@@ -779,7 +791,12 @@ const HistoryScreen = () => {
               </ScrollView>
             ) : (
               <>
-                <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ flexGrow: 0 }}>
+                <ScrollView
+                  ref={縦の流し}
+                  showsVerticalScrollIndicator={false}
+                  bounces={false}
+                  style={{ flexGrow: 0 }}
+                >
                   <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                     <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
                       <LabelColumn shots={本数} />
@@ -788,7 +805,7 @@ const HistoryScreen = () => {
                       horizontal
                       showsHorizontalScrollIndicator
                       style={{ flexGrow: 0, flexShrink: 1 }}
-                      ref={上の横流し}
+                      ref={上の横の手}
                       onScroll={上に合わせる}
                       scrollEventThrottle={16}
                     >
@@ -837,7 +854,7 @@ const HistoryScreen = () => {
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     style={{ flexGrow: 0, flexShrink: 1 }}
-                    ref={下の横流し}
+                    ref={下の横の手}
                     onScroll={下に合わせる}
                     scrollEventThrottle={16}
                   >

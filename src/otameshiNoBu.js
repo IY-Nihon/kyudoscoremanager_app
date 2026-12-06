@@ -86,34 +86,106 @@ function 架空の部を作る(種類, 今 = Date.now()) {
     出席: (決まり.学年たち.length ? 0.78 : 0.55) + 引く() * 0.18,
   }));
 
-  // 練習日：昨日から 1 年さかのぼり、決まった曜日。月の最後の土・日は記録会（20 射）
+  // 矢の癖（的の中心からのずれ・散らばり）。矢所は直近 3 か月の全員の全射に付ける（12/7 本人）
+  const 矢の癖 = 部員.map(() => {
+    const 角 = 引く() * 2 * Math.PI;
+    const 寄り = 引く() * 0.25;
+    return { x: Math.cos(角) * 寄り, y: Math.sin(角) * 寄り, 散り: 0.28 + 引く() * 0.14 };
+  });
+  /** 正規分布の乱数（平均 0・幅 1） */
+  const 揺れ = () => Math.sqrt(-2 * Math.log(1 - 引く())) * Math.cos(2 * Math.PI * 引く());
+  const 二桁に = (数) => Math.round(数 * 100) / 100;
+  /**
+   * 1 射の矢所（的の中心が 0・縁が 1。src/ArrowLocationPopover.js と同じ）。的は星的 36cm（本番で使われている的）。
+   * 本番の矢所（12/7 に読むだけで集計）は、○ が中心から 0.6 前後（1 割が 0.18 まで・9 割が 0.9 まで）、
+   * × が 1.06〜1.43。○ は的の内、× は的の外に置く（入れる画面と同じ決まり）
+   */
+  const 矢所を作る = (番, 印) => {
+    const 癖 = 矢の癖[番];
+    if (印 === '○') {
+      for (let 回 = 0; 回 < 20; 回++) {
+        const x = 癖.x + 揺れ() * 癖.散り;
+        const y = 癖.y + 揺れ() * 癖.散り;
+        if (Math.hypot(x, y) <= 0.97) return { x: 二桁に(x), y: 二桁に(y), targetType: 'hoshi36' };
+      }
+      return { x: 二桁に(癖.x), y: 二桁に(癖.y), targetType: 'hoshi36' };
+    }
+    // 外れは癖の向きに寄せる（癖が小さい人はばらける）
+    const 癖の角 = Math.atan2(癖.y, 癖.x);
+    const 角 = Math.hypot(癖.x, 癖.y) > 0.1 && 引く() < 0.5 ? 癖の角 + 揺れ() * 0.8 : 引く() * 2 * Math.PI;
+    const 距離 = Math.min(1.7, 1.04 + Math.abs(揺れ()) * 0.22);
+    return { x: 二桁に(Math.cos(角) * 距離), y: 二桁に(Math.sin(角) * 距離), targetType: 'hoshi36' };
+  };
+
+  // 記録の種類（タグ・射数）。タグは本番でよく使われているもの（12/7 に読むだけで集計。団体ごとの言葉は使わない）
+  const 種類たち = {
+    正規練習: { 射数: 12, 来る: 1 },
+    部内戦: { 射数: 20, 来る: 1.1 },
+    自主稽古: { 射数: 8, 来る: 0.3 },
+    合宿: { 射数: 20, 来る: 1.15 },
+    大会: { 射数: 12, 来る: 0 },
+    練習試合: { 射数: 20, 来る: 0 },
+  };
+  // 大会と練習試合は、地力の上の人から出る（大会 10 人・練習試合 15 人）
+  const 上手な順 = 部員.map((人, 番) => 番).sort((a, b) => 人の性質[b].地力 - 人の性質[a].地力);
+  const 学生 = 決まり.学年たち.length > 0;
+  // 自主稽古の曜日：練習の無い曜日のうち、日曜を除いた最初の日
+  const 自主の曜日 = [1, 2, 3, 4, 5, 6].find((曜) => !決まり.曜日.includes(曜));
+  /** その日の記録の種類（無ければ null）。月の第何週かで決める */
+  const 日の種類 = (日) => {
+    const 曜日 = 日本の曜日(日);
+    const 日付 = 日本の日付(日);
+    const 月 = Number(日付.slice(5, 7));
+    const 何日 = Number(日付.slice(8, 10));
+    const 第何 = Math.ceil(何日 / 7);
+    if (学生 && 月 === 8 && 何日 >= 10 && 何日 <= 12) return '合宿';
+    if (曜日 === 0 && 第何 === 2 && [5, 6, 9, 10, 11, 2].includes(月)) return '大会';
+    if (曜日 === 0 && 第何 === 3 && [4, 7, 12, 3].includes(月)) return '練習試合';
+    if (決まり.曜日.includes(曜日)) {
+      const 月末 = 日本の日付(日 + 7 * 一日).slice(5, 7) !== 日付.slice(5, 7);
+      return (曜日 === 0 || 曜日 === 6) && 月末 ? '部内戦' : '正規練習';
+    }
+    if (曜日 === 自主の曜日 && 引く() < 0.6) return '自主稽古';
+    return null;
+  };
+
+  // 練習日：昨日から 1 年さかのぼり、決まった曜日（出欠で数える日）。記録はそのほかに自主稽古・大会・練習試合・合宿の日もある
   const 練習日 = [];
   const 記録 = [];
   const 昨日 = 日本の0時(今) - 一日;
+  const 矢所の始め = 昨日 - 91 * 一日;
   for (let 日 = 昨日 - 364 * 一日; 日 <= 昨日; 日 += 一日) {
+    const 種 = 日の種類(日);
+    if (!種) continue;
     const 曜日 = 日本の曜日(日);
-    if (!決まり.曜日.includes(曜日)) continue;
     const 日付 = 日本の日付(日);
-    const 記録会 = (曜日 === 0 || 曜日 === 6) && 日本の日付(日 + 7 * 一日).slice(5, 7) !== 日付.slice(5, 7);
-    const 射数 = 記録会 ? 20 : 8;
+    const { 射数, 来る } = 種類たち[種];
     const 進み = (日 - (昨日 - 364 * 一日)) / (364 * 一日);
+    const 出る人 =
+      種 === '大会' ? new Set(上手な順.slice(0, 10)) : 種 === '練習試合' ? new Set(上手な順.slice(0, 15)) : null;
+    const 矢所も = 日 >= 矢所の始め;
     const 来た人 = [];
     部員.forEach((人, 番) => {
       const 性 = 人の性質[番];
-      if (引く() > 性.出席) return;
+      if (出る人 ? !出る人.has(番) || 引く() > 0.92 : 引く() > Math.min(0.97, 性.出席 * 来る)) return;
       const 率 = Math.min(0.92, Math.max(0.08, 性.地力 + 性.伸び * 進み + (引く() - 0.5) * 0.12));
+      const 印 = Array.from({ length: 射数 }, () => (引く() < 率 ? '○' : '×'));
       来た人.push({
         id: `a${来た人.length + 1}`,
         name: 人.name,
         memberId: 人.id,
         gender: 人.gender,
         grade: 人.grade,
-        marks: Array.from({ length: 射数 }, () => (引く() < 率 ? '○' : '×')),
+        marks: 印,
+        ...(矢所も ? { arrowLocations: 印.map((一つ) => 矢所を作る(番, 一つ)) } : {}),
         isSeparator: false,
         isTotalCalculator: false,
         isGuest: false,
       });
     });
+    // 大会・練習試合の日は出欠で数えない（出る人だけが行く）
+    if (決まり.曜日.includes(曜日) && !出る人) 練習日.push(日付);
+    if (!来た人.length) continue;
     // 立ち順は日ごとに入れ替え、5 人ずつの立にする（間に区切り。記録画面の「間隔」と同じ形）。
     // 1 列のままだと射位が「23番」になり、大前・落が成り立たない
     for (let i = 来た人.length - 1; i > 0; i--) {
@@ -135,15 +207,14 @@ function 架空の部を作る(種類, 今 = Date.now()) {
         });
       射手たち.push(射手);
     });
-    練習日.push(日付);
     記録.push({
       id: `ses-ot-${日付.replace(/-/g, '')}`,
-      date: 日 + 18 * 3600 * 1000,
-      title: 記録会 ? '記録会' : '通常練習',
+      date: 日 + (種 === '大会' || 種 === '練習試合' ? 13 : 18) * 3600 * 1000,
+      title: 種,
       note: '',
       shotCount: 射数,
       includeInStats: true,
-      tags: [記録会 ? '#記録会' : '#正規練習'],
+      tags: [`#${種}`],
       archerNames: 来た人.map((射手) => 射手.name),
       archers: 射手たち,
       createdBy: 'group',
@@ -163,7 +234,7 @@ function 架空の部を作る(種類, 今 = Date.now()) {
       useTerm: false,
       autoPromotionEnabled: false,
       lastPromotionYear: 今年,
-      tagTemplates: ['#正規練習', '#記録会', '#自主稽古'],
+      tagTemplates: ['#正規練習', '#自主稽古', '#部内戦', '#大会', '#練習試合', '#合宿'],
     },
     部員,
     記録,

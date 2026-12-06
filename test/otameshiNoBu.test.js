@@ -26,8 +26,28 @@ for (const 種類 of ['高校', '大学', '一般']) {
         assert.strictEqual(!!射手.isSeparator, 番 % 6 === 5, `区切りの位置：${記録.id}`)
       );
     }
-    // 練習日と記録は 1 対 1
-    assert.strictEqual(部.練習日.length, 部.記録.length);
+    // タグは設定のひな型のどれか。練習日（出欠で数える日）はどれも部の練習の曜日
+    for (const 記録 of 部.記録) assert.ok(部.設定.tagTemplates.includes(記録.tags[0]), 記録.tags[0]);
+    const { 部の決まり } = require('../src/otameshiNoBu');
+    for (const 日付 of 部.練習日)
+      assert.ok(部の決まり[種類].曜日.includes(new Date(`${日付}T00:00:00Z`).getUTCDay()), 日付);
+    assert.ok(部.記録.some((記録) => 記録.tags[0] === '#自主稽古'));
+    // 矢所は直近 3 か月の全員の全射。○ は的の内・× は的の外
+    for (const 記録 of 部.記録) {
+      const 近い = 記録.date > 今 - 92 * 日;
+      for (const 射手 of 記録.archers.filter((a) => !a.isSeparator)) {
+        if (!近い) {
+          assert.strictEqual(射手.arrowLocations, undefined);
+          continue;
+        }
+        assert.strictEqual(射手.arrowLocations.length, 射手.marks.length);
+        射手.arrowLocations.forEach((所, 番) => {
+          const 内 = Math.hypot(所.x, 所.y) <= 1;
+          assert.strictEqual(内, 射手.marks[番] === '○', `${記録.id} ${射手.name} ${番}`);
+          assert.strictEqual(所.targetType, 'hoshi36');
+        });
+      }
+    }
   });
 }
 

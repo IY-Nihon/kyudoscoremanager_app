@@ -14,6 +14,7 @@ const {
   PanResponder,
 } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
+const { use横流し } = require('./yokoNagashi');
 const { useScoreStore } = require('./useScoreStore');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
@@ -287,6 +288,12 @@ const RecordScreen = () => {
   const 閲覧の知らせを出した = React.useRef(0);
   const 上の横流し = React.useRef(null);
   const 下の横流し = React.useRef(null);
+  // パソコンのマウスの車でも表を横へ流す（縦に余りが無いときだけ。名前の行はいつも横。src/yokoNagashi.js）
+  const 縦の流し = React.useRef(null);
+  const 上の横の手 = use横流し({ 写す先: 上の横流し, 縦の流し });
+  const 下の横の手 = use横流し({ 写す先: 下の横流し });
+  const 横並びの縦 = React.useRef(null);
+  const 横並びの横の手 = use横流し({ 縦の流し: 横並びの縦 });
   // 知らせを消す時計は 1 つだけ。続けて知らせたとき、前の知らせの時計が後の知らせを早く消さないように止めてから掛け直す
   const 知らせの時計 = React.useRef(null);
   const 知らせる = (文) => {
@@ -928,6 +935,7 @@ const RecordScreen = () => {
     const 一覧 = 見えている並び;
     return (
       <ScrollView
+        ref={横並びの縦}
         showsVerticalScrollIndicator={false}
         bounces={false}
         // 掴んでいる間は流さない。流すと、表が動くのか列が動くのか
@@ -975,7 +983,12 @@ const RecordScreen = () => {
             </View>
             {一覧.map((射手, 順) => 横の名前セル(射手, 順))}
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator style={{ flexGrow: 0, flexShrink: 1 }}>
+          <ScrollView
+            ref={横並びの横の手}
+            horizontal
+            showsHorizontalScrollIndicator
+            style={{ flexGrow: 0, flexShrink: 1 }}
+          >
             <View style={{ flexDirection: 'column', width: UIConfig.cellWidth * (shotsPerRound + 1) * 倍率 }}>
               <LabelColumn shots={shotsPerRound} 横並び />
               {一覧.map((射手, 順) => (
@@ -1412,7 +1425,12 @@ const RecordScreen = () => {
             横の表()
           ) : (
             <>
-              <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ flexGrow: 0 }}>
+              <ScrollView
+                ref={縦の流し}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+                style={{ flexGrow: 0 }}
+              >
                 <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                   <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
                     <LabelColumn shots={shotsPerRound} />
@@ -1421,7 +1439,7 @@ const RecordScreen = () => {
                     horizontal
                     showsHorizontalScrollIndicator
                     style={{ flexGrow: 0, flexShrink: 1 }}
-                    ref={上の横流し}
+                    ref={上の横の手}
                     onScroll={(出来事) => {
                       const 横の位置 = 出来事.nativeEvent.contentOffset.x;
                       下の横流し.current?.scrollTo({ x: 横の位置, animated: false });
@@ -1473,7 +1491,7 @@ const RecordScreen = () => {
                   // 分からなくなる
                   scrollEnabled={!掴んだ列}
                   style={{ flexGrow: 0, flexShrink: 1 }}
-                  ref={下の横流し}
+                  ref={下の横の手}
                   onScroll={(出来事) => {
                     const 横の位置 = 出来事.nativeEvent.contentOffset.x;
                     上の横流し.current?.scrollTo({ x: 横の位置, animated: false });

@@ -59,13 +59,15 @@ for (const 種類 of ['高校', '大学', '一般']) {
               globalThis.__弓道の控え?.() || localStorage.getItem('archery-score-storage') || '{}'
             );
             const 状 = (s && s.state) || {};
-            return [(状.members || []).length, (状.sessions || []).length > 100];
+            // 控えの予算（src/localTrim.js）を超えたぶんは id だけ残る（次に開いたとき雲から取り直す）
+            const 記録の数 = (状.sessions || []).length + (状.端末から外した記録 || []).length;
+            return [(状.members || []).length, 記録の数 > 100];
           }),
         { timeout: 30_000, message: '架空の部の名簿・記録が入らない' }
       )
       .toEqual([40, true]);
     await page.getByRole('tab', { name: '履歴' }).click();
-    await expect(page.getByText('通常練習').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('正規練習').first()).toBeVisible({ timeout: 20_000 });
 
     // 終える（確かめの窓で「終える」）
     await page.getByTestId('お試しを終える').click();
@@ -220,7 +222,8 @@ test('お試しで記録して保存（出欠の確かめ）し、履歴から�
           .state || {};
       const 記 = (s.sessions || []).find((x) => x && x.title === 'お試しの記録');
       return {
-        記録の数: (s.sessions || []).length,
+        // 控えの予算を超えたぶんは id だけ残る（src/localTrim.js）。両方を数える
+        記録の数: (s.sessions || []).length + (s.端末から外した記録 || []).length,
         人数: 記 ? 記.archers.filter((a) => !a.isSeparator).length : 0,
         出欠の数: 記 && 記.attendance ? Object.keys(記.attendance).length : 0,
       };
