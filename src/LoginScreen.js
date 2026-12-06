@@ -35,6 +35,7 @@ const {
 } = require('./groupLogin');
 const { 何度か送る } = require('./memberInvite');
 const FirebaseAuth = require('./kumo').FirebaseAuth;
+const { お試しの入口 } = require('./OtameshiGamen');
 const Firestore = require('./kumo').Firestore;
 const Icons = require('./ionicons-only');
 const { GoogleLogo } = require('./GoogleLogo');
@@ -1138,6 +1139,8 @@ const LoginScreen = () => {
               )}
             </View>
           </View>
+          {/* お試しモードの入口（登録せずに試す。12/6 深夜 本人。src/OtameshiGamen.js）。作る画面では出さない */}
+          {画面の種類 === 'register' ? null : <お試しの入口 />}
           {/* 規約とプライバシーポリシーは、どの入り方でも下に置く。 */
           /* 新規作成のときしか出しておらず、個人で入る部員や、 */
           /* 登録の前に読みたい人には辿り着く道が無かった */}

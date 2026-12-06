@@ -1,6 +1,7 @@
 // お試しモードの切り替え。ほかの部品が端末の控えを読む前に付け替えるので、いちばん上で読む（src/otameshi.js）
 import { お試し中 } from './src/otameshi';
 import { お試しの部 } from './src/kumo';
+import { お試しの帯 } from './src/OtameshiGamen';
 import React, { useState, useEffect } from 'react';
 // react-native の部品は src/rn.js から取る（StyleSheet はダークモードの変換を通したもの）
 import { View, Platform, AppState, StyleSheet } from './src/rn';
@@ -444,6 +445,8 @@ export default function App() {
               <React.Fragment key={theme}>
                 {/* 画面（と AI のボタン・案内）は下の帯より上に収める。前は AI のボタンがアプリ全体の下に付き、
                     下の帯（メールの確認・4 桁の個人ID）に隠れて押せなかった（2026-11-08） */}
+                {/* お試しの間だけ、いちばん上に帯（src/OtameshiGamen.js） */}
+                <お試しの帯 部の名前={お試しの部 ? お試しの部.名前 : ''} />
                 <View style={styles.画面の場所}>
                   <MainNavigator />
                 </View>

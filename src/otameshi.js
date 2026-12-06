@@ -24,6 +24,10 @@ const 部の種類たち = Object.freeze(['高校', '大学', '一般']);
 
 const 窓がある = typeof window !== 'undefined' && typeof sessionStorage !== 'undefined';
 
+/** 終えたあとは、お試しの控えへもう書かない。店は頁を離れるとき（pagehide・beforeunload）に控えを書き出すので、
+ *  消した直後に書き戻され、終えたのに「お試し:archery-score-storage」が残っていた（12/7 の e2e で見つけた） */
+let 終えた = false;
+
 function 印を読む() {
   if (!窓がある) return null;
   try {
@@ -63,7 +67,8 @@ function 控えを付け替える() {
     return this === 本物 ? 元.getItem.call(仮, 前置き + 鍵) : 元.getItem.call(this, 鍵);
   };
   Storage.prototype.setItem = function (鍵, 値) {
-    return this === 本物 ? 元.setItem.call(仮, 前置き + 鍵, 値) : 元.setItem.call(this, 鍵, 値);
+    if (this !== 本物) return 元.setItem.call(this, 鍵, 値);
+    return 終えた ? undefined : 元.setItem.call(仮, 前置き + 鍵, 値);
   };
   Storage.prototype.removeItem = function (鍵) {
     return this === 本物 ? 元.removeItem.call(仮, 前置き + 鍵) : 元.removeItem.call(this, 鍵);
@@ -96,10 +101,12 @@ function お試しを始める(種類) {
 /** お試しを終える（帯の「お試しを終える」）。お試しの控えと印を消して読み込み直す（ログイン画面に戻る） */
 function お試しを終える() {
   if (!窓がある) return;
+  終えた = true;
   const 消す = [];
   for (let i = 0; i < sessionStorage.length; i++) {
     const 鍵 = sessionStorage.key(i);
-    if (鍵 && (鍵 === 印の鍵 || 鍵.startsWith(前置き))) 消す.push(鍵);
+    // 分析・履歴の絞り込みの控え（src/yominaoshiHikae.js）は sessionStorage に直に書くので、お試しのぶんもここで消す
+    if (鍵 && (鍵 === 印の鍵 || 鍵.startsWith(前置き) || 鍵.startsWith('読み込み直しの控え:'))) 消す.push(鍵);
   }
   消す.forEach((鍵) => sessionStorage.removeItem(鍵));
   window.location.reload();
