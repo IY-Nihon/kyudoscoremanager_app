@@ -770,6 +770,8 @@ function ストアを用意する(既存の雲, 既存のライブ) {
   // 分けたので、それらも読み直す。残すと、前の検査の偽物（雲・ライブ）と書き換える値の入れ物を使い続ける
   const 場所 = path.join(SRC, 'useScoreStore.js');
   delete require.cache[場所];
+  // 雲の入口（src/kumo.js）も読み直す。残すと、前の検査の偽の雲を握ったままになる
+  delete require.cache[path.join(SRC, 'kumo.js')];
   for (const 名 of require('fs').readdirSync(SRC)) {
     if (/^store.*\.js$/.test(名)) delete require.cache[path.join(SRC, 名)];
   }

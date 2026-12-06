@@ -1,9 +1,10 @@
 'use strict';
 
-const app = require('firebase/app');
-const RTDB = require('firebase/database');
-const Firestore = require('firebase/firestore');
-const FirebaseAuth = require('firebase/auth');
+const 雲 = require('./kumo');
+const app = 雲.FirebaseApp;
+const RTDB = 雲.RTDB;
+const Firestore = 雲.Firestore;
+const FirebaseAuth = 雲.FirebaseAuth;
 const { setupAppCheck } = require('./setupAppCheck');
 const 設定 = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,

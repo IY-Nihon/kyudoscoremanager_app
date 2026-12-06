@@ -26,7 +26,7 @@ async function 練習日を読む(団体ID, 道具 = {}) {
 
 async function Firestoreから読む(団体ID) {
   const { db } = require('./db');
-  const firestore = require('firebase/firestore');
+  const firestore = require('./kumo').Firestore;
   const snap = await firestore.getDocs(firestore.collection(db, `groups/${団体ID}/officialPracticeDays`));
   const 練習日 = {};
   snap.forEach((doc) => {

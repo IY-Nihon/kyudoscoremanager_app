@@ -12,7 +12,7 @@
 
 const 決まり = require('./errorReport');
 const 蔵 = require('@react-native-async-storage/async-storage');
-const Firestore = require('firebase/firestore');
+const Firestore = require('./kumo').Firestore;
 const 器 = require('./db');
 
 const 貯めの鍵 = 'kyudo-error-queue';

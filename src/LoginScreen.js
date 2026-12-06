@@ -34,8 +34,8 @@ const {
   部員のログインの版,
 } = require('./groupLogin');
 const { 何度か送る } = require('./memberInvite');
-const FirebaseAuth = require('firebase/auth');
-const Firestore = require('firebase/firestore');
+const FirebaseAuth = require('./kumo').FirebaseAuth;
+const Firestore = require('./kumo').Firestore;
 const Icons = require('./ionicons-only');
 const { GoogleLogo } = require('./GoogleLogo');
 const { getShadowStyle } = require('./shadowStyle');

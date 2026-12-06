@@ -487,8 +487,8 @@ function 不具合を控える(出どころ, 誤り) {
 const zustand = require('zustand');
 // Firebase を用意する（読み込むだけで初期化される。中身は下の Firebaseの器 が読むたびに取る）
 require('./db');
-const FirebaseAuth = require('firebase/auth');
-const 素のFirestore = require('firebase/firestore');
+const FirebaseAuth = require('./kumo').FirebaseAuth;
+const 素のFirestore = require('./kumo').Firestore;
 /**
  * 記録が変わった印（3 段目・2026-11-19 本人「すぐ届く」）。記録（sessions）かゴミ箱（trash）を書けたら、
  * groups/{団体}/changes/sessions にサーバーの時刻（at）を置く。記録を直接読めない役の端末（部員（自分））は
@@ -571,7 +571,7 @@ const 包んだ書き込み = {
 const Firestore = new Proxy(素のFirestore, {
   get: (元, 名) => (Object.prototype.hasOwnProperty.call(包んだ書き込み, 名) ? 包んだ書き込み[名] : 元[名]),
 });
-const RTDB = require('firebase/database');
+const RTDB = require('./kumo').RTDB;
 const Alert = require('./alertBridge').default;
 const { IS_WEB } = require('./IS_WEB');
 const { generateUUID } = require('./uuid');
@@ -592,8 +592,8 @@ const Firebaseの器 = {
       return res.db;
     }
     try {
-      const fbApp = require('firebase/app').getApp();
-      const firestore = require('firebase/firestore').getFirestore(fbApp);
+      const fbApp = require('./kumo').FirebaseApp.getApp();
+      const firestore = require('./kumo').Firestore.getFirestore(fbApp);
       if (firestore) {
         Firebaseの器.dbInstance = firestore;
         return firestore;
@@ -611,8 +611,8 @@ const Firebaseの器 = {
       return res.auth;
     }
     try {
-      const fbApp = require('firebase/app').getApp();
-      const auth = require('firebase/auth').getAuth(fbApp);
+      const fbApp = require('./kumo').FirebaseApp.getApp();
+      const auth = require('./kumo').FirebaseAuth.getAuth(fbApp);
       if (auth) {
         Firebaseの器.authInstance = auth;
         return auth;

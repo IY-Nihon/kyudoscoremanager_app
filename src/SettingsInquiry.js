@@ -25,7 +25,7 @@ const { use横流し } = require('./yokoNagashi');
 const { db, auth } = require('./db');
 const { メールを整える } = require('./totonoeru');
 const { 版と端末 } = require('./errorReporter');
-const Firestore = require('firebase/firestore');
+const Firestore = require('./kumo').Firestore;
 const ExpoImagePicker = require('expo-image-picker');
 const _IM = require('expo-image-manipulator');
 

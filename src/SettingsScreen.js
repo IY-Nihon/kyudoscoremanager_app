@@ -40,8 +40,8 @@ const { 問い合わせの窓 } = require('./SettingsInquiry');
 // 紹介への掲載（札で一度聞いた団体にだけ出す。2026-10-09）
 const { 掲載の設定 } = require('./ListingConsentCard');
 const { auth, db } = require('./db');
-const FirebaseAuth = require('firebase/auth');
-const Firestore = require('firebase/firestore');
+const FirebaseAuth = require('./kumo').FirebaseAuth;
+const Firestore = require('./kumo').Firestore;
 const { 団体から出る } = require('./groupLogin');
 const { 団体のパスワードを変える窓 } = require('./GroupPasswordModal');
 // ログアウトの確認の文言は src/logoutPrompt.js にある（画面を動かさずに

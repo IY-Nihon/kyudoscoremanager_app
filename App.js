@@ -16,7 +16,7 @@ import { アプリの窓, 出す } from './src/AppDialog';
 import { getShadowStyle } from './src/shadowStyle';
 import { initTheme, useThemeMode } from './src/theme';
 import { auth } from './src/db';
-import { onAuthStateChanged } from 'firebase/auth';
+import { FirebaseAuth, RTDB } from './src/kumo';
 import { 色 } from './src/iro';
 import { 見張りを始める, 溜まりを流す, 行動を残す } from './src/errorReporter';
 import { 来客の窓 } from './src/LiveShareModal';
@@ -27,7 +27,6 @@ import { UpdateBar } from './src/UpdateBar';
 import { URLから荷を取る } from './src/liveShare';
 import { 見張りを作る } from './src/backgroundSaver';
 import { アイコンの字体を読んでおく } from './src/iconFont';
-import { goOffline, goOnline } from 'firebase/database';
 import { rtdb } from './src/db';
 // 部員の認証方式の版（上げると、古い方式でログイン中の部員は次に開いたときにログアウトされる）
 import { 部員のログインの版 } from './src/groupLogin';
@@ -72,8 +71,8 @@ export default function App() {
   useEffect(() => {
     if (!rtdb) return;
     const 見張り = 見張りを作る({
-      切る: () => goOffline(rtdb),
-      つなぐ: () => goOnline(rtdb),
+      切る: () => RTDB.goOffline(rtdb),
+      つなぐ: () => RTDB.goOnline(rtdb),
     });
     // web は画面が見えているか、端末はアプリが前面か
     let 外す = () => {};
@@ -212,7 +211,7 @@ export default function App() {
       setAuthReady(true);
       return;
     }
-    const unsub = onAuthStateChanged(auth, (使う人) => {
+    const unsub = FirebaseAuth.onAuthStateChanged(auth, (使う人) => {
       setAuthReady(true);
       口座を置く(使う人 ? 使う人.uid : null);
       // ログインする前に起きた不具合は、決まりの上で送れない（未ログインを弾く）。
@@ -244,9 +243,7 @@ export default function App() {
         状.publicGroupId || activeGroupId
       );
       if (外した || 在る !== false) return;
-      await require('firebase/auth')
-        .signOut(auth)
-        .catch(() => {});
+      await FirebaseAuth.signOut(auth).catch(() => {});
       useScoreStore.getState().setAuth(null, null, null, null);
       // 少し待ってから出す（先に開いていた入り直しの窓が閉じるとき、戻るの履歴を 1 つ戻す。src/backToClose.js）。
       // 2 行にして、自動で消える帯でなく、押して閉じる窓で出す（src/dialogRules.js の 窓で止めるか）
@@ -364,12 +361,7 @@ export default function App() {
   }, [同意の確認が要る]);
 
   useEffect(() => {
-    if (
-      isHydrated &&
-      activeGroupId &&
-      authReady &&
-      (メールの確認 === '済み' || 共有の来客)
-    ) {
+    if (isHydrated && activeGroupId && authReady && (メールの確認 === '済み' || 共有の来客)) {
       console.log('[App] Initializing data for group:', activeGroupId);
       // ライブを置く枝の合言葉。団体IDそのままだと総当たりで覗かれるので、
       // 推測できない名前を使う。入った時点で取っておかないと、ライブを

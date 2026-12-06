@@ -24,7 +24,7 @@ const { useストアの一部 } = require('./storeSlice');
 const { IS_WEB } = require('./IS_WEB');
 const { getShadowStyle } = require('./shadowStyle');
 const { db } = require('./db');
-const firestore = require('firebase/firestore');
+const firestore = require('./kumo').Firestore;
 // 出欠の自動判定。交代で入った人も数えるため、決まりは切り出してある
 const { 日付の文字, その日の出欠, 練習日で数える, その年度に現役だったか } = require('./attendanceRules');
 const 予 = require('./yoteihyou');
