@@ -209,6 +209,9 @@ async function uriToBase64(uri) {
 
 // 氏名の正規化と名寄せは ./ocrNamae に移した（Gemini の名簿照合と合わせて検査するため）
 const { normalize, matchArcherName, 名簿で名寄せ, 重なりを外す, 当たった名前 } = require('./ocrNamae');
+// 記録表に並べる順（反映と確認画面の目印の両方で使う）と、立の中の位置の呼び名（大前・二的…落）
+const { 記録の並びを組む } = require('./ocrNarabi');
+const { 立の中の呼び名 } = require('./tachiNoYobina');
 
 const SHOT_LABELS = [
   '壱之立',
@@ -270,6 +273,47 @@ function normalizeMarks(rawMarks, shotsPerRound) {
   const out = Array(shotsPerRound).fill('');
   for (let 番 = 0; 番 < shotsPerRound; 番++) out[番] = normalizeMark(src[番]);
   return out;
+}
+
+// 写真から読んだ行のうち、記録表に載せる行。名前が読めなかった行でも、○×が入っていれば載せる（名札の無い人。
+// 前は名前の無い行を落としていて、確認画面には居たのに記録表に写らなかった）
+const 記録表に載せる行か = (row) =>
+  row.status === 'matched' ||
+  Boolean(row.rawText && row.rawText.trim() !== '') ||
+  (Array.isArray(row.marks) && row.marks.some((印) => normalizeMark(印) !== ''));
+
+// 確認画面で ○× を分ける射数（記録表の太線と同じ 4 射ずつ）と、マスの読み上げ（記録表と同じ言葉）
+const { 一立ちの射数, 印の読み } = require('./a11yLabels');
+
+// 立ち順の読み取りで記録表に載せる席（buildArchersArray と同じ。空欄・名前の無い席は載せない）。
+// 確認画面の大前〜落は、載せる席だけで数える
+const 立ち順に載る席か = (seat) =>
+  Boolean(seat) &&
+  seat.status !== 'empty' &&
+  Boolean(seat.rawText && seat.rawText.trim() !== '') &&
+  ((seat.status === 'matched' && Boolean(seat.match)) ||
+    seat.status === 'guest' ||
+    seat.status === 'ambiguous');
+
+/**
+ * 確認画面で、記録表に「合計」「総計」「間隔」の列が入る所に引く線（2026-12-06 本人の案 1・2）。
+ * 色と印は記録画面の下のボタン（間隔＝橙の一時停止・計＝緑の Σ）と同じ
+ */
+function 入る所の線({ 種, 字 }) {
+  const 間隔か = 種 === '間隔';
+  const 字の色 = 間隔か ? 色.橙_文字 : 色.緑_濃い;
+  return (
+    <View style={styles.入る所の線} testID={間隔か ? 'ocr-hairu-kankaku' : 'ocr-hairu-kei'}>
+      <View style={[styles.入る所の点線, { borderColor: 間隔か ? 色.橙 : 色.緑 }]} />
+      {間隔か ? (
+        <Ionicons name="pause" size={12} color={字の色} />
+      ) : (
+        <Text style={[styles.入る所の字, { color: 字の色 }]}>Σ</Text>
+      )}
+      <Text style={[styles.入る所の字, { color: 字の色 }]}>{字}</Text>
+      <View style={[styles.入る所の点線, { borderColor: 間隔か ? 色.橙 : 色.緑 }]} />
+    </View>
+  );
 }
 
 // かかった時間を、保存に添える秒の形にする（全部・Gemini・端末など残り）
@@ -1437,6 +1481,15 @@ const OCRRecordModal = ({
     return Math.max(1, 写真, Number(記入済みの射数) || 0);
   }, [mode, recordRows, shotsPerRound, 記入済みの射数]);
 
+  // 確認画面の目印（2026-12-06 本人「どれが何射目か分かりづらい・間隔などを入れる所が分からない」）。
+  // 反映と同じ組み方で、記録表の右端からの順に並べる（立・大前〜落・合計／総計／間隔が入る所）
+  const 記録の目印 = useMemo(() => 記録の並びを組む(recordRows, 記録表に載せる行か), [recordRows]);
+  // 名前も○×も無くなった行（○×を全部消したなど）は記録表に入らない。確認画面の最後に残して戻せるようにする
+  const 載らない行 = useMemo(
+    () => recordRows.map((_, 番) => 番).filter((番) => !記録表に載せる行か(recordRows[番])),
+    [recordRows]
+  );
+
   /** プレビュー上で ○ → × → 未記録 を切り替える */
   const toggleRecordMark = (rowIdx, markIdx) => {
     setRecordRows((prev) =>
@@ -1551,96 +1604,27 @@ const OCRRecordModal = ({
   });
 
   /**
-   * 紙の記録から射手配列を作る。
-   * 立ち順モードと違い「立」の概念がないため、セパレータは挟まず読み取った順に並べる。
+   * 紙の記録から射手配列を作る。並べ方（板の順・立ごとの計・総計・チーム名の区切り）は
+   * ocrNarabi の 記録の並びを組む に任せる（確認画面の目印と同じ組み方にするため）。
    */
-  const buildRecordArchersArray = () => {
-    // 名前が読めなかった行でも、○×が入っていれば射手として足す（名札の無い人。
-    // 前は名前の無い行を落としていて、確認画面には居たのに記録表に写らなかった）
-    const 印がある = (row) => Array.isArray(row.marks) && row.marks.some((印) => normalizeMark(印) !== '');
-    const 射手たち = recordRows
-      .filter(
-        (row) => row.status === 'matched' || (row.rawText && row.rawText.trim() !== '') || 印がある(row)
-      )
-      .map((row) => {
-        // 板の番号と立の人数は、名簿の人でもゲストでも付ける。前は名簿の人に付けておらず、
-        // 全員が部員だと（本番の自校の板）区切りも計も入らなかった（検証環境ではゲストなので出ていた）
-        const 組 = {
-          チーム番号: row.チーム番号 || 0,
-          立の人数: row.立の人数 || 0,
-          チーム名: String(row.チーム名 || '').trim(),
-        };
-        const 名簿の人 = row.status === 'matched' && row.match ? row.match : null;
-        return {
-          ...射手を作る(合わせる射数, 名簿の人),
-          marks: normalizeMarks(row.marks, 合わせる射数),
-          // 名簿に当たらなかった人はゲスト（名前が読めなければ「（名前なし）」）
-          ...(名簿の人
-            ? null
-            : {
-                name: row.rawText && row.rawText.trim() !== '' ? row.rawText : '（名前なし）',
-                isGuest: true,
-              }),
-          ...組,
-        };
-      });
-
-    // 記録表の組み方は、使う人が手で作る形に合わせる（2026-09-15、板 Bの期待図）：
-    //   [チーム名の区切り] 大前…落 [計] 大前…落 [計] … [総計]
-    // ・同じチーム（板の名前が同じ。名前の無い板どうしも同じ扱い＝自校）の板は続けて並べ、
-    //   板の間に区切りは入れない。立（ふつう4人）ごとに「計」、立が2つ以上なら端に「総計」
-    // ・チーム名が読めていれば、そのチームの先頭（画面では右端）に名前付きの区切りを置く。
-    //   区切りより左の射手がそのチームの色になる仕組みなので、先頭に置けば全員に色が付く
-    // ・別のチームが続くときは、そのチームの区切りが境目になる
-    // 数字は読まない。並びから数え直すので、そのほうが確かめられる。
-    //
-    // 板の順は写真と逆に並べる。記録表は 1 人目（大前）を右端に置くので、teams の順
-    //（写真の左の板から）のままだと、写真の左の板が画面の右に出て見比べにくい
-    //（相手校の板 2 枚で「人の順序がおかしい」と言われた）。板ごとの中の並びはそのまま
-    const 板ごと = [];
-    for (const 射手 of 射手たち) {
-      const 番 = 射手.チーム番号 || 0;
-      const 尻 = 板ごと[板ごと.length - 1];
-      if (尻 && 尻.番 === 番) 尻.人.push(射手);
-      else 板ごと.push({ 番, 名: 射手.チーム名 || '', 人: [射手] });
-    }
-    // 同じ名前の板をチームにまとめる（並びで隣り合うものだけ）
-    const チームごと = [];
-    for (const 板 of 板ごと.slice().reverse()) {
-      const 尻 = チームごと[チームごと.length - 1];
-      if (尻 && 尻.名 === 板.名) 尻.板.push(板);
-      else チームごと.push({ 名: 板.名, 板: [板] });
-    }
-    const 出 = [];
-    チームごと.forEach((チーム, 番) => {
-      // 名前が読めていれば名前付きの区切り。名前が無くても、前に別のチームが居れば
-      // 境目として区切りを置く（先頭の自校には置かない）
-      if (チーム.名 || 番 > 0) 出.push(仕切りを作る('区切り', チーム.名));
-      let 立の数 = 0;
-      for (const 板 of チーム.板) {
-        let この立 = 0;
-        let 立の人数 = 0;
-        const 立を閉じる = () => {
-          if (この立 > 0 && 立の人数 > 0) {
-            出.push(仕切りを作る('計'));
-            立の数++;
-          }
-          この立 = 0;
-        };
-        for (const 射手 of 板.人) {
-          立の人数 = 射手.立の人数 || 0;
-          // 射手そのものには、組み立て用の目印を残さない
-          const { チーム番号: _番号, 立の人数: _人数, チーム名: _名, ...中身 } = 射手;
-          出.push(中身);
-          この立++;
-          if (立の人数 > 0 && この立 >= 立の人数) 立を閉じる();
-        }
-        立を閉じる();
-      }
-      if (立の数 >= 2) 出.push(仕切りを作る('総計'));
+  const buildRecordArchersArray = () =>
+    記録の並びを組む(recordRows, 記録表に載せる行か).map((項) => {
+      if (項.種 === '区切り') return 仕切りを作る('区切り', 項.チーム名);
+      if (項.種 === '計' || 項.種 === '総計') return 仕切りを作る(項.種);
+      const row = recordRows[項.行の番];
+      const 名簿の人 = row.status === 'matched' && row.match ? row.match : null;
+      return {
+        ...射手を作る(合わせる射数, 名簿の人),
+        marks: normalizeMarks(row.marks, 合わせる射数),
+        // 名簿に当たらなかった人はゲスト（名前が読めなければ「（名前なし）」）
+        ...(名簿の人
+          ? null
+          : {
+              name: row.rawText && row.rawText.trim() !== '' ? row.rawText : '（名前なし）',
+              isGuest: true,
+            }),
+      };
     });
-    return 出;
-  };
 
   const buildArchersArray = () => {
     const activeTachiLists = [];
@@ -1648,16 +1632,10 @@ const OCRRecordModal = ({
     tachiList.forEach((tachi) => {
       const listForThisTachi = [];
       tachi.seats.forEach((seat) => {
-        // 空欄（statusがempty、または名前がない）は追加せず無視（何も入れない）
-        if (seat.status === 'empty' || !seat.rawText || seat.rawText.trim() === '') {
-          return;
-        }
-
-        if (seat.status === 'matched' && seat.match) {
-          listForThisTachi.push(射手を作る(shotsPerRound, seat.match));
-        } else if ((seat.status === 'guest' || seat.status === 'ambiguous') && seat.rawText) {
-          listForThisTachi.push({ ...射手を作る(shotsPerRound), name: seat.rawText, isGuest: true });
-        }
+        // 空欄（statusがempty、または名前がない）は追加せず無視（何も入れない）。確認画面の大前〜落も同じ席で数える
+        if (!立ち順に載る席か(seat)) return;
+        if (seat.status === 'matched') listForThisTachi.push(射手を作る(shotsPerRound, seat.match));
+        else listForThisTachi.push({ ...射手を作る(shotsPerRound), name: seat.rawText, isGuest: true });
       });
       activeTachiLists.push(listForThisTachi);
     });
@@ -1737,6 +1715,84 @@ const OCRRecordModal = ({
     if (seat.status === 'ambiguous') return `${seat.rawText}(要選択)`;
     if (seat.status === 'guest') return seat.rawText ? `${seat.rawText}(ゲスト)` : '選択';
     return '選択';
+  };
+
+  // 記録の確認画面の 1 人ぶん。位置（大前〜落）の札・名前・的中の数・○×を 4 射ずつ（「1〜4射目」）
+  const 記録の行を描く = (rIdx, 位置) => {
+    const row = recordRows[rIdx];
+    const hits = row.marks.filter((印) => 印 === '○').length;
+    const shots = row.marks.filter((印) => 印 !== '').length;
+    const 塊の数 = Math.ceil(row.marks.length / 一立ちの射数);
+    return (
+      <View key={'行' + rIdx} style={styles.recordRow}>
+        <View style={styles.recordRowHeader}>
+          {!!位置 && (
+            <View style={styles.位置の札}>
+              <Text style={styles.位置の札の字}>{位置}</Text>
+            </View>
+          )}
+          <TouchableOpacity
+            style={[styles.recordNameChip, { backgroundColor: seatColor(row) }]}
+            onPress={() => {
+              setPickerTarget({ rowIdx: rIdx });
+              setPickerSearch(row.status === 'ambiguous' || row.status === 'guest' ? row.rawText || '' : '');
+            }}
+          >
+            <Text style={styles.recordNameText} numberOfLines={1}>
+              {seatLabel(row)}
+            </Text>
+          </TouchableOpacity>
+          <Text style={styles.recordScoreText}>
+            {hits}/{shots || 合わせる射数}
+          </Text>
+          <TouchableOpacity onPress={() => removeRecordRow(rIdx)} style={styles.recordRemoveBtn}>
+            <Ionicons name="trash-outline" size={18} color={色.赤} />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.markRow}>
+          {Array.from({ length: 塊の数 }, (_, 塊) => {
+            const 始め = 塊 * 一立ちの射数;
+            const 終わり = Math.min(始め + 一立ちの射数, row.marks.length);
+            return (
+              <View key={塊} style={styles.射の塊}>
+                <Text style={styles.射の塊の札}>
+                  {終わり - 始め > 1 ? `${始め + 1}〜${終わり}射目` : `${終わり}射目`}
+                </Text>
+                <View style={styles.射の塊のマス}>
+                  {row.marks.slice(始め, 終わり).map((印, 中) => {
+                    const mIdx = 始め + 中;
+                    return (
+                      <TouchableOpacity
+                        key={mIdx}
+                        style={[
+                          styles.markCell,
+                          印 === '○' && styles.markCellHit,
+                          印 === '×' && styles.markCellMiss,
+                          Boolean(row.迷い?.[mIdx]) && styles.markCellMayoi,
+                        ]}
+                        testID={row.迷い?.[mIdx] ? 'ocr-mayoi-cell' : undefined}
+                        accessibilityLabel={`${mIdx + 1}射目 ${印の読み(印)}`}
+                        onPress={() => toggleRecordMark(rIdx, mIdx)}
+                      >
+                        <Text
+                          style={[
+                            styles.markCellText,
+                            印 === '○' && styles.markCellTextHit,
+                            印 === '×' && styles.markCellTextMiss,
+                          ]}
+                        >
+                          {印 || '－'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    );
   };
 
   // メンバーピッカー（アコーディオン表示用）
@@ -2093,63 +2149,41 @@ const OCRRecordModal = ({
                   迷いあり={recordRows.some((行) => Array.isArray(行.迷い) && 行.迷い.some(Boolean))}
                 />
 
-                {recordRows.map((row, rIdx) => {
-                  const hits = row.marks.filter((印) => 印 === '○').length;
-                  const shots = row.marks.filter((印) => 印 !== '').length;
+                {記録の目印.map((項, 項の番) => {
+                  if (項.種 === '区切り')
+                    return (
+                      <入る所の線
+                        key={'目印' + 項の番}
+                        種="間隔"
+                        字={`ここに「間隔」の列が入ります${項.チーム名 ? `（${項.チーム名}）` : ''}`}
+                      />
+                    );
+                  if (項.種 === '計' || 項.種 === '総計')
+                    return (
+                      <入る所の線
+                        key={'目印' + 項の番}
+                        種="計"
+                        字={`ここに「${項.種 === '計' ? '合計' : '総計'}」の列が入ります`}
+                      />
+                    );
                   return (
-                    <View key={rIdx} style={styles.recordRow}>
-                      <View style={styles.recordRowHeader}>
-                        <TouchableOpacity
-                          style={[styles.recordNameChip, { backgroundColor: seatColor(row) }]}
-                          onPress={() => {
-                            setPickerTarget({ rowIdx: rIdx });
-                            setPickerSearch(
-                              row.status === 'ambiguous' || row.status === 'guest' ? row.rawText || '' : ''
-                            );
-                          }}
-                        >
-                          <Text style={styles.recordNameText} numberOfLines={1}>
-                            {seatLabel(row)}
-                          </Text>
-                        </TouchableOpacity>
-                        <Text style={styles.recordScoreText}>
-                          {hits}/{shots || 合わせる射数}
+                    <React.Fragment key={'目印' + 項の番}>
+                      {項.立の番 > 0 && 項.立の中の番 === 0 && (
+                        <Text style={styles.立の見出し}>
+                          {項.立の番} つ目の立
+                          <Text style={styles.立の見出しの人数}>{`  ${項.立の人数} 人`}</Text>
                         </Text>
-                        <TouchableOpacity
-                          onPress={() => removeRecordRow(rIdx)}
-                          style={styles.recordRemoveBtn}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={色.赤} />
-                        </TouchableOpacity>
-                      </View>
-                      <View style={styles.markRow}>
-                        {row.marks.map((印, mIdx) => (
-                          <TouchableOpacity
-                            key={mIdx}
-                            style={[
-                              styles.markCell,
-                              印 === '○' && styles.markCellHit,
-                              印 === '×' && styles.markCellMiss,
-                              Boolean(row.迷い?.[mIdx]) && styles.markCellMayoi,
-                            ]}
-                            testID={row.迷い?.[mIdx] ? 'ocr-mayoi-cell' : undefined}
-                            onPress={() => toggleRecordMark(rIdx, mIdx)}
-                          >
-                            <Text
-                              style={[
-                                styles.markCellText,
-                                印 === '○' && styles.markCellTextHit,
-                                印 === '×' && styles.markCellTextMiss,
-                              ]}
-                            >
-                              {印 || '－'}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </View>
+                      )}
+                      {記録の行を描く(項.行の番, 項.位置)}
+                    </React.Fragment>
                   );
                 })}
+                {載らない行.length > 0 && (
+                  <Text style={[styles.hint, { marginTop: 4 }]}>
+                    次の行は名前も○×も無いので、記録表には入りません。
+                  </Text>
+                )}
+                {載らない行.map((rIdx) => 記録の行を描く(rIdx, ''))}
               </ScrollView>
 
               <確かめの下の段 撮り直す={撮り直す} 反映する={handleApply} />
@@ -2166,6 +2200,8 @@ const OCRRecordModal = ({
                   // 空欄（status === "empty"）のセルを除外した有効な的のみをカウント
                   const activeSeats = tachi.seats.filter((seat) => seat.status !== 'empty');
                   if (activeSeats.length === 0) return null; // 有効な的が1つもなければこの立ち自体を描画しない
+                  // 記録表に載る席だけで大前〜落を数える（名前の無い席は載らない。buildArchersArray と同じ）
+                  const 載る席 = tachi.seats.filter(立ち順に載る席か);
 
                   return (
                     <View key={tIdx} style={styles.tachiBlock}>
@@ -2173,28 +2209,35 @@ const OCRRecordModal = ({
                       <View style={styles.seatRow}>
                         {tachi.seats.map((seat, sIdx) => {
                           if (seat.status === 'empty') return null; // 空欄の的はプレビュー画面にも何も入れない（表示しない）
+                          const 中の番 = 載る席.indexOf(seat);
                           return (
-                            <TouchableOpacity
-                              key={sIdx}
-                              style={[styles.seatChip, { backgroundColor: seatColor(seat) }]}
-                              onPress={() => {
-                                setPickerTarget({ tachiIdx: tIdx, seatIdx: sIdx });
-                                // 要確認・ゲストのセルは、OCRが読み取った文字列をそのまま検索欄に入れて
-                                // 候補（例：渡辺姓の複数人）をすぐ絞り込んだ状態で開く
-                                setPickerSearch(
-                                  seat.status === 'ambiguous' || seat.status === 'guest'
-                                    ? seat.rawText || ''
-                                    : ''
-                                );
-                              }}
-                            >
-                              <Text style={styles.seatChipText} numberOfLines={2}>
-                                {seatLabel(seat)}
+                            <View key={sIdx} style={styles.席と位置}>
+                              <TouchableOpacity
+                                style={[styles.seatChip, { backgroundColor: seatColor(seat) }]}
+                                onPress={() => {
+                                  setPickerTarget({ tachiIdx: tIdx, seatIdx: sIdx });
+                                  // 要確認・ゲストのセルは、OCRが読み取った文字列をそのまま検索欄に入れて
+                                  // 候補（例：渡辺姓の複数人）をすぐ絞り込んだ状態で開く
+                                  setPickerSearch(
+                                    seat.status === 'ambiguous' || seat.status === 'guest'
+                                      ? seat.rawText || ''
+                                      : ''
+                                  );
+                                }}
+                              >
+                                <Text style={styles.seatChipText} numberOfLines={2}>
+                                  {seatLabel(seat)}
+                                </Text>
+                              </TouchableOpacity>
+                              <Text style={styles.席の位置}>
+                                {中の番 >= 0 ? 立の中の呼び名(中の番, 載る席.length) : ''}
                               </Text>
-                            </TouchableOpacity>
+                            </View>
                           );
                         })}
                       </View>
+                      {/* 反映すると、立のあとに間隔が入る（最後の立のあとにも。buildArchersArray） */}
+                      {載る席.length > 0 && <入る所の線 種="間隔" 字="ここに「間隔」の列が入ります" />}
                     </View>
                   );
                 })}

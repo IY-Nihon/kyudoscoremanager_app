@@ -117,6 +117,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   seatChipText: { fontSize: 12, color: 色.文字, textAlign: 'center' },
+  // 立ち順の確認：名前の下に立の中の位置（大前〜落。折り返しても順が分かるように）
+  席と位置: { alignItems: 'center', gap: 3 },
+  席の位置: { fontSize: 11, fontWeight: 'bold', color: 色.文字_二, minHeight: 14 },
+
+  // 確認画面で、記録表に「合計」「総計」「間隔」の列が入る所の線（OCRRecordModal の 入る所の線）
+  入る所の線: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, marginBottom: 14 },
+  入る所の点線: { flex: 1, borderTopWidth: 2, borderStyle: 'dashed', opacity: 0.6 },
+  入る所の字: { fontSize: 12, fontWeight: 'bold' },
 
   // 読み取りモード切替（立ち順表 / 紙の記録）
   modeRow: {
@@ -144,10 +152,27 @@ const styles = StyleSheet.create({
   recordNameText: { fontSize: 14, color: 色.文字, fontWeight: '600' },
   recordScoreText: { fontSize: 13, color: 色.灰, fontWeight: 'bold', minWidth: 42, textAlign: 'right' },
   recordRemoveBtn: { padding: 4 },
-  markRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  // 記録の確認：立ごとの見出し・名前の左の位置の札（大前〜落）
+  立の見出し: { fontSize: 13, fontWeight: 'bold', color: 色.文字_二, marginTop: 2, marginBottom: 6 },
+  立の見出しの人数: { fontWeight: 'normal', color: 色.墨_66 },
+  位置の札: {
+    minWidth: 36,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: 色.紺,
+    alignItems: 'center',
+  },
+  位置の札の字: { fontSize: 11, fontWeight: 'bold', color: 色.白 },
+  // ○×は 4 射ずつの塊にして「1〜4射目」と付ける（記録表の太線と同じ切れ目）。
+  // 34px なら幅 360 の画面でも 1 行に 2 塊（8 射）入る（窓の余白 16・カードの余白 10）
+  markRow: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, columnGap: 10 },
+  射の塊: { gap: 2 },
+  射の塊の札: { fontSize: 10, color: 色.墨_66 },
+  射の塊のマス: { flexDirection: 'row', gap: 4 },
   markCell: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 8,
     backgroundColor: 色.白,
     borderWidth: 1,
