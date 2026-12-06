@@ -479,9 +479,19 @@ const AIChatBot = () => {
         pan.setValue({ x: nextX, y: nextY });
         currentPos.current = { x: offsetX + nextX, y: offsetY + nextY };
       },
-      onPanResponderRelease: (_, 動き) => {
+      onPanResponderRelease: (出来事, 動き) => {
         pan.flattenOffset();
         if (!isDragging.current) {
+          // 指で押すと、指を離したあとにブラウザが同じ位置へ「クリック」を送る。開くと同時に丸を消すので（12/3）、
+          // そのクリックが丸の下に当たり、履歴の記録の詳細が開いたり、分析の「卒業生を表示」が入ったりした（12/6 本人）。
+          // 指を離した既定の動きを止めて、クリックを出させない（マウスのクリックは丸に当たるので何も起きない）
+          if (
+            出来事 &&
+            出来事.nativeEvent &&
+            出来事.nativeEvent.type === 'touchend' &&
+            typeof 出来事.preventDefault === 'function'
+          )
+            出来事.preventDefault();
           setModalVisible(true);
         } else {
           const initX = layoutRef.current.width - 20 - 60;
