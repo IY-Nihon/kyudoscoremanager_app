@@ -330,24 +330,29 @@ const AttendanceScreen = () => {
       // ときは 中継へfetch が分かる文で投げる）。以前は模型の一覧を引いて 1.5-flash を探していたが、1.5 はもう
       // 一覧に無く、中継は決めた模型しか通さないので、写真の読み取り・チャットと同じ 3.6-flash に固定する
       const 中継 = require('./geminiChukei');
-      const aiResponse = await 中継.中継へfetch('/v1beta/models/gemini-3.6-flash:generateContent', {
-        method: 'POST',
-        ...(予定表の止め.current ? { signal: 予定表の止め.current.signal } : {}),
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
+      // お試しモードは写真を読まず、選んだ月の練習の曜日を見本の答えにする（中継へは送らない。src/otameshiYomitori.js）
+      const お試し = require('./otameshi');
+      if (お試し.お試し中()) require('./AppDialog').出す('', require('./otameshiYomitori').知らせの文);
+      const aiResponse = お試し.お試し中()
+        ? require('./otameshiYomitori').見本の予定表の返り(selectedYear, selectedMonth, お試し.お試しの種類())
+        : await 中継.中継へfetch('/v1beta/models/gemini-3.6-flash:generateContent', {
+            method: 'POST',
+            ...(予定表の止め.current ? { signal: 予定表の止め.current.signal } : {}),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
                 {
-                  text: `添付されたファイルから練習日を抽出し、以下の純粋なJSON形式のみで回答してください。解説は不要です。\n現在は${selectedYear}年${selectedMonth}月付近の予定を解析しています。ファイルに年や月の記載が不十分な場合は、この年月を基準にして補完してください。\n[{"date":"YYYY-MM-DD", "reason":"練習"}]`,
+                  parts: [
+                    {
+                      text: `添付されたファイルから練習日を抽出し、以下の純粋なJSON形式のみで回答してください。解説は不要です。\n現在は${selectedYear}年${selectedMonth}月付近の予定を解析しています。ファイルに年や月の記載が不十分な場合は、この年月を基準にして補完してください。\n[{"date":"YYYY-MM-DD", "reason":"練習"}]`,
+                    },
+                    { inline_data: { mime_type: mimeType, data: base64 } },
+                  ],
                 },
-                { inline_data: { mime_type: mimeType, data: base64 } },
               ],
-            },
-          ],
-          generationConfig: { temperature: 0.1 },
-        }),
-      });
+              generationConfig: { temperature: 0.1 },
+            }),
+          });
       if (回 !== 予定表の回.current) return;
       if (!aiResponse.ok) {
         const errText = await aiResponse.text();

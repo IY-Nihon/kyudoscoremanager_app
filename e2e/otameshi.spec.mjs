@@ -147,3 +147,57 @@ test('雲が要る機能は、ボタンは出したまま、押すと「お試�
   await expect(page.getByTestId('お試しの帯')).toBeVisible();
   expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
 });
+
+test('AI は質問例だけ、架空の部の記録から答えと図を返す。写真の読み取りは見本の答え', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => sessionStorage.setItem('kyudo-otameshi', '大学'));
+  const 雲への通信 = [];
+  page.on('request', (求め) => {
+    const 道 = new URL(求め.url());
+    // 選んだ写真（blob:・data:）は端末の中
+    if (/^https?:$/.test(道.protocol) && !['127.0.0.1', 'localhost'].includes(道.hostname))
+      雲への通信.push(求め.url());
+  });
+  await page.goto('/');
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+
+  // AI：質問例を押して送ると、道具の数字で答え、図も出る
+  await page.getByRole('tab', { name: '履歴' }).click();
+  await page.getByTestId('AIを開く').click();
+  await page.locator('[aria-label^="立ち順の質問例："]').filter({ hasText: '組を分けて' }).click();
+  await page.getByTestId('AIに送る').click();
+  await expect(page.getByText(/3人ずつ、見込みの的中率がそろうように \d+ 組に分けました/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText('1組', { exact: true })).toBeVisible();
+  // 話し始めたあとは「質問例から選ぶ」で開く
+  await page.getByTestId('お試しの質問例を開く').click();
+  await page.locator('[aria-label^="使い方の質問例："]').filter({ hasText: '横向き' }).click();
+  await page.getByTestId('AIに送る').click();
+  await expect(page.getByText(/「横へ」を押すと/)).toBeVisible({ timeout: 20_000 });
+  // 自由な質問は断る
+  await page.getByLabel('AIへの質問').fill('明日の天気は？');
+  await page.getByTestId('AIに送る').click();
+  await expect(page.getByText('お試しでは質問例だけ答えます', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  // 閉じる（戻るボタンで閉じる。src/rn.js の Modal）
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('AIへの質問')).toBeHidden();
+
+  // 写真の読み取り（紙の記録）：見本の答えで確かめの画面へ。反映すると記録表に入る
+  await page.getByRole('tab', { name: '記録' }).click();
+  await page.getByText('画像', { exact: true }).first().click();
+  await page.getByText('紙の記録', { exact: true }).click();
+  const 選ぶ = page.waitForEvent('filechooser');
+  await page.getByText('画像を選択', { exact: true }).click();
+  await (await 選ぶ).setFiles('docs/ocr-samples/hitotsu.png');
+  await page.getByText('この画像で解析する', { exact: true }).click();
+  await expect(page.getByTestId('ocr-otameshi-mihon')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('ocr-ai-kotowari')).toHaveCount(0);
+  await expect(page.getByTestId('ocr-mayoi-cell')).toHaveCount(1);
+  await page.getByText('記録表に反映する', { exact: true }).click();
+  await expect(page.getByText('画像から記録を読み取る', { exact: true })).toBeHidden();
+  await expect(page.getByText('記録を始めましょう')).toHaveCount(0);
+  expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
+});

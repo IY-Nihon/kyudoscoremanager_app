@@ -15,11 +15,16 @@ for (const 種類 of ['高校', '大学', '一般']) {
     assert.ok(部.記録.length > 100, `記録が少ない：${部.記録.length}`);
     for (const 記録 of 部.記録) {
       assert.ok(記録.date < 今 && 記録.date > 今 - 366 * 日, `1 年の外：${記録.id}`);
+      const 射手たち = 記録.archers.filter((射手) => !射手.isSeparator);
       assert.deepStrictEqual(
         記録.archerNames,
-        記録.archers.map((射手) => 射手.name)
+        射手たち.map((射手) => 射手.name)
       );
-      for (const 射手 of 記録.archers) assert.strictEqual(射手.marks.length, 記録.shotCount);
+      for (const 射手 of 射手たち) assert.strictEqual(射手.marks.length, 記録.shotCount);
+      // 5 人ずつの立（区切りは 5 人ごと）
+      記録.archers.forEach((射手, 番) =>
+        assert.strictEqual(!!射手.isSeparator, 番 % 6 === 5, `区切りの位置：${記録.id}`)
+      );
     }
     // 練習日と記録は 1 対 1
     assert.strictEqual(部.練習日.length, 部.記録.length);

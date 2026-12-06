@@ -34,6 +34,8 @@ const { generateUUID } = require('./uuid');
 const { formatMemberName } = require('./formatMemberName');
 const { getShadowStyle } = require('./shadowStyle');
 const 学 = require('./gakunen');
+// お試しモード（読み込んだときに決まる。src/otameshi.js）。写真は読まず見本の答えを出す（src/otameshiYomitori.js）
+const お試し中 = require('./otameshi').お試し中();
 const {
   記録の指示文,
   記録の形の指示文,
@@ -448,6 +450,12 @@ const OCRRecordModal = ({
   //   Gemini が返す layout で見分ける
   // ○×をどこで読んだか。'端末' なら板の印を端末で読み替えた。'AI' は Gemini のまま
   const [読み取り元, set読み取り元] = useState('AI');
+  // お試しの確かめの画面に出し続ける断り（帯は数秒で消えるので、自分の写真が読み違えられたと思わせない）
+  const お試しの見本の断り = お試し中 ? (
+    <Text style={[styles.hint, { color: 色.橙_文字 }]} testID="ocr-otameshi-mihon">
+      {require('./otameshiYomitori').知らせの文}。団体を作ると、写真の ○× と名前を読み取ります。
+    </Text>
+  ) : null;
   // 端末が数えた列の数と、AI の人数が合わなかったときの断り（名札の無い列を AI が落とすことがある）
   const [列の断り, set列の断り] = useState('');
   // 端末で○×を読めなかったときの訳。AI の○×は丸に線の向きを取り違えやすいので、確認画面で断る
@@ -792,6 +800,18 @@ const OCRRecordModal = ({
     if (mode === 'record') 段へ('形');
     setStep('analyzing');
     setErrorMsg('');
+
+    // お試しモードは写真を読まず、見本の答えで確かめの画面へ（AI・中継へは送らない。src/otameshiYomitori.js）
+    if (require('./otameshi').お試し中()) {
+      const 見本 = require('./otameshiYomitori');
+      const 現役 = members.filter((部員) => 学.現役か(部員));
+      setTimeout(() => {
+        if (捨てた()) return;
+        if (mode === 'record') applyRecordMatching(見本.見本の記録の行(現役, 8));
+        else applyMatching(見本.見本の立ち順(現役));
+      }, 1200);
+      return;
+    }
 
     if (!中継.中継がある()) {
       setErrorMsg(
@@ -2144,7 +2164,8 @@ const OCRRecordModal = ({
                   testID={読み取り元 === '端末' ? 'ocr-yomitori-tanmatsu' : 'ocr-yomitori-ai'}
                   style={{ height: 0 }}
                 />
-                {読み取り元 !== '端末' && mode === 'record' && (
+                {お試しの見本の断り}
+                {!お試し中 && 読み取り元 !== '端末' && mode === 'record' && (
                   // 端末で読めなかった訳（端末の断り）は「1列のマスの数が少なすぎる」など開発者向けの診断なので画面には出さない。
                   // 訳は改善のための記録（反映・閉じた）とコンソールに残す（11/20 の別の AI の点検）
                   <Text style={[styles.hint, { color: 色.橙_文字 }]} testID="ocr-ai-kotowari">
@@ -2212,6 +2233,7 @@ const OCRRecordModal = ({
             <>
               <ScrollView style={styles.body} contentContainerStyle={{ padding: 16 }}>
                 <Text style={styles.hint}>内容を確認してください。色の付いた名前を押して編集できます。</Text>
+                {お試しの見本の断り}
                 <名前の色の凡例 />
 
                 {tachiList.map((tachi, tIdx) => {

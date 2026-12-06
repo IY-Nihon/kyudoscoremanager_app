@@ -36,6 +36,8 @@ const { useNavigation } = require('@react-navigation/native');
 const 案内 = require('./TutorialGuide');
 // 鍵はアプリに無い。中継（Cloudflare Workers）へログインの証を付けて呼ぶ
 const 中継 = require('./geminiChukei');
+// お試しモード（読み込んだときに決まり、途中で変わらない。src/otameshi.js）
+const お試し中 = require('./otameshi').お試し中();
 // 初めの案内で AI に届かなかったとき、送った文から部員を読む控えの道（src/chatMemberParse.js）
 const { 入力から部員を読み取る } = require('./chatMemberParse');
 
@@ -313,6 +315,8 @@ const AIChatBot = () => {
   const 案内のAIボタン = 案内.useTutorialTarget('AI.ボタン');
   const [modalVisible, setModalVisible] = useState(false);
   const [inputText, setInputText] = useState('');
+  // お試しで話し始めたあとの質問例を開いているか（閉じているときは「質問例から選ぶ」のボタンだけ）
+  const [お試しの例を開く, お試しの例を開くを置く] = useState(false);
   const autoCloseTimerRef = useRef(null);
 
   useEffect(() => {
@@ -782,9 +786,11 @@ const AIChatBot = () => {
             ? `\n[話し相手（本人）: ${memberList}]`
             : `\n[部員一覧（計${members.length}名）]\n${memberList}`);
 
+        // お試しモードは本物の模型にも中継にも送らない。質問例だけ、道具の結果から答えを組む偽の模型（src/otameshiAI.js）
+        const お試しの模型 = お試し中 ? require('./otameshiAI').お試しの模型() : null;
         // 鍵の引数は飾り。中継が本物の鍵に付け替える（baseUrl と Authorization は SDKの設定 が足す）
-        const genAI = new GoogleGenerativeAI('chukei');
-        const 中継の設定 = await 中継.SDKの設定();
+        const genAI = お試しの模型 ? null : new GoogleGenerativeAI('chukei');
+        const 中継の設定 = お試しの模型 ? null : await 中継.SDKの設定();
 
         /**
          * 順位や全体の数字を出す道具が数える人（分析画面の順位と同じ顔ぶれ。src/chatStats.js の 顔ぶれ）。
@@ -846,19 +852,21 @@ const AIChatBot = () => {
         // 部員がいない団体に数える道具を、記録が無い団体に記録・分析の道具を渡さない（2026-11-13。src/chatGate.js）
         tools[0].functionDeclarations = 門.渡す道具(tools[0].functionDeclarations, 団体の中身);
 
-        const model = genAI.getGenerativeModel(
-          {
-            // flash-lite は最も軽い層で、道具の使い忘れや数字の取り違えが起きやすい。
-            // flash に上げると質問の取り違えが減る。そのぶん無料枠の消費は速く、
-            // 上限（429）に当たりやすくなるので、当たったときの待ちの作りはそのまま残す
-            // 2026-09-13 に 3.6-flash へ。2.5-flash は新しい鍵では使えず、無料枠も模型ごとなので、
-            // 写真の読み取りと同じ模型にそろえる（道具の呼び出しは検証環境で確かめた）
-            model: 頼む模型,
-            systemInstruction: fullInstruction,
-            tools,
-          },
-          中継の設定
-        );
+        const model =
+          お試しの模型 ||
+          genAI.getGenerativeModel(
+            {
+              // flash-lite は最も軽い層で、道具の使い忘れや数字の取り違えが起きやすい。
+              // flash に上げると質問の取り違えが減る。そのぶん無料枠の消費は速く、
+              // 上限（429）に当たりやすくなるので、当たったときの待ちの作りはそのまま残す
+              // 2026-09-13 に 3.6-flash へ。2.5-flash は新しい鍵では使えず、無料枠も模型ごとなので、
+              // 写真の読み取りと同じ模型にそろえる（道具の呼び出しは検証環境で確かめた）
+              model: 頼む模型,
+              systemInstruction: fullInstruction,
+              tools,
+            },
+            中継の設定
+          );
 
         // 会話の中身（contents）は自分で持ち、SDK の startChat は使わない。
         //   ・履歴は「いま送る発言の手前まで」。newMessages には送る発言も入っているので、
@@ -2215,7 +2223,22 @@ const AIChatBot = () => {
                 まだ一度も聞いていないときだけ、質問例を出す。
                 話し始めたあとも出し続けると、会話の流れを遮る
               */}
-              {messages.length <= 1 && !isLoading && (
+              {/* お試しは質問例だけ答えるので、話し始めたあとも選べるようにする（12/6 深夜 本人）。束は画面 1 枚ぶんあり、
+                  答えのたびに出すと下まで流れて答えが隠れるので、ボタンを押したときだけ開く */}
+              {お試し中 && messages.length > 1 && !isLoading && !お試しの例を開く && (
+                <TouchableOpacity
+                  style={[styles.例の行, { alignSelf: 'flex-start', marginTop: 14 }]}
+                  onPress={() => {
+                    お試しの例を開くを置く(true);
+                    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
+                  }}
+                  accessibilityRole="button"
+                  testID="お試しの質問例を開く"
+                >
+                  <Text style={styles.例の字}>質問例から選ぶ</Text>
+                </TouchableOpacity>
+              )}
+              {(messages.length <= 1 || (お試し中 && お試しの例を開く)) && !isLoading && (
                 <View style={styles.例の枠}>
                   <Text style={styles.例の前置き}>こんなことが聞けます</Text>
                   {/*
@@ -2233,7 +2256,10 @@ const AIChatBot = () => {
                           <TouchableOpacity
                             key={文}
                             style={styles.例の行}
-                            onPress={() => setInputText(文)}
+                            onPress={() => {
+                              setInputText(文);
+                              お試しの例を開くを置く(false);
+                            }}
                             disabled={isLoading}
                             accessibilityRole="button"
                             accessibilityLabel={`${束.分類}の質問例：${文}`}

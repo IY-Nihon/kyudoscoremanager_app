@@ -97,17 +97,43 @@ function 架空の部を作る(種類, 今 = Date.now()) {
     const 記録会 = (曜日 === 0 || 曜日 === 6) && 日本の日付(日 + 7 * 一日).slice(5, 7) !== 日付.slice(5, 7);
     const 射数 = 記録会 ? 20 : 8;
     const 進み = (日 - (昨日 - 364 * 一日)) / (364 * 一日);
-    const 射手たち = [];
+    const 来た人 = [];
     部員.forEach((人, 番) => {
       const 性 = 人の性質[番];
       if (引く() > 性.出席) return;
       const 率 = Math.min(0.92, Math.max(0.08, 性.地力 + 性.伸び * 進み + (引く() - 0.5) * 0.12));
-      射手たち.push({
-        id: `a${射手たち.length + 1}`,
+      来た人.push({
+        id: `a${来た人.length + 1}`,
         name: 人.name,
         memberId: 人.id,
+        gender: 人.gender,
+        grade: 人.grade,
         marks: Array.from({ length: 射数 }, () => (引く() < 率 ? '○' : '×')),
+        isSeparator: false,
+        isTotalCalculator: false,
+        isGuest: false,
       });
+    });
+    // 立ち順は日ごとに入れ替え、5 人ずつの立にする（間に区切り。記録画面の「間隔」と同じ形）。
+    // 1 列のままだと射位が「23番」になり、大前・落が成り立たない
+    for (let i = 来た人.length - 1; i > 0; i--) {
+      const j = Math.floor(引く() * (i + 1));
+      [来た人[i], 来た人[j]] = [来た人[j], 来た人[i]];
+    }
+    const 射手たち = [];
+    来た人.forEach((射手, 番) => {
+      if (番 > 0 && 番 % 5 === 0)
+        射手たち.push({
+          id: `s${番}`,
+          name: '',
+          gender: '未設定',
+          grade: 0,
+          marks: [],
+          isSeparator: true,
+          isTotalCalculator: false,
+          isGuest: false,
+        });
+      射手たち.push(射手);
     });
     練習日.push(日付);
     記録.push({
@@ -118,7 +144,7 @@ function 架空の部を作る(種類, 今 = Date.now()) {
       shotCount: 射数,
       includeInStats: true,
       tags: [記録会 ? '#記録会' : '#正規練習'],
-      archerNames: 射手たち.map((射手) => 射手.name),
+      archerNames: 来た人.map((射手) => 射手.name),
       archers: 射手たち,
       createdBy: 'group',
       lastModified: 日 + 20 * 3600 * 1000,
