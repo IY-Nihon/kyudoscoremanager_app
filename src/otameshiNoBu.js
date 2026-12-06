@@ -69,7 +69,8 @@ function 架空の部を作る(種類, 今 = Date.now()) {
     const 学年 = 学年たち.length ? 学年たち[番 % 学年たち.length] : 0;
     return {
       id: `mem-ot-${String(番 + 1).padStart(2, '0')}`,
-      name: 姓 + 名,
+      // 姓名の間に空白（メンバーの欄の決まり「姓名の間にスペースを入力してください」と同じ形）
+      name: `${姓} ${名}`,
       grade: 学年,
       gender: 男 ? '男子' : '女子',
       termKi: null,

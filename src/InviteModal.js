@@ -149,6 +149,7 @@ const 招待リンクの欄 = ({ 団体, 部員 }) => {
   const リンク = 招待 && !切れている ? 招.招待リンクを作る(配り元(), 団体ID, 招待.合言葉) : null;
 
   const 作る = (作り直しか) => {
+    if (require('./otameshi').お試しでは断る()) return undefined;
     const 進める = async () => {
       if (走っている.current) return;
       走っている.current = true;

@@ -1249,6 +1249,7 @@ const RecordScreen = () => {
                     }
                     ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Warning);
                   } else {
+                    if (require('./otameshi').お試しでは断る()) return;
                     ライブの選び窓を出す(true);
                   }
                 }}

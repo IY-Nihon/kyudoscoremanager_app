@@ -13,7 +13,7 @@ const { 架空の部を作る } = require('./otameshiNoBu');
 
 /** お試しの団体の登録メールアドレス（どこにも送らない。.invalid は届かない名前） */
 const お試しのメール = 'otameshi@example.invalid';
-const 使えない文 = 'お試しでは使えません。団体を作ると使えます';
+const { 使えない文 } = require('./otameshi');
 
 const 使えない = () => Promise.reject(Object.assign(new Error(使えない文), { code: 'otameshi/unavailable' }));
 

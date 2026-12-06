@@ -88,18 +88,21 @@ function お試しの入口() {
   );
 }
 
+/** 「お試しを終えますか？」の確かめ（帯の「お試しを終える」と、設定の「ログアウト」） */
+function お試しを終えるか聞く() {
+  require('./AppDialog').出す(
+    'お試しを終えますか？',
+    'お試しで入力・編集した内容は消えます。ログイン画面に戻ります。',
+    [
+      { text: '続ける', style: 'cancel' },
+      { text: '終える', onPress: () => お試し.お試しを終える() },
+    ]
+  );
+}
+
 /** お試しの間、いちばん上に出す帯 */
 function お試しの帯({ 部の名前 }) {
   if (!お試し.お試し中()) return null;
-  const 終える = () =>
-    require('./AppDialog').出す(
-      'お試しを終えますか？',
-      'お試しで入力・編集した内容は消えます。ログイン画面に戻ります。',
-      [
-        { text: '続ける', style: 'cancel' },
-        { text: '終える', onPress: () => お試し.お試しを終える() },
-      ]
-    );
   return (
     <View style={styles.帯} testID="お試しの帯">
       <View style={styles.帯の左}>
@@ -108,7 +111,12 @@ function お試しの帯({ 部の名前 }) {
           {部の名前 || ''}
         </Text>
       </View>
-      <Pressable testID="お試しを終える" accessibilityRole="button" onPress={終える} style={styles.終える}>
+      <Pressable
+        testID="お試しを終える"
+        accessibilityRole="button"
+        onPress={お試しを終えるか聞く}
+        style={styles.終える}
+      >
         <Text style={styles.終えるの字}>お試しを終える</Text>
       </Pressable>
     </View>
@@ -214,4 +222,4 @@ const styles = StyleSheet.create({
   終えるの字: { color: '#8A5A06', fontSize: 13, fontWeight: 'bold' },
 });
 
-module.exports = { お試しの入口, お試しの帯 };
+module.exports = { お試しの入口, お試しの帯, お試しを終えるか聞く };

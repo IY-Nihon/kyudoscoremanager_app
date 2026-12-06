@@ -682,6 +682,8 @@ const SettingsScreen = ({ navigation } = {}) => {
                           value={isAdminMode}
                           onValueChange={(入れる) => {
                             if (入れる) {
+                              // お試しには合言葉もパスワードも無い。押せばそのまま入る（架空の部なので守る物が無い）
+                              if (require('./otameshi').お試し中()) return setAdminMode(true);
                               管理者の合言葉の窓を出す('入る');
                             } else {
                               setAdminMode(false);
@@ -699,7 +701,9 @@ const SettingsScreen = ({ navigation } = {}) => {
                           style={styles.item}
                           accessibilityRole="button"
                           testID="管理者の合言葉を変える"
-                          onPress={() => 管理者の合言葉の窓を出す('変える')}
+                          onPress={() =>
+                            !require('./otameshi').お試しでは断る() && 管理者の合言葉の窓を出す('変える')
+                          }
                         >
                           <View style={[styles.itemLeft, { flex: 1 }]}>
                             <Icons.Ionicons
@@ -792,6 +796,9 @@ const SettingsScreen = ({ navigation } = {}) => {
                   'log-out-outline',
                   'ログアウト',
                   () => {
+                    // お試しのログアウトは「お試しを終える」と同じ（帯のボタンと同じ確かめを出す）
+                    if (require('./otameshi').お試し中())
+                      return require('./OtameshiGamen').お試しを終えるか聞く();
                     // ログアウトは手元の記録を全部捨てるので、送れていないものが
                     // 何件あるかを先に数えて確認に出す。送信するかどうかは
                     // 利用者が押してから
@@ -1289,7 +1296,12 @@ const SettingsScreen = ({ navigation } = {}) => {
                   {/* 最初から全部か、知りたいところだけかを選ぶ窓を開く（src/UsageChooser.js）。ライブ中は案内を始めない */}
                   {行('school-outline', '使い方を見る', () => 使い方の窓を出す(true))}
                   {行('help-circle-outline', '運用ガイド', () => ガイドの窓を出す(true))}
-                  {行('mail-outline', 'お問い合わせ', () => setInquiryVisible(true), 基本色.橙)}
+                  {行(
+                    'mail-outline',
+                    'お問い合わせ',
+                    () => !require('./otameshi').お試しでは断る() && setInquiryVisible(true),
+                    基本色.橙
+                  )}
                 </>
               )}
             {中の画面 === 'アカウント' &&
@@ -1299,7 +1311,11 @@ const SettingsScreen = ({ navigation } = {}) => {
                   {/* 団体のパスワードを変える（2026-11-26 U1 本人「管理者モードでなくても出す」。今のパスワードで確かめる。
                 src/GroupPasswordModal.js） */}
                   {activeRole === 'group' &&
-                    行('lock-closed-outline', '団体のパスワードを変える', () => パスワードの窓を出す(true))}
+                    行(
+                      'lock-closed-outline',
+                      '団体のパスワードを変える',
+                      () => !require('./otameshi').お試しでは断る() && パスワードの窓を出す(true)
+                    )}
                   {activeRole === 'group' ? (
                     <団体のパスワードを変える窓
                       見える={パスワードの窓}
@@ -1312,6 +1328,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                       'trash-outline',
                       'アカウントを削除する',
                       () => {
+                        if (require('./otameshi').お試しでは断る()) return;
                         if (!isAdminMode) {
                           Alert.alert(
                             'アカウントを削除する',

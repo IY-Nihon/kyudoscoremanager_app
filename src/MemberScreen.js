@@ -245,6 +245,7 @@ const MemberScreen = () => {
   const [個人IDを替えている, 個人IDを替えているを置く] = React.useState(false);
   const 個人IDを新しくするか = (部員) => {
     if (!部員 || 個人IDを替えている) return;
+    if (require('./otameshi').お試しでは断る()) return;
     Alert.alert(
       '確認',
       `${部員.name || ''}さんの個人IDを新しくしますか？前のIDではログインできなくなり、いま前のIDで入っている端末もログインし直しになります。`,
