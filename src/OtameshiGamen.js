@@ -33,9 +33,15 @@ function 住所でお試しを頼まれたか() {
   }
   return 印;
 }
+/** 読み込んだときに 1 回だけ読む（ログイン中に来ても印を住所に残さない。そのあとログアウトしたときに窓が開かないよう、
+ *  使ったら下ろす。useState の初めの値の中で住所を書き換えると、開発の StrictMode で 2 回目が false になる。12/7 の点検） */
+let 住所の頼み = 住所でお試しを頼まれたか();
 
 function お試しの入口() {
-  const [開いている, 開くを置く] = React.useState(住所でお試しを頼まれたか);
+  const [開いている, 開くを置く] = React.useState(() => 住所の頼み);
+  React.useEffect(() => {
+    住所の頼み = false;
+  }, []);
   const [選んだ, 選ぶ] = React.useState('大学');
   return (
     <View style={styles.入口}>
@@ -47,7 +53,7 @@ function お試しの入口() {
       >
         <Text style={styles.入口の字}>登録せずに試す</Text>
       </Pressable>
-      <Text style={styles.入口の説明}>架空の部で、すべての機能を触れます</Text>
+      <Text style={styles.入口の説明}>架空の部で、記録・分析・出欠などの機能を触れます</Text>
       <Modal visible={開いている} transparent animationType="slide" onRequestClose={() => 開くを置く(false)}>
         <View style={styles.幕}>
           <View style={styles.選ぶ窓} testID="お試しの部を選ぶ">

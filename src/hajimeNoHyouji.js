@@ -12,16 +12,18 @@ const { UIConfig } = require('./uiConfig');
 const 縦に収める射数 = 10;
 /** 表の上下の線の太さのぶん */
 const 線のぶん = 4;
+/** これより低い区画では決めない（スマホを横に持って開いたとき。約 250px で 40% に決まり、縦に戻しても小さいままだった。12/7 の点検） */
+const 決める低さ = 360;
 
 /**
  * @param {number} 空きの高さ 記録表の区画の高さ（px）
  * @returns {number | null} 倍率。高さが分からなければ null
  */
 function 初めの表示の大きさ(空きの高さ) {
-  if (!(空きの高さ > 0)) return null;
+  if (!(空きの高さ >= 決める低さ)) return null;
   const 表の高さ = UIConfig.headerHeight + 縦に収める射数 * UIConfig.cellHeight + UIConfig.footerHeight + 線のぶん;
   const 倍 = Math.floor((空きの高さ / 表の高さ) * 20) / 20;
   return Math.max(0.25, Math.min(2, 倍));
 }
 
-module.exports = { 初めの表示の大きさ, 縦に収める射数 };
+module.exports = { 初めの表示の大きさ, 縦に収める射数, 決める低さ };
