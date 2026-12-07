@@ -12,6 +12,10 @@
  * 2. <title> の RecordAppExpo → 画面に出しているアプリ名
  *    内部の名前がブラウザのタブとブックマークに出ていた。
  *
+ * 3. 検索結果に出す説明（meta description）
+ *    題だけで、何のアプリか検索結果で分からなかった（12/7 の SEO の点検）。
+ *    検索ロボットへの案内（robots.txt）は public/robots.txt（無いと index.html が返っていた）
+ *
  * ■ ホーム画面のアイコン・manifest・Service Worker はここでは足さない
  *   それらは scripts/deploy-web.ps1 が注入し、pwa/ の中身を dist へ配る。
  *   ここで二重に足すと、manifest や theme-color のタグが重複する。
@@ -41,6 +45,13 @@ if (/<html lang="en">/.test(html)) {
 if (/<title>RecordAppExpo<\/title>/.test(html)) {
   html = html.replace('<title>RecordAppExpo</title>', `<title>${アプリ名}</title>`);
   直した.push(`<title> → ${アプリ名}`);
+}
+
+const 説明 = '弓道部の的中の記録・的中率・出欠を、部員みんなのスマホで付ける無料の記録アプリ。紹介：https://kyudo-note.pages.dev/';
+if (!/<meta name="description"/.test(html)) {
+  html = html.replace('</title>', `</title>
+    <meta name="description" content="${説明}" />`);
+  直した.push('meta description を足した');
 }
 
 if (直した.length) {

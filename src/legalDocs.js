@@ -21,12 +21,14 @@
  */
 const 同意の版 = '2026-10-10';
 
-// 文書はホームページ（Netlify）に置く。アプリ本体（Firebase Hosting）は
+// 文書はホームページに置く。アプリ本体（Firebase Hosting）は
 // 知らないパスを index.html に回す設定なので、そちらに置くと
-// 「200 が返るのにアプリが表示される」という分かりにくい壊れ方をする
-const ホームページ = 'https://kyudoscoremanagehomepage.netlify.app';
-const 規約のURL = ホームページ + '/terms.html';
-const プライバシーのURL = ホームページ + '/privacy.html';
+// 「200 が返るのにアプリが表示される」という分かりにくい壊れ方をする。
+// ホームページは Netlify から Cloudflare Pages（kyudo-note.pages.dev）へ移す（12/6 本人）。住所は拡張子なし
+// （Pages は /terms.html を /terms へ 308 で送る）。ホームページを出してから、このアプリを配る（notes 詳しく/kokai-dandori-1207.md）
+const ホームページ = 'https://kyudo-note.pages.dev';
+const 規約のURL = ホームページ + '/terms';
+const プライバシーのURL = ホームページ + '/privacy';
 
 /**
  * 同意を取り直す必要があるか。
