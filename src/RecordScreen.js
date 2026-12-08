@@ -46,6 +46,7 @@ const { 進級の窓, 進級待ちの帯, 学年の組 } = require('./PromotionM
 const AttendanceCheckModal = require('./AttendanceCheckModal').AttendanceCheckModal;
 const { ManualSubstitutionModal } = require('./ManualSubstitutionModal');
 const 窓 = require('./AppDialog');
+const { 戻るで閉じる } = require('./backToClose');
 const 航 = require('@react-navigation/native');
 const { formatMemberName } = require('./formatMemberName');
 const { ArrowLocationPopover } = require('./ArrowLocationPopover');
@@ -304,6 +305,37 @@ const RecordScreen = () => {
       知らせを置く(null);
     }, 1500);
   };
+  // 履歴の記録を記録画面で直しているあいだの戻る（ブラウザ・Android）。黙って前の画面（アプリの外のことも）へ出ず、
+  // キャンセルと同じく「変更を破棄しますか」を聞き、破棄なら履歴へ戻る（12/8 本人）。
+  // 窓の仕組み（src/backToClose.js）に、閉じない窓として載せる。戻るで呼ばれたあと積み直されるので、聞く窓はその後に出す
+  // （先に出すと、聞く窓の履歴の上に積み直しが乗り、次の戻るで聞く窓が閉じずにもう一度聞いた）
+  const 履歴の編集をやめて戻る = (保存する) => {
+    履歴の編集を終える(保存する);
+    知らせる(保存する ? '履歴の記録に保存しました' : '編集する前の記録表に戻しました');
+    航路.navigate('履歴');
+  };
+  const 編集をやめるか聞く = () => {
+    setTimeout(
+      () =>
+        窓.出す('変更を破棄しますか', '変えたところは履歴に残りません。', [
+          { text: '続ける', style: 'cancel' },
+          { text: '変更を破棄', style: 'destructive', onPress: () => 履歴の編集をやめて戻る(false) },
+        ]),
+      350
+    );
+  };
+  // 載せるのは記録タブへ移り終えてから。移る途中（react-navigation が history.go で記録タブの履歴へ戻る）に積むと、その戻りで消えた
+  const 編集中で記録画面 = !!履歴の編集 && 記録画面にいる;
+  const [編集の戻りを受ける, 編集の戻りを受けるを置く] = React.useState(false);
+  React.useEffect(() => {
+    if (!編集中で記録画面) {
+      編集の戻りを受けるを置く(false);
+      return undefined;
+    }
+    const 時計 = setTimeout(() => 編集の戻りを受けるを置く(true), 800);
+    return () => clearTimeout(時計);
+  }, [編集中で記録画面]);
+  戻るで閉じる(編集中で記録画面 && 編集の戻りを受ける, 編集中で記録画面 ? 編集をやめるか聞く : undefined);
   React.useEffect(
     () => () => {
       if (知らせの時計.current) clearTimeout(知らせの時計.current);
@@ -1093,11 +1125,7 @@ const RecordScreen = () => {
             const 題 = 記録
               ? (記録.title && String(記録.title).trim()) || new Date(記録.date).toLocaleDateString('ja-JP')
               : '';
-            const 戻る = (保存する) => {
-              履歴の編集を終える(保存する);
-              知らせる(保存する ? '履歴の記録に保存しました' : '編集する前の記録表に戻しました');
-              航路.navigate('履歴');
-            };
+            const 戻る = 履歴の編集をやめて戻る;
             return (
               <View
                 style={[

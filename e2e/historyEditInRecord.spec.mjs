@@ -288,3 +288,46 @@ test('履歴の記録を記録画面で直している間に、メニューを�
   expect(await 選ばれたタブ(), '履歴タブへ飛んだ').toBe('記録');
   await expect(page.getByTestId('履歴の編集の帯')).toBeVisible();
 });
+
+// 12/8 本人「履歴へ戻る（編集をやめるか聞く）にして」：編集中に戻る（窓は開いていない）を押すと、アプリの外や前の画面へ出ず、
+// 「変更を破棄しますか」を聞く。続けるなら記録画面のまま、破棄なら履歴へ戻る
+test('履歴の記録を記録画面で直している間に戻るを押すと、変更を破棄するか聞く', async ({ page }) => {
+  test.setTimeout(240_000);
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 合言葉);
+  await 管理者モードにする(page);
+  await page.getByText('履歴', { exact: true }).first().click();
+  await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByText('[練習3]', { exact: false }).first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  await page.getByRole('button', { name: '記録画面で編集' }).click();
+  const 帯 = page.getByTestId('履歴の編集の帯');
+  await expect(帯).toBeVisible({ timeout: 20_000 });
+  const 選ばれたタブ = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role=tab]')]
+        .filter((e) => e.getAttribute('aria-selected') === 'true')
+        .map((e) => e.innerText.trim())
+        .join(',')
+    );
+  await expect.poll(選ばれたタブ).toBe('記録');
+  await page.waitForTimeout(1500); // 戻りを受けるのは記録タブへ移って 0.8 秒後から
+  const 聞く = page.getByText('変更を破棄しますか', { exact: true });
+  await page.goBack();
+  await expect(聞く).toBeVisible({ timeout: 10_000 });
+  expect(await 選ばれたタブ()).toBe('記録');
+  await page.getByText('続ける', { exact: true }).click();
+  await expect(聞く).toHaveCount(0);
+  await expect(帯).toBeVisible();
+  await page.waitForTimeout(800);
+  // もう一度戻る：また聞く。今度は破棄して履歴へ
+  await page.goBack();
+  await expect(聞く).toBeVisible({ timeout: 10_000 });
+  await page.getByText('変更を破棄', { exact: true }).click();
+  await expect.poll(選ばれたタブ, { timeout: 15_000 }).toBe('履歴');
+  await expect(帯).toHaveCount(0);
+});
