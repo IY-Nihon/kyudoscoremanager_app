@@ -488,3 +488,34 @@ test('設定：入れたマスの自動ロックと矢所の記録は、既定�
   );
   assert.equal(store.getState().enableArrowLocation, false, '矢所の記録は既定でオフ');
 });
+
+test('鍵をかけた立に人を足すと、その人も同じ塊が閉じている（区切りの向こうの新しい立には写さない。12/8 本人）', () => {
+  const { store } = ストアを用意する();
+  store.setState({
+    activeGroupId: 団体,
+    activeRole: 'group',
+    isHydrated: true,
+    archers: [
+      { id: 'a1', name: '甲', marks: ['○', '×', '', ''], lockedBlocks: { 0: true } },
+      { id: 'a2', name: '乙', marks: ['×', '○', '', ''], lockedBlocks: { 0: true, 1: false } },
+      { id: 's1', name: '---', marks: [], isSeparator: true, lockedBlocks: {} },
+      { id: 'a3', name: '丙', marks: ['', '', '', ''], lockedBlocks: {} },
+    ],
+    shotsPerRound: 4,
+    isLiveActive: false,
+    historyStack: [],
+    redoStack: [],
+  });
+  // 立の途中（甲と乙の間）
+  store.getState().addArcher(1);
+  assert.deepStrictEqual(store.getState().archers[1].lockedBlocks, { 0: true });
+  // 立の終わり（乙のあと・区切りの前）
+  store.getState().addArcher(3);
+  assert.deepStrictEqual(store.getState().archers[3].lockedBlocks, { 0: true });
+  // 区切りのすぐ後ろ（丙の立。鍵は無い）
+  store.getState().addArcher(5);
+  assert.deepStrictEqual(store.getState().archers[5].lockedBlocks, {});
+  // 末尾（丙の立）
+  store.getState().addArcher();
+  assert.deepStrictEqual(store.getState().archers.at(-1).lockedBlocks, {});
+});

@@ -44,6 +44,21 @@ function 立の鍵を掛け替える(一覧, 押した列, 塊, 掛ける) {
   );
 }
 
+/** 射手の列か（区切り・計ではない） */
+const 射手の列か = (列) => !!列 && !列.isSeparator && !列.isTotalCalculator;
+
+/**
+ * 位置に人を差し込むとき、同じ立の隣の人が閉じている塊（鍵）。差し込む先の手前の列が射手ならその人、
+ * そうでなければ後ろの列が射手ならその人から写す。どちらも区切りか計（立の端）なら、新しい立なので空
+ */
+function 隣の鍵(一覧, 位置) {
+  const 先 = typeof 位置 === 'number' && !isNaN(位置) ? Math.max(0, Math.min(位置, 一覧.length)) : 一覧.length;
+  const 隣 = 射手の列か(一覧[先 - 1]) ? 一覧[先 - 1] : 射手の列か(一覧[先]) ? 一覧[先] : null;
+  const 出 = {};
+  for (const [塊, 閉じた] of Object.entries((隣 && 隣.lockedBlocks) || {})) if (閉じた) 出[塊] = true;
+  return 出;
+}
+
 const 盤面の操作 = (書く, 状態, そのまま書く) => {
   /** いまの盤面（配列でなければ空） */
   const 今の盤面 = () => (Array.isArray(状態().archers) ? 状態().archers : []);
@@ -85,7 +100,9 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
         isGuest: false,
         isSeparator: false,
         isTotalCalculator: false,
-        lockedBlocks: {},
+        // 鍵をかけた立に足したら、その人も同じ塊を閉じておく（12/8 本人「ロックをかけてる立ちに人を足すと、
+        // その人だけロックが掛からず、ロックし直さないといけない」）
+        lockedBlocks: 隣の鍵(元, 位置),
         lastModified: Date.now(),
       };
       一手として書く(元, 差し込む(元, 位置, 新しい射手));
