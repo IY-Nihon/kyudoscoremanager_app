@@ -25,12 +25,24 @@ const 開いている窓 = [];
 /** 開いている窓の数。戻るで閉じる手を渡していない窓も数える（窓が開いているか のため） */
 let 数えた窓 = 0;
 let 自分で戻した = 0;
+/** react-navigation が history.go で動かした数（その popstate は使う人の戻るではないので、窓を閉じない） */
+let ナビが動かした = 0;
 let 見張っている = false;
 let 次の印 = 1;
+
+/**
+ * 窓の履歴の深さ（印 → react-navigation の履歴の上に、窓の履歴がいくつ積まれているか）。
+ * react-navigation は窓の履歴を知らず、自分の数えで history.go(-1) を呼ぶ（タブを前の履歴へ戻すとき）。
+ * そのままだと窓の履歴に着いてしまい、住所も画面の控えも食い違う（履歴の「記録画面で編集」で記録タブへ移っても
+ * 住所が /history のまま残り、記録画面の窓を戻るで閉じると履歴タブへ飛んだ。12/8）。戻る数に、上に積んだ窓の履歴の数を足す
+ */
+const 深さ = new Map();
+const 今の深さ = () => (いまの窓 === undefined ? 0 : 深さ.get(いまの窓) || 0);
 
 /** 窓の印を付けた履歴を積む。住所は今のまま、react-navigation の控え（state.id など）も写す */
 function 積む(窓) {
   try {
+    深さ.set(窓.印, 今の深さ() + 1);
     window.history.pushState(Object.assign({}, window.history.state, { __窓: 窓.印 }), '');
   } catch {
     /* 積めなくても窓は使える（戻るで閉じないだけ） */
@@ -60,6 +72,13 @@ function 見張る() {
       return 返り;
     };
   }
+  // react-navigation の戻り（history.go の負の数）に、いまいる窓の履歴の深さを足す。窓の仕組みは go を使わない
+  const 元のgo = window.history.go.bind(window.history);
+  window.history.go = (数, ...残り) => {
+    const 足す = typeof 数 === 'number' && 数 < 0 ? 今の深さ() : 0;
+    if (typeof 数 === 'number' && 数 !== 0) ナビが動かした++;
+    return 元のgo(typeof 数 === 'number' ? 数 - 足す : 数, ...残り);
+  };
   // react-navigation より先に受ける。あちらは popstate の中で replaceState を呼ぶので、後に受けると
   // 「戻る直前にいた履歴」の控えが書き換わったあとになり、窓の戻るを見分けられない。
   // 捕まえる段階（capture）で受け、しかも読み込んだ時点で付ける（あちらが付けるのは画面を描いてから）
@@ -75,6 +94,11 @@ function 見張る() {
         // react-navigation が history.go で戻る数を窓の履歴のぶん数え違える）、記録画面で窓（計を総計にするなど）を
         // 閉じたとたんに履歴タブへ引き戻された（12/8 本人）
         if (出来事 && typeof 出来事.stopImmediatePropagation === 'function') 出来事.stopImmediatePropagation();
+        return;
+      }
+      if (ナビが動かした > 0) {
+        // react-navigation が自分で戻った。あちらが待っているので渡す（止めない）。窓は閉じない
+        ナビが動かした--;
         return;
       }
       const 上 = 開いている窓[開いている窓.length - 1];

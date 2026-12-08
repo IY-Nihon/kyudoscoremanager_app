@@ -249,3 +249,42 @@ test('履歴の記録を記録画面で直している間に、計を総計に�
   expect(await 選ばれたタブ(), '履歴タブへ引き戻された').toBe('記録');
   await expect(page.getByTestId('履歴の編集の帯')).toBeVisible();
 });
+
+// 12/8：「記録画面で編集」で記録タブへ移っても住所が /history のまま残り、記録画面のメニューを戻る（Android の戻る）で
+// 閉じると履歴タブへ飛んだ。react-navigation の history.go が窓の履歴のぶん数え違えていた（src/backToClose.js）
+test('履歴の記録を記録画面で直している間に、メニューを戻るで閉じても記録タブのまま', async ({ page }) => {
+  test.setTimeout(240_000);
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 合言葉);
+  await 管理者モードにする(page);
+  await page.getByText('履歴', { exact: true }).first().click();
+  await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByText('[練習3]', { exact: false }).first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  await page.getByRole('button', { name: '記録画面で編集' }).click();
+  await expect(page.getByTestId('履歴の編集の帯')).toBeVisible({ timeout: 20_000 });
+  const 選ばれたタブ = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role=tab]')]
+        .filter((e) => e.getAttribute('aria-selected') === 'true')
+        .map((e) => e.innerText.trim())
+        .join(',')
+    );
+  await expect.poll(選ばれたタブ).toBe('記録');
+  await expect.poll(() => new URL(page.url()).pathname, { message: '住所も記録タブ' }).toBe('/record');
+  await page.getByText('Σ', { exact: true }).first().click();
+  const 合計 = page.locator('[data-testid^="名の欄-合計-"]').first();
+  await expect(合計).toBeVisible({ timeout: 20_000 });
+  await 合計.click();
+  const 総計にする = page.getByText('手前の計もまとめた総計にする', { exact: true });
+  await expect(総計にする).toBeVisible();
+  await page.goBack();
+  await expect(総計にする).toHaveCount(0, { timeout: 10_000 });
+  await page.waitForTimeout(1000);
+  expect(await 選ばれたタブ(), '履歴タブへ飛んだ').toBe('記録');
+  await expect(page.getByTestId('履歴の編集の帯')).toBeVisible();
+});
