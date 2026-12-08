@@ -173,3 +173,62 @@ test('並べ替え：閲覧用では動かせない', () => {
   store.getState().列を並べ替える('a', 1);
   assert.equal(並びの名(store), '大前,落');
 });
+
+// 立の鍵は立のもの（12/8 本人「確認して直して」）。別の立へ移った人は、移った先の立の鍵になる
+const 仕切り = (id, 鍵) => ({ id, name: '計', marks: ['', '', '', ''], isSeparator: !1, isTotalCalculator: !0, lockedBlocks: 鍵 || {} });
+const 鍵の = (store, id) => JSON.stringify(store.getState().archers.find((x) => x.id === id).lockedBlocks || {});
+
+test('並べ替え：開いた立の人を、鍵をかけた立へ移すと、その人も閉じる', () => {
+  const store = 端末();
+  const 閉 = { 0: true };
+  store.setState({
+    archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 射手('d', '丁'), 仕切り('t2')],
+  });
+  store.getState().列を並べ替える('c', 1);
+  assert.equal(並びの名(store), '甲,丙,乙,計,丁,計');
+  assert.equal(鍵の(store, 'c'), '{"0":true}');
+  assert.equal(鍵の(store, 'd'), '{}', '移っていない人はそのまま');
+});
+
+test('並べ替え：鍵をかけた立の人を、開いた立へ移すと、その人も開く', () => {
+  const store = 端末();
+  const 閉 = { 0: true, 1: true };
+  store.setState({
+    archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')],
+  });
+  store.getState().列を並べ替える('a', 3);
+  assert.equal(並びの名(store), '乙,計,丙,甲,計');
+  assert.equal(鍵の(store, 'a'), '{}');
+  assert.equal(鍵の(store, 'b'), '{"0":true,"1":true}');
+});
+
+test('並べ替え：同じ立の中で動かしても、鍵は変わらない', () => {
+  const store = 端末();
+  const 閉 = { 0: true };
+  store.setState({ archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙')] });
+  store.getState().列を並べ替える('a', 1);
+  assert.equal(鍵の(store, 'a'), '{"0":true}');
+  assert.equal(鍵の(store, 'b'), '{"0":true}');
+});
+
+test('1 つ動かす：計をまたいで隣の立へ行くと、その立の鍵になる', () => {
+  const store = 端末();
+  const 閉 = { 0: true };
+  store.setState({ archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')] });
+  store.getState().列を動かす('c', '前');
+  assert.equal(並びの名(store), '甲,丙,計,計');
+  assert.equal(鍵の(store, 'c'), '{"0":true}');
+  store.getState().undo();
+  assert.equal(並びの名(store), '甲,計,丙,計');
+  assert.equal(鍵の(store, 'c'), '{}', '取り消しで鍵も戻る');
+});
+
+test('計を動かすと、立から外れた人は新しい立の鍵になる', () => {
+  const store = 端末();
+  const 閉 = { 0: true };
+  store.setState({ archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')] });
+  store.getState().列を動かす('t1', '前');
+  assert.equal(並びの名(store), '甲,計,乙,丙,計');
+  assert.equal(鍵の(store, 'a'), '{"0":true}');
+  assert.equal(鍵の(store, 'b'), '{}');
+});
