@@ -213,3 +213,39 @@ test('記録の情報を変える：タグの × は押した 1 つだけを外�
   await 窓.getByRole('button', { name: '閉じる' }).click();
   await expect(見出し).toHaveCount(0, { timeout: 10_000 });
 });
+
+// 12/8 本人「履歴で過去の記録表を開いた状態で、記録表で計を総計にすると履歴に飛ぶ」。
+// 窓を閉じたときに窓の仕組みが自分で戻した履歴を react-navigation が読み、履歴タブへ引き戻していた（src/backToClose.js）
+test('履歴の記録を記録画面で直している間に、計を総計にしても記録タブのまま', async ({ page }) => {
+  test.setTimeout(240_000);
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 合言葉);
+  await 管理者モードにする(page);
+  await page.getByText('履歴', { exact: true }).first().click();
+  await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByText('[練習3]', { exact: false }).first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  await page.getByRole('button', { name: '記録画面で編集' }).click();
+  await expect(page.getByTestId('履歴の編集の帯')).toBeVisible({ timeout: 20_000 });
+  const 選ばれたタブ = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role=tab]')]
+        .filter((e) => e.getAttribute('aria-selected') === 'true')
+        .map((e) => e.innerText.trim())
+        .join(',')
+    );
+  await expect.poll(選ばれたタブ).toBe('記録');
+  await page.getByText('Σ', { exact: true }).first().click();
+  const 合計 = page.locator('[data-testid^="名の欄-合計-"]').first();
+  await expect(合計).toBeVisible({ timeout: 20_000 });
+  await 合計.click();
+  await page.getByText('手前の計もまとめた総計にする', { exact: true }).click();
+  await expect(合計).toContainText('総計', { timeout: 20_000 });
+  await page.waitForTimeout(1500); // 窓の履歴を戻すのは閉じて 50ms 後
+  expect(await 選ばれたタブ(), '履歴タブへ引き戻された').toBe('記録');
+  await expect(page.getByTestId('履歴の編集の帯')).toBeVisible();
+});

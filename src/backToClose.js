@@ -65,11 +65,16 @@ function 見張る() {
   // 捕まえる段階（capture）で受け、しかも読み込んだ時点で付ける（あちらが付けるのは画面を描いてから）
   window.addEventListener(
     'popstate',
-    () => {
+    (出来事) => {
       const 前の窓 = いまの窓;
       いまの窓 = 印を読む(window.history.state);
       if (自分で戻した > 0) {
         自分で戻した--;
+        // 自分で積んだ履歴を自分で消しただけ。react-navigation には渡さない。渡すと、戻った先の履歴の控えで
+        // 画面を据え直す。窓の履歴の下がタブの移動の前の履歴だったとき（履歴の「記録画面で編集」で記録タブへ移ったあと、
+        // react-navigation が history.go で戻る数を窓の履歴のぶん数え違える）、記録画面で窓（計を総計にするなど）を
+        // 閉じたとたんに履歴タブへ引き戻された（12/8 本人）
+        if (出来事 && typeof 出来事.stopImmediatePropagation === 'function') 出来事.stopImmediatePropagation();
         return;
       }
       const 上 = 開いている窓[開いている窓.length - 1];
