@@ -9,7 +9,14 @@ import path from 'node:path';
 import { 案内を止める, 画面が出るまで待つ } from './helpers.mjs';
 import { configFor, signIn, 検証環境でメールのリンクの符号を作る, 検証環境の作った団体を片付ける } from '../scripts/fb-rest.mjs';
 
-const CLIの権限がある = fs.existsSync(path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json'));
+// GitHub Actions には設定のファイルはあるが、ログインの鍵（refresh_token）が無い。鍵があるときだけ流す
+const CLIの権限がある = (() => {
+  try {
+    return !!JSON.parse(fs.readFileSync(path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json'), 'utf8')).tokens?.refresh_token;
+  } catch {
+    return false;
+  }
+})();
 
 test('確認・再設定・アドレスの変更のリンクを開くと、この頁で 1 回で済む。使ったリンクは使えないと出る', async ({ page }) => {
   test.skip(!CLIの権限がある, 'Firebase CLI の権限が無い（GitHub Actions）');

@@ -39,7 +39,14 @@ import path from 'node:path';
 import { 検証環境で登録のリンクを作る, 検証環境の作った団体を片付ける } from '../scripts/fb-rest.mjs';
 import { 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
 
-const CLIの権限がある = fs.existsSync(path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json'));
+// GitHub Actions には設定のファイルはあるが、ログインの鍵（refresh_token）が無い。鍵があるときだけ流す
+const CLIの権限がある = (() => {
+  try {
+    return !!JSON.parse(fs.readFileSync(path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json'), 'utf8')).tokens?.refresh_token;
+  } catch {
+    return false;
+  }
+})();
 
 /** 登録の画面で団体名・メールを入れ、同意して「確認のメールを送る」。アプリが頼んだ戻り先を返す（メールは送らない） */
 async function 登録のメールを送る(page, 宛先, 団体名) {
