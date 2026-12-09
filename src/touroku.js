@@ -92,7 +92,44 @@ function リンクの誤りの文(誤り) {
   return { 期限切れ: false, 文: '登録を続けられませんでした。時間を置いてもう一度お試しください。' };
 }
 
+/* ── メールのリンクを押した先（src/MailLinkScreen.js・App.js）── */
+const 扱う種類 = ['verifyEmail', 'resetPassword', 'verifyAndChangeEmail', 'recoverEmail', 'signIn'];
+
+/** 住所がメールのリンクなら { 種類, 符号, 戻り先, 印 } を返す。違えば null */
+function メールのリンクを読む(住所) {
+  try {
+    const u = new URL(String(住所 || ''));
+    const 種類 = u.searchParams.get('mode');
+    const 符号 = u.searchParams.get('oobCode');
+    if (!種類 || !符号 || !扱う種類.includes(種類)) return null;
+    return { 種類, 符号, 戻り先: u.searchParams.get('continueUrl') || '', 印: u.searchParams };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 団体の登録のリンク（signIn）は、戻り先（同じ住所の ?touroku=1&…）にリンクの印を足して移す。
+ * 戻り先が別の住所なら移さない（他所へ飛ばす道にしない）。移す先を返す（移さないなら null）
+ */
+function 登録の続きの住所(読んだ, 今の元) {
+  if (!読んだ || 読んだ.種類 !== 'signIn' || !読んだ.戻り先) return null;
+  try {
+    const 先 = new URL(読んだ.戻り先);
+    if (先.origin !== 今の元) return null;
+    for (const 名 of ['mode', 'oobCode', 'apiKey', 'lang']) {
+      const 値 = 読んだ.印.get(名);
+      if (値) 先.searchParams.set(名, 値);
+    }
+    return 先.toString();
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
+  メールのリンクを読む,
+  登録の続きの住所,
   結果の鍵,
   送った時刻の鍵,
   送り直しの秒,

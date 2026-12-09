@@ -335,3 +335,20 @@ export async function 検証環境の作った団体を片付ける(メール) {
   }
   return { 団体, 口座 };
 }
+
+/**
+ * 検証環境だけ。メールのリンク（確認・再設定・アドレスの変更）を、メールを送らずに作って oobCode を返す（E2E 用）
+ * @param {'VERIFY_EMAIL'|'PASSWORD_RESET'|'VERIFY_AND_CHANGE_EMAIL'} 種類
+ */
+export async function 検証環境でメールのリンクの符号を作る(種類, メール, 新しいメール) {
+  const 企画 = 'kyudoscoremanager-stg';
+  const 証 = await 検証環境の通行証();
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${企画}/accounts:sendOobCode`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${証}`, 'Content-Type': 'application/json', 'x-goog-user-project': 企画 },
+    body: JSON.stringify({ requestType: 種類, email: メール, newEmail: 新しいメール, returnOobLink: true }),
+  });
+  const j = await r.json();
+  if (!j.oobLink) throw new Error('リンクを作れません: ' + JSON.stringify(j).slice(0, 200));
+  return new URL(j.oobLink).searchParams.get('oobCode');
+}

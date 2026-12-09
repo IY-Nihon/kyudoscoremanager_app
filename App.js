@@ -9,6 +9,8 @@ import { useScoreStore } from './src/useScoreStore';
 import { MainNavigator } from './src/MainNavigator';
 import { LoginScreen } from './src/LoginScreen';
 import { MailKakuninScreen } from './src/MailKakuninScreen';
+import { MailLinkScreen } from './src/MailLinkScreen';
+import { メールのリンクを読む, 登録の続きの住所 } from './src/touroku';
 import { ライブの期限の帯 } from './src/LiveExtend';
 import { LoadingScreen } from './src/LoadingScreen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -38,6 +40,23 @@ import { 部員のログインの版 } from './src/groupLogin';
 const IS_WEB = Platform.OS === 'web';
 // 起動したときの住所（router が書き換える前）。団体の登録のリンク（src/touroku.js）で開いたかを見る
 const 起動時の住所 = typeof window !== 'undefined' && window.location ? String(window.location.href || '') : '';
+// メールのリンクを押して来た（src/MailLinkScreen.js）。団体の登録のリンクは、続きが登録の画面なので戻り先へ移す
+let 登録を見る住所 = 起動時の住所;
+const 起動時のメールのリンク = (() => {
+  const 読んだ = メールのリンクを読む(起動時の住所);
+  if (!読んだ) return null;
+  const 続き = 登録の続きの住所(読んだ, typeof window !== 'undefined' && window.location ? window.location.origin : '');
+  if (続き) {
+    try {
+      window.history.replaceState(window.history.state, '', 続き);
+      登録を見る住所 = 続き;
+    } catch {
+      /* 移せなくても登録の画面は Firebase の判定で開く */
+    }
+    return null;
+  }
+  return 読んだ.種類 === 'signIn' ? null : 読んだ;
+})();
 
 // 共有リンクの荷を、タブ限りで控えておく鍵。
 // URL から消したあとも、再読み込みで入り直せるようにするために持つ。
@@ -55,6 +74,15 @@ export default function App() {
   const { theme } = useThemeMode();
   const isHydrated = useScoreStore((e) => e.isHydrated);
   const activeGroupId = useScoreStore((e) => e.activeGroupId);
+  const [メールのリンク, メールのリンクを置く] = useState(起動時のメールのリンク);
+  const メールのリンクを閉じる = () => {
+    try {
+      window.history.replaceState(null, '', '/');
+    } catch {
+      /* 住所が残っても、閉じたあとは読まない */
+    }
+    メールのリンクを置く(null);
+  };
   // お試しの間は、架空の部に団体の口座で入っている形にする（src/otameshi.js・src/otameshiNoKumo.js）
   useEffect(() => {
     if (!isHydrated || !お試し中() || activeGroupId || !お試しの部) return;
@@ -244,7 +272,7 @@ export default function App() {
   // ログアウトはここではさせない（送れていない記録が消える）。リンクは使っていないので、ログアウトしてから押し直せる
   useEffect(() => {
     if (!isHydrated || !activeGroupId || お試し中()) return;
-    const 読んだ = require('./src/touroku').リンクを読む(起動時の住所);
+    const 読んだ = require('./src/touroku').リンクを読む(登録を見る住所);
     if (!読んだ || !読んだ.リンクのログインか) return;
     出す(
       '団体の登録のリンクです',
@@ -446,7 +474,9 @@ export default function App() {
                 ままの端末が別の枝を見て「相手の○×が出ない」形になる。
                 ログインの前後どちらでも出す（気づけないのは同じく困る） */}
             <UpdateBar />
-            {activeGroupId &&
+            {メールのリンク ? (
+              <MailLinkScreen リンク={メールのリンク} 閉じる={メールのリンクを閉じる} />
+            ) : activeGroupId &&
             !共有の来客 &&
             (メールの確認 === '持ち主がまだ' || メールの確認 === '団体がまだ') ? (
               <MailKakuninScreen 様子={メールの確認} />

@@ -34,3 +34,16 @@ test('リンクの誤りの文：期限切れ・使用済みは送り直しへ',
   assert.equal(登.リンクの誤りの文({ code: 'auth/expired-action-code' }).期限切れ, true);
   assert.equal(登.リンクの誤りの文({ code: 'auth/network-request-failed' }).期限切れ, false);
 });
+
+test('メールのリンクの頁：種類を読み、登録のリンクは同じ住所の戻り先へだけ移す', () => {
+  const { メールのリンクを読む, 登録の続きの住所 } = require('../src/touroku');
+  assert.equal(メールのリンクを読む('https://a.app/?mode=verifyEmail&oobCode=x').種類, 'verifyEmail');
+  assert.equal(メールのリンクを読む('https://a.app/?mode=verifyEmail'), null);
+  assert.equal(メールのリンクを読む('https://a.app/?mode=nanika&oobCode=x'), null);
+  const 戻り先 = 'https://a.app/?touroku=1&d=%E9%83%A8&e=a%40b.jp';
+  const 読んだ = メールのリンクを読む(`https://a.app/?mode=signIn&oobCode=c&apiKey=k&lang=ja&continueUrl=${encodeURIComponent(戻り先)}`);
+  const 先 = 登録の続きの住所(読んだ, 'https://a.app');
+  const 登 = require('../src/touroku').リンクを読む(先);
+  assert.deepEqual(登, { 団体名: '部', 種類: '', メール: 'a@b.jp', リンクのログインか: true });
+  assert.equal(登録の続きの住所(読んだ, 'https://other.app'), null, '別の住所へは飛ばさない');
+});
