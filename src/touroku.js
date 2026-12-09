@@ -1,0 +1,104 @@
+/**
+ * メールのリンクで団体を登録する（2026-12-10 本人）。
+ *
+ * 前は、メールアドレスとパスワードで認証の口座を先に作り、確認メールのリンクを押してもらってから団体を作った。
+ * 確認を済ませずに去ると、口座だけが残り、違うパスワードではそのアドレスで二度と登録できなかった
+ *（「このメールアドレスはすでに登録されています」。本番に 3 つ。12/8）。
+ *
+ * いまは、最初はメールアドレスだけを入れてリンクを送る（Firebase のメールリンクのログイン）。
+ * 口座ができるのは、リンクを押した先で「団体を作る」を押したときだけ。何度送り直しても詰まらない。
+ * 作りかけの口座（前の作り方で残ったもの）も、リンクで入ってパスワードを決め直せば使える。
+ *
+ * 団体名・種類・同意は、リンクの住所に入れて運ぶ。別の端末（メールのアプリの中のブラウザなど）でリンクを開いても、
+ * 入れ直さずに済む（12/10 本人「うん」）。リンクは本人のメールにしか届かない。
+ *
+ * 同じブラウザでリンクを開いたときは、元の画面（「メールを送りました」）も、端末の控え（localStorage）に書いた
+ * 結果を見て、団体ができた画面へ自動で進む（storage の出来事）。
+ */
+'use strict';
+
+/** 元の画面が待つ、作った結果の控えの鍵（localStorage） */
+const 結果の鍵 = '__登録の結果';
+/** 送った時刻の控えの鍵（送り直しを 60 秒あける。localStorage） */
+const 送った時刻の鍵 = '__登録のリンクを送った時刻';
+/** 送り直すまで待つ秒（続けて押すと Firebase が断る） */
+const 送り直しの秒 = 60;
+
+/**
+ * リンクで戻ってくる先と、運ぶもの。
+ * @param {string} 元 アプリの origin（例 https://kyudoscoremanager.web.app）
+ * @param {{ 団体名: string, 種類: string, メール: string }} 中身
+ */
+function リンクの設定(元, 中身) {
+  const 印 = new URLSearchParams({
+    touroku: '1',
+    d: String((中身 && 中身.団体名) || ''),
+    s: String((中身 && 中身.種類) || ''),
+    e: String((中身 && 中身.メール) || ''),
+  });
+  return { url: `${String(元 || '').replace(/\/+$/, '')}/?${印.toString()}`, handleCodeInApp: true };
+}
+
+/**
+ * 住所が登録のリンクなら、運んできた中身を返す。違えば null。
+ * Firebase の頁から戻るとき、住所の後ろに mode=signIn・oobCode などが足される
+ */
+function リンクを読む(住所) {
+  try {
+    const 印 = new URL(String(住所 || '')).searchParams;
+    if (印.get('touroku') !== '1') return null;
+    return {
+      団体名: 印.get('d') || '',
+      種類: 印.get('s') || '',
+      メール: 印.get('e') || '',
+      リンクのログインか: 印.get('mode') === 'signIn' && !!印.get('oobCode'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 住所から登録の印を外した形（読んだあと住所に残さない。再読み込みで同じリンクを使い直さない） */
+function 印を外した住所(住所) {
+  try {
+    const u = new URL(String(住所 || ''));
+    for (const 名 of ['touroku', 'd', 's', 'e', 'mode', 'oobCode', 'apiKey', 'lang', 'continueUrl', 'tenantId'])
+      u.searchParams.delete(名);
+    const 問 = u.searchParams.toString();
+    return u.pathname + (問 ? '?' + 問 : '') + u.hash;
+  } catch {
+    return '/';
+  }
+}
+
+/** あと何秒で送り直せるか（0 なら今すぐ） */
+function 送り直しまで(今, 送った時刻) {
+  if (!送った時刻) return 0;
+  const 経った = (Number(今) - Number(送った時刻 || 0)) / 1000;
+  if (!Number.isFinite(経った) || 経った < 0) return 0;
+  return Math.max(0, Math.ceil(送り直しの秒 - 経った));
+}
+
+/** リンクで入れなかった理由を、見せてよい日本語にする */
+function リンクの誤りの文(誤り) {
+  const 符号 = String((誤り && 誤り.code) || '');
+  if (/invalid-action-code|expired-action-code/.test(符号))
+    return { 期限切れ: true, 文: 'このリンクは使えません。期限が切れたか、もう使われたリンクです。メールを送り直してください。' };
+  if (符号.includes('network-request-failed')) return { 期限切れ: false, 文: '電波の良い場所でもう一度お試しください。' };
+  if (符号.includes('invalid-email'))
+    return { 期限切れ: true, 文: 'メールアドレスがリンクと合いません。もう一度、登録の画面からメールを送ってください。' };
+  if (符号.includes('too-many-requests'))
+    return { 期限切れ: false, 文: '続けて送りすぎました。しばらく待ってから、もう一度お試しください。' };
+  return { 期限切れ: false, 文: '登録を続けられませんでした。時間を置いてもう一度お試しください。' };
+}
+
+module.exports = {
+  結果の鍵,
+  送った時刻の鍵,
+  送り直しの秒,
+  リンクの設定,
+  リンクを読む,
+  印を外した住所,
+  送り直しまで,
+  リンクの誤りの文,
+};

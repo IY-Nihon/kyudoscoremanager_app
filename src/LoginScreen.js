@@ -16,7 +16,7 @@ const {
   Modal,
 } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
-const 確 = require('./mailKakunin');
+const 登 = require('./touroku');
 const { 使い捨てか確かめる } = require('./suteMail');
 const 使い捨ての断り =
   '使い捨てのメールアドレスでは団体を作れません。ふだん使っているメールアドレス（学校・部・個人のもの）でお試しください。';
@@ -242,10 +242,66 @@ const LoginScreen = () => {
   const [パスワードを決め直す, パスワードを決め直すを置く] = React.useState(null);
   const [決め直すパスワード, 決め直すパスワードを置く] = React.useState('');
   const [決め直しの難点, 決め直しの難点を置く] = React.useState('');
-  // メールで作るとき、確認メールのリンクを押してもらうのを待っている（宛先）。確認が済むまで団体は作れない
-  //（firestore.rules の verifiedEmail。偽のアドレスでは作れない。2026-11-03）
-  const [確認待ちの宛先, 確認待ちの宛先を置く] = React.useState(null);
-  const [確認待ちの知らせ, 確認待ちの知らせを置く] = React.useState('');
+  // メールのリンクで作る（src/touroku.js。2026-12-10）。送った宛先（「メールを送りました」の窓）と、
+  // リンクを押して開いた登録（{ 団体名, 種類, メール, 住所 }。「パスワードを決める」の窓）
+  const [リンクを送った宛先, リンクを送った宛先を置く] = React.useState(null);
+  const [登録のリンク, 登録のリンクを置く] = React.useState(null);
+  const [リンクの知らせ, リンクの知らせを置く] = React.useState('');
+  const [リンクが切れた, リンクが切れたを置く] = React.useState(false);
+  const [新しいパスワード, 新しいパスワードを置く] = React.useState('');
+  // 送り直せるまでの秒。1 秒ごとに数え直す（送った時刻は端末の控え。開き直しても 60 秒は待つ）
+  const [今, 今を置く] = React.useState(Date.now());
+  const 送った時刻 = () => {
+    try {
+      return Number(window.localStorage.getItem(登.送った時刻の鍵)) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  const 送り直しまで = 登.送り直しまで(今, 送った時刻());
+  React.useEffect(() => {
+    if (!リンクを送った宛先 && !リンクが切れた) return undefined;
+    const 時計 = setInterval(() => 今を置く(Date.now()), 1000);
+    return () => clearInterval(時計);
+  }, [リンクを送った宛先, リンクが切れた]);
+  // リンクを押して開いたとき。運んできた団体名・種類を入れ、住所から印を外す（再読み込みで使い直さない）
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.location) return;
+    const 住所 = String(window.location.href || '');
+    const 読んだ = 登.リンクを読む(住所);
+    if (!読んだ || !読んだ.リンクのログインか) return;
+    // お試しモードの偽の Firebase には無い（src/otameshiNoKumo.js）
+    if (typeof FirebaseAuth.isSignInWithEmailLink !== 'function' || !FirebaseAuth.isSignInWithEmailLink(auth, 住所)) return;
+    try {
+      window.history.replaceState(window.history.state, '', 登.印を外した住所(住所));
+    } catch {
+      /* 消せなくても先へ進む */
+    }
+    if (読んだ.団体名) 団体名の入力を置く(読んだ.団体名);
+    if (読んだ.種類) 種類の入力を置く(読んだ.種類);
+    画面の種類を置く('register');
+    登録のリンクを置く(Object.assign({}, 読んだ, { 住所 }));
+  }, []);
+  // 同じブラウザの別のタブでリンクを開いて団体ができたら、元のタブ（「メールを送りました」）も進める
+  React.useEffect(() => {
+    if (!リンクを送った宛先 || typeof window === 'undefined') return undefined;
+    const 見る = (出来事) => {
+      if (出来事 && 出来事.key && 出来事.key !== 登.結果の鍵) return;
+      let 結果 = null;
+      try {
+        結果 = JSON.parse(window.localStorage.getItem(登.結果の鍵) || 'null');
+      } catch {
+        return;
+      }
+      if (!結果 || 結果.メール !== リンクを送った宛先 || !結果.団体ID) return;
+      リンクを送った宛先を置く(null);
+      Alert.alert('団体ができました', `別の画面で団体を作りました。団体ID ${結果.団体ID} と、決めたパスワードでログインしてください。`);
+      団体IDの入力を置く(結果.団体ID);
+      画面の種類を置く('login_group');
+    };
+    window.addEventListener('storage', 見る);
+    return () => window.removeEventListener('storage', 見る);
+  }, [リンクを送った宛先]);
   /**
    * 認証が済んだあと、団体の帳面を作る。
    *
@@ -315,6 +371,7 @@ const LoginScreen = () => {
     );
     団体IDの入力を置く(団体ID);
     画面の種類を置く('login_group');
+    return 団体ID;
   };
   /**
    * Google で団体アカウントを作る。
@@ -447,12 +504,23 @@ const LoginScreen = () => {
       処理中を置く(false);
     }
   });
+  /** 登録のリンクを送る（宛先と、運ぶ団体名・種類）。送った時刻を控える */
+  const リンクを送る = async (宛先, 団体名, 種類) => {
+    const 元 = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+    await FirebaseAuth.sendSignInLinkToEmail(auth, 宛先, 登.リンクの設定(元, { 団体名, 種類, メール: 宛先 }));
+    try {
+      window.localStorage.setItem(登.送った時刻の鍵, String(Date.now()));
+    } catch {
+      /* 控えられなくても送れている */
+    }
+    今を置く(Date.now());
+  };
+  // メールで作る：パスワードは入れず、リンクを送るだけ。口座ができるのはリンクの先で「団体を作る」を押したとき
   const メールで作る = 一度だけ(async () => {
     if (
       !空の欄を知らせる([
         ['団体名', 団体名の入力, '団体名を入力してください'],
         ['メールアドレス', メールの入力, 'メールアドレスを入力してください'],
-        ['パスワード', 合言葉の入力, 'パスワードを入力してください'],
       ])
     ) {
       if (!規約に同意 || !部員の同意を取る) {
@@ -465,115 +533,169 @@ const LoginScreen = () => {
       処理中を置く(true);
       try {
         const 宛先 = メールを整える(メールの入力);
-        // 使い捨てのアドレスでは作れない（決まりも止める。口座を作る前に断る。雲の一覧も見る）
+        // 使い捨てのアドレスでは作れない（決まりも止める。雲の一覧も見る）
         if (await 使い捨てか確かめる({ Firestore, db }, 宛先)) {
           Alert.alert('登録失敗', 使い捨ての断り);
           return;
         }
-        try {
-          await FirebaseAuth.createUserWithEmailAndPassword(auth, 宛先, 合言葉の入力);
-        } catch (作れない) {
-          // 前に作りかけて（確認の途中で閉じたなど）口座だけある。同じパスワードなら入って続ける
-          if (String((作れない && 作れない.code) || '') !== 'auth/email-already-in-use') throw 作れない;
-          await FirebaseAuth.signInWithEmailAndPassword(auth, 宛先, 合言葉の入力).catch(() => {
-            throw 作れない;
-          });
-          // 1 つのメールで団体は 1 つ。もう団体があれば作らない
-          const 既に = await Firestore.getDocs(
-            Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', 宛先))
-          ).catch(() => null);
-          if (既に && !既に.empty) {
-            await FirebaseAuth.signOut(auth).catch(() => {});
-            Alert.alert(
-              'すでにあります',
-              `このメールアドレス（${宛先}）では、もう団体が作られています。ログインからお入りください。`
-            );
-            return;
-          }
-        }
-        // 確認が済むまで団体は作れない。確認メールを送って、リンクを押してもらう
-        if (!(auth.currentUser && auth.currentUser.emailVerified)) {
-          await 確.確認メールを送る(FirebaseAuth, auth);
-          確認待ちの知らせを置く('');
-          確認待ちの宛先を置く(宛先);
-          return;
-        }
-        // 団体の帳面を作るところは、Google で作る道と同じ処理を使う。
-        // 別々に書くと、片方だけ直して食い違う（実際それで本番が止まった）
-        await 団体を作る(宛先);
+        await リンクを送る(宛先, 団体名の入力, 種類の入力);
+        リンクの知らせを置く('');
+        リンクを送った宛先を置く(宛先);
       } catch (誤り) {
-        Alert.alert('登録失敗', 誤りの文(誤り));
+        Alert.alert('登録失敗', 登.リンクの誤りの文(誤り).文);
       } finally {
         処理中を置く(false);
       }
     }
   });
-  // 確認メールのリンクを押したあと。確かめて、済んでいれば団体を作る
-  const 確認して作る = 一度だけ(async () => {
-    処理中を置く(true);
+  const リンクを送り直す = 一度だけ(async (宛先, 団体名, 種類) => {
+    if (登.送り直しまで(Date.now(), 送った時刻()) > 0) return;
     try {
-      if (!(await 確.確認が済んだか(auth))) {
-        確認待ちの知らせを置く(
-          'まだ確認が済んでいません。メールのリンクを押してから、もう一度押してください。'
-        );
+      await リンクを送る(宛先, 団体名, 種類);
+      リンクの知らせを置く('送り直しました。新しいメールのリンクを押してください。');
+    } catch (誤り) {
+      リンクの知らせを置く(登.リンクの誤りの文(誤り).文);
+    }
+  });
+  // リンクの先で「団体を作る」。リンクで入る → パスワードを決める → 団体を作る
+  const リンクで作る = 一度だけ(async () => {
+    const 登録 = 登録のリンク;
+    if (!登録) return;
+    if (パスワードが短いか(新しいパスワード) || !新しいパスワード) {
+      リンクの知らせを置く('パスワードは6文字以上にしてください');
+      return;
+    }
+    処理中を置く(true);
+    リンクの知らせを置く('');
+    try {
+      try {
+        await FirebaseAuth.signInWithEmailLink(auth, 登録.メール, 登録.住所);
+      } catch (入れない) {
+        const 理由 = 登.リンクの誤りの文(入れない);
+        リンクの知らせを置く(理由.文);
+        if (理由.期限切れ) リンクが切れたを置く(true);
         return;
       }
-      const 宛先 = 確認待ちの宛先;
-      確認待ちの宛先を置く(null);
-      await 団体を作る(宛先);
+      await FirebaseAuth.updatePassword(auth.currentUser, 新しいパスワード);
+      // 1 つのメールで団体は 1 つ。もう団体があれば作らない（パスワードは今決めたものになった）
+      const 宛先 = (auth.currentUser && auth.currentUser.email) || 登録.メール;
+      const 既に = await Firestore.getDocs(
+        Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', 宛先))
+      ).catch(() => null);
+      if (既に && !既に.empty) {
+        await FirebaseAuth.signOut(auth).catch(() => {});
+        登録のリンクを置く(null);
+        Alert.alert(
+          'すでにあります',
+          `このメールアドレス（${宛先}）では、もう団体が作られています。団体IDと、いま決めたパスワードでログインしてください。`
+        );
+        画面の種類を置く('login_group');
+        return;
+      }
+      const 団体ID = await 団体を作る(宛先);
+      // 作ったあとの入口は、前と同じく団体IDとパスワードが入った状態にする
+      合言葉の入力を置く(新しいパスワード);
+      登録のリンクを置く(null);
+      新しいパスワードを置く('');
+      try {
+        window.localStorage.setItem(登.結果の鍵, JSON.stringify({ メール: 宛先, 団体ID, 時刻: Date.now() }));
+      } catch {
+        /* 元のタブが進まないだけ */
+      }
     } catch (誤り) {
       Alert.alert('登録失敗', 誤りの文(誤り));
     } finally {
       処理中を置く(false);
     }
   });
-  const 確認メールを送り直す = 一度だけ(async () => {
-    try {
-      await 確.確認メールを送る(FirebaseAuth, auth);
-      確認待ちの知らせを置く('送り直しました。');
-    } catch (誤り) {
-      確認待ちの知らせを置く(String((誤り && 誤り.message) || 誤り));
-    }
-  });
-  // やめる。団体の無い認証の利用者は残さない（同じアドレスで作り直せるように）
-  const 確認をやめる = async () => {
-    確認待ちの宛先を置く(null);
-    try {
-      if (auth && auth.currentUser) await FirebaseAuth.deleteUser(auth.currentUser);
-    } catch {
-      await FirebaseAuth.signOut(auth).catch(() => {});
-    }
-  };
   return (
     <View style={styles.container}>
       <KyudoBackgroundAnimation />
-      <Modal visible={!!確認待ちの宛先} transparent animationType="fade" onRequestClose={確認をやめる}>
+      {/* メールのリンクを送った。届いたリンクを押すと続きが開く（同じブラウザなら、この画面も自動で進む） */}
+      <Modal
+        visible={!!リンクを送った宛先 && !登録のリンク}
+        transparent
+        animationType="fade"
+        onRequestClose={() => リンクを送った宛先を置く(null)}
+      >
         <View style={styles.確認の外}>
-          <View style={styles.確認の箱} testID="作るときのメールの確認">
-            <Text style={styles.確認の見出し}>メールアドレスの確認</Text>
+          <View style={styles.確認の箱} testID="登録のリンクを送った窓">
+            <Text style={styles.確認の見出し}>メールを送りました</Text>
             <Text style={styles.確認の文}>
-              {`${確認待ちの宛先 || ''} に確認メールを送りました。メールのリンクを押してから、「確認した」を押してください。確認が済むと団体ができます。`}
+              {`${リンクを送った宛先 || ''} に届いたメールのリンクを押すと、続きの画面が開きます。`}
             </Text>
-            {確認待ちの知らせ ? <Text style={styles.確認の知らせ}>{確認待ちの知らせ}</Text> : null}
+            <Text style={styles.確認の注}>届かないときは、迷惑メールのフォルダーも見てください。</Text>
+            {リンクの知らせ ? <Text style={styles.確認の知らせ}>{リンクの知らせ}</Text> : null}
             <Pressable
               accessibilityRole="button"
-              style={送るボタンの形(処理中)}
-              onPress={確認して作る}
+              onPress={() => リンクを送り直す(リンクを送った宛先, 団体名の入力, 種類の入力)}
+              disabled={送り直しまで > 0}
+            >
+              <Text style={styles.確認の副}>
+                {送り直しまで > 0 ? `メールを送り直す（あと ${送り直しまで} 秒）` : 'メールを送り直す'}
+              </Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => リンクを送った宛先を置く(null)}>
+              <Text style={styles.確認の副}>メールアドレスを直す</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+      {/* リンクを押して開いた。パスワードを決めて団体を作る（団体名・種類はリンクが運んできた） */}
+      <Modal visible={!!登録のリンク} transparent animationType="fade" onRequestClose={() => 登録のリンクを置く(null)}>
+        <View style={styles.確認の外}>
+          <View style={styles.確認の箱} testID="パスワードを決めて作る窓">
+            <Text style={styles.確認の見出し}>{リンクが切れた ? 'このリンクは使えません' : 'パスワードを決める'}</Text>
+            {リンクが切れた ? null : (
+              <>
+                <Text style={styles.確認の文}>
+                  {`${(登録のリンク && 登録のリンク.メール) || ''} の団体「${団体名の入力}」を作ります。次から、団体IDとこのパスワードでログインします。`}
+                </Text>
+                <伏せ字の欄
+                  accessibilityLabel="パスワード"
+                  style={styles.決め直しの欄}
+                  placeholder="6文字以上"
+                  value={新しいパスワード}
+                  onChangeText={新しいパスワードを置く}
+                  autoComplete="new-password"
+                />
+              </>
+            )}
+            {リンクの知らせ ? <Text style={styles.確認の知らせ}>{リンクの知らせ}</Text> : null}
+            {リンクが切れた ? (
+              <Pressable
+                accessibilityRole="button"
+                style={送るボタンの形(処理中 || 送り直しまで > 0)}
+                disabled={処理中 || 送り直しまで > 0}
+                onPress={async () => {
+                  await リンクを送り直す(登録のリンク.メール, 団体名の入力, 種類の入力);
+                  リンクを送った宛先を置く(登録のリンク.メール);
+                  リンクが切れたを置く(false);
+                  登録のリンクを置く(null);
+                }}
+              >
+                <Text style={styles.submitBtnText}>
+                  {送り直しまで > 0 ? `あと ${送り直しまで} 秒で送り直せます` : 'メールを送り直す'}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                style={送るボタンの形(処理中)}
+                onPress={リンクで作る}
+                disabled={処理中}
+              >
+                {処理中 ? <ActivityIndicator color={色.白} /> : <Text style={styles.submitBtnText}>団体を作る</Text>}
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                登録のリンクを置く(null);
+                リンクが切れたを置く(false);
+              }}
               disabled={処理中}
             >
-              {処理中 ? (
-                <ActivityIndicator color={色.白} />
-              ) : (
-                <Text style={styles.submitBtnText}>確認した</Text>
-              )}
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={確認メールを送り直す} disabled={処理中}>
-              <Text style={styles.確認の副}>確認メールを送り直す</Text>
-            </Pressable>
-            <Text style={styles.確認の注}>
-              メールが届かないときは、迷惑メールのフォルダーも見てください。
-            </Text>
-            <Pressable accessibilityRole="button" onPress={確認をやめる} disabled={処理中}>
               <Text style={styles.確認の副}>キャンセル</Text>
             </Pressable>
           </View>
@@ -935,8 +1057,10 @@ const LoginScreen = () => {
                           autoCapitalize="none"
                         />
                       )}
+                      {/* メールで作るときはパスワードをここで入れない（リンクの先で決める。src/touroku.js） */}
+                      {Googleのメール ? (
                       <入力の段
-                        名={Googleのメール ? 'パスワード（団体ログインに使う）' : 'パスワード'}
+                        名="パスワード（団体ログインに使う）"
                         aria-label="パスワード"
                         絵="lock-closed"
                         誤り={欄の誤り.パスワード}
@@ -949,6 +1073,7 @@ const LoginScreen = () => {
                         value={合言葉の入力}
                         onChangeText={合言葉の入力を置く}
                       />
+                      ) : null}
                     </>
                   )}
                 </>
@@ -1064,7 +1189,7 @@ const LoginScreen = () => {
                   <ActivityIndicator color={色.白} />
                 ) : (
                   <Text style={styles.submitBtnText}>
-                    {画面の種類 === 'register' ? 'アカウント作成' : 'ログイン'}
+                    {画面の種類 === 'register' ? (Googleのメール ? 'アカウント作成' : '確認のメールを送る') : 'ログイン'}
                   </Text>
                 )}
               </Pressable>

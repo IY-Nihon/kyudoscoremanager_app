@@ -236,3 +236,44 @@ export async function 検証環境でメールを確認済みにする(メール
   }
   return 数;
 }
+
+/**
+ * 検証環境で、メールのリンクの登録（src/touroku.js）のリンクを作る。メールは送らない（returnOobLink）。
+ * E2E がメールを読まずに「リンクを押した」形を作るのに使う。Firebase CLI の権限（firebase login）で、検証環境だけ
+ * @param {string} メール
+ * @param {string} 戻り先 アプリが送ったときの continueUrl（団体名・種類が入っている）
+ * @returns {Promise<string>} アプリの住所（戻り先に mode=signIn・oobCode などを足したもの。Firebase の頁を通らずに開ける）
+ */
+export async function 検証環境で登録のリンクを作る(メール, 戻り先) {
+  const 企画 = 'kyudoscoremanager-stg';
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
+  const refresh = JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token;
+  if (!refresh) throw new Error('firebase login が済んでいません');
+  const { access_token } = await (
+    await fetch('https://www.googleapis.com/oauth2/v4/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
+        client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
+        refresh_token: refresh,
+        grant_type: 'refresh_token',
+      }),
+    })
+  ).json();
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${企画}/accounts:sendOobCode`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json', 'x-goog-user-project': 企画 },
+    // E2E の頁（127.0.0.1）は検証環境の許可された住所に無い。頼むときだけ localhost にする（oobCode は住所に関係しない）
+    body: JSON.stringify({ requestType: 'EMAIL_SIGNIN', email: メール, continueUrl: 戻り先.replace('//127.0.0.1', '//localhost'), canHandleCodeInApp: true, returnOobLink: true }),
+  });
+  const j = await r.json();
+  if (!j.oobLink) throw new Error('リンクを作れません: ' + JSON.stringify(j).slice(0, 200));
+  const 元 = new URL(j.oobLink).searchParams;
+  const 先 = new URL(戻り先);
+  for (const 名 of ['apiKey', 'oobCode', 'mode', 'lang']) if (元.get(名)) 先.searchParams.set(名, 元.get(名));
+  if (!先.searchParams.get('mode')) 先.searchParams.set('mode', 'signIn');
+  return 先.toString();
+}

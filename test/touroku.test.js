@@ -1,0 +1,36 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const 登 = require('../src/touroku');
+
+test('リンクの設定：団体名・種類・メールを住所に入れて運ぶ', () => {
+  const 設定 = 登.リンクの設定('https://example.web.app/', { 団体名: '○○弓道部 A&B', 種類: '大学', メール: 'a+b@x.jp' });
+  assert.equal(設定.handleCodeInApp, true);
+  const 読んだ = 登.リンクを読む(設定.url + '&apiKey=k&oobCode=c&mode=signIn&lang=ja');
+  assert.deepEqual(読んだ, { 団体名: '○○弓道部 A&B', 種類: '大学', メール: 'a+b@x.jp', リンクのログインか: true });
+});
+
+test('リンクを読む：登録の印が無い住所・壊れた住所は null', () => {
+  assert.equal(登.リンクを読む('https://example.web.app/record'), null);
+  assert.equal(登.リンクを読む('こわれた'), null);
+  assert.equal(登.リンクを読む('https://example.web.app/?touroku=1&d=x').リンクのログインか, false);
+});
+
+test('印を外した住所：登録とリンクの印だけを外す', () => {
+  assert.equal(登.印を外した住所('https://x.app/?touroku=1&d=a&s=b&e=c&mode=signIn&oobCode=z&apiKey=k&lang=ja'), '/');
+  assert.equal(登.印を外した住所('https://x.app/?otameshi=1&touroku=1&e=c'), '/?otameshi=1');
+});
+
+test('送り直しまで：60 秒あける', () => {
+  assert.equal(登.送り直しまで(11_000, 1_000), 50);
+  assert.equal(登.送り直しまで(61_000, 1_000), 0);
+  assert.equal(登.送り直しまで(5_000, null), 0);
+  assert.equal(登.送り直しまで(0, 5_000), 0, '時計が戻っても待たせない');
+});
+
+test('リンクの誤りの文：期限切れ・使用済みは送り直しへ', () => {
+  assert.equal(登.リンクの誤りの文({ code: 'auth/invalid-action-code' }).期限切れ, true);
+  assert.equal(登.リンクの誤りの文({ code: 'auth/expired-action-code' }).期限切れ, true);
+  assert.equal(登.リンクの誤りの文({ code: 'auth/network-request-failed' }).期限切れ, false);
+});

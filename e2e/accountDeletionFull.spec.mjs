@@ -16,7 +16,7 @@ import {
   管理者の窓で入る,
   設定の中を開く,
 } from './helpers.mjs';
-import { 検証環境でメールを確認済みにする } from '../scripts/fb-rest.mjs';
+import { 検証環境で登録のリンクを作る, signIn, configFor } from '../scripts/fb-rest.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,12 +40,16 @@ test('団体アカウントを作って、設定から削除すると、その�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
 
+  // 前の作り方（パスワードで口座を先に作る）で残った作りかけの口座。確認していない・違うパスワード。
+  // 前はこのアドレスで二度と登録できなかった（12/8）。リンクで入ってパスワードを決め直せば作れる
+  await signIn(configFor('stg').apiKey, 宛先, 'MaeNoPw-2026', { create: true });
   印('作る');
   // ── 作る ──
   await page.getByText('団体アカウントを新規作成する', { exact: true }).click();
   await page.getByPlaceholder('例: ○○弓道部').fill('削除の検査');
   await page.getByPlaceholder('example@mail.com').fill(宛先);
-  await page.getByPlaceholder('••••••••').last().fill(合言葉);
+  // メールで作るときはここでパスワードを入れない（リンクの先で決める。src/touroku.js。12/10）
+  await expect(page.getByPlaceholder('••••••••')).toHaveCount(0);
   // 同意の行は、文の左の印（□）を押す。文の真ん中を押すと、中の「プライバシーポリシー」の
   // リンクに当たって別の頁が開き、印が付かない（iPhone で実際に）
   const 印を押す = async (文) => {
@@ -59,38 +63,49 @@ test('団体アカウントを作って、設定から削除すると、その�
   await 印を押す('に同意します');
   await 印を押す('部員の氏名を登録する前に');
   await expect(page.getByText('✓', { exact: true })).toHaveCount(2, { timeout: 5_000 });
-  // 確認メールは本当には送らない（example.com へ送ると戻ってくるうえ、続けて流すと送る回数の上限に当たる）。
-  // 送れた形の返事だけ返す
-  await page.route('**/accounts:sendOobCode**', (経路) =>
-    経路.fulfill({
+  // 登録のリンクは本当には送らない（example.com へ送ると戻ってくるうえ、続けて流すと送る回数の上限に当たる）。
+  // アプリが送ろうとした戻り先（団体名・種類が入っている）を控え、送れた形の返事だけ返す
+  let 戻り先 = null;
+  await page.route('**/accounts:sendOobCode**', (経路) => {
+    const 体 = JSON.parse(経路.request().postData() || '{}');
+    if (体.requestType === 'EMAIL_SIGNIN') 戻り先 = 体.continueUrl;
+    return 経路.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ kind: 'identitytoolkit#GetOobConfirmationCodeResponse', email: 宛先 }),
-    })
-  );
-  await page.getByText('アカウント作成', { exact: true }).click();
-  // 確認メールのリンクを押すまで団体はできない（2026-11-03）。検証環境では、リンクを押した代わりに
-  // Firebase CLI の権限で口座を確認済みにしてから「確認した」を押す
-  const 確認の窓 = page.getByTestId('作るときのメールの確認');
-  await expect(確認の窓, '確認メールの窓が出ない').toBeVisible({ timeout: 60_000 });
-  await page.getByText('確認した', { exact: true }).click();
-  await expect(page.getByText('まだ確認が済んでいません', { exact: false })).toBeVisible({ timeout: 30_000 });
-  expect(await 検証環境でメールを確認済みにする([宛先])).toBe(1);
-  await page.getByText('確認した', { exact: true }).click();
-  await expect(page.getByText('団体アカウントを作成しました', { exact: false })).toBeVisible({
+    });
+  });
+  await page.getByText('確認のメールを送る', { exact: true }).click();
+  await expect(page.getByTestId('登録のリンクを送った窓'), '送りましたの窓が出ない').toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('メールを送り直す（あと', { exact: false })).toBeVisible();
+  expect(戻り先, 'アプリがリンクを頼まなかった').toContain('touroku=1');
+  // メールのリンクを押した代わりに、Firebase CLI の権限で同じリンクを作って開く
+  const リンク = await 検証環境で登録のリンクを作る(宛先, 戻り先);
+  // 同じブラウザの別のタブでリンクを開く（メールのアプリからブラウザが開いた形）。元のタブは開いたまま
+  const 別のタブ = await page.context().newPage();
+  await 別のタブ.goto(リンク);
+  await 画面が出るまで待つ(別のタブ);
+  const 作る窓 = 別のタブ.getByTestId('パスワードを決めて作る窓');
+  await expect(作る窓, 'パスワードを決める窓が出ない').toBeVisible({ timeout: 60_000 });
+  await expect(作る窓.getByText('削除の検査', { exact: false }), '団体名がリンクで運ばれていない').toBeVisible();
+  await 作る窓.getByPlaceholder('6文字以上').fill(合言葉);
+  await 作る窓.getByText('団体を作る', { exact: true }).click();
+  await expect(別のタブ.getByText('団体アカウントを作成しました', { exact: false })).toBeVisible({
     timeout: 60_000,
   });
-  const 文 = await page.getByText('団体ID:', { exact: false }).first().textContent();
+  const 文 = await 別のタブ.getByText('団体ID:', { exact: false }).first().textContent();
   const 団体ID = (文.match(/団体ID:\s*(\d{6})/) || [])[1];
   expect(団体ID, '団体IDが読めない: ' + 文).toMatch(/^\d{6}$/);
+  await 別のタブ.close();
+  // 元のタブ（「メールを送りました」）も、団体ができたのを知って入口へ進む
+  await expect(page.getByText('団体ができました', { exact: true }), '元のタブが進まない').toBeVisible({ timeout: 30_000 });
   await page.getByText('OK', { exact: true }).click();
-  // 作ったあとは入口に戻り、団体IDとパスワードが入った状態になる。ログインを押して入る
   await expect(page.getByPlaceholder('例: 123456')).toHaveValue(団体ID, { timeout: 30_000 });
+  await page.getByPlaceholder('••••••••').first().fill(合言葉);
   await page.getByText('ログイン', { exact: true }).click();
   await expect(
     page.getByText('ログアウト', { exact: true }).or(page.getByText('記録', { exact: true }).first())
   ).toBeVisible({ timeout: 60_000 });
-
   印('入った');
   // ── 設定 → 管理者モード ──
   await page.getByText('設定', { exact: true }).first().click();
