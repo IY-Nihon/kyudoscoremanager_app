@@ -576,22 +576,26 @@ const LoginScreen = () => {
         if (理由.期限切れ) リンクが切れたを置く(true);
         return;
       }
-      await FirebaseAuth.updatePassword(auth.currentUser, 新しいパスワード);
-      // 1 つのメールで団体は 1 つ。もう団体があれば作らない（パスワードは今決めたものになった）
+      // 1 つのメールで団体は 1 つ。もう団体があれば作らず、パスワードも変えない（黙って変えると、
+      // 部の人が知らないうちに団体のパスワードが替わる）。団体IDを知らせ、入口へ
       const 宛先 = (auth.currentUser && auth.currentUser.email) || 登録.メール;
       const 既に = await Firestore.getDocs(
         Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', 宛先))
       ).catch(() => null);
       if (既に && !既に.empty) {
+        const 既にのID = 既に.docs[0] && 既に.docs[0].id;
         await FirebaseAuth.signOut(auth).catch(() => {});
         登録のリンクを置く(null);
+        新しいパスワードを置く('');
         Alert.alert(
-          'すでにあります',
-          `このメールアドレス（${宛先}）では、もう団体が作られています。団体IDと、いま決めたパスワードでログインしてください。`
+          'もう団体があります',
+          `このメールアドレス（${宛先}）の団体はもうあります${既にのID ? `（団体ID ${既にのID}）` : ''}。団体IDとパスワードでログインしてください。パスワードを忘れたときは、ログインの画面の「パスワードを忘れた」から決め直せます。`
         );
+        if (既にのID) 団体IDの入力を置く(既にのID);
         画面の種類を置く('login_group');
         return;
       }
+      await FirebaseAuth.updatePassword(auth.currentUser, 新しいパスワード);
       const 団体ID = await 団体を作る(宛先);
       // 作ったあとの入口は、前と同じく団体IDとパスワードが入った状態にする
       合言葉の入力を置く(新しいパスワード);
@@ -625,6 +629,9 @@ const LoginScreen = () => {
               {`${リンクを送った宛先 || ''} に届いたメールのリンクを押すと、続きの画面が開きます。`}
             </Text>
             <Text style={styles.確認の注}>届かないときは、迷惑メールのフォルダーも見てください。</Text>
+            <Text style={styles.確認の注}>
+              メールのアプリや別のブラウザで団体を作ったときは、そこに出た団体IDと、決めたパスワードでログインしてください。
+            </Text>
             {リンクの知らせ ? <Text style={styles.確認の知らせ}>{リンクの知らせ}</Text> : null}
             <Pressable
               accessibilityRole="button"
@@ -637,6 +644,15 @@ const LoginScreen = () => {
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => リンクを送った宛先を置く(null)}>
               <Text style={styles.確認の副}>メールアドレスを直す</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                リンクを送った宛先を置く(null);
+                画面の種類を置く('login_group');
+              }}
+            >
+              <Text style={styles.確認の副}>団体IDでログインする</Text>
             </Pressable>
           </View>
         </View>

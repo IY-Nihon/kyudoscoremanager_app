@@ -277,3 +277,61 @@ export async function 検証環境で登録のリンクを作る(メール, 戻�
   if (!先.searchParams.get('mode')) 先.searchParams.set('mode', 'signIn');
   return 先.toString();
 }
+
+/** 検証環境だけ。Firebase CLI の権限で取る通行証（決まりを通らない。台帳の外の片付けに使う） */
+async function 検証環境の通行証() {
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
+  const refresh = JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token;
+  if (!refresh) throw new Error('firebase login が済んでいません');
+  const { access_token } = await (
+    await fetch('https://www.googleapis.com/oauth2/v4/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
+        client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
+        refresh_token: refresh,
+        grant_type: 'refresh_token',
+      }),
+    })
+  ).json();
+  return access_token;
+}
+
+/**
+ * 検証環境だけ。E2E が作った団体（メールで探す）と認証の口座を消す。団体が無くても口座は消す。
+ * @returns {Promise<{ 団体: string[], 口座: number }>}
+ */
+export async function 検証環境の作った団体を片付ける(メール) {
+  const 企画 = 'kyudoscoremanager-stg';
+  const 証 = await 検証環境の通行証();
+  const 頭 = { Authorization: `Bearer ${証}`, 'Content-Type': 'application/json', 'x-goog-user-project': 企画 };
+  const 根 = `https://firestore.googleapis.com/v1/projects/${企画}/databases/(default)/documents`;
+  const 探す = await (
+    await fetch(`${根}:runQuery`, {
+      method: 'POST',
+      headers: 頭,
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'group_accounts' }],
+          where: { fieldFilter: { field: { fieldPath: 'email' }, op: 'EQUAL', value: { stringValue: メール } } },
+        },
+      }),
+    })
+  ).json();
+  const 団体 = (探す || []).map((r) => r.document && r.document.name.split('/').pop()).filter(Boolean);
+  for (const id of 団体) {
+    for (const 道 of [`groups/${id}/config/app_settings`, `groups/${id}`, `group_accounts/${id}/private/consent`, `group_accounts/${id}`])
+      await fetch(`${根}/${道}`, { method: 'DELETE', headers: 頭 });
+  }
+  const 認 = `https://identitytoolkit.googleapis.com/v1/projects/${企画}`;
+  const j = await (await fetch(`${認}/accounts:lookup`, { method: 'POST', headers: 頭, body: JSON.stringify({ email: [メール] }) })).json();
+  let 口座 = 0;
+  for (const u of j.users || []) {
+    const r = await fetch(`${認}/accounts:delete`, { method: 'POST', headers: 頭, body: JSON.stringify({ localId: u.localId }) });
+    if (r.ok) 口座++;
+  }
+  return { 団体, 口座 };
+}

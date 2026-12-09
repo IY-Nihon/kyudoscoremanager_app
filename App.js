@@ -36,6 +36,8 @@ import { rtdb } from './src/db';
 import { 部員のログインの版 } from './src/groupLogin';
 
 const IS_WEB = Platform.OS === 'web';
+// 起動したときの住所（router が書き換える前）。団体の登録のリンク（src/touroku.js）で開いたかを見る
+const 起動時の住所 = typeof window !== 'undefined' && window.location ? String(window.location.href || '') : '';
 
 // 共有リンクの荷を、タブ限りで控えておく鍵。
 // URL から消したあとも、再読み込みで入り直せるようにするために持つ。
@@ -238,6 +240,17 @@ export default function App() {
     if (!isHydrated || !authReady || !activeGroupId || 共有の来客 || !auth) return;
     if (!auth.currentUser) useScoreStore.setState({ 入り直しが要る: true });
   }, [isHydrated, authReady, activeGroupId, 共有の来客]);
+  // 団体の登録のリンクを、別の団体でログインしたままのブラウザで開いた。黙って何も起きないと分からないので知らせる。
+  // ログアウトはここではさせない（送れていない記録が消える）。リンクは使っていないので、ログアウトしてから押し直せる
+  useEffect(() => {
+    if (!isHydrated || !activeGroupId || お試し中()) return;
+    const 読んだ = require('./src/touroku').リンクを読む(起動時の住所);
+    if (!読んだ || !読んだ.リンクのログインか) return;
+    出す(
+      '団体の登録のリンクです',
+      'このブラウザは別の団体でログインしています。設定からログアウトしてから、もう一度メールのリンクを押してください。メールのリンクはまだ使えます。'
+    );
+  }, [isHydrated, activeGroupId]);
 
   // 入っている団体が消えていたら（持ち主が削除した・運営が消した）、ログイン画面に戻す（2026-11-03 本人）。
   // 戻さないと、ログインし直しの窓（赤い帯とパスワード）が出続け、入り直す先も無い。

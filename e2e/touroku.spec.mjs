@@ -31,3 +31,111 @@ test('期限切れのリンクを開くと「このリンクは使えません�
   // 続けては送れない（60 秒あける）
   await expect(page.getByText('メールを送り直す（あと', { exact: false })).toBeVisible();
 });
+
+// ── ここから下は検証環境に本当に団体を作る（Firebase CLI の権限が要る。GitHub Actions では流さない） ──
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { 検証環境で登録のリンクを作る, 検証環境の作った団体を片付ける } from '../scripts/fb-rest.mjs';
+import { 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
+
+const CLIの権限がある = fs.existsSync(path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json'));
+
+/** 登録の画面で団体名・メールを入れ、同意して「確認のメールを送る」。アプリが頼んだ戻り先を返す（メールは送らない） */
+async function 登録のメールを送る(page, 宛先, 団体名) {
+  let 戻り先 = null;
+  await page.route('**/accounts:sendOobCode**', (経路) => {
+    const 体 = JSON.parse(経路.request().postData() || '{}');
+    if (体.requestType === 'EMAIL_SIGNIN') 戻り先 = 体.continueUrl;
+    return 経路.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email: 宛先 }) });
+  });
+  await page.getByText('団体アカウントを新規作成する', { exact: true }).click();
+  await page.getByPlaceholder('例: ○○弓道部').fill(団体名);
+  await page.getByPlaceholder('example@mail.com').fill(宛先);
+  for (const 文 of ['に同意します', '部員の氏名を登録する前に']) {
+    const 字 = page.getByText(文, { exact: false }).first();
+    await 字.scrollIntoViewIfNeeded();
+    const 枠 = await 字.boundingBox();
+    await page.mouse.click(Math.round(枠.x - 14), Math.round(枠.y + 枠.height / 2));
+  }
+  await page.getByText('確認のメールを送る', { exact: true }).click();
+  await expect(page.getByTestId('登録のリンクを送った窓')).toBeVisible({ timeout: 60_000 });
+  await page.unroute('**/accounts:sendOobCode**');
+  expect(戻り先).toContain('touroku=1');
+  return 戻り先;
+}
+
+/** 別のブラウザ（保存の場所が別。メールのアプリの中のブラウザや、別のブラウザのアプリ）でリンクを開く */
+async function 別のブラウザで開く(browser, リンク) {
+  const 箱 = await browser.newContext();
+  const 頁 = await 箱.newPage();
+  await 案内を止める(頁);
+  await 頁.goto(リンク);
+  await 画面が出るまで待つ(頁);
+  return { 箱, 頁 };
+}
+
+test('別のブラウザでリンクを開いて作る・同じアドレスでもう一度・使ったリンク・ログイン中のブラウザ', async ({ page, browser }) => {
+  test.skip(!CLIの権限がある, 'Firebase CLI の権限が無い（GitHub Actions）');
+  test.setTimeout(400_000);
+  const 宛先 = `touroku-e2e-${Date.now()}@example.com`;
+  const 合言葉 = 'Touroku-2026';
+  try {
+    await 案内を止める(page);
+    await page.goto('/');
+    await 画面が出るまで待つ(page);
+    await 入り口が決まるまで待つ(page);
+    const 戻り先 = await 登録のメールを送る(page, 宛先, '別のブラウザの部');
+    const リンク = await 検証環境で登録のリンクを作る(宛先, 戻り先);
+
+    // ① 別のブラウザで開いて作る。団体名はリンクで運ばれる
+    const 一 = await 別のブラウザで開く(browser, リンク);
+    const 窓 = 一.頁.getByTestId('パスワードを決めて作る窓');
+    await expect(窓).toBeVisible({ timeout: 60_000 });
+    await expect(窓.getByText('別のブラウザの部', { exact: false })).toBeVisible();
+    await 窓.getByPlaceholder('6文字以上').fill(合言葉);
+    await 窓.getByText('団体を作る', { exact: true }).click();
+    await expect(一.頁.getByText('団体アカウントを作成しました', { exact: false })).toBeVisible({ timeout: 60_000 });
+    const 文 = await 一.頁.getByText('団体ID:', { exact: false }).first().textContent();
+    const 団体ID = (文.match(/団体ID:\s*(\d{6})/) || [])[1];
+    expect(団体ID).toMatch(/^\d{6}$/);
+    await 一.箱.close();
+
+    // 元のブラウザは保存の場所が別なので進まない。窓の案内どおり「団体IDでログインする」から入れる
+    await expect(page.getByTestId('登録のリンクを送った窓')).toBeVisible();
+    await page.getByText('団体IDでログインする', { exact: true }).click();
+    await 団体で入る(page, 団体ID, 合言葉);
+
+    // ② 使ったリンクをもう一度開く（メールのリンクを 2 回押した）→ 使えない、と出る
+    const 二 = await 別のブラウザで開く(browser, リンク);
+    const 窓2 = 二.頁.getByTestId('パスワードを決めて作る窓');
+    await expect(窓2).toBeVisible({ timeout: 60_000 });
+    await 窓2.getByPlaceholder('6文字以上').fill('Mou-Ichido-2026');
+    await 窓2.getByText('団体を作る', { exact: true }).click();
+    await expect(窓2.getByText('このリンクは使えません', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await 二.箱.close();
+
+    // ③ 同じアドレスでもう一度登録した（作ったのを忘れた）→ 作らず、パスワードも変えない
+    const リンク3 = await 検証環境で登録のリンクを作る(宛先, 戻り先);
+    const 三 = await 別のブラウザで開く(browser, リンク3);
+    const 窓3 = 三.頁.getByTestId('パスワードを決めて作る窓');
+    await expect(窓3).toBeVisible({ timeout: 60_000 });
+    await 窓3.getByPlaceholder('6文字以上').fill('Kaetai-2026');
+    await 窓3.getByText('団体を作る', { exact: true }).click();
+    await expect(三.頁.getByText('もう団体があります', { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(三.頁.getByText(`団体ID ${団体ID}`, { exact: false })).toBeVisible();
+    await 三.頁.getByText('OK', { exact: true }).click();
+    await expect(三.頁.getByPlaceholder('例: 123456')).toHaveValue(団体ID);
+    // 前のパスワードのまま入れる
+    await 団体で入る(三.頁, 団体ID, 合言葉);
+    await 三.箱.close();
+
+    // ④ ログインしたままのブラウザで、登録のリンクを開いた → 知らせが出る（ログアウトはさせない）
+    const リンク4 = await 検証環境で登録のリンクを作る(`touroku-e2e-4-${Date.now()}@example.com`, 戻り先);
+    await page.goto(リンク4);
+    await 画面が出るまで待つ(page);
+    await expect(page.getByText('団体の登録のリンクです', { exact: true })).toBeVisible({ timeout: 60_000 });
+  } finally {
+    await 検証環境の作った団体を片付ける(宛先).catch((e) => console.log('片付けられない', e));
+  }
+});
