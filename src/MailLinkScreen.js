@@ -94,7 +94,6 @@ const MailLinkScreen = ({ リンク, 閉じる }) => {
     return () => {
       生きている = false;
     };
-    // eslint-disable-next-line
   }, []);
 
   const 変える = async () => {

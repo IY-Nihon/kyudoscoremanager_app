@@ -287,7 +287,7 @@ const LoginScreen = () => {
     if (!リンクを送った宛先 || typeof window === 'undefined') return undefined;
     const 見る = (出来事) => {
       if (出来事 && 出来事.key && 出来事.key !== 登.結果の鍵) return;
-      let 結果 = null;
+      let 結果;
       try {
         結果 = JSON.parse(window.localStorage.getItem(登.結果の鍵) || 'null');
       } catch {
@@ -568,8 +568,11 @@ const LoginScreen = () => {
     処理中を置く(true);
     リンクの知らせを置く('');
     try {
+      // 前に押して、リンクで入ったところで止まった（下の問い合わせが通らなかった）なら、入り直さない（リンクは 1 回しか使えない）
+      const もう入っている =
+        auth.currentUser && String(auth.currentUser.email || '').toLowerCase() === String(登録.メール || '').toLowerCase();
       try {
-        await FirebaseAuth.signInWithEmailLink(auth, 登録.メール, 登録.住所);
+        if (!もう入っている) await FirebaseAuth.signInWithEmailLink(auth, 登録.メール, 登録.住所);
       } catch (入れない) {
         const 理由 = 登.リンクの誤りの文(入れない);
         リンクの知らせを置く(理由.文);
@@ -582,7 +585,13 @@ const LoginScreen = () => {
       const 既に = await Firestore.getDocs(
         Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', 宛先))
       ).catch(() => null);
-      if (既に && !既に.empty) {
+      // 確かめられなかったら作らない（無いものとして進むと、もう団体があるアドレスのパスワードを黙って変えてしまう）。
+      // リンクで入ったままにしておき、もう一度押せば続きから確かめる
+      if (!既に) {
+        リンクの知らせを置く('団体がもうあるかを確かめられませんでした。電波の良い場所で、もう一度「団体を作る」を押してください。');
+        return;
+      }
+      if (!既に.empty) {
         const 既にのID = 既に.docs[0] && 既に.docs[0].id;
         await FirebaseAuth.signOut(auth).catch(() => {});
         登録のリンクを置く(null);
