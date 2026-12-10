@@ -27,6 +27,9 @@ let 数えた窓 = 0;
 let 自分で戻した = 0;
 /** react-navigation が history.go で動かした数（その popstate は使う人の戻るではないので、窓を閉じない） */
 let ナビが動かした = 0;
+/** 来るはずの popstate を待っている go の印（来なければ 1.5 秒で数を戻す） */
+const 待っているgo = new Set();
+let go_の番 = 0;
 let 見張っている = false;
 let 次の印 = 1;
 
@@ -76,7 +79,16 @@ function 見張る() {
   const 元のgo = window.history.go.bind(window.history);
   window.history.go = (数, ...残り) => {
     const 足す = typeof 数 === 'number' && 数 < 0 ? 今の深さ() : 0;
-    if (typeof 数 === 'number' && 数 !== 0) ナビが動かした++;
+    if (typeof 数 === 'number' && 数 !== 0) {
+      ナビが動かした++;
+      // 戻れる履歴が無いと popstate は来ない（react-navigation も 1 秒で待つのをやめる）。来ないまま数が残ると、
+      // 次の使う人の戻るを react-navigation のものと取り違え、窓を閉じずに画面ごと戻ってしまう。1.5 秒で数を戻す
+      const 印 = ++go_の番;
+      待っているgo.add(印);
+      setTimeout(() => {
+        if (待っているgo.delete(印) && ナビが動かした > 0) ナビが動かした--;
+      }, 1500);
+    }
     return 元のgo(typeof 数 === 'number' ? 数 - 足す : 数, ...残り);
   };
   // react-navigation より先に受ける。あちらは popstate の中で replaceState を呼ぶので、後に受けると
@@ -99,6 +111,8 @@ function 見張る() {
       if (ナビが動かした > 0) {
         // react-navigation が自分で戻った。あちらが待っているので渡す（止めない）。窓は閉じない
         ナビが動かした--;
+        const 古い = 待っているgo.values().next();
+        if (!古い.done) 待っているgo.delete(古い.value);
         return;
       }
       const 上 = 開いている窓[開いている窓.length - 1];
