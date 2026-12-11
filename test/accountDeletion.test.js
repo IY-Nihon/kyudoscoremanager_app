@@ -131,6 +131,88 @@ test('パスワードが違えば、何も消えない', async () => {
   assert.equal(雲.値('deleted_accounts', 団体), undefined);
 });
 
+test('パスワードを打ち間違えても、雲の見張りは止めない（前は止まったまま戻らず、同期が止まっていた。12/11）', async () => {
+  const { store } = 用意();
+  const 呼ばれた = [];
+  for (const 名 of [
+    'stopPeriodicSync',
+    'stopListeningToSessions',
+    'stopListeningToMembers',
+    'stopListeningToAlumni',
+    'stopListeningToTrash',
+  ])
+    store.setState({ [名]: () => 呼ばれた.push(名) });
+  let 設定を止めた = 0;
+  store.setState({ configUnsubscribe: () => 設定を止めた++ });
+  const 結果 = await store.getState().deleteGroupAccount('machigai');
+  assert.equal(結果.ok, false);
+  assert.deepEqual(呼ばれた, [], '打ち間違えただけで見張りを止めた');
+  assert.equal(設定を止めた, 0);
+  assert.equal(store.getState().出ている途中, false);
+});
+
+test('パスワードが通ったら、設定・役・団体名の見張りも止め、出ている途中にする（消したあとに断られて便りを送らない）', async () => {
+  const { store } = 用意();
+  const 呼ばれた = [];
+  for (const 名 of [
+    'stopPeriodicSync',
+    'stopListeningToSessions',
+    'stopListeningToMembers',
+    'stopListeningToAlumni',
+    'stopListeningToTrash',
+  ])
+    store.setState({ [名]: () => 呼ばれた.push(名) });
+  let 設定を止めた = 0;
+  store.setState({ configUnsubscribe: () => 設定を止めた++ });
+  const 結果 = await store.getState().deleteGroupAccount('seikai');
+  assert.equal(結果.ok, true);
+  assert.equal(呼ばれた.length, 5);
+  assert.equal(設定を止めた, 1);
+  assert.equal(store.getState().configUnsubscribe, null);
+  assert.equal(store.getState().出ている途中, true);
+});
+
+test('パスワードが通ったあとで削除が途中で失敗したら、止めた見張りを付け直す（団体はまだ残っている）', async () => {
+  const { store, 雲 } = 用意();
+  const 呼ばれた = [];
+  for (const 名 of [
+    'stopPeriodicSync',
+    'stopListeningToSessions',
+    'stopListeningToMembers',
+    'stopListeningToAlumni',
+    'stopListeningToTrash',
+    'listenToConfig',
+    'listenToSessions',
+    'listenToMembers',
+    'listenToAlumni',
+    'listenToTrash',
+    'startPeriodicSync',
+  ])
+    store.setState({ [名]: () => 呼ばれた.push(名) });
+  store.setState({ syncIntervalId: 1, configUnsubscribe: () => {} });
+  const 元のgetDocs = 雲.api.getDocs;
+  雲.api.getDocs = async () => {
+    throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+  };
+  try {
+    const 結果 = await store.getState().deleteGroupAccount('seikai');
+    assert.equal(結果.ok, false);
+  } finally {
+    雲.api.getDocs = 元のgetDocs;
+  }
+  await new Promise((解く) => setTimeout(解く, 0));
+  for (const 名 of [
+    'listenToConfig',
+    'listenToSessions',
+    'listenToMembers',
+    'listenToAlumni',
+    'listenToTrash',
+    'startPeriodicSync',
+  ])
+    assert.ok(呼ばれた.includes(名), 名 + ' を付け直していない');
+  assert.equal(store.getState().出ている途中, false);
+});
+
 test('管理者モードでない・部員で入っている・ライブ中、は消せない', async () => {
   const { store, 雲 } = 用意();
   store.setState({ isAdminMode: false });

@@ -44,7 +44,8 @@ const 一括の上限 = 400;
 
 /**
  * @param {object} 道具 { db, a: firebase/firestore, auth, o: firebase/auth }
- * @param {{団体ID:string, email:string, 合言葉:string, 進み?:(文:string)=>void}} 注文
+ * @param {{団体ID:string, email:string, 合言葉:string, 進み?:(文:string)=>void, 本人確認のあと?:()=>void}} 注文
+ *   本人確認のあと … 合言葉が通った直後に呼ぶ（呼ぶ側が雲の見張りを止める。合言葉の打ち間違いでは止めない）
  * @returns {Promise<{件数:object}>}
  */
 async function 団体を消す(道具, 注文) {
@@ -58,6 +59,7 @@ async function 団体を消す(道具, 注文) {
   // 直近のログインが要る。管理者モードの認証から時間が経っていても通るように）
   進み('本人確認');
   await FirebaseAuth.signInWithEmailAndPassword(auth, email, 合言葉);
+  if (typeof 注文.本人確認のあと === 'function') 注文.本人確認のあと();
 
   // ── 1. 写す ──
   進み('写しを作成');

@@ -983,18 +983,62 @@ const useScoreStore = zustand.create()(
             }
           }
           if (!宛先) return { ok: false, 訳: 'メールアドレスが分かりません' };
+          // 雲の見張りは、パスワードが通ってから止める（2026-12-11）。前は確かめる前に止めていて、打ち間違えて断られると
+          // 止まったまま戻らず、開き直すまで同期もほかの端末の変更の受け取りも止まっていた。設定・役・団体名の見張り
+          //（configUnsubscribe）も止める。前は残っていて、消したあとに断られて不具合の便りを送っていた（検証環境の 12/10 の便り）。
+          // 出ている途中の旗で、消したあとの断りで入り直しの窓を出さない（ログアウトの 出る支度をする と同じ）
+          let 止めた = null;
+          const 見張りを止める = () => {
+            止めた = { 定時: !!状態().syncIntervalId };
+            書く({ 出ている途中: true, 入り直しが要る: false, 再ログインの案内: null });
+            for (const 名 of [
+              'stopPeriodicSync',
+              'stopListeningToSessions',
+              'stopListeningToMembers',
+              'stopListeningToAlumni',
+              'stopListeningToTrash',
+            ]) {
+              try {
+                状態()[名]();
+              } catch (誤り) {
+                console.warn('[Store] 削除の前に止められませんでした', 名, 誤り);
+              }
+            }
+            const 設定の見張り = 状態().configUnsubscribe;
+            if (typeof 設定の見張り === 'function') {
+              try {
+                設定の見張り();
+              } catch (誤り) {
+                console.warn('[Store] 削除の前に設定の見張りを止められませんでした', 誤り);
+              }
+              書く({ configUnsubscribe: null });
+            }
+          };
+          // 止めたあとで削除が途中で失敗したら、見張りを付け直す（団体はまだ残っている）
+          const 見張りを戻す = () => {
+            if (!止めた || 状態().activeGroupId !== 団体ID) return;
+            書く({ 出ている途中: false });
+            const 付ける = [
+              'listenToConfig',
+              'listenToSessions',
+              'listenToMembers',
+              'listenToAlumni',
+              'listenToTrash',
+            ];
+            if (止めた.定時) 付ける.push('startPeriodicSync');
+            for (const 名 of 付ける)
+              Promise.resolve()
+                .then(() => 状態()[名]())
+                .catch((誤り) => console.warn('[Store] 削除の失敗のあと付け直せませんでした', 名, 誤り));
+          };
           try {
-            状態().stopPeriodicSync();
-            状態().stopListeningToSessions();
-            状態().stopListeningToMembers();
-            状態().stopListeningToAlumni();
-            状態().stopListeningToTrash();
             const 結果 = await 消去.団体を消す(
               { db: Firebaseの器.db, a: Firestore, auth: Firebaseの器.auth, o: FirebaseAuth },
-              { 団体ID, email: 宛先, 合言葉, 進み }
+              { 団体ID, email: 宛先, 合言葉, 進み, 本人確認のあと: 見張りを止める }
             );
             return { ok: true, 件数: 結果.件数 };
           } catch (誤り) {
+            見張りを戻す();
             console.error('[Store] deleteGroupAccount failed:', 誤り);
             const 符号 = String((誤り && 誤り.code) || '');
             const 訳 = /wrong-password|invalid-credential|invalid-login/.test(符号)
@@ -1120,7 +1164,8 @@ const useScoreStore = zustand.create()(
         進級の窓を後にする: () => 書く({ 進級の窓を閉じた: true }),
         setHistoryViewMode: (値) => 書く({ historyViewMode: 値 }),
         setSelectedHistorySessionId: (値) => 書く({ selectedHistorySessionId: 値 }),
-        setViewScale: (値) => 書く({ viewScale: Math.max(0.25, Math.min(2, 値)), 表示の大きさを決めた: true }),
+        setViewScale: (値) =>
+          書く({ viewScale: Math.max(0.25, Math.min(2, 値)), 表示の大きさを決めた: true }),
         setIsLiveActive: (入れる) => {
           書く({ isLiveActive: 入れる });
           if (入れる) {
@@ -1731,7 +1776,8 @@ if (typeof globalThis !== 'undefined') {
   };
   // 検査（e2e/updateBar.spec.mjs）から入り直しの窓を出す口。本物の権限の誤り（古い版が新しい決まりに断られる）を作らずに、
   // 入り直しの窓だけが開いているときに新しい版へすぐ入れ替わるかを見る（2026-12-11）。窓を出すだけで、雲には何も書かない
-  globalThis.__入り直しの窓を出す = () => useScoreStore.setState({ 入り直しが要る: true, 入り直しをあとに: false });
+  globalThis.__入り直しの窓を出す = () =>
+    useScoreStore.setState({ 入り直しが要る: true, 入り直しをあとに: false });
 }
 
 // 【一時の調べ・2026-10-24】名簿が空になった瞬間の呼び出し元を残す（検査が __名簿の見張り を立てたときだけ）
