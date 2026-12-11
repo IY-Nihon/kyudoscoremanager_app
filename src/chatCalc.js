@@ -5,7 +5,7 @@
  * そのせいで「何中対何中？」「足して」「仕組みを変えて」と 7 回頼まれても「計算は固く禁止されています」と
  * 断り続けた（2026-10-04 の AI のログ）。計算が要るときは、この道具に式を渡させる。
  * eval は使わない。数と + - * / と括弧だけを読む（それ以外の字があれば断る）。
- * 画面にも Firebase にも触れないので、node --test で確かめられる（test/chatCalc.test.js）。
+ * 画面にも Firebase にも触れないので、node --test で確かめられる（test/chatAggregate.test.js・test/chatStats.test.js）。
  */
 'use strict';
 

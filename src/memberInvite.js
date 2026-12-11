@@ -1,8 +1,9 @@
 /**
  * メンバーの招待リンク。
  *
- * メンバーは「団体ID（6 桁）＋個人ID（4 桁）」で入る。個人ID は 9,000 通りしか無く、試す数にも
- * 上限が無いので、団体ID を知った人が総当たりで誰かとして入れた（2026-09-24 の調べ）。
+ * メンバーは「団体ID（6 桁）＋個人ID」で入る。作った当時の個人ID は 4 桁（9,000 通り）で、試す数にも
+ * 上限が無いので、団体ID を知った人が総当たりで誰かとして入れた（2026-09-24 の調べ。今の個人ID は
+ * 大文字と数字の 6 字。src/kojinId.js）。
  * 招待リンクは、メンバーごとに推測できない合言葉（128 ビット）を持たせ、リンクを開くだけで
  * そのメンバーとして入れるようにする。番号を打たなくてよいので、使い勝手もよくなる。
  *
@@ -170,7 +171,15 @@ async function 招待を作り直す(道具, 団体, memberId, 選び = {}) {
  * あとから作り直した新しい合言葉まで消さないため（2026-09-24 に WebKit の e2e で踏んだ。
  * 作る → すぐ作り直す で、作るの片付けが遅れて返り、作り直したリンクを消していた）
  */
-async function 古い招待を片付ける(道具, 団体, memberId, 期限) {
+function 古い招待を片付ける(道具, 団体, memberId, 期限) {
+  return 招待の行を消す(道具, 団体, memberId, (中身) => 招待の期限(中身) < 期限);
+}
+
+/**
+ * そのメンバーの招待の行のうち、消すか(中身) が真のものを消した行にする（古い招待を片付ける・招待を取り消す）
+ * @returns {Promise<number>} 消した数
+ */
+async function 招待の行を消す(道具, 団体, memberId, 消すか) {
   const { Firestore, db } = 道具;
   const 返り = await Firestore.getDocs(
     Firestore.query(
@@ -182,7 +191,7 @@ async function 古い招待を片付ける(道具, 団体, memberId, 期限) {
   let 件数 = 0;
   返り.forEach((文書) => {
     const 中身 = 文書.data();
-    if (招待の文書か(中身) && 招待の期限(中身) < 期限) {
+    if (招待の文書か(中身) && 消すか(中身)) {
       一括.set(文書.ref, require('./kojinId').消した行());
       件数++;
     }
@@ -195,24 +204,8 @@ async function 古い招待を片付ける(道具, 団体, memberId, 期限) {
  * 招待を取り消す（そのメンバーの合言葉をすべて消す）
  * @returns {Promise<number>} 消した数
  */
-async function 招待を取り消す(道具, 団体, memberId) {
-  const { Firestore, db } = 道具;
-  const 返り = await Firestore.getDocs(
-    Firestore.query(
-      Firestore.collection(db, `groups/${団体}/member_lookup`),
-      Firestore.where('memberId', '==', memberId)
-    )
-  );
-  const 一括 = Firestore.writeBatch(db);
-  let 件数 = 0;
-  返り.forEach((文書) => {
-    if (招待の文書か(文書.data())) {
-      一括.set(文書.ref, require('./kojinId').消した行());
-      件数++;
-    }
-  });
-  if (件数) await 一括.commit();
-  return 件数;
+function 招待を取り消す(道具, 団体, memberId) {
+  return 招待の行を消す(道具, 団体, memberId, () => true);
 }
 
 /**

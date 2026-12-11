@@ -21,7 +21,7 @@ import { WhatsNewModal } from './src/WhatsNewModal';
 import { アプリの窓, 出す } from './src/AppDialog';
 import { getShadowStyle } from './src/shadowStyle';
 import { initTheme, useThemeMode } from './src/theme';
-import { auth } from './src/db';
+import { auth, rtdb } from './src/db';
 import { FirebaseAuth, RTDB } from './src/kumo';
 import { 色 } from './src/iro';
 import { 見張りを始める, 溜まりを流す, 行動を残す } from './src/errorReporter';
@@ -33,7 +33,6 @@ import { UpdateBar } from './src/UpdateBar';
 import { URLから荷を取る } from './src/liveShare';
 import { 見張りを作る } from './src/backgroundSaver';
 import { アイコンの字体を読んでおく } from './src/iconFont';
-import { rtdb } from './src/db';
 // 部員の認証方式の版（上げると、古い方式でログイン中の部員は次に開いたときにログアウトされる）
 import { 部員のログインの版 } from './src/groupLogin';
 

@@ -61,7 +61,7 @@ const rtdb = (() => {
 })();
 // 手元のエミュレーター（Firebase Emulator Suite）で E2E を流す束だけ、宛先を手元へ向ける（2026-11-08）。
 // 検証環境の 1 日の読みの枠（429）を使わずに何度でも流すため。束を作るときに EXPO_PUBLIC_EMULATOR_HOST を入れたときだけ
-//（scripts/build-emu.mjs。検証・本番の束には入らない）。宛先の港は firebase.json の emulators と同じ
+//（npm run build:emu ＝ scripts/build-stg.mjs --emu。検証・本番の束には入らない）。宛先の港は firebase.json の emulators と同じ
 if (process.env.EXPO_PUBLIC_EMULATOR_HOST) {
   const 宛 = process.env.EXPO_PUBLIC_EMULATOR_HOST;
   try {

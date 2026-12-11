@@ -398,7 +398,7 @@ const LoginScreen = () => {
       }
       // 同じメールでもう団体を持っていないか。持っていれば作らずに知らせる（1 つのメールで団体は 1 つ）。
       // 団体を作った口座には必ずパスワードがある（メールで作る・Google で作るときも持たせる）。
-      // 団体の帳面を引く問い合わせは、決まりで一覧が管理者だけなので今は断られる（断られたら見ない）
+      // 決まり（firestore.rules の group_accounts の list）は、自分のメールで絞った問い合わせだけ通す。断られたら見ない
       const パスワードがある = (結果.user.providerData || []).some((p) => p && p.providerId === 'password');
       const 既に = await Firestore.getDocs(
         Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', メール))
