@@ -31,6 +31,7 @@ const {
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
 const { 団体で入る, 部員として入る, 部員のログインの版 } = require('./groupLogin');
+const { 入り直しの窓を数える } = require('./backToClose');
 
 const 道具を取る = () => require('./db').雲の道具();
 
@@ -73,6 +74,8 @@ const 入り直しの窓 = () => {
   const 個 = require('./kojinId');
   // 4 桁は 12/3 で終わった（4 桁で入っていた部員は、新しい 6 字の ID で入り直す）
   const 四桁が終わった = 部員 && 個.古い形.test(String(自分の個人ID || ''));
+  // 開いているあいだ「入り直しの窓」として数える（この窓だけなら自動で新しい版にしてよい。src/updateNotice.js）
+  入り直しの窓を数える(!!要る && !!団体の鍵);
   if (!要る || !団体の鍵) return null;
   // この端末の App Check の印が取れていない（強制していると、ログインし直しても断られ続ける。H3）
   const 印が取れていない = (() => {

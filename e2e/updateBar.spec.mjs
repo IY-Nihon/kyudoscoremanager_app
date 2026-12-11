@@ -394,6 +394,66 @@ test.describe('自動で更新：窓が開いている間', () => {
   });
 });
 
+// 入り直しの窓だけが開いているときは、待たずに読み込み直す（2026-12-11 本人）。古い版のまま開きっぱなしの画面が、
+// 新しい決まりや App Check に断られて入り直しの窓を出したまま、誰も触らずに断られ続けていた（本番の便り 12/2〜12/6）。
+// ログイン済みの団体で、検査の口（__入り直しの窓を出す）から窓を出す。団体には書き込まない
+test.describe('自動で更新：入り直しの窓だけが開いている間', () => {
+  test.use({ storageState: 'e2e/.auth/100007.json' });
+
+  const 入り直しの窓を出して新しい版を待たせる = async (page, 新しい束) => {
+    // 「20 秒触れていない」では入れ替わっていないことを確かめるため、触れずに待つ長さを長くする
+    await page.addInitScript(() => {
+      globalThis.__自動更新の触れずに待つミリ秒 = 600_000;
+    });
+    await 案内を止める(page);
+    await page.goto('/');
+    await 画面が出るまで待つ(page);
+    await 入り口が決まるまで待つ(page);
+    // 開いた直後は、団体のメールの確認が済んでいるかを裏で確かめていて、済んでいれば入り直しの窓を下ろす
+    //（src/MailKakuninScreen.js。メールの確認待ちで断られていたときのため）。その確かめが終わってから窓を出す
+    await page.waitForTimeout(5000);
+    await page.evaluate(() => globalThis.__入り直しの窓を出す());
+    await expect(page.getByText(/ログインし直してください/), '入り直しの窓が出ない').toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(3000);
+    await expect(page.getByText(/ログインし直してください/), '入り直しの窓が下りた').toBeVisible();
+    const 束 = await いまの束(page);
+    await 返す中身を決める(page, 新しい束);
+    await 束の有無を決める(page, 束, false);
+    await page.evaluate(() => {
+      window.__押す前の印 = 1;
+    });
+  };
+
+  test('触れていなくても、見ていても、すぐ読み込み直す', async ({ page }) => {
+    await 入り直しの窓を出して新しい版を待たせる(page, '/_expo/static/js/web/AppEntry-1212121212121212121212121212ffff.js');
+    // 画面を見ている（裏に回していない）・離れていない・触れたばかり
+    await page.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect
+      .poll(
+        () =>
+          page
+            .evaluate(() => (typeof window.__押す前の印 === 'undefined' ? '消えた' : '残っている'))
+            .catch(() => '読み込み中'),
+        { timeout: 20_000, message: '入り直しの窓だけなのに読み込み直さない' }
+      )
+      .toBe('消えた');
+  });
+
+  test('個人ID・パスワードを打っている最中は、読み込み直さない', async ({ page }) => {
+    await 入り直しの窓を出して新しい版を待たせる(page, '/_expo/static/js/web/AppEntry-1313131313131313131313131313ffff.js');
+    const 欄 = page.getByLabel(/^(個人ID|パスワード)$/).first();
+    await 欄.click();
+    await 欄.pressSequentially('abc', { delay: 20 });
+    // 見に行かせた直後に見る（上の検査では、同じところですぐ読み込み直す）。検査の口で出した窓は、本当は入り直しが
+    // 要らないので、しばらくするとアプリが下ろすことがある（下りたあとは、窓の条件と関係なく触れたばかりなので帯になる）
+    await 見に行かせる(page);
+    await expect(page.getByText(/ログインし直してください/), '入り直しの窓が先に下りた').toBeVisible();
+    expect(await page.evaluate(() => typeof window.__押す前の印), '打っている最中に読み込み直した').toBe('number');
+    expect(await 欄.inputValue(), '打っていた字が消えた').toBe('abc');
+  });
+});
+
 // 分析・履歴のタブを見ている間は、自動で読み込み直さず帯にする（映して説明しているときに画面が入れ替わらない）。
 // 読み込み直したときは、選んでいた物とスクロールの位置を戻す（src/yominaoshiHikae.js。2026-11-22 本人）。
 // ログイン済みの団体で見る。団体には書き込まない

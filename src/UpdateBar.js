@@ -46,7 +46,7 @@ import {
 } from './updateNotice';
 import { useScoreStore } from './useScoreStore';
 import { use案内中 } from './TutorialGuide';
-import { 窓が開いているか } from './backToClose';
+import { 窓が開いているか, 入り直しの窓だけか } from './backToClose';
 
 /** いま動いている束の名前。読めなければ null（そのときは何も知らせない） */
 function いまの束() {
@@ -83,6 +83,17 @@ function 入力中か() {
   if (typeof document === 'undefined') return false;
   const 今 = document.activeElement;
   return !!(今 && (/^(INPUT|TEXTAREA|SELECT)$/.test(今.tagName) || 今.isContentEditable));
+}
+
+/**
+ * 焦点のある欄に、もう字が打ってあるか。入り直しの窓は開くとパスワード・個人ID の欄に焦点を当てるので、
+ * 焦点だけでは「打っている最中」と見分けられない（入り直しの窓だけのときに使う。src/updateNotice.js）
+ */
+function 打ちかけがあるか() {
+  if (!入力中か()) return false;
+  const 今 = document.activeElement;
+  const 値 = 今 && typeof 今.value === 'string' ? 今.value : 今 && 今.isContentEditable ? 今.textContent : '';
+  return String(値 || '').length > 0;
 }
 
 /** Service Worker も新しくして、読み込み直す。押されたときと、自動で更新するときが共通で使う */
@@ -160,6 +171,8 @@ export function UpdateBar() {
         案内中: いまの状況.current.案内中,
         入力中: 入力中か(),
         窓が開いている: 窓が開いているか(),
+        入り直しの窓だけ: 入り直しの窓だけか(),
+        打ちかけがある: 打ちかけがあるか(),
         読み取りを預けている: require('./ocrMatsu').預けた読み取りがあるか(),
         // タブは住所に出る（src/MainNavigator.js の リンクの決まり：分析 → /analysis・履歴 → /history）
         分析か履歴を見ている:
