@@ -30,7 +30,7 @@
  */
 
 // 何度か送る … 雲の返事が戻らない・通信の誤りのときだけ、上限つきで 3 回まで読み直す（招待の窓と同じ）
-const { 招待の期限切れか, 何度か送る } = require('./memberInvite');
+const { 何度か送る } = require('./memberInvite');
 const { メールを整える } = require('./totonoeru');
 
 /** パスワード違い・口座が無いときの符号。切り替え待ち・前のアドレスで入り直してよいもの */
@@ -278,14 +278,14 @@ function 在籍していない文({ 在籍, 種類, 呼び方 } = {}) {
 /**
  * 中継（kyudo-chukei の POST /kojin）で鍵を確かめて、所属の証を書いてもらう（2026-11-04。ログインの総当たりを止める）。
  * 中継が回数を絞ってから、サービスアカウントで逆引き表を引く（決まりは端末に逆引き表を読ませず、証も書かせない）。
- * 中継が無い・古い（/kojin が無く 404）ときは null（前の道 引いて証を書く で入る。決まりを配るまでのつなぎ）
+ * 中継が無い（宛先の無い束）・/kojin が無い（404）ときは入れない。前は逆引き表を直接引いて証を自分で書く道に戻ったが、
+ * 今の決まり（firestore.rules の member_claims・member_lookup）では通らないので 12/11 に外した（本人）
  */
-/** 古い中継が、所属の証の無い口座を断るときの文（kyudo-chukei の src/index.mjs） */
-const 古い中継の断り = 'この機能は、団体または個人でログインした人だけが使えます';
+const 確かめられない = 'いまは確認できません。少し待ってからお試しください';
 
 async function 中継で確かめる(道具, 団体の鍵, 鍵, 見つからないとき, 期限切れのとき) {
   const 中継 = 道具.中継 || require('./geminiChukei');
-  if (!中継 || !中継.中継がある()) return null;
+  if (!中継 || !中継.中継がある()) throw new Error(確かめられない);
   let 返り;
   try {
     返り = await 中継.中継へfetch('/kojin', {
@@ -296,17 +296,14 @@ async function 中継で確かめる(道具, 団体の鍵, 鍵, 見つからな�
   } catch (誤り) {
     throw new Error('通信できませんでした。電波の良い場所でお試しください', { cause: 誤り });
   }
-  if (!返り || 返り.status === 404) return null;
+  if (!返り) throw new Error(確かめられない);
   const 中身 = await Promise.resolve()
     .then(() => 返り.json())
     .catch(() => ({}));
-  // 古い中継（/kojin が無い）は、道を見る前に「通してよい人か」で匿名の口座を断る（403 とこの文）。
-  // 新しい中継の /kojin はこの文を返さないので、これも古い中継として前の道で入る（検証環境の E2E で落ちた）
-  if (返り.status === 403 && 中身 && 中身.error === 古い中継の断り) return null;
   if (返り.status === 429) throw new Error('試した回数が多すぎます。1 分ほど待ってからお試しください');
   if (返り.status === 401 && 中身 && 中身.印 === 'appcheck')
     throw new Error('この端末の確認に失敗しました。ブラウザを新しくして読み込み直してください');
-  if (!返り.ok) throw new Error('いまは確認できません。少し待ってからお試しください');
+  if (!返り.ok) throw new Error(確かめられない);
   switch (中身 && 中身.結果) {
     case '入れた':
       return { memberId: 中身.memberId, 名前: 中身.名前 || '' };
@@ -327,8 +324,6 @@ async function 中継で確かめる(道具, 団体の鍵, 鍵, 見つからな�
  * メンバーとして入る。個人ID でも招待リンクの合言葉でも同じ道を通る（鍵が違うだけ）。
  *
  * 匿名で入り、中継（POST /kojin）に鍵を確かめて所属の証（member_claims/{uid}）を書いてもらう（中継で確かめる）。
- * 中継が古いときだけ、前の道：逆引き表（groups/{団体}/member_lookup/{鍵}）から memberId を引き、証を自分で書く
- * （決まりが証の memberId と逆引き表を突き合わせる。新しい決まりを配ったあとは通らない）。
  *
  * @param {{Firestore: any, FirebaseAuth: any, db: any, auth: any}} 道具
  * @param {string} 団体の鍵 groups/{団体の鍵}
@@ -359,17 +354,7 @@ async function 部員として入る(
   await FirebaseAuth.signInAnonymously(auth);
   const 入った人 = auth.currentUser;
   try {
-    const 中継の答え = await 中継で確かめる(道具, 団体の鍵, 鍵, 見つからないとき, 期限切れのとき);
-    if (中継の答え) return 中継の答え;
-    try {
-      return await 引いて証を書く(道具, 団体の鍵, 鍵, 見つからないとき, 期限切れのとき);
-    } catch (前の道の誤り) {
-      // 前の道は、新しい決まり（逆引き表は持ち主だけ・証は中継だけが書く）では断られる。中継が答えないときに
-      // ここへ来ると、英語の「Missing or insufficient permissions.」がそのまま出ていた（2026-11-08）
-      if (String((前の道の誤り && 前の道の誤り.code) || '').includes('permission-denied'))
-        throw new Error('いまは確認できません。少し待ってからお試しください', { cause: 前の道の誤り });
-      throw 前の道の誤り;
-    }
+    return await 中継で確かめる(道具, 団体の鍵, 鍵, 見つからないとき, 期限切れのとき);
   } catch (誤り) {
     // 入れなかった匿名の利用者を残さない（個人IDを打ち間違えるたびに 1 人ずつ溜まっていた）。
     // 消すのは今ここで作った匿名の人だけ。前から使っていた口座は消さない（入り直しの窓で 1 回打ち間違えると、
@@ -386,32 +371,6 @@ async function 部員として入る(
     }
     throw 誤り;
   }
-}
-
-async function 引いて証を書く(道具, 団体の鍵, 鍵, 見つからないとき, 期限切れのとき) {
-  const { Firestore, db, auth } = 道具;
-  // 1 件だけ直接引く。一覧（list）は使わないので、他団体の名簿は引けない。
-  // 読みだけ送り直す（サインインは包まない。WebKit では 12 秒を超えることがあり、切ると入れなくなる）
-  const 逆引き = await 何度か送る(() =>
-    Firestore.getDoc(Firestore.doc(db, `groups/${団体の鍵}/member_lookup`, 鍵))
-  );
-  // 消した印の行（src/kojinId.js の 消した行）は無いものとして扱う
-  if (!逆引き.exists() || !require('./kojinId').生きている行か(逆引き.data()))
-    throw new Error(見つからないとき);
-  // 招待リンクの期限（決まりでも止めるが、先に分かる理由で知らせる）
-  if (招待の期限切れか(逆引き.data())) throw new Error(期限切れのとき);
-  const { memberId } = 逆引き.data();
-  // 所属を宣言する。決まりが逆引き表と突き合わせる
-  await Firestore.setDoc(Firestore.doc(db, 'member_claims', auth.currentUser.uid), {
-    groupId: 団体の鍵,
-    memberId,
-    personalId: 鍵,
-    claimedAt: new Date(),
-  });
-  const 部員の帳面 = await 何度か送る(() =>
-    Firestore.getDoc(Firestore.doc(db, `groups/${団体の鍵}/members`, memberId))
-  );
-  return { memberId, 名前: (部員の帳面.data() || {}).name || '' };
 }
 
 /**

@@ -13,6 +13,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { 中継の宛先の誤り } from './chukei-atesaki.mjs';
 
 const 設定ファイル = '.env.development.local';
 if (!fs.existsSync(設定ファイル)) {
@@ -95,6 +96,12 @@ const 中身 = fs.readFileSync(path.join(置き場, 束), 'utf8');
 const m = 中身.match(/projectId:"([a-z-]+)"/);
 if (!m || m[1] !== 'kyudoscoremanager-stg') {
   console.error(`停止：書き出した束の接続先が ${m ? m[1] : '不明'} になっています`);
+  process.exit(1);
+}
+// 中継の宛先も確かめる（scripts/chukei-atesaki.mjs。エミュレーター向けは手元の中継の代わり）
+const 宛先の誤り = 中継の宛先の誤り(中身, 'kyudoscoremanager-stg', { 手元: エミュレーター向け });
+if (宛先の誤り) {
+  console.error(`停止：${宛先の誤り}。.env.development.local の EXPO_PUBLIC_GEMINI_CHUKEI_URL を確かめてください`);
   process.exit(1);
 }
 // 本番の App Check の鍵が入っていないか（上で空にしたはず）

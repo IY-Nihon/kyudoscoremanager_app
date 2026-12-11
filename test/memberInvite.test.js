@@ -103,7 +103,7 @@ test('作り直すと、前の合言葉は消えて新しいものだけが残�
   assert.strictEqual(await 招.招待を探す(道具, 団体, 'm1'), null);
 });
 
-test('期限は作ってから 7 日。雲にも期限を置き、探すと期限も返る。過ぎたら切れている扱い', async () => {
+test('期限は作ってから 7 日。雲にも期限を置き、探すと期限も返る（切れたかは中継の /kojin が見る）', async () => {
   const { 雲, 道具 } = 用意();
   const 今 = Date.UTC(2026, 8, 24, 12, 0, 0);
   const 作った = await 招.招待を作り直す(道具, 団体, 'm1', { 乱数源: 決まった乱数(3), 今 });
@@ -112,11 +112,6 @@ test('期限は作ってから 7 日。雲にも期限を置き、探すと期�
   const 置いた = 雲.値(逆引きの道, 作った.合言葉);
   assert.strictEqual(招.招待の期限(置いた), 今 + 7 * 86400000, '雲に期限（expiresAt）を置いていない');
   assert.deepStrictEqual(await 招.招待を探す(道具, 団体, 'm1'), 作った);
-  assert.strictEqual(招.招待の期限切れか(置いた, 今 + 7 * 86400000 - 1), false);
-  assert.strictEqual(招.招待の期限切れか(置いた, 今 + 7 * 86400000), true);
-  // 期限の無い招待の文書は切れている扱い（決まりと同じ）。個人ID の文書は期限を見ない
-  assert.strictEqual(招.招待の期限切れか({ memberId: 'm1', 招待: true }, 今), true);
-  assert.strictEqual(招.招待の期限切れか({ memberId: 'm1' }, 今), false);
 });
 
 test('前の合言葉を知らないまま作っても、ほかに残っていた招待はあとで片付く', async () => {
@@ -196,53 +191,14 @@ test('最後の 1 人を消すと、その人の招待の合言葉も消える',
   assert.deepStrictEqual(雲.中身(逆引きの道), []);
 });
 
-test('部員として入る：合言葉で逆引きして所属の証を書き、名前を返す。引けなければ知らせる', async () => {
-  const { 雲 } = 用意();
-  const 合言葉 = 'c'.repeat(32);
-  // 登録メールアドレスの確認が済んだ団体（済んでいない団体には入れない。2026-11-03）
-  雲.置く('group_accounts', 団体, { id: 団体, email: 'owner@example.com', verified: true });
-  雲.置く(逆引きの道, 合言葉, { memberId: 'm1', 招待: true, expiresAt: new Date(Date.now() + 86400000) });
-  雲.置く(`groups/${団体}/members`, 'm1', { id: 'm1', name: '山田 太郎' });
-  const 認証 = { currentUser: null };
-  const FirebaseAuth = {
-    signInAnonymously: (auth) => {
-      auth.currentUser = { uid: 'anon-1', isAnonymous: true };
-    },
-  };
-  const { 部員として入る } = require('../src/groupLogin');
-  const 結果 = await 部員として入る({ Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証 }, 団体, 合言葉);
-  assert.deepStrictEqual(結果, { memberId: 'm1', 名前: '山田 太郎' });
-  const 証 = 雲.値('member_claims', 'anon-1');
-  assert.strictEqual(証.groupId, 団体);
-  assert.strictEqual(証.memberId, 'm1');
-  assert.strictEqual(証.personalId, 合言葉);
-  await assert.rejects(
-    部員として入る(
-      { Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証 },
-      団体,
-      'd'.repeat(32),
-      '使えません'
-    ),
-    /使えません/
-  );
-  // 期限の切れた招待では入らず、期限切れと知らせる（所属の証も書かない）
-  const 切れた = 'e'.repeat(32);
-  雲.置く(逆引きの道, 切れた, { memberId: 'm1', 招待: true, expiresAt: new Date(Date.now() - 1000) });
-  認証.currentUser = null;
-  FirebaseAuth.signInAnonymously = (auth) => {
-    auth.currentUser = { uid: 'anon-2', isAnonymous: true };
-  };
-  await assert.rejects(
-    部員として入る(
-      { Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証 },
-      団体,
-      切れた,
-      '使えません',
-      '期限切れ'
-    ),
-    /期限切れ/
-  );
-  assert.strictEqual(雲.値('member_claims', 'anon-2'), undefined, '期限切れなのに所属の証を書いた');
+/** 偽の中継（/kojin）。鍵が 入れる鍵 なら入れて m1 を返し、ほかは見つからない */
+const 偽のkojin = (入れる鍵) => ({
+  中継がある: () => true,
+  中継へfetch: async (_道, init) => {
+    const { 鍵 } = JSON.parse(init.body);
+    const 中身 = 鍵 === 入れる鍵 ? { 結果: '入れた', memberId: 'm1', 名前: '山田 太郎' } : { 結果: '見つからない' };
+    return { ok: true, status: 200, json: async () => 中身 };
+  },
 });
 
 test('部員として入る：途中で失敗したら、そのとき作った匿名の利用者を消す。入れたら消さない', async () => {
@@ -270,7 +226,7 @@ test('部員として入る：途中で失敗したら、そのとき作った�
     },
   };
   const { 部員として入る } = require('../src/groupLogin');
-  const 道具 = { Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証 };
+  const 道具 = { Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証, 中継: 偽のkojin(合言葉) };
   await assert.rejects(部員として入る(道具, 団体, 'g'.repeat(32), '使えません'), /使えません/);
   assert.deepStrictEqual(消した, ['anon-1']);
   assert.strictEqual(認証.currentUser, null);
@@ -308,7 +264,7 @@ test('部員として入る：前から使っていた匿名の口座（入り�
   const { 部員として入る } = require('../src/groupLogin');
   await assert.rejects(
     部員として入る(
-      { Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証 },
+      { Firestore: 雲.api, FirebaseAuth, db: {}, auth: 認証, 中継: 偽のkojin('') },
       団体,
       'z'.repeat(32),
       '使えません'
@@ -552,7 +508,7 @@ test('部員として入る：登録メールアドレスの確認が済んで�
   assert.equal(匿名, 0, '匿名の利用者を作った');
 });
 
-test('部員として入る：中継（/kojin）が確かめて証を書く。端末は逆引き表を読まない。中継が古い（404）ときだけ前の道', async () => {
+test('部員として入る：中継（/kojin）が確かめて証を書く。端末は逆引き表を読まない。中継が無い・/kojin が無いときは入れない', async () => {
   const { 雲 } = 用意();
   雲.置く('group_accounts', 団体, { id: 団体, email: 'owner@example.com', verified: true });
   雲.置く(逆引きの道, 'K7MP3X', { memberId: 'm1' });
@@ -587,6 +543,11 @@ test('部員として入る：中継（/kojin）が確かめて証を書く。�
   中継の答え = 返事(200, { 結果: '見つからない' });
   await assert.rejects(部員として入る(道具, 団体, 'ZZZZZZ', '使えません'), /使えません/);
   assert.deepStrictEqual(消した, ['anon-2']);
+  // 招待の期限切れ：期限切れの文で知らせる
+  認証.currentUser = null;
+  中継の答え = 返事(200, { 結果: '期限切れ' });
+  await assert.rejects(部員として入る(道具, 団体, 'K7MP3X', '使えません', '期限切れ'), /期限切れ/);
+  assert.deepStrictEqual(消した, ['anon-2', 'anon-3']);
   // 卒業・退部にした人（11/26 本人）：「卒業した」「退部した」、学年の無い団体などは「退会した」と知らせて、匿名の口座を消す
   const 断られる = async (中身, 文) => {
     認証.currentUser = null;
@@ -603,7 +564,7 @@ test('部員として入る：中継（/kojin）が確かめて証を書く。�
   await 断られる({ 在籍: '退部', 種類: 'club', 呼び方: '' }, '退会' + 後ろ);
   await 断られる({ 在籍: '退部', 種類: 'custom', 呼び方: 'club' }, '退会' + 後ろ);
   await 断られる({ 在籍: '退部' }, '退部' + 後ろ);
-  assert.deepStrictEqual(消した, ['anon-2', 'anon-3', 'anon-4', 'anon-5', 'anon-6', 'anon-7']);
+  assert.deepStrictEqual(消した, ['anon-2', 'anon-3', 'anon-4', 'anon-5', 'anon-6', 'anon-7', 'anon-8']);
   // 試しすぎ・届かない・App Check
   中継の答え = 返事(429, { error: 'x' });
   await assert.rejects(部員として入る(道具, 団体, 'K7MP3X'), /試した回数が多すぎます/);
@@ -611,18 +572,21 @@ test('部員として入る：中継（/kojin）が確かめて証を書く。�
   await assert.rejects(部員として入る(道具, 団体, 'K7MP3X'), /この端末の確認に失敗しました/);
   中継の答え = 返事(503, { error: 'x' });
   await assert.rejects(部員として入る(道具, 団体, 'K7MP3X'), /いまは確認できません/);
-  // 古い中継（/kojin が無い）：前の道で入る
+  // /kojin が無い（404）・403：前の道（逆引き表を直接引く）は今の決まりでは通らないので外した。分かる言葉で断る（12/11）
+  for (const [状態, 中身] of [
+    [404, { error: 'この道は中継しません' }],
+    [403, { error: '部員のログインは匿名の口座で呼んでください' }],
+  ]) {
+    認証.currentUser = null;
+    中継の答え = 返事(状態, 中身);
+    await assert.rejects(部員として入る(道具, 団体, 'K7MP3X'), /いまは確認できません/);
+  }
+  // 中継の宛先が無い束：雲に問い合わせずに断る
   認証.currentUser = null;
-  中継の答え = 返事(404, { error: 'この道は中継しません' });
-  assert.deepStrictEqual(await 部員として入る(道具, 団体, 'K7MP3X'), { memberId: 'm1', 名前: '山田 太郎' });
-  // 古い中継は道を見る前に「通してよい人か」で匿名の口座を断る（403）。これも前の道で入る（検証環境の E2E で落ちた）
-  認証.currentUser = null;
-  中継の答え = 返事(403, { error: 'この機能は、団体または個人でログインした人だけが使えます' });
-  assert.deepStrictEqual(await 部員として入る(道具, 団体, 'K7MP3X'), { memberId: 'm1', 名前: '山田 太郎' });
-  // ほかの 403（新しい中継の「匿名でない」など）は前の道にしない
-  認証.currentUser = null;
-  中継の答え = 返事(403, { error: '部員のログインは匿名の口座で呼んでください' });
-  await assert.rejects(部員として入る(道具, 団体, 'K7MP3X'), /いまは確認できません/);
+  await assert.rejects(
+    部員として入る(Object.assign({}, 道具, { 中継: { 中継がある: () => false } }), 団体, 'K7MP3X'),
+    /いまは確認できません/
+  );
 });
 
 test('部員として入る：12/3 を過ぎた 4 桁は、匿名の口座を作る前に分かる言葉で断る', async () => {
@@ -637,32 +601,4 @@ test('部員として入る：12/3 を過ぎた 4 桁は、匿名の口座を作
   };
   await assert.rejects(部員として入る(道具, 団体, '1234'), /4桁の個人IDは使えなくなりました/);
   assert.strictEqual(作った, 0);
-});
-
-test('部員として入る：中継が古い（404）ときの前の道が新しい決まりに断られたら、英語でなく分かる言葉で知らせる（2026-11-08）', async () => {
-  const { 雲 } = 用意();
-  雲.置く('group_accounts', 団体, { id: 団体, email: 'owner@example.com', verified: true });
-  const 認証 = { currentUser: null };
-  const FirebaseAuth = {
-    signInAnonymously: async (auth) => void (auth.currentUser = { uid: 'anon-x', isAnonymous: true }),
-    deleteUser: async () => void (認証.currentUser = null),
-  };
-  const 断る = Object.assign(new Error('Missing or insufficient permissions.'), {
-    code: 'permission-denied',
-  });
-  const api = Object.assign({}, 雲.api, {
-    getDoc: async (場所) => {
-      if (String((場所 && 場所.道) || '').includes('member_lookup')) throw 断る;
-      return 雲.api.getDoc(場所);
-    },
-  });
-  const 中継 = {
-    中継がある: () => true,
-    中継へfetch: async () => ({ ok: false, status: 404, json: async () => ({}) }),
-  };
-  const { 部員として入る } = require('../src/groupLogin');
-  await assert.rejects(
-    部員として入る({ Firestore: api, FirebaseAuth, db: {}, auth: 認証, 中継 }, 団体, 'K7MP3X'),
-    (誤り) => /いまは確認できません/.test(誤り.message) && !/Missing/.test(誤り.message)
-  );
 });

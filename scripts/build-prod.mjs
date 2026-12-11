@@ -17,6 +17,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { 中継の宛先の誤り } from './chukei-atesaki.mjs';
 
 const 本番 = 'kyudoscoremanager';
 
@@ -34,6 +35,12 @@ const 中身 = fs.readFileSync(path.join(置き場, 束), 'utf8');
 const m = 中身.match(/projectId:"([a-z0-9-]+)"/);
 if (!m || m[1] !== 本番) {
   console.error(`停止：書き出した束の接続先が ${m ? m[1] : '不明'} になっています`);
+  process.exit(1);
+}
+// 中継の宛先も確かめる（scripts/chukei-atesaki.mjs。配る直前の verify-hosting-bundle.mjs と同じ決まり）
+const 宛先の誤り = 中継の宛先の誤り(中身, 本番);
+if (宛先の誤り) {
+  console.error(`停止：${宛先の誤り}。.env の EXPO_PUBLIC_GEMINI_CHUKEI_URL を確かめてください`);
   process.exit(1);
 }
 // expo が作る index.html の既定値を直す（lang="en" とタイトル）

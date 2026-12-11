@@ -1,6 +1,6 @@
 /**
- * 管理者の合言葉（2026-11-14）。中継の /kanri があるとき（手元のエミュレーターの中継の代わり。npm run e2e:emu）だけ流す。
- * 配っている中継に /kanri がまだ無い検証環境では、前の窓（管理者認証）になるので飛ばす。
+ * 管理者の合言葉（2026-11-14）。手元のエミュレーター（npm run e2e:emu）だけで流す。毎回まっさらの団体を作って
+ * 「初めて」から通すため（団体を作るのはエミュレーターの手助け e2e/emu-dantai.mjs）。検証環境の団体は、もう合言葉がある。
  *
  *   npm run e2e:emu -- e2e/kanriAikotoba.spec.mjs
  *   SHOT_DIR=撮る先 … 窓の写真を撮る
@@ -16,7 +16,7 @@ import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 検査の団体を作る } from './emu-dantai.mjs';
 
 const ログインの字 = 検証のパスワード();
-test.skip(process.env.FB_EMULATOR !== '1', '中継の /kanri があるのは手元のエミュレーターだけ（配るまで）');
+test.skip(process.env.FB_EMULATOR !== '1', '毎回団体を作るので、手元のエミュレーターだけで流す');
 
 const 撮る = async (page, 名, 情報) => {
   if (!process.env.SHOT_DIR) return;

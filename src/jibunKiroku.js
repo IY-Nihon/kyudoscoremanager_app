@@ -10,8 +10,8 @@
  * 取りに行くのは、アプリを開いた・アプリに戻った・引いて更新したときと、ほかの端末が記録を書いたとき
  * （記録が変わった印。src/storeShared.js が書き、src/storeSync.js の 記録の印を見張る が見張る。11/19 本人）。
  *
- * 中継が無い・古い（/jibun が無く 404）ときは { 古い中継: true } を返す。店は前の道（直接読む）に戻る
- * （中継を配るまでのつなぎ。決まりを配ったあとは直接は読めない）。
+ * 中継が無い（宛先の無い束）・/jibun が無い（404）ときは、通信の誤り（code: unavailable）として投げる。前は店が
+ * 直接読む道に戻ったが、決まりで断られて（permission-denied）入り直しの窓まで出たので 12/11 に外した（本人）。
  * 画面にも Firebase にも触れない作りにして、中継の口を差し替えて検査する（test/jibunKiroku.test.js）。
  */
 
@@ -63,6 +63,11 @@ function 中継の誤り(状態, 中身, 道具 = {}) {
   return 誤り;
 }
 
+/** 中継が無いとき（宛先の無い束）の誤り。通信の誤りと同じ形（入り直しの窓は出さない） */
+function 中継が無い誤り() {
+  return 中継の誤り(0, { error: '記録を受け取れませんでした。少し待ってから引いて更新してください' });
+}
+
 async function 呼ぶ(中継, 体, 道具 = {}) {
   let 返り;
   try {
@@ -75,7 +80,7 @@ async function 呼ぶ(中継, 体, 道具 = {}) {
     // 届かない（電波が無い・中継が落ちている）。通信が切れていただけの形にする（不具合の便りに送らない。storeShared の 不具合を控える）
     throw 中継の誤り(0, { error: '通信できませんでした。電波の良い場所で引いて更新してください' });
   }
-  if (!返り || 返り.status === 404) return { 古い中継: true };
+  if (!返り) throw 中継が無い誤り();
   const 中身 = await Promise.resolve()
     .then(() => 返り.json())
     .catch(() => ({}));
@@ -101,13 +106,13 @@ async function 待って呼ぶ(中継, 体, 道具) {
  * @param {{団体: string, 形: '差分'|'全部', 境目?: {記録?: number, ごみ箱?: number}, ids?: string[]}} 頼み
  *   形 … 差分は境目より後に変わった記録（とゴミ箱へ移った id）、全部は全部の記録。ids は id で取り直す記録
  * @param {{中継?: object}} 道具
- * @returns {Promise<{古い中継: true} | {記録たち: object[], 外す: string[], 消えた: {id: string, 時: number}[],
+ * @returns {Promise<{記録たち: object[], 外す: string[], 消えた: {id: string, 時: number}[],
  *   境目: {記録: number, ごみ箱: number}, idで取れた: boolean}>}
  *   境目 … 読んだ文書の lastModified（日時型）のいちばん新しいもの。何も読まなかった所は 0（店は今の境目と大きい方を取る）
  */
 async function 中継から取る(頼み, 道具 = {}) {
   const 中継 = 道具.中継 || require('./geminiChukei');
-  if (!中継 || !中継.中継がある()) return { 古い中継: true };
+  if (!中継 || !中継.中継がある()) throw 中継が無い誤り();
   const { 団体, 形, 境目 = {}, ids = [] } = 頼み || {};
   const 出 = { 記録たち: [], 外す: [], 消えた: [], 境目: { 記録: 0, ごみ箱: 0 }, idで取れた: true };
   const 受け取る = (答え) => {
@@ -134,20 +139,15 @@ async function 中継から取る(頼み, 道具 = {}) {
       },
       道具
     );
-    if (答え.古い中継) return 答え;
     受け取る(答え);
     続き = 答え.続き || null;
     件 = Number(答え.次の件) || null;
     if (!続き) break;
   }
-  // 端末の控えから外した記録を id で取り直す。取れなかったら（古い中継）、外した一覧は残して次に回す
+  // 端末の控えから外した記録を id で取り直す
   const 一意 = [...new Set((ids || []).filter((id) => typeof id === 'string' && id))];
   for (let 頭 = 0; 頭 < 一意.length; 頭 += idの数) {
     const 答え = await 待って呼ぶ(中継, { 団体, 形: 'id', ids: 一意.slice(頭, 頭 + idの数) }, 道具);
-    if (答え.古い中継) {
-      出.idで取れた = false;
-      break;
-    }
     受け取る({ ...答え, 境目: null });
   }
   return 出;
@@ -157,16 +157,15 @@ async function 中継から取る(頼み, 道具 = {}) {
  * id を名指しして、中継から記録を取る（5 件まで。4 段目の送り直しが断られたときに、雲にもう届いているかを確かめる）。
  * 中継の答えの 外す には、その人の写っていない記録と、雲に無い記録の両方が入る
  * @param {{団体: string, ids: string[]}} 頼み
- * @returns {Promise<{古い中継: true} | {記録たち: object[], 外す: string[]}>}
+ * @returns {Promise<{記録たち: object[], 外す: string[]}>}
  */
 async function idで取る(頼み, 道具 = {}) {
   const 中継 = 道具.中継 || require('./geminiChukei');
-  if (!中継 || !中継.中継がある()) return { 古い中継: true };
+  if (!中継 || !中継.中継がある()) throw 中継が無い誤り();
   const { 団体, ids = [] } = 頼み || {};
   const 一意 = [...new Set((ids || []).filter((id) => typeof id === 'string' && id))].slice(0, idの数);
   if (!一意.length) return { 記録たち: [], 外す: [] };
   const 答え = await 待って呼ぶ(中継, { 団体, 形: 'id', ids: 一意 }, 道具);
-  if (答え.古い中継) return 答え;
   return {
     記録たち: Array.isArray(答え.記録) ? 答え.記録.filter((記録) => 記録 && 記録.id) : [],
     外す: Array.isArray(答え.外す) ? 答え.外す.filter((id) => typeof id === 'string') : [],

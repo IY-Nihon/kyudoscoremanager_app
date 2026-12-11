@@ -31,13 +31,13 @@ test('合言葉の形：空・6 字未満・64 字超えを断る', () => {
   assert.equal(合.合言葉の形の文('ゆみや2026'), '');
 });
 
-test('中継の返りを画面の結果に直す：無い・古い（404）・持ち主でない・待つ・App Check・形・届かない', async () => {
+test('中継の返りを画面の結果に直す：無い・/kanri が無い（404）は届かない（12/11 に前の窓を外した）・持ち主でない・待つ・App Check・形・届かない', async () => {
   const 結果 = async (status, 体) => (await 合.様子を聞く('G1', { 中継: 偽の中継(status, 体).中継 })).結果;
   assert.equal(
     (await 合.様子を聞く('G1', { 中継: 偽の中継(200, {}, { ある: false }).中継 })).結果,
-    '古い中継'
+    '届かない'
   );
-  assert.equal(await 結果(404), '古い中継');
+  assert.equal(await 結果(404), '届かない');
   assert.equal(await 結果(403), '持ち主でない');
   assert.equal(await 結果(429, { error: '待って' }), '待つ');
   assert.equal(await 結果(401, { 印: 'appcheck' }), '届かない');

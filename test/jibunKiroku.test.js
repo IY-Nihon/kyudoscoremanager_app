@@ -33,7 +33,7 @@ function 中継を差し替える(偽) {
   };
 }
 
-/** 偽の中継。答え(体) が返す中身を 200 で返す（null なら 404＝古い中継） */
+/** 偽の中継。答え(体) が返す中身を 200 で返す（null なら 404＝/jibun が無い） */
 function 偽の中継(答え) {
   const 呼んだ = [];
   return {
@@ -82,7 +82,7 @@ function 部員の店(足す = {}) {
   return { store, 雲, 読んだ道 };
 }
 
-test('中継から取る：続きを読み、次のページは中継の 次の件 を頼む。id は 5 件ずつ。古い中継は知らせる。断られたら同期の誤りの形', async () => {
+test('中継から取る：続きを読み、次のページは中継の 次の件 を頼む。id は 5 件ずつ。中継が無い・/jibun が無いときと断られたときは同期の誤りの形', async () => {
   let 番 = 0;
   const 中継 = 偽の中継((体) => {
     if (体.形 === 'id') return { 記録: 体.ids.map((id) => ({ id, archers: [] })), 外す: [] };
@@ -119,13 +119,17 @@ test('中継から取る：続きを読み、次のページは中継の 次の�
   assert.strictEqual(中継.呼んだ[0].体.件, undefined);
   assert.strictEqual(中継.呼んだ[1].体.件, 17);
   assert.deepStrictEqual(中継.呼んだ[0].体.境目, { 記録: 3, ごみ箱: 0 });
-  // 古い中継（404）
-  assert.deepStrictEqual(
-    await 自分の記録.中継から取る({ 団体, 形: '全部' }, { 中継: 偽の中継(() => null) }),
-    {
-      古い中継: true,
-    }
-  );
+  // /jibun が無い（404）・宛先の無い束：通信の誤りの形（入り直しの窓は出さない。前は直接読む道に戻った。12/11 に外した）
+  for (const 中継 of [偽の中継(() => null), { 中継がある: () => false }]) {
+    await assert.rejects(
+      () => 自分の記録.中継から取る({ 団体, 形: '全部' }, { 中継 }),
+      (誤り) => 誤り.code === 'unavailable'
+    );
+    await assert.rejects(
+      () => 自分の記録.idで取る({ 団体, ids: ['s1'] }, { 中継 }),
+      (誤り) => 誤り.code === 'unavailable'
+    );
+  }
   // 所属の証が無い（403）は入り直しの案内につながる形
   await assert.rejects(
     () =>
@@ -294,13 +298,15 @@ test('部員（自分）の全件の取り込み：中継の全部で置き換�
   }
 });
 
-test('中継が古い（/jibun が無い）ときは前の道（雲から直接読む）。全員を見る役は中継を呼ばない', async () => {
+test('/jibun が無い（404）ときは雲から直接読まず、同期の誤りにする（入り直しの窓は出さない）。全員を見る役は中継を呼ばない', async () => {
   const 古い = 偽の中継(() => null);
   const 戻す = 中継を差し替える(古い);
   try {
     const { store, 読んだ道 } = 部員の店();
     await store.getState().fetchAndOverwriteFromCloud();
-    assert.ok(読んだ道.includes(記録の道), '古い中継なのに雲から読まない');
+    assert.ok(!読んだ道.includes(記録の道), '決まりで断られる直接の読みに戻った');
+    assert.strictEqual(store.getState().syncStatus, '同期エラー');
+    assert.ok(!store.getState().入り直しが要る, '入り直しの窓を出した');
     const 全員 = 部員の店({ 役の設定: { 割り当て: { m1: 'zenin' } } });
     const 呼んだ数 = 古い.呼んだ.length;
     await 全員.store.getState().fetchAndOverwriteFromCloud();
