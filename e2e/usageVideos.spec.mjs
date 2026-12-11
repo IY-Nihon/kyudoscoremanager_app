@@ -19,6 +19,7 @@ async function 一覧を開く(page) {
 
 test('使い方：項目を押すとその場で動画が流れ、「画面でやってみる」でその手順だけ案内が始まる', async ({
   page,
+  browserName,
 }) => {
   await 一覧を開く(page);
   await page.getByTestId('使い方の組-記録を取る').click();
@@ -27,7 +28,10 @@ test('使い方：項目を押すとその場で動画が流れ、「画面で�
   await page.getByTestId('使い方の項目-射手を並べて名前を決める').click();
   const 動画 = page.getByTestId('使い方の動画').first(); // まとめた項目は小見出しごとに動画がある
   await expect(動画).toBeVisible();
-  await expect.poll(() => 動画.evaluate((e) => e.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.3);
+  // Windows の Playwright の WebKit は動画を流せない（本物の Firebase の動画を素のページに置いても読み込みのまま。
+  // 12/11 に確かめた）。そこでは流れるかを見ない。GitHub（Linux）の WebKit では流れて、この確かめも通る
+  if (!(browserName === 'webkit' && process.platform === 'win32'))
+    await expect.poll(() => 動画.evaluate((e) => e.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.3);
   // 別の項目を開くと前のは閉じる
   await page.getByTestId('使い方の項目-○×を入力する').click();
   await expect(page.getByTestId('使い方の中身')).toHaveCount(1);
