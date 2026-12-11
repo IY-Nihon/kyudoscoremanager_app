@@ -325,6 +325,7 @@ Actions → **E2E** → Run workflow。書き出しのあと 20 台に分け、1
 
 - iPhone のライブ（`e2e/live.spec.mjs`）は GitHub では流さない（`PW_IPHONE_NO_LIVE=1`）。4 コアの台では WebKit を何台も同時に動かすライブが詰まって落ちるため。配信の前は手元で流す：
   `PW_DIST=dist-stg-e2e npx playwright test e2e/live.spec.mjs --project=iPhone`
+- GitHub では、落ちた検査を 1 回だけ流し直す（`playwright.config.mjs` の `retries`。手元は流し直さない）。2 回目で通ったものは結果に「flaky」と出る。落ちが続くもの・flaky が増えたものは見る
 - 要る Secrets は `.github/workflows/e2e.yml` の頭に書いてある
 - 公開リポジトリなので、ログは誰でも読める。失敗の写真や trace は上げない
 
