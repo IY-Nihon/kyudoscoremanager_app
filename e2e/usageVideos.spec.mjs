@@ -58,3 +58,23 @@ test('使い方：一覧にだけある項目と困りごとは、文（と動�
   await expect(page.getByTestId('使い方の動画')).toBeVisible();
   await expect(page.getByTestId('使い方-やってみる')).toHaveCount(0);
 });
+
+test('使い方：動画が止まると再生の印が出て、押すとまた流れる（iPhone の低電力モードなど。12/11 本人）', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit' && process.platform === 'win32', 'Windows の WebKit は動画を流せない');
+  await 一覧を開く(page);
+  await page.getByTestId('使い方の組-記録を取る').click();
+  await page.getByTestId('使い方の項目-射手を並べて名前を決める').click();
+  const 動画 = page.getByTestId('使い方の動画').first();
+  await expect.poll(() => 動画.evaluate((e) => e.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.3);
+  await expect(page.getByTestId('使い方の動画-再生')).toHaveCount(0);
+  // 端末に止められた形（自動で流れない・途中で止められた）
+  await 動画.evaluate((e) => e.pause());
+  const 再生 = page.getByTestId('使い方の動画-再生').first();
+  await expect(再生).toBeVisible();
+  await 再生.click();
+  await expect(page.getByTestId('使い方の動画-再生')).toHaveCount(0);
+  await expect.poll(() => 動画.evaluate((e) => !e.paused)).toBe(true);
+});

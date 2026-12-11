@@ -6,6 +6,9 @@
  *     小見出しごとに短い動画と説明が出る。一覧ごとスクロールできる（別の窓には移らない）
  *   ・「画面でやってみる」で、その項目の手順だけ画面の上の案内を始める。見終えたらそこで終わる（TutorialGuide の 選んだ題）
  * 一覧の中身は usageList.js。動画は public/usage/<名>.mp4（scripts/usage-videos.mjs）。読めなければ隠して文だけ出す。
+ * 自動で流れない（iPhone の低電力モードなど）ときは、動画の上に再生の印を出し、押すと流す（12/11 本人）。
+ * 読めない・読み込みが進まない・自動で流れないときは、不具合の便りに残す（手元に iPhone が無く、検査の WebKit は
+ * Windows では動画を流せないので、本物の端末で流れているかを便りで確かめる。12/11 本人）。1 回の起動で 1 つの動画につき 1 度だけ
  */
 const React = require('react');
 const { View, Text, TouchableOpacity, ScrollView, Modal, StyleSheet, Alert } = require('./rn');
@@ -17,6 +20,97 @@ const { 使い方の一覧 } = require('./usageList');
 const 役の決まり = require('./yaku');
 const 案内 = require('./TutorialGuide');
 const { 色 } = require('./iro.js');
+
+/** 便りに残した動画の知らせ（同じものを何度も送らない） */
+const 知らせた = new Set();
+function 動画のことを知らせる(種, 名, 詳しく) {
+  const 鍵 = 種 + '|' + 名;
+  if (知らせた.has(鍵)) return;
+  知らせた.add(鍵);
+  // 電波が無いだけなら送らない
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  require('./storeShared').不具合を控える(
+    '使い方の動画',
+    new Error(`${種}：${名}${詳しく ? `（${詳しく}）` : ''}`)
+  );
+}
+
+/** 読み込みが進まないと見る長さ */
+const 進まないと見る長さ = 15000;
+
+/** 使い方の動画 1 つ。自動で流れないときは再生の印を出す */
+const 使い方の動画 = ({ 名, 縦横, 縦横を置く, 読めないを置く }) => {
+  const 箱 = React.useRef(null);
+  const [止まった, 止まったを置く] = React.useState(false);
+  React.useEffect(() => {
+    const 時計 = setTimeout(() => {
+      const v = 箱.current;
+      if (v && v.readyState < 2)
+        動画のことを知らせる(
+          '読み込みが進まない',
+          名,
+          `readyState ${v.readyState}・networkState ${v.networkState}`
+        );
+    }, 進まないと見る長さ);
+    return () => clearTimeout(時計);
+  }, [名]);
+  const 流す = () => {
+    const v = 箱.current;
+    if (!v || typeof v.play !== 'function') return;
+    const 約束 = v.play();
+    if (約束 && typeof 約束.catch === 'function')
+      約束.catch((誤り) => {
+        止まったを置く(true);
+        動画のことを知らせる('自動で流れない', 名, (誤り && 誤り.name) || '');
+      });
+  };
+  return (
+    <View style={[styles.動画の枠, { aspectRatio: 縦横 || 720 / 1332 }]}>
+      {React.createElement('video', {
+        ref: 箱,
+        key: 名,
+        src: `/usage/${名}.mp4`,
+        autoPlay: true,
+        loop: true,
+        muted: true,
+        playsInline: true,
+        preload: 'auto',
+        onError: (出来事) => {
+          const 誤り = 出来事.currentTarget && 出来事.currentTarget.error;
+          動画のことを知らせる('読めない', 名, 誤り ? `code ${誤り.code}` : '');
+          読めないを置く((前) => ({ ...前, [名]: true }));
+        },
+        onLoadedMetadata: (出来事) => {
+          const { videoWidth: 幅, videoHeight: 高さ } = 出来事.currentTarget;
+          if (幅 && 高さ) 縦横を置く((前) => ({ ...前, [名]: 幅 / 高さ }));
+        },
+        // 流せるようになったら、自動で流れているか確かめる（止められていれば play が断られる）
+        onCanPlay: (出来事) => {
+          if (出来事.currentTarget.paused) 流す();
+        },
+        onPlaying: () => 止まったを置く(false),
+        onPause: (出来事) => {
+          if (!出来事.currentTarget.ended) 止まったを置く(true);
+        },
+        'data-testid': '使い方の動画',
+        style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' },
+      })}
+      {止まった ? (
+        <TouchableOpacity
+          style={styles.再生の幕}
+          onPress={流す}
+          accessibilityRole="button"
+          accessibilityLabel="動画を再生"
+          testID="使い方の動画-再生"
+        >
+          <View style={styles.再生の丸}>
+            <Icons.Ionicons name="play" size={34} color={色.白} style={{ marginLeft: 4 }} />
+          </View>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+};
 
 const 使い方の選び窓 = ({ 見える, 閉じる }) => {
   const 役割 = useScoreStore((状態) => 状態.activeRole);
@@ -53,24 +147,13 @@ const 使い方の選び窓 = ({ 見える, 閉じる }) => {
 
   const 動画 = (名) =>
     名 && !読めない[名] ? (
-      <View style={[styles.動画の枠, { aspectRatio: 縦横[名] || 720 / 1332 }]}>
-        {React.createElement('video', {
-          key: 名,
-          src: `/usage/${名}.mp4`,
-          autoPlay: true,
-          loop: true,
-          muted: true,
-          playsInline: true,
-          preload: 'auto',
-          onError: () => 読めないを置く((前) => ({ ...前, [名]: true })),
-          onLoadedMetadata: (出来事) => {
-            const { videoWidth: 幅, videoHeight: 高さ } = 出来事.currentTarget;
-            if (幅 && 高さ) 縦横を置く((前) => ({ ...前, [名]: 幅 / 高さ }));
-          },
-          'data-testid': '使い方の動画',
-          style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' },
-        })}
-      </View>
+      <使い方の動画
+        key={名}
+        名={名}
+        縦横={縦横[名]}
+        縦横を置く={縦横を置く}
+        読めないを置く={読めないを置く}
+      />
     ) : null;
 
   return (
@@ -250,6 +333,15 @@ const styles = StyleSheet.create({
     borderColor: 色.灰_薄い,
     overflow: 'hidden',
     marginBottom: 10,
+  },
+  再生の幕: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  再生の丸: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   説明: { fontSize: 14, color: 色.黒, lineHeight: 21, marginBottom: 4 },
   やってみる: {
