@@ -386,8 +386,8 @@ const useScoreStore = zustand.create()(
           return null;
         },
         /**
-         * ログアウトの支度。証や口座を消す前に呼ぶ（src/groupLogin.js の 団体から出る の前）。
-         * 雲の見張りと定時の同期を止め、消したあとに断られても入り直しの窓を出さないようにする。
+         * ログアウトの支度。証や口座を消す前に呼ぶ（src/groupLogin.js の 団体から出る の前・団体の削除でパスワードが通った直後）。
+         * 雲の見張り（設定・役・団体名も）と定時の同期を止め、消したあとに断られても入り直しの窓を出さないようにする。
          * 続けて setAuth(null) を呼ぶ（そこで旗は下りる）
          */
         出る支度をする: () => {
@@ -404,6 +404,16 @@ const useScoreStore = zustand.create()(
             } catch (誤り) {
               console.warn('[Store] ログアウトの支度で止められませんでした', 止める, 誤り);
             }
+          }
+          // 設定・役・団体名の見張り。残すと、消したあとに断られて不具合の便りを送る（検証環境の 12/10 の便り）
+          const 設定の見張り = 状態().configUnsubscribe;
+          if (typeof 設定の見張り === 'function') {
+            try {
+              設定の見張り();
+            } catch (誤り) {
+              console.warn('[Store] ログアウトの支度で設定の見張りを止められませんでした', 誤り);
+            }
+            書く({ configUnsubscribe: null });
           }
         },
         setAuth: (団体ID, 役割, 部員ID, メール = null, 公開の団体ID = null, 団体名 = null, 部員名 = null) => {
@@ -983,38 +993,14 @@ const useScoreStore = zustand.create()(
             }
           }
           if (!宛先) return { ok: false, 訳: 'メールアドレスが分かりません' };
-          // 雲の見張りは、パスワードが通ってから止める（2026-12-11）。前は確かめる前に止めていて、打ち間違えて断られると
-          // 止まったまま戻らず、開き直すまで同期もほかの端末の変更の受け取りも止まっていた。設定・役・団体名の見張り
-          //（configUnsubscribe）も止める。前は残っていて、消したあとに断られて不具合の便りを送っていた（検証環境の 12/10 の便り）。
-          // 出ている途中の旗で、消したあとの断りで入り直しの窓を出さない（ログアウトの 出る支度をする と同じ）
+          // 雲の見張りと定時の同期は、パスワードが通ってから止める（ログアウトの支度と同じ止め方）。前は確かめる前に止めていて、
+          // 打ち間違えて断られると止まったまま戻らず、開き直すまで同期もほかの端末の変更の受け取りも止まっていた（2026-12-11）
           let 止めた = null;
           const 見張りを止める = () => {
             止めた = { 定時: !!状態().syncIntervalId };
-            書く({ 出ている途中: true, 入り直しが要る: false, 再ログインの案内: null });
-            for (const 名 of [
-              'stopPeriodicSync',
-              'stopListeningToSessions',
-              'stopListeningToMembers',
-              'stopListeningToAlumni',
-              'stopListeningToTrash',
-            ]) {
-              try {
-                状態()[名]();
-              } catch (誤り) {
-                console.warn('[Store] 削除の前に止められませんでした', 名, 誤り);
-              }
-            }
-            const 設定の見張り = 状態().configUnsubscribe;
-            if (typeof 設定の見張り === 'function') {
-              try {
-                設定の見張り();
-              } catch (誤り) {
-                console.warn('[Store] 削除の前に設定の見張りを止められませんでした', 誤り);
-              }
-              書く({ configUnsubscribe: null });
-            }
+            状態().出る支度をする();
           };
-          // 止めたあとで削除が途中で失敗したら、見張りを付け直す（団体はまだ残っている）
+          // 止めたあとで削除が途中で失敗したら、付け直す（団体はまだ残っている）
           const 見張りを戻す = () => {
             if (!止めた || 状態().activeGroupId !== 団体ID) return;
             書く({ 出ている途中: false });

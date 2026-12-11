@@ -92,8 +92,7 @@ function 入力中か() {
 function 打ちかけがあるか() {
   if (!入力中か()) return false;
   const 今 = document.activeElement;
-  const 値 = 今 && typeof 今.value === 'string' ? 今.value : 今 && 今.isContentEditable ? 今.textContent : '';
-  return String(値 || '').length > 0;
+  return !!(typeof 今.value === 'string' ? 今.value : 今.isContentEditable && 今.textContent);
 }
 
 /** Service Worker も新しくして、読み込み直す。押されたときと、自動で更新するときが共通で使う */

@@ -413,7 +413,10 @@ test.describe('自動で更新：入り直しの窓だけが開いている間',
     //（src/MailKakuninScreen.js。メールの確認待ちで断られていたときのため）。その確かめが終わってから窓を出す
     await page.waitForTimeout(5000);
     await page.evaluate(() => globalThis.__入り直しの窓を出す());
-    await expect(page.getByText(/ログインし直してください/), '入り直しの窓が出ない').toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/ログインし直してください/), '入り直しの窓が出ない').toBeVisible({
+      timeout: 10_000,
+    });
+    // 出した窓が、アプリに下ろされずに残っていること（下りると、この検査は窓の無い場面を見ることになる）
     await page.waitForTimeout(3000);
     await expect(page.getByText(/ログインし直してください/), '入り直しの窓が下りた').toBeVisible();
     const 束 = await いまの束(page);
@@ -425,7 +428,10 @@ test.describe('自動で更新：入り直しの窓だけが開いている間',
   };
 
   test('触れていなくても、見ていても、すぐ読み込み直す', async ({ page }) => {
-    await 入り直しの窓を出して新しい版を待たせる(page, '/_expo/static/js/web/AppEntry-1212121212121212121212121212ffff.js');
+    await 入り直しの窓を出して新しい版を待たせる(
+      page,
+      '/_expo/static/js/web/AppEntry-1212121212121212121212121212ffff.js'
+    );
     // 画面を見ている（裏に回していない）・離れていない・触れたばかり
     await page.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -440,16 +446,20 @@ test.describe('自動で更新：入り直しの窓だけが開いている間',
       .toBe('消えた');
   });
 
-  test('個人ID・パスワードを打っている最中は、読み込み直さない', async ({ page }) => {
-    await 入り直しの窓を出して新しい版を待たせる(page, '/_expo/static/js/web/AppEntry-1313131313131313131313131313ffff.js');
+  test('個人ID・パスワードの欄に字を打ちかけているあいだは、読み込み直さない', async ({ page }) => {
+    await 入り直しの窓を出して新しい版を待たせる(
+      page,
+      '/_expo/static/js/web/AppEntry-1313131313131313131313131313ffff.js'
+    );
     const 欄 = page.getByLabel(/^(個人ID|パスワード)$/).first();
     await 欄.click();
     await 欄.pressSequentially('abc', { delay: 20 });
-    // 見に行かせた直後に見る（上の検査では、同じところですぐ読み込み直す）。検査の口で出した窓は、本当は入り直しが
-    // 要らないので、しばらくするとアプリが下ろすことがある（下りたあとは、窓の条件と関係なく触れたばかりなので帯になる）
+    // 上の検査では、見に行かせるとすぐ読み込み直す。ここでは窓が出たまま、読み込み直していないことを見る
     await 見に行かせる(page);
     await expect(page.getByText(/ログインし直してください/), '入り直しの窓が先に下りた').toBeVisible();
-    expect(await page.evaluate(() => typeof window.__押す前の印), '打っている最中に読み込み直した').toBe('number');
+    expect(await page.evaluate(() => typeof window.__押す前の印), '打っている最中に読み込み直した').toBe(
+      'number'
+    );
     expect(await 欄.inputValue(), '打っていた字が消えた').toBe('abc');
   });
 });
