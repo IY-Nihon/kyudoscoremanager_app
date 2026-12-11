@@ -584,7 +584,6 @@ npm の名前を付けていない、いざというときの道具です。使�
 | `verify-account-flows.mjs` | group_accounts への書き込みの道（登録など）を確かめる |
 | `verify-adversarial.mjs` | 正しくない使い方が決まりで弾かれるか |
 | `verify-identity-edge.mjs` | 認証の同一性まわり（メールで団体を見分ける前提が崩れる場面など） |
-| `verify-prod-in-browser.js` | 本番の決まりを、ログインしたブラウザの中から測る |
 | `verify-trash.mjs` | ゴミ箱の操作を本物の SDK で行い、見張りが受け取るものを見る |
 | `verify-shared-undo.mjs` | ライブの取り消し・やり直しを本物の SDK で確かめる |
 | `verify-warm-start.mjs` | 差分の同期の境目が本物の Firestore でも成り立つか（検証環境に書く） |
