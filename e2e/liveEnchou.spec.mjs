@@ -1,6 +1,6 @@
 /**
- * ライブのリンクの期限を延ばす（B3。2026-11-26 本人「見本のとおり」）。中継の /enchou があるとき（手元のエミュレーターの
- * 中継の代わり。npm run e2e:emu）だけ流す。団体はこの検査が回ごとに作る（e2e/emu-dantai.mjs）。
+ * ライブのリンクの期限を延ばす（B3。2026-11-26 本人「見本のとおり」）。団体をこの検査が回ごとに作る
+ *（管理の資格で直に書く。e2e/emu-dantai.mjs）ので、手元のエミュレーター（npm run e2e:emu）だけで流す。
  *
  *   npm run e2e:emu -- e2e/liveEnchou.spec.mjs
  *   SHOT_DIR=撮る先 … 帯と窓の写真を撮る
@@ -21,7 +21,10 @@ import {
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る } from './emu-dantai.mjs';
 
-test.skip(process.env.FB_EMULATOR !== '1', '中継の /enchou があるのは手元のエミュレーターだけ（配るまで）');
+test.skip(
+  process.env.FB_EMULATOR !== '1',
+  '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
+);
 
 /** エミュレーターの Realtime Database（管理の資格。決まりを通らない） */
 const RTDB = 'http://127.0.0.1:9000';

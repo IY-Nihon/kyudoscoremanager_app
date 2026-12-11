@@ -611,12 +611,10 @@ async function 操作を開く(page, id) {
     .getByText(名前, { exact: true })
     .nth(Math.max(0, 同じ名前の列.indexOf(id)))
     .click({ timeout: 10_000 });
-  await page.waitForTimeout(600);
 }
 /** 開いた操作の一覧を閉じる（押したものが閉じなかったとき用） */
 async function 一覧を閉じる(page) {
   await page.keyboard.press('Escape').catch(() => {});
-  await page.waitForTimeout(200);
 }
 async function 人を選ぶ(page, id, 部員名) {
   await 操作を開く(page, id);
@@ -693,7 +691,6 @@ test('ライブ：人の選択・人の追加と削除・射数・取り消し�
     Promise.all([
       (async () => {
         await 取り消す(B);
-        await B.waitForTimeout(300);
         await 取り消す(B);
       })(),
       連打(A, 列[0], 4, 4),
@@ -1247,7 +1244,6 @@ test('ライブ：立ち順を入れ替えると、相手の画面にも並び�
   for (let i = 0; i < 射手ID.length; i++) {
     for (let j = 0; j <= i; j++) {
       await A.getByTestId(`ます-${射手ID[i]}-${j}`).click();
-      await A.waitForTimeout(150);
     }
   }
   await ライブを始める(A, ライブ名);
@@ -1288,7 +1284,6 @@ test('ライブ：立ち順を入れ替えると、相手の画面にも並び�
   await A.waitForTimeout(700);
   for (let i = 1; i <= 6; i++) {
     await A.mouse.move(位置[0].cx + ((位置[2].cx - 位置[0].cx) * i) / 6, 位置[0].cy, { steps: 2 });
-    await A.waitForTimeout(100);
   }
   await A.mouse.up();
 

@@ -1,6 +1,6 @@
 /**
  * メンバーの編集で個人ID を 1 人だけ新しくする・前の ID で入っている端末を追い出す（2026-12-06 本人）。
- * 中継の /kojin・/akashi と新しい決まりがあるとき（手元のエミュレーター。npm run e2e:emu）だけ流す。
+ * 毎回まっさらの団体を作る（管理の資格で直に書く）ので、手元のエミュレーター（npm run e2e:emu）だけで流す。
  *
  *   npm run e2e:emu -- e2e/kojinIdKae.spec.mjs --project=スマホ
  *
@@ -23,7 +23,10 @@ import {
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
 
-test.skip(process.env.FB_EMULATOR !== '1', '中継の /akashi があるのは手元のエミュレーターだけ（配るまで）');
+test.skip(
+  process.env.FB_EMULATOR !== '1',
+  '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
+);
 
 const 読む = async (団体) => (await fetch(`${文書の根}/groups/${団体}`, { headers: 管理 })).json();
 const ライブの合言葉 = async (団体) => (await 読む(団体)).fields?.liveSecret?.stringValue || null;
