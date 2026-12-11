@@ -171,14 +171,23 @@ export async function マスを端末で差し替える(teams, images, 設定) {
     if (先に) return 先に;
   }
 
-  // Gemini の段の数の答え 2 つ（cells の数と 帯×帯の中の印）がそろっているのに、端末が別の段で読んだときは、
+  // 帯の答え（帯の数×帯の中のマスの数）から出した段の数。帯の中のマスの数（marks_per_band）は Gemini が言い違えることがある
+  //（12/11 の速い AI：9/27 の乙校の右の板で、10 段・帯 5 なのに帯の中を 1 と答えた）。cells の数 c が帯の数で割り切れて、
+  // 1 つの帯が 1〜2 マスになるなら、言い違いとみて c を返す。割り切れない板（9/6：cells 8・帯 5×2）は掛け算のまま
+  const 帯の段の答え = (t, c) => {
+    const 帯の数 = Number(t && t.bands);
+    const 段 = 帯の数 * Number(t && t.marks_per_band) || 0;
+    if (段 === c || !(帯の数 >= 1) || c % 帯の数 !== 0) return 段;
+    return [1, 2].includes(c / 帯の数) ? c : 段;
+  };
+  // Gemini の段の数の答え 2 つ（cells の数と 帯の答え）がそろっているのに、端末が別の段で読んだときは、
   // 人の割り振りが違うのかもしれない。Gemini の段のまま組み直して読めれば、そちらを採る（9/27 の乙校の右の板：
   // 4 人ずつの板 2 枚を 8 人 1 組で返し、1 枚として読むと高さのずれた 2 枚に 10 段が当たらず、11・12 段が通ってしまった）
   // 緩く … 帯の答えが無いときは cells の数だけで決める（「1射」と答えた白板の読み直しで使う）
   const 答えの段の = (組, 緩く) => {
     const 行たち = 組.flatMap((t) => (t && Array.isArray(t.rows) ? t.rows : []));
     const c = マスの数(行たち);
-    const 帯 = 組.map((t) => Number(t && t.bands) * Number(t && t.marks_per_band) || 0);
+    const 帯 = 組.map((t) => 帯の段の答え(t, c));
     if (c < 2) return 0;
     if (帯.every((n) => n === c)) return c;
     return 緩く && 帯.every((n) => n === 0) ? c : 0;
