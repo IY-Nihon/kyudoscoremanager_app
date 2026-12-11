@@ -54,6 +54,13 @@ const 雲へ送る記録 = (記録) =>
     lastModified: Firestore.serverTimestamp(),
   });
 
+/**
+ * 記録を直したとき、まだ雲へ送っていない項目の名前（記録の id → 項目の名前の集まり）。続けて直したら（800ms のまとめ送り）
+ * 足していく。雲へは、直した項目だけを送る（12/11：手元の記録を丸ごと送ると、ほかの端末で直したばかりの項目
+ * （日付など）を、手元の古い写しで戻してしまう）
+ */
+const 送っていない項目 = new Map();
+
 /** 捨てた記録を雲のゴミ箱へ書く形にする */
 const ゴミ箱へ送る記録 = (記録) =>
   Object.assign(雲へ書く記録(深く写す(Object.assign({}, 記録, { syncStatus: 'trashed' }))), {
@@ -547,6 +554,10 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     書く({ sessions: 直した一覧 });
     const 団体 = 状態().activeGroupId;
     if (!団体) return;
+    const 項目 = 送っていない項目.get(記録ID) || new Set();
+    for (const 鍵 of Object.keys(変更)) 項目.add(鍵);
+    if (変更.archers) 項目.add('archerNames');
+    送っていない項目.set(記録ID, 項目);
     if (状態()._pendingUpdateTimers[記録ID]) clearTimeout(状態()._pendingUpdateTimers[記録ID]);
     const 予約 = setTimeout(() => {
       // タイマーの控えは先に片付ける。通信できないと送信は終わらないので、
@@ -557,13 +568,16 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         return { _pendingUpdateTimers: 予約の表 };
       });
       const 記録 = 状態().sessions.find((記録1件) => 記録1件 && 記録1件.id === 記録ID);
+      const 送る項目 = 送っていない項目.get(記録ID);
+      送っていない項目.delete(記録ID);
       if (!記録) return;
+      // 直した項目だけを送る（手元の記録を丸ごと送ると、ほかの端末で直したばかりの項目を古い写しで戻す。12/11）
+      const 全部 = 雲へ送る記録(記録);
+      const 送る中身 = { syncStatus: 全部.syncStatus, lastModified: 全部.lastModified };
+      for (const 鍵 of 送る項目 || Object.keys(全部)) if (鍵 in 全部) 送る中身[鍵] = 全部[鍵];
       // 送信の完了は待たない。通信できないときは Firestore の待ち行列に
       // 入り、つながった時点で送られる。届いたら、送った版のままなら同期済みにする
-      Firestore.updateDoc(
-        Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID),
-        雲へ送る記録(記録)
-      )
+      Firestore.updateDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID), 送る中身)
         .then(() => {
           console.log(`[Store] Debounced sync finished for ${記録ID}`);
           届いた記録を同期済みに(書く, [記録]);

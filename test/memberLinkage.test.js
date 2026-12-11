@@ -140,10 +140,28 @@ test('記録が多いメンバー（600 件）でも、クラウドへは少し�
   // 5 件ずつ 30ms あけて送る：600 件で 120 回、4〜5 秒かかる
   for (let i = 0; i < 100 && 届いた() < 600; i++) await 待つ(100);
   assert.equal(届いた(), 600, 'クラウドにも全部届く');
-  const 一括 = 雲.記録.filter((x) => x.種別 === 'batch');
-  assert.ok(一括.length >= 100, '小さく分けて送る');
-  for (const 回 of 一括)
-    assert.ok(回.操作.length <= 5, `1 回に ${回.操作.length} 件（画面を止めない大きさにする）`);
+  const 取引 = 雲.記録.filter((x) => x.種別 === 'transaction');
+  assert.equal(取引.length, 600, '1 件ずつ、雲を読んでから直す');
+  assert.ok(!雲.記録.some((x) => x.種別 === 'batch' && x.操作.length > 5), '一度に多く送らない');
+});
+
+test('ほかの端末で直したばかりの項目（日付・○×・題）を、手元の古い写しで戻さない（12/11 の不具合）', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()]), 記録('s2', [射手({ id: 'a2' })])]);
+  // ほかの端末が、雲の s1 の日付・題・○× を直した。この端末はまだ取り込んでいない（手元は古い写し）
+  const 直した日付 = 1700000000000 - 2 * 86400000;
+  雲.置く(
+    記録の道,
+    's1',
+    記録('s1', [射手({ marks: ['×', '×'] })], { date: 直した日付, title: '直した題', lastModified: 5000 })
+  );
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  await 待つ(500);
+  const 雲のs1 = 雲.値(記録の道, 's1');
+  assert.equal(雲のs1.archers[0].name, '新姓 太郎', '名前は直る');
+  assert.equal(雲のs1.date, 直した日付, '日付を手元の古い写しで戻した');
+  assert.equal(雲のs1.title, '直した題', '題を戻した');
+  assert.deepStrictEqual(雲のs1.archers[0].marks, ['×', '×'], '○× を戻した');
+  assert.equal(雲.値(記録の道, 's2').archers[0].name, '新姓 太郎', 'ほかの記録も直る');
 });
 
 test('メンバーを直した直後に、別の団体へ入り直したら、続きは送らない', async () => {

@@ -128,12 +128,17 @@ test('A5 名前を直したときに書き直す記録は、同期済みの形�
   });
   store.getState().updateMember('m1', { name: '新姓 太郎' });
   await 待つ(400);
+  // 送れていない記録・消して送る途中の記録は、名前を直しても雲へ書かない（端末の中だけの印を持ち込まない。
+  // 手元は直したので、いつもの同期が送る。12/11 から、名前を直すときは雲を読んで射手だけ直す）
+  assert.ok(!雲.値(記録の道, 's1'), '送れていない記録を、名前を直すついでに雲へ書いた');
+  assert.ok(!雲.値(ゴミ箱の道, 't1'), '消して送る途中の記録を、雲のゴミ箱へ書いた');
+  assert.equal(store.getState().sessions[0].archers[0].name, '新姓 太郎', '手元は直る');
+  await store.getState().syncSessions();
+  await 待つ(100);
   const 記録の送り = 雲.値(記録の道, 's1');
-  const ゴミ箱の送り = 雲.値(ゴミ箱の道, 't1');
-  assert.ok(記録の送り && ゴミ箱の送り, '書き直した記録が届いていない');
+  assert.ok(記録の送り, '同期で届いていない');
   assert.strictEqual(記録の送り.syncStatus, '同期済み', '雲の記録に「未同期」を書いた');
-  assert.strictEqual(ゴミ箱の送り.syncStatus, 'trashed');
-  assert.ok(!('pendingDelete' in ゴミ箱の送り), '雲のゴミ箱に「消して送る途中」を書いた');
+  assert.equal(記録の送り.archers[0].name, '新姓 太郎', '新しい名前で届く');
 });
 
 test('名簿を雲へ書くときは個人ID を持ち込まない（手元の古い写しに残っていても）', async () => {
@@ -182,4 +187,22 @@ test('見るだけの役に替わった端末は、送れていない記録を�
   await store.getState().syncSessions();
   await 待つ(50);
   assert.ok(雲.値(記録の道, 's1'), '役を戻しても送られない');
+});
+
+test('記録を直したときは、直した項目だけ雲へ送る（ほかの端末で直したばかりの日付を、手元の古い写しで戻さない。12/11）', async () => {
+  const { store, 雲 } = 用意('group');
+  const 元 = 記録('s1', { syncStatus: '同期済み' });
+  雲.置く(記録の道, 's1', Object.assign({}, 元));
+  store.setState({ sessions: [Object.assign({}, 元)] });
+  // ほかの端末が日付を 2 日前へ直した。この端末はまだ取り込んでいない
+  const 直した日付 = 元.date - 2 * 86400000;
+  雲.置く(記録の道, 's1', Object.assign({}, 元, { date: 直した日付 }));
+  await store.getState().updateSession('s1', { title: 'この端末で直した題' });
+  await store.getState().updateSession('s1', { note: '続けて直した覚え書き' });
+  await 待つ(1000);
+  const 雲のs1 = 雲.値(記録の道, 's1');
+  assert.equal(雲のs1.title, 'この端末で直した題', '直した題が届く');
+  assert.equal(雲のs1.note, '続けて直した覚え書き', '続けて直した項目も届く');
+  const 日付 = 雲のs1.date && 雲のs1.date.toMillis ? 雲のs1.date.toMillis() : 雲のs1.date;
+  assert.equal(日付, 直した日付, 'ほかの端末で直した日付を、手元の古い写しで戻した');
 });

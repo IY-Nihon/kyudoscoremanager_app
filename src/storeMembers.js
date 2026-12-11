@@ -17,7 +17,6 @@ const {
   ライブへ盤面を送る,
   名前の整合,
   場,
-  雲へ書く記録,
   送った版に印を付ける,
   送った版の表,
   雲から読んだか,
@@ -290,44 +289,49 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
       const 変わった = 記録が変わった || ごみ箱が変わった;
       if (変わった) 書く({ sessions: 記録の一覧, trash: ごみ箱の一覧, lastLocalChange: Date.now() });
       if (変わった && 状態().activeGroupId) {
-        // 書き込みは少しずつ（5 件ずつ、間を空けて）送る。
-        // ・一括書き込みは 1 回 500 件までで、記録が 500 件を超えるメンバーを直すと、1 回で送って
-        //   丸ごと失敗していた（手元は新しい名前になり、クラウドと他の端末は古い名前のまま）
-        // ・Firestore は、書く前に中身を端末の保存領域（IndexedDB）へ控える。記録 151 件を 1 回で渡すと、
-        //   控えるのに約 4 秒、画面が止まった（保存を押したあと固まる。2026-10-03 に再現）。
-        //   少しずつなら 1 回あたり 0.1 秒ほどで、止まって見えない
-        // 途中で閉じても、送れなかった記録は雲に前の名前が残るだけで、次に団体の端末が
-        // 開いたときの「名前のずれを直す」が直す
-        const 書き込み = [];
+        // 雲の記録は、雲のいまの中身を読んで、この人の射手だけを直す（取引。名前のずれを直す と同じ形）。
+        // 前は手元の写しを丸ごと（日付・○×・題も）書き戻していたので、ほかの端末で直したばかりの項目が
+        // 手元の古い写しで戻った（12/11：別の端末で 12/05 → 12/03 に直した日付が、メンバーを直した端末の
+        // 書き直しで 12/05 に戻った。メンバーを直した秒に、その人の入った記録が約 100 件まとめて書き直されていた）。
+        // 送れていない記録（未同期）と消して送る途中の記録は、雲へ書かない。手元は直したので、いつもの同期が送る
+        // 少しずつ（5 件ずつ、間を空けて）送る：Firestore は書く前に中身を端末の保存領域へ控えるので、
+        // 151 件を 1 回で渡すと約 4 秒画面が止まった（2026-10-03）。途中で閉じても、送れなかった記録は雲に前の名前が
+        // 残るだけで、次に団体の端末が開いたときの「名前のずれを直す」が直す
+        const 直す先 = [];
         const 集める = (一覧, 元の一覧, 置き場) => {
           一覧.forEach((記録, 番) => {
-            if (記録.lastModified !== 元の一覧[番].lastModified) {
-              // 雲には同期済みの形で送る。端末の中だけの印（未同期・消して送る途中）を持ち込むと、ほかの端末が
-              // 「送れていない記録」と思って送り直し、消したはずの記録が戻ることがあった（A5）
-              const 雲の形 = Object.assign({}, 記録, {
-                syncStatus: 置き場 === 'trash' ? 'trashed' : '同期済み',
-              });
-              delete 雲の形.pendingDelete;
-              const 送る中身 = 雲へ書く記録(JSON.parse(JSON.stringify(雲の形)));
-              送る中身.lastModified = Firestore.serverTimestamp();
-              書き込み.push({ 置き場, id: 記録.id, 送る中身 });
-            }
+            if (記録.lastModified === 元の一覧[番].lastModified) return;
+            if (記録.syncStatus === '未同期' || 記録.pendingDelete) return;
+            直す先.push({ 置き場, id: 記録.id });
           });
         };
         if (記録が変わった) 集める(記録の一覧, 元の記録, 'sessions');
         if (ごみ箱が変わった) 集める(ごみ箱の一覧, 元のごみ箱, 'trash');
         const 団体ID = 状態().activeGroupId;
-        const 少しずつ送る = (頭) => {
-          // 途中で別の団体に入り直したら、続きは送らない
-          if (頭 >= 書き込み.length || 状態().activeGroupId !== 団体ID) return;
-          const 一括 = Firestore.writeBatch(Firebaseの器.db);
-          書き込み.slice(頭, 頭 + 5).forEach(({ 置き場, id, 送る中身 }) => {
-            一括.set(Firestore.doc(Firebaseの器.db, `groups/${団体ID}/${置き場}`, id), 送る中身, {
-              merge: true,
+        const 一件を直す = ({ 置き場, id }) =>
+          Firestore.runTransaction(Firebaseの器.db, async (取引) => {
+            const 参照 = Firestore.doc(Firebaseの器.db, `groups/${団体ID}/${置き場}`, id);
+            const 文書 = await 取引.get(参照);
+            if (!文書.exists()) return;
+            const 雲の射手 = Array.isArray(文書.data().archers) ? 文書.data().archers : [];
+            const { 直した射手, 触った } = 射手たちを直す(雲の射手);
+            if (!触った) return;
+            取引.update(参照, {
+              archers: 直した射手,
+              archerNames: 名前の整合.射手の名前たち(直した射手),
+              lastModified: Firestore.serverTimestamp(),
             });
           });
-          一括.commit().catch((誤り) => console.error('Member Linkage Sync Error:', 誤り));
-          setTimeout(() => 少しずつ送る(頭 + 5), 30);
+        const 少しずつ送る = (頭) => {
+          // 途中で別の団体に入り直したら、続きは送らない
+          if (頭 >= 直す先.length || 状態().activeGroupId !== 団体ID) return;
+          Promise.all(
+            直す先
+              .slice(頭, 頭 + 5)
+              .map((先) =>
+                一件を直す(先).catch((誤り) => console.error('Member Linkage Sync Error:', 先.id, 誤り))
+              )
+          ).then(() => setTimeout(() => 少しずつ送る(頭 + 5), 30));
         };
         少しずつ送る(0);
       }
