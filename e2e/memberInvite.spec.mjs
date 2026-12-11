@@ -25,7 +25,6 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   管理者の窓で入る,
-  順番を取る,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -35,12 +34,6 @@ const 合言葉 = 検証のパスワード();
 const 使うメンバー = { パソコン: '部員5', スマホ: '部員4', iPhone: '部員3' };
 /** この検査が作った合言葉（後片付けで消す） */
 const 作った合言葉 = [];
-/** 管理者モードの順番（落ちたときも afterEach で返す） */
-let 順番を返す = () => {};
-test.afterEach(() => {
-  順番を返す();
-  順番を返す = () => {};
-});
 
 async function 所有者の鍵() {
   // GitHub Actions では、検証環境のサービスアカウントの鍵（.github/workflows/e2e.yml が渡す）
@@ -94,9 +87,6 @@ test('持ち主が作った招待リンクを別の端末で開くと、その�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  // 管理者モードに入ってから作り直すまでは、同じ団体の管理者モードを使うほかの検査（別の機種の同じ検査・
-  // memberEditScroll）と順番にする。あとから入った端末が管理者の印を書き換え、こちらの作り直しが断られるため
-  順番を返す = await 順番を取る(`管理者-${団体}`);
   await 管理者モードにする(page);
   await page.getByText('メンバー', { exact: true }).first().click();
   await page.getByText(招待する人, { exact: true }).first().click();
@@ -131,8 +121,6 @@ test('持ち主が作った招待リンクを別の端末で開くと、その�
   // 確かめの窓（src/AppDialog.js）のボタン。欄にも同じ字のボタンがあるので目印で選ぶ
   await page.getByTestId('窓のボタン-作り直す').click();
   await expect(リンクの字).not.toHaveText(前のリンク, { timeout: 20_000 });
-  順番を返す();
-  順番を返す = () => {};
   const リンク = (await リンクの字.innerText()).trim();
   expect(リンク).toMatch(/#招待=100002\.[0-9a-f]{32}$/);
   作った合言葉.push(リンク.split('.').pop());

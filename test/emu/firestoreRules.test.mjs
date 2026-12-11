@@ -402,11 +402,7 @@ test('B4：4 桁の証は止まる（12/3 から）。確認の済んでいな�
     personalId: 'z'.repeat(32),
   });
   assert.ok((await 読む({ uid: 'anon-6' }, `groups/${団体}`)).通った, '招待の証で読めない');
-  assert.equal(
-    (await 読む(確認前の持ち主, `groups/${団体}`)).通った,
-    false,
-    '確認前の持ち主が読めた'
-  );
+  assert.equal((await 読む(確認前の持ち主, `groups/${団体}`)).通った, false, '確認前の持ち主が読めた');
   // 確認前の持ち主でも、切り替え（メールアドレスを直す）は頼める（確認の画面の案内）
   assert.ok(
     (
@@ -787,6 +783,48 @@ test('管理者の印は端末ごと（11/19 本人）：同じ団体のアカ�
   );
 });
 
+test('管理者の印を 2 台で（2026-12-11 本人「何台でも」）：置き場が端末（ログインの時刻）ごとなら、同じアカウントの 2 台とも通る。合言葉を入れていない端末は通らない', async () => {
+  await 団体を用意する();
+  const 招待の道 = `groups/${団体}/member_lookup/INV${'y'.repeat(29)}`;
+  const 二台目 = { ...持ち主, auth_time: ログインの時刻 - 600 };
+  const 入れていない端末 = { ...持ち主, auth_time: ログインの時刻 - 1200 };
+  for (const 端末 of [持ち主, 二台目]) {
+    await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${端末.auth_time}`, {
+      groupId: 団体,
+      uid: 持ち主.uid,
+      expiresAt: new Date(Date.now() + 3600000),
+      authTime: 端末.auth_time,
+    });
+  }
+  for (const 端末 of [持ち主, 二台目]) {
+    assert.ok(
+      (await 書く(端末, `groups/${団体}/config/roles`, { 割り当て: { m1: 'miru' } })).通った,
+      `ログインの時刻 ${端末.auth_time} の端末で役を決められない`
+    );
+  }
+  assert.ok(
+    (await 書く(二台目, 招待の道, { memberId: 'm1', 形: 2, 招待: true })).通った,
+    '二台目で招待を作れない'
+  );
+  assert.equal(
+    (await 書く(入れていない端末, `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } })).通った,
+    false,
+    '合言葉を入れていない端末で役を決められた'
+  );
+  // 切れた印は効かない
+  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${二台目.auth_time}`, {
+    groupId: 団体,
+    uid: 持ち主.uid,
+    expiresAt: new Date(Date.now() - 1000),
+    authTime: 二台目.auth_time,
+  });
+  assert.equal(
+    (await 書く(二台目, `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } })).通った,
+    false,
+    '切れた印で役を決められた'
+  );
+});
+
 test('運営が足した人の個人ID（11/19 本人）：合言葉が無くても、同じ一括で名簿に今作る人の行だけ作れる', async () => {
   await 団体を用意する();
   await 書く('owner', `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } });
@@ -1102,8 +1140,16 @@ test('アカウントの削除の守りの残り（12/4・別の AI の案）：
   await 団体を用意する();
   const 前に入った持ち主 = { ...持ち主, auth_time: Math.floor(Date.now() / 1000) - 2 * 60 * 60 };
   // 入り直して 30 分を過ぎた端末は、個人用の文書を消せず、写しも書けない
-  assert.equal((await 消す(前に入った持ち主, `group_accounts/${団体}/private/consent`)).通った, false, '前に入った端末が private を消せた');
-  assert.equal((await 時刻を書く(前に入った持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った, false, '前に入った端末が写しを書けた');
+  assert.equal(
+    (await 消す(前に入った持ち主, `group_accounts/${団体}/private/consent`)).通った,
+    false,
+    '前に入った端末が private を消せた'
+  );
+  assert.equal(
+    (await 時刻を書く(前に入った持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った,
+    false,
+    '前に入った端末が写しを書けた'
+  );
   // 写しの形：アプリ（src/accountDeletion.js）が書く項目だけ・自分の団体ID・自分のアドレス・期限は 35 日先まで
   const 違う形 = [
     ['知らない項目', { ...控えの形(), at: 1 }],
@@ -1111,7 +1157,11 @@ test('アカウントの削除の守りの残り（12/4・別の AI の案）：
     ['アドレスが違う', { ...控えの形(), email: 'other@example.jp' }],
   ];
   for (const [名, 形] of 違う形) {
-    assert.equal((await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 形)).通った, false, `${名}の写しを書けた`);
+    assert.equal(
+      (await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 形)).通った,
+      false,
+      `${名}の写しを書けた`
+    );
   }
   // 消した日時は雲の時刻だけ（端末の時計の数・日時は通さない）。期限（expireAt）は書かせない（12/4 の点検）
   const 端末の時計 = [
@@ -1123,22 +1173,52 @@ test('アカウントの削除の守りの残り（12/4・別の AI の案）：
     assert.equal((await 書く(持ち主, `deleted_accounts/${団体}`, 形)).通った, false, `${名}の写しを書けた`);
   }
   assert.equal(
-    (await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', { ...控えの形(), expireAt: Date.now() + 30 * 86400000 })).通った,
+    (
+      await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', {
+        ...控えの形(),
+        expireAt: Date.now() + 30 * 86400000,
+      })
+    ).通った,
     false,
     '期限を書いた写しを書けた'
   );
   // 親の写しが無いうちは、下位を写せない
-  assert.equal((await 書く(持ち主, `deleted_accounts/${団体}/sessions/s1`, { id: 's1' })).通った, false, '親より先に下位を写せた');
+  assert.equal(
+    (await 書く(持ち主, `deleted_accounts/${団体}/sessions/s1`, { id: 's1' })).通った,
+    false,
+    '親より先に下位を写せた'
+  );
   // 雲の時刻で書けば通る（やり直しの上書きも）。親を書いたあとは下位を写せる（決まった名前の下位だけ）
-  assert.ok((await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った, '雲の時刻の写しを書けない');
-  assert.ok((await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った, 'やり直しで上書きできない');
+  assert.ok(
+    (await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った,
+    '雲の時刻の写しを書けない'
+  );
+  assert.ok(
+    (await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った,
+    'やり直しで上書きできない'
+  );
   assert.ok((await 書く(持ち主, `deleted_accounts/${団体}/sessions/s1`, { id: 's1' })).通った);
-  assert.equal((await 書く(持ち主, `deleted_accounts/${団体}/changes/sessions`, { at: 1 })).通った, false, '決まっていない下位を写せた');
-  assert.equal((await 書く(前に入った持ち主, `deleted_accounts/${団体}/members/m1`, { id: 'm1' })).通った, false, '前に入った端末が下位を写せた');
+  assert.equal(
+    (await 書く(持ち主, `deleted_accounts/${団体}/changes/sessions`, { at: 1 })).通った,
+    false,
+    '決まっていない下位を写せた'
+  );
+  assert.equal(
+    (await 書く(前に入った持ち主, `deleted_accounts/${団体}/members/m1`, { id: 'm1' })).通った,
+    false,
+    '前に入った端末が下位を写せた'
+  );
   // 個人IDの表を消すのも、入り直して間もないときだけ
-  assert.equal((await 消す(前に入った持ち主, `groups/${団体}/member_lookup/K7MP3X`)).通った, false, '前に入った端末が個人IDの表を消せた');
+  assert.equal(
+    (await 消す(前に入った持ち主, `groups/${団体}/member_lookup/K7MP3X`)).通った,
+    false,
+    '前に入った端末が個人IDの表を消せた'
+  );
   assert.ok((await 消す(持ち主, `groups/${団体}/member_lookup/K7MP3X`)).通った);
-  assert.ok((await 消す(持ち主, `group_accounts/${団体}/private/consent`)).通った, '入り直して間もない持ち主が private を消せない');
+  assert.ok(
+    (await 消す(持ち主, `group_accounts/${団体}/private/consent`)).通った,
+    '入り直して間もない持ち主が private を消せない'
+  );
 });
 
 test('運営の役の人を外せるのは団体と運営の役の人だけ（12/3 本人）：ほかの「メンバー」の役は名前などの直しまで', async () => {
@@ -1151,16 +1231,33 @@ test('運営の役の人を外せるのは団体と運営の役の人だけ（12
     割り当て: { m1: 'r1', m2: 'unei', m4: 'unei' },
   });
   const 名簿 = (id, 中身) => 書く(部員, `groups/${団体}/members/${id}`, { id, ...中身 });
-  assert.equal((await 名簿('m2', { name: '主将', enrollment: '卒業' })).通った, false, '名簿係が運営の人を卒業にできた');
-  assert.equal((await 名簿('m2', { name: '主将', enrollment: '退部' })).通った, false, '名簿係が運営の人を退部にできた');
+  assert.equal(
+    (await 名簿('m2', { name: '主将', enrollment: '卒業' })).通った,
+    false,
+    '名簿係が運営の人を卒業にできた'
+  );
+  assert.equal(
+    (await 名簿('m2', { name: '主将', enrollment: '退部' })).通った,
+    false,
+    '名簿係が運営の人を退部にできた'
+  );
   assert.equal((await 消す(部員, `groups/${団体}/members/m2`)).通った, false, '名簿係が運営の人を削除できた');
-  assert.ok((await 名簿('m2', { name: '主将（直した）', enrollment: '在籍' })).通った, '名簿係が運営の人の名前を直せない');
-  assert.ok((await 名簿('m4', { name: '先輩（直した）', enrollment: '卒業' })).通った, 'もう卒業した人の直しが断られた');
+  assert.ok(
+    (await 名簿('m2', { name: '主将（直した）', enrollment: '在籍' })).通った,
+    '名簿係が運営の人の名前を直せない'
+  );
+  assert.ok(
+    (await 名簿('m4', { name: '先輩（直した）', enrollment: '卒業' })).通った,
+    'もう卒業した人の直しが断られた'
+  );
   assert.ok((await 名簿('m3', { name: '新人', enrollment: '退部' })).通った, '運営でない人を退部にできない');
   assert.ok((await 消す(部員, `groups/${団体}/members/m3`)).通った, '運営でない人を削除できない');
   // 運営の役の人と団体の持ち主は、運営の役の人も外せる
   await 書く('owner', `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei', m2: 'unei' } });
-  assert.ok((await 名簿('m2', { name: '主将', enrollment: '卒業' })).通った, '運営が運営の人を卒業にできない');
+  assert.ok(
+    (await 名簿('m2', { name: '主将', enrollment: '卒業' })).通った,
+    '運営が運営の人を卒業にできない'
+  );
   assert.ok((await 消す(持ち主, `groups/${団体}/members/m2`)).通った, '持ち主が運営の人を削除できない');
 });
 
@@ -1172,8 +1269,16 @@ test('「消す」の役はゴミ箱から戻せる（ほかの人が作った�
   });
   await 書く('owner', `groups/${団体}/trash/s9`, { id: 's9', createdBy: 'm7', archers: [] });
   const 記録 = (id) => ({ id, createdBy: 'm7', archers: [] });
-  assert.equal((await 作る(部員, `groups/${団体}/sessions/s8`, 記録('s8'))).通った, false, 'ゴミ箱に無い記録を作れた');
-  assert.equal((await 作る(部員, `groups/${団体}/sessions/s9`, 記録('s9'))).通った, false, 'ゴミ箱を残したまま戻せた');
+  assert.equal(
+    (await 作る(部員, `groups/${団体}/sessions/s8`, 記録('s8'))).通った,
+    false,
+    'ゴミ箱に無い記録を作れた'
+  );
+  assert.equal(
+    (await 作る(部員, `groups/${団体}/sessions/s9`, 記録('s9'))).通った,
+    false,
+    'ゴミ箱を残したまま戻せた'
+  );
   const 戻した = await 一括で書く(部員, [
     { 道: `groups/${団体}/trash/s9`, 消す: true },
     { 道: `groups/${団体}/sessions/s9`, 中身: 記録('s9') },
@@ -1194,18 +1299,37 @@ test('消した人の役の割り当てが残る id で名簿を作り直して�
     ]);
   assert.equal((await 足す('m5', 'Z9XW2Q')).通った, false, '運営の割り当ての残る id に個人IDを付けられた');
   const 新しい人 = await 足す('m6', 'Z8XW3Q');
-  assert.ok(新しい人.通った, '新しい人に個人IDを付けられない：' + JSON.stringify(新しい人.中身).slice(0, 300));
+  assert.ok(
+    新しい人.通った,
+    '新しい人に個人IDを付けられない：' + JSON.stringify(新しい人.中身).slice(0, 300)
+  );
 });
 
 test('メールの切り替えの仕上げは、頼んだのと同じ口座だけ（pendingUid）。前の版の頼み（pendingUid なし）は前のまま', async () => {
   const 新 = 'new@example.jp';
   const 仕上げ = (人) =>
-    書く(人, `group_accounts/${団体}`, { id: 団体, email: 新, previousEmail: 持ち主.email, ownerUid: 人.uid, verified: true });
+    書く(人, `group_accounts/${団体}`, {
+      id: 団体,
+      email: 新,
+      previousEmail: 持ち主.email,
+      ownerUid: 人.uid,
+      verified: true,
+    });
   await 団体を用意する({ 帳面: { pendingEmail: 新, pendingUid: 'owner-1' } });
-  assert.equal((await 仕上げ({ uid: 'other-9', email: 新, verified: true })).通った, false, '別の口座で仕上げられた');
-  assert.ok((await 仕上げ({ uid: 'owner-1', email: 新, verified: true })).通った, '頼んだ口座で仕上げられない');
+  assert.equal(
+    (await 仕上げ({ uid: 'other-9', email: 新, verified: true })).通った,
+    false,
+    '別の口座で仕上げられた'
+  );
+  assert.ok(
+    (await 仕上げ({ uid: 'owner-1', email: 新, verified: true })).通った,
+    '頼んだ口座で仕上げられない'
+  );
   await 団体を用意する({ 帳面: { pendingEmail: 新 } });
-  assert.ok((await 仕上げ({ uid: 'owner-1', email: 新, verified: true })).通った, '前の版の頼みが仕上げられない');
+  assert.ok(
+    (await 仕上げ({ uid: 'owner-1', email: 新, verified: true })).通った,
+    '前の版の頼みが仕上げられない'
+  );
 });
 
 test('お問い合わせ：ほかの欄も型と長さを絞る（写真 6 枚・長い名前・数の個人IDは断る）', async () => {

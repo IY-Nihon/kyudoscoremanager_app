@@ -141,7 +141,7 @@ service cloud.firestore {
     }
 
     // 管理者の印（2026-11-14・11/18 本人）。中継（kyudo-chukei の POST /kanri）が、管理者の合言葉が合ったときに
-    // admin_sessions/{団体}_{uid} へ 12 時間の期限を書く。端末からは書けない（下の match /admin_sessions）。
+    // admin_sessions/{団体}_{uid}_{ログインの時刻} へ 12 時間の期限を書く。端末からは書けない（下の match /admin_sessions）。
     // 合言葉が要るのは、前から画面で管理者モード（団体のパスワード）が要った操作だけ（11/18 本人「団体のパスワードがいるものを
     // 変えたくない」）。決まりで見分けているのは、招待リンクを作る・役を決める（config/roles）と、運営の役の人の
     // 個人IDを見る・保存した記録を直す（下の memberAdmin）・役を決める（11/25。match /config/roles）。記録を消す・ゴミ箱・メンバー・練習日・設定は、
@@ -150,11 +150,18 @@ service cloud.firestore {
     // 印は端末ごと（11/19 本人）：印に書いたログインの時刻（authTime）が、今の証の auth_time と同じときだけ効く。
     // 団体のアカウントは何台でも同じ口座で入れるので、口座だけだと同じアカウントのほかの端末にも効いた。
     // auth_time は Google が署名した証の中の値なので、端末は書き換えられない。その端末で入り直すと時刻が変わり、効かなくなる
+    // 置き場は端末（ログインの時刻）ごと：admin_sessions/{団体}_{uid}_{auth_time}（2026-12-11 本人「何台でも使えるように」）。
+    // 前は {団体}_{uid} の 1 つで、同じ団体アカウントで 2 台が管理者モードに入ると、あとの端末が印を書き換え、先の端末が断られた。
+    // 前の置き場（p0）は、中継が新しい置き場に書くようになって 12 時間（印の長さ）たったら外す
     function hasAdminSession(groupId) {
-      let p = /databases/$(database)/documents/admin_sessions/$(groupId + '_' + request.auth.uid);
-      return exists(p)
-        && get(p).data.expiresAt > request.time
-        && get(p).data.get('authTime', -1) == request.auth.token.auth_time;
+      let p = /databases/$(database)/documents/admin_sessions/$(groupId + '_' + request.auth.uid + '_' + string(request.auth.token.auth_time));
+      let p0 = /databases/$(database)/documents/admin_sessions/$(groupId + '_' + request.auth.uid);
+      return (exists(p)
+          && get(p).data.expiresAt > request.time
+          && get(p).data.get('authTime', -1) == request.auth.token.auth_time)
+        || (exists(p0)
+          && get(p0).data.expiresAt > request.time
+          && get(p0).data.get('authTime', -1) == request.auth.token.auth_time);
     }
     function isGroupAdmin(groupId) {
       return isGroupOwner(groupId) && hasAdminSession(groupId);
