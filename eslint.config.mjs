@@ -90,9 +90,4 @@ export default [
     files: ['e2e/**/*.mjs'],
     rules: { 'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }] },
   },
-  {
-    // 全角スペースを含む文字列をわざと扱うので、そこだけ外す
-    files: ['scripts/unescape-japanese.mjs', 'scripts/format-src.mjs'],
-    rules: { 'no-irregular-whitespace': 'off' },
-  },
 ];

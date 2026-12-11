@@ -545,6 +545,39 @@ Hosting → リリース履歴から「ロールバック」を押すのが確�
 `:run` の付かないほうは下見で、何も消しません。消す側だけ `:run` にして
 あるので、打ち間違いで消えることはありません。
 
+### 直に呼ぶ道具（node scripts/…）
+
+npm の名前を付けていない、いざというときの道具です。使い方と注意は、それぞれの頭のコメントにあります。
+接続先を引数で選ぶもの（`stg` / `prod`）は、既定が検証環境です。
+
+| 道具 | すること |
+|---|---|
+| `restore-from-backup.mjs` | `ops:backup` の控えを Firestore へ書き戻す（既定は下見。`--run` で書く） |
+| `restore-rtdb.mjs` | 控えを Realtime Database へ書き戻す（木ぜんぶを置き換える。本番は `--本番を上書きする` が要る） |
+| `verify-restore.mjs` | 書き戻した先の件数を控えと突き合わせる（読むだけ） |
+| `verify-backup-detail.mjs` | 雲の中身と控えの中身を細かく突き合わせる |
+| `check-firestore-usage.mjs` | Firestore の読み書きの内訳と時間ごとの山（どこが回数を食っているか） |
+| `check-member-visibility.mjs` | 個人ログインの人が自分の記録を見られない状態になっていないか（読むだけ） |
+| `check-taibu-login.mjs` | 卒業・退部の人が、いま個人ログインしているか（読むだけ） |
+| `check-listing-rules.mjs` | 紹介への掲載の許可を、団体の持ち主だけが書けるか（検証環境。e2e の listingConsent と同時に流さない） |
+| `verify-rules.mjs` | 決まりの許可・拒否を本物の証で総当たりする |
+| `verify-account-flows.mjs` | group_accounts への書き込みの道（登録など）を確かめる |
+| `verify-adversarial.mjs` | 正しくない使い方が決まりで弾かれるか |
+| `verify-identity-edge.mjs` | 認証の同一性まわり（メールで団体を見分ける前提が崩れる場面など） |
+| `verify-prod-in-browser.js` | 本番の決まりを、ログインしたブラウザの中から測る |
+| `verify-trash.mjs` | ゴミ箱の操作を本物の SDK で行い、見張りが受け取るものを見る |
+| `verify-shared-undo.mjs` | ライブの取り消し・やり直しを本物の SDK で確かめる |
+| `verify-warm-start.mjs` | 差分の同期の境目が本物の Firestore でも成り立つか（検証環境に書く） |
+| `try-chat-attack.mjs` | AI チャットへの探りの文を本物の模型に当て、指示文や道具の名前が漏れないか（約 25 回呼ぶ。枠は本番と共有） |
+| `try-lineup.mjs` | 立ち順の写真の読み取りを実物の写真で試す（名前入りの写真は倉庫に置かない） |
+| `set-auth-email-templates.mjs` | 認証のメール（再設定・確認・変更のお知らせ）を日本語にし、差出人名と返信先を決める（既定は読むだけ） |
+| `stg-mail-kakunin.mjs` | 検証環境の台帳の団体を、メールの確認が済んだ形にする |
+| `seiri-sansho.cjs` | コメントが指すファイルと名前が今もあるか |
+| `seiri-katachi.mjs` | 縮めたコードの残りの書き方（逆さの比べ・カンマの文など）を直す |
+| `seiri-tsukawanai.mjs` | eslint が指した使っていない名前を消す |
+| `seiri-async.mjs` | 中で待たない async を外す |
+| `seiri-onaji.cjs` | 同じ並びの行がほかにもあるか（纏められる処理の下調べ） |
+
 ## 仕組みの詳しい話
 
 ### ライブをリンクで配る
