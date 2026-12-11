@@ -2002,7 +2002,10 @@ const RecordScreen = () => {
           setShowAttendance(false);
           // web では、出欠の窓が閉じきってから保存の窓を出す。RN-web の窓は閉じる動きの終わりに、
           // 開く前の焦点（「終了・保存」）を戻す。先に保存の窓を出すと、打ち始めた欄から焦点が外れた
-          if (!IS_WEB) return void 保存の窓を出す(true);
+          if (!IS_WEB) {
+            保存の窓を出す(true);
+            return;
+          }
           保存の窓の予約.current = setTimeout(() => {
             // 閉じきった知らせ（onDismiss）が来ないときの控え
             保存の窓の予約.current = null;

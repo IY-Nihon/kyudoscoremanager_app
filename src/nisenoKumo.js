@@ -131,7 +131,9 @@ function 偽Firestore() {
       // 送信中の状態を作る。決着したときに初めてクラウドへ反映する
       return new Promise((r) =>
         setTimeout(() => {
-          (適用(やること), 通知(), r());
+          適用(やること);
+          通知();
+          r();
         }, 状態.遅延)
       );
     }
@@ -279,12 +281,13 @@ function 偽Firestore() {
           // 書類1件の購読と、集まりの購読で形が違う（本物と同じ）
           if (対象 && 対象.id != null) {
             const 値 = 表.get(対象.id);
-            return void 受け取る({
+            受け取る({
               id: 対象.id,
               exists: () => 値 !== undefined,
               data: () => 値,
               metadata: { hasPendingWrites: 状態.オフライン },
             });
+            return;
           }
           const 一覧 = 絞る([...表.entries()], 対象).map(([id, 値]) => ({
             id,
@@ -443,7 +446,9 @@ function 偽RTDB() {
         setTimeout(() => {
           const 番 = 保留.indexOf(控え);
           if (番 >= 0) 保留.splice(番, 1);
-          (当てる(), 通知(), r());
+          当てる();
+          通知();
+          r();
         }, 状態.遅延)
       );
     }
@@ -469,11 +474,11 @@ function 偽RTDB() {
    */
   const 期限で止まるか = (道) => {
     const 節 = 分解(道);
-    if (節.length < 2) return !1;
+    if (節.length < 2) return false;
     const 根 = 節[0];
-    if (!['live_sessions', 'live_view', 'live_history', 'live_presence'].includes(根)) return !1;
+    if (!['live_sessions', 'live_view', 'live_history', 'live_presence'].includes(根)) return false;
     const 期限 = 読む(['live_limits', 節[1]]);
-    return 'number' === typeof 期限 && Date.now() >= 期限;
+    return typeof 期限 === 'number' && Date.now() >= 期限;
   };
   const 弾く = () => {
     const e = new Error('Permission denied');
@@ -515,7 +520,7 @@ function 偽RTDB() {
       }
       const v = { 道: 参照.道, 受け取る, 端末 };
       見張り.push(v);
-      配る(v, !0); // 初回は必ず配る
+      配る(v, true); // 初回は必ず配る
       return () => {
         const i = 見張り.indexOf(v);
         if (i >= 0) 見張り.splice(i, 1);
@@ -616,8 +621,14 @@ function 偽RTDB() {
     /** 見張っている道の一覧。どこの見張りが残っているかを確かめるのに使う */
     見張りの道: () => 見張り.map((v) => v.道),
     値: (道) => 写し(読む(分解(道))),
-    置く: (道, 値) => (書く(分解(道), 雲の形へ(値)), 通知()),
-    消す: (道) => (書く(分解(道), undefined), 通知()),
+    置く: (道, 値) => {
+      書く(分解(道), 雲の形へ(値));
+      return 通知();
+    },
+    消す: (道) => {
+      書く(分解(道), undefined);
+      return 通知();
+    },
     /** 約束の数。掛け直しができているかを見るのに使う */
     約束の数: () => Object.keys(約束).length,
     /**
@@ -625,11 +636,16 @@ function 偽RTDB() {
      * `.info/connected` も false にするので、掛け直す作りなら気づける
      */
     切る: () => {
-      (Object.keys(約束).forEach((道) => 約束[道]()), (約束 = {}));
-      (書く(分解('.info/connected'), false), 通知());
+      Object.keys(約束).forEach((道) => 約束[道]());
+      約束 = {};
+      書く(分解('.info/connected'), false);
+      通知();
     },
     /** 回線が戻ったことにする */
-    つなぐ: () => (書く(分解('.info/connected'), true), 通知()),
+    つなぐ: () => {
+      書く(分解('.info/connected'), true);
+      return 通知();
+    },
   };
 }
 

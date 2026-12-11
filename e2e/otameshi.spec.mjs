@@ -275,6 +275,9 @@ test('ホームページの「登録せずに試す」（?otameshi）から来�
   await expect.poll(() => new URL(page.url()).search).toBe('');
   // 閉じて読み込み直しても、もう開かない
   await page.getByLabel('閉じる').click();
+  // × で閉じると、窓が積んだ履歴を自分で戻す（src/backToClose.js の history.back）。戻り終わる前に読み込み直すと、
+  // 読み込み直しが ERR_ABORTED で断られる（12/11 に元の束でも 2 回に 1 回落ちた）
+  await expect.poll(() => page.evaluate(() => !(window.history.state && window.history.state.__窓))).toBe(true);
   await page.reload();
   await expect(page.getByTestId('お試しの入口')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('お試しの部を選ぶ')).toHaveCount(0);
