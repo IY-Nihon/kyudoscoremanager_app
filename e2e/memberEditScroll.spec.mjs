@@ -15,6 +15,7 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   管理者の窓で入る,
+  順番を取る,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -50,7 +51,13 @@ test('メンバーの編集の窓は、小さい画面でも下の「保存す�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  // 管理者の印を書き換えるので、同じ団体で管理者の操作をしている memberInvite の最中には入らない（helpers の 順番を取る）
+  const 返す = await 順番を取る(`管理者-${団体}`);
+  try {
+    await 管理者モードにする(page);
+  } finally {
+    返す();
+  }
   await page.getByText('メンバー', { exact: true }).first().click();
   await page.getByText('部員1', { exact: true }).first().click();
   await expect(page.getByTestId('招待リンクの欄'), 'メンバーの編集が開かない').toBeVisible({

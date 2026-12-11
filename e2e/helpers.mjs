@@ -12,7 +12,39 @@
  * を参照。ここの道具は、その置き換え先。
  */
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { expect } from '@playwright/test';
+
+/**
+ * 同じ名前の順番を、並んで流れる検査（別の働き手＝別のプロセス）のあいだで 1 つずつにする。返す関数を呼ぶと次へ渡す。
+ * 鍵は OS の一時置き場のフォルダー（mkdir は在れば失敗するので、取れるのは 1 つだけ）。落ちて返さなかった鍵は、
+ * 古い（既定 3 分）と見て取り除く。
+ * 使い道：同じ団体アカウントの管理者モード。管理者の印は団体と口座ごとに 1 つ（admin_sessions/{団体}_{uid}）で、
+ * 入った時刻が今の証と同じ端末だけで効く（11/19 本人「印は端末ごと」）。3 機種が同じ団体で同時に入ると、
+ * あとから入った端末が印を書き換え、先の端末は管理者の操作を断られる（12/11 に memberInvite で踏んだ）
+ * @returns {Promise<() => void>}
+ */
+export async function 順番を取る(名, { 古い = 180_000, 待つ上限 = 240_000 } = {}) {
+  const 鍵 = path.join(os.tmpdir(), `kyudo-e2e-${名}.lock`);
+  const 始め = Date.now();
+  for (;;) {
+    try {
+      fs.mkdirSync(鍵);
+      return () => fs.rmSync(鍵, { recursive: true, force: true });
+    } catch (誤り) {
+      if (誤り.code !== 'EEXIST') throw 誤り;
+      try {
+        if (Date.now() - fs.statSync(鍵).mtimeMs > 古い) fs.rmSync(鍵, { recursive: true, force: true });
+      } catch {
+        // 相手がちょうど返した
+      }
+      if (Date.now() - 始め > 待つ上限)
+        throw new Error(`順番「${名}」が ${待つ上限 / 1000} 秒空かない`, { cause: 誤り });
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+}
 
 /** いまのお知らせの版。本体から読むので、版が上がっても検査を直さずに済む */
 export const お知らせの版 = (fs
