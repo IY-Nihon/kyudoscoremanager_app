@@ -527,6 +527,7 @@ test('ライブ：2 台が同じ射手のますを同時に連打しても、2 �
   const そろうまで = async () => {
     let 違い = [];
     for (let 回 = 0; 回 < 15; 回++) {
+      // 見に行く間隔（そろった時点で抜ける）
       await A.waitForTimeout(1000);
       違い = await 比べる();
       if (!違い.length) break;
@@ -643,6 +644,7 @@ async function そろうまで(A, B, 上限秒 = 20) {
   let a;
   let b;
   for (let 回 = 0; 回 < 上限秒; 回++) {
+    // 見に行く間隔（そろった時点で抜ける）
     await A.waitForTimeout(1000);
     [a, b] = [await ストアの盤(A), await ストアの盤(B)];
     if (JSON.stringify(a) === JSON.stringify(b)) return null;
@@ -1282,6 +1284,7 @@ test('ライブ：立ち順を入れ替えると、相手の画面にも並び�
   );
   await A.mouse.move(位置[0].cx, 位置[0].cy);
   await A.mouse.down();
+  // 長押しで掴む（名前の欄の delayLongPress は 400ms。src/RecordScreen.js）。それより長く押さえる
   await A.waitForTimeout(700);
   for (let i = 1; i <= 6; i++) {
     await A.mouse.move(位置[0].cx + ((位置[2].cx - 位置[0].cx) * i) / 6, 位置[0].cy, { steps: 2 });
