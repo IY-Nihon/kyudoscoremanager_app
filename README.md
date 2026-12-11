@@ -46,6 +46,9 @@
 
 ## 設計の考え方
 
+<details>
+<summary>開く：なぜこの作りにしたか（同期・ライブ・写真の読み取り・AI・守り）（107 行）</summary>
+
 ここに書くのは「なぜこの作りにしたか」。細かい決まりはそれぞれの場所に書いてある。
 
 ### 記録は手元が先、雲はあと（同期）
@@ -152,6 +155,8 @@ Gemini の鍵はアプリの束に入れると誰でも取り出せる。Cloudfl
 読み込み直せば必ず新しくなります。残っていた穴は「開いたままのタブ」だけで、
 そこを上の自動の入れ替えと帯で埋めました。
 
+</details>
+
 ## 技術スタック
 
 | 領域 | 採用技術 |
@@ -164,6 +169,9 @@ Gemini の鍵はアプリの束に入れると誰でも取り出せる。Cloudfl
 | AI | Google Gemini API (AIチャットボット・写真の読み取りの名前と表の形)。鍵はアプリに置かず、Cloudflare Workers の中継（別フォルダー `kyudo-chukei`、`src/geminiChukei.js` から呼ぶ）が付ける |
 
 ## コードの地図
+
+<details>
+<summary>開く：どこに何があるか（83 行）</summary>
 
 ### ディレクトリ
 
@@ -247,6 +255,8 @@ src/syncRules.js       同期の突き合わせ
 src/retsuNoMitate.js  記録表の列ごとの見立て（チームの色・鍵・射位・計の数）。列の描き直しを減らす
 ```
 
+</details>
+
 ## セットアップ
 
 ```bash
@@ -262,6 +272,9 @@ npm start
 `STG_ENV`・エミュレーターの控えをまとめて替える。画面には出さない。何も付けずに流すと見るだけ）。
 
 ## 検査
+
+<details>
+<summary>開く：単体・決まり・E2E の流し方と待ち方（118 行）</summary>
 
 ```bash
 npm test        # 型（tsconfig.check.json）・未定義の名前・単体（node --test。1500 件あまり）
@@ -380,7 +393,12 @@ localStorage に書いて `reload` して効かせる作りだと、1つの検�
 残る77か所には、消してはいけないものが含まれる（上の「決まった秒数を
 残してよい場合」を参照）。数え直すには `waitForTimeout` を grep すればよい。
 
+</details>
+
 ## 配信
+
+<details>
+<summary>開く：配信の手順と保守の道具（197 行）</summary>
 
 配信の前に、上の「検査」の E2E を全件流す。
 
@@ -578,7 +596,12 @@ npm の名前を付けていない、いざというときの道具です。使�
 | `seiri-async.mjs` | 中で待たない async を外す |
 | `seiri-onaji.cjs` | 同じ並びの行がほかにもあるか（纏められる処理の下調べ） |
 
+</details>
+
 ## 仕組みの詳しい話
+
+<details>
+<summary>開く：ライブのリンク・古い端末での速さ・ダークモード・多言語化（255 行）</summary>
 
 ### ライブをリンクで配る
 
@@ -834,7 +857,12 @@ npm run ops:scan-japanese
 起こす役）。ローマ字を残し、説明を添えてあります。剣道の `men` / `kote`、
 柔道の `ippon` と同じ扱いです。
 
+</details>
+
 ## 既知の課題
+
+<details>
+<summary>開く：前に挙げていた課題と、どう直したか（18 行）</summary>
 
 以前ここに挙げていた3件は解決済みです。何をどう直したかは残しておきます。
 同じ形の指摘が繰り返し上がるためです。
@@ -853,7 +881,12 @@ npm run ops:scan-japanese
   正式な依存にしたことで、次回の EAS Build から NetInfo のネイティブモジュールが
   組み込まれます（Web版は `navigator.onLine` を使うため影響なし）。
 
+</details>
+
 ## src/ の成り立ち
+
+<details>
+<summary>開く：ソースマップから取り戻したコードを読める形にした経緯（77 行）</summary>
 
 **`src/` は、このアプリの作者が自分で書いたコードです。** 途中で手元の元のソース（TypeScript）を
 失ったため、自分で配信していた Web 版の束（Metro バンドル）とそのソースマップから取り戻し、
@@ -930,6 +963,8 @@ ReCAPTCHA キー未設定で無効だったため、いったん取り込みご�
 `themedJsx.js` 自体も呼ばれなくなり、削除済みです。いまダークモードのインライン色を
 変換しているのは `src/theme-runtime/jsx-runtime.js`（`babel.config.js` の
 `jsxImportSource` で全ファイルの JSX がここを通る）です。
+
+</details>
 
 ## ライセンス
 
