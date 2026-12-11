@@ -6,14 +6,16 @@
  * 目的は「セキュリティルールを入れたことで既存機能が壊れていないか」の確認。
  * REG-1〜28 のうち、データ操作として再現できるものを全て通す。
  * stg 専用（データを作って消すため）。
+ * 部員は中継の /kojin で入る（決まりは端末に所属の証を書かせない。fb-rest.mjs の 部員として入る）。
+ * 個人ID は名簿・卒業生の文書ではなく逆引き表（member_lookup。形 2）にだけ置く（2026-11-08 から）。
  */
 import {
   configFor,
   signIn,
-  signInAnonymously,
   req,
   setDoc,
   listAll,
+  部員として入る,
   検証のパスワード,
   運営のアドレス,
 } from './fb-rest.mjs';
@@ -81,7 +83,7 @@ const delTrash = await req(projectId, `/groups/${G1}/trash/${sid}`, { token: tok
 check('REG-14', 'ゴミ箱の個別削除', 200, delTrash.status);
 
 // ── REG-15 メンバーの編集 ───────────────────────────────────
-const members = await listAll(projectId, `/groups/${G1}/members`, tokG1, ['name', 'personalId']);
+const members = await listAll(projectId, `/groups/${G1}/members`, tokG1, ['name']);
 const m0 = members[0];
 const memUpd = await req(projectId, `/groups/${G1}/members/${m0.id}`, {
   token: tokG1,
@@ -100,15 +102,19 @@ const eq = await req(projectId, `/groups/${G1}/members/${m0.id}`, {
 });
 check('REG-16', '弓具の登録（members を更新）', 200, eq.status);
 
-// ── REG-17 個人IDの自動採番（members/alumni のバッチ更新） ────
-const alumni = await listAll(projectId, `/groups/${G1}/alumni`, tokG1, ['personalId']);
-const aluUpd = await setDoc(
-  projectId,
-  `/groups/${G1}/alumni/${alumni[0].id}`,
-  { personalId: alumni[0].data.personalId },
-  tokG1
+// ── REG-17 個人IDの自動採番（逆引き表の行を書く。形 2） ──────────
+// 行は持ち主でも消せない（決まりで団体を消すときだけ）ので、今ある行の updatedAt だけを書き直す
+const 逆引き = await listAll(projectId, `/groups/${G1}/member_lookup`, tokG1);
+const 行 = 逆引き.find(
+  (d) => /^[A-HJKMNP-Z2-9]{6}$/.test(d.id) && d.data.memberId && !d.data.招待 && d.data.形 === 2
 );
-check('REG-17', '卒業生の個人ID更新', 200, aluUpd.status);
+const 行の書き直し = await req(projectId, `/groups/${G1}/member_lookup/${行.id}`, {
+  token: tokG1,
+  method: 'PATCH',
+  body: { fields: { updatedAt: { integerValue: String(stamp) } } },
+  query: '?updateMask.fieldPaths=updatedAt',
+});
+check('REG-17', '個人ID の逆引き表の行を書き直す', 200, 行の書き直し.status);
 
 // ── REG-18 進級・卒業（config 読み + members/alumni 書き） ────
 const cfgGet = await req(projectId, `/groups/${G1}/config/app_settings`, { token: tokG1 });
@@ -116,24 +122,21 @@ check('REG-18', '進級判定の設定読み取り', 200, cfgGet.status);
 const promote = await setDoc(
   projectId,
   `/groups/${G1}/alumni/promo-test-${stamp}`,
-  { id: `promo-test-${stamp}`, name: '進級テスト', grade: 5, personalId: 'PRM9X8' },
+  { id: `promo-test-${stamp}`, name: '進級テスト', grade: 5 },
   tokG1
 );
 check('REG-18', '卒業生への移動（alumni へ書く）', 200, promote.status);
 await req(projectId, `/groups/${G1}/alumni/promo-test-${stamp}`, { token: tokG1, method: 'DELETE' });
 
 // ── REG-21 各種設定の保存 ───────────────────────────────────
-const cfgSet = await setDoc(
-  projectId,
-  `/groups/${G1}/config/app_settings`,
-  {
-    currentFreshmanTerm: 53,
-    autoPromotionEnabled: true,
-    tagTemplates: ['#正規練習', '#自主稽古'],
-    lastPromotionYear: 2026,
-  },
-  tokG1
-);
+// 前は丸ごと書き換えていて、検証環境の団体の設定（団体の種類・学年など）を消した。今の値を同じ項目だけ書き戻す
+const 今の設定 = (cfgGet.json && cfgGet.json.fields) || {};
+const cfgSet = await req(projectId, `/groups/${G1}/config/app_settings`, {
+  token: tokG1,
+  method: 'PATCH',
+  body: { fields: { tagTemplates: 今の設定.tagTemplates || { arrayValue: {} } } },
+  query: '?updateMask.fieldPaths=tagTemplates',
+});
 check('REG-21', '設定の保存（config/app_settings）', 200, cfgSet.status);
 
 // ── REG-22 団体名の変更（groups/{id} の更新） ────────────────
@@ -216,15 +219,10 @@ check(
 const rtRoot = await fetch(`${databaseURL}/live_sessions.json?auth=${tokG1}`);
 check('SEC', 'RTDB 全団体の列挙', 401, rtRoot.status);
 
-// ── 部員（クレーム済み）から見た書き込み ───────────────────
-const anon = await signInAnonymously(apiKey);
-const lk = await listAll(projectId, `/groups/${G1}/member_lookup`, tokG1, ['memberId']);
-await setDoc(
-  projectId,
-  `/member_claims/${anon.uid}`,
-  { groupId: G1, memberId: lk[0].data.memberId, personalId: lk[0].id, claimedAt: stamp },
-  anon.idToken
-);
+// ── 部員（所属の証のある個人ログイン）から見た書き込み ─────────────
+const anon = await 部員として入る('stg', G1, 行.id);
+check('REG-10', '部員として入る（中継の /kojin）', '入れた', anon.結果);
+// 部員の端末は、作った人（createdBy）に自分のメンバーの id を付けて記録を作る（4 段目）
 check(
   'REG-10',
   '部員による記録の保存',
@@ -233,7 +231,7 @@ check(
     await setDoc(
       projectId,
       `/groups/${G1}/sessions/by-member-${stamp}`,
-      { id: `by-member-${stamp}`, title: '部員の記録', date: stamp, archers: [] },
+      { id: `by-member-${stamp}`, title: '部員の記録', date: stamp, archers: [], createdBy: anon.memberId },
       anon.idToken
     )
   ).status

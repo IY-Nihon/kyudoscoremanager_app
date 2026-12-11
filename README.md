@@ -578,7 +578,9 @@ npm の名前を付けていない、いざというときの道具です。使�
 | `check-member-visibility.mjs` | 個人ログインの人が自分の記録を見られない状態になっていないか（読むだけ） |
 | `check-taibu-login.mjs` | 卒業・退部の人が、いま個人ログインしているか（読むだけ） |
 | `check-listing-rules.mjs` | 紹介への掲載の許可を、団体の持ち主だけが書けるか（検証環境。e2e の listingConsent と同時に流さない） |
-| `verify-rules.mjs` | 決まりの許可・拒否を本物の証で総当たりする |
+| `verify-rules.mjs` | 決まりの許可・拒否を本物の証で総当たりする（検証環境。部員は中継の /kojin で入る。部員を一度消して戻す） |
+| `verify-app-flows.mjs` | アプリの操作（記録・ゴミ箱・名簿・設定・ライブ・部員の保存）が決まりで通るか（検証環境） |
+| `verify-scale-state.mjs` | 部員が団体を切り替えたとき・ログアウトしたときに所属が入れ替わるかと、決まりの中の読みの速さ（検証環境） |
 | `verify-account-flows.mjs` | group_accounts への書き込みの道（登録など）を確かめる |
 | `verify-adversarial.mjs` | 正しくない使い方が決まりで弾かれるか |
 | `verify-identity-edge.mjs` | 認証の同一性まわり（メールで団体を見分ける前提が崩れる場面など） |

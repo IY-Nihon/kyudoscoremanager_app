@@ -1,11 +1,15 @@
 /**
- * セキュリティルールの許可/拒否を実トークンで総当たりする。
+ * セキュリティルールの許可/拒否を実トークンで総当たりする（検証環境だけ）。
  *
- *   node scripts/verify-rules.mjs <stage1|stage2> [stg|prod]
+ *   node scripts/verify-rules.mjs
  *
  * 期待した HTTP コードと実際が全て一致したときだけ合格。
  * ルールはクライアント経由でしか効かないため、Admin SDK ではなく
  * Identity Toolkit で取得した実トークンで検証する。
+ * 部員は中継の /kojin で入る（fb-rest.mjs の 部員として入る）。端末は逆引き表を読めず、所属の証も書けない（2026-11-04）。
+ * 検証環境だけで流す：退部した部員の証が効かなくなるか（SEC-7）を、部員を一度消して戻して確かめるため。
+ * 前は「段階 1・2」（2026-08〜09 に決まりを 2 回に分けて入れたころ）と 4 桁の個人ID を前提にしていたので、12/11 に今の決まりに直した。
+ * 決まりの細かい確かめは、手元の模擬環境の検査（npm run test:rules。GitHub でも毎回流れる）にもある。
  */
 import {
   configFor,
@@ -15,32 +19,38 @@ import {
   setDoc,
   listAll,
   toFields,
+  部員として入る,
   検証のパスワード,
   運営のアドレス,
 } from './fb-rest.mjs';
 
-const [stage, target = 'stg'] = process.argv.slice(2);
-if (!['stage1', 'stage2'].includes(stage)) {
-  console.error('使い方: node scripts/verify-rules.mjs <stage1|stage2> [stg|prod]');
+const { apiKey, projectId } = configFor('stg');
+if (projectId !== 'kyudoscoremanager-stg') {
+  console.error('停止：検証環境を指していません（部員を一度消して戻すので、本番では流さない）');
   process.exit(1);
 }
-
-const { apiKey, projectId } = configFor(target);
 const PW = 検証のパスワード();
 const G1 = '100001',
   G2 = '100002';
 const EMAIL1 = 運営のアドレス();
 
-console.log(`対象: ${projectId} / ${stage}\n`);
+console.log(`対象: ${projectId}\n`);
 
 const tokG1 = await signIn(apiKey, EMAIL1, PW);
 const anon = await signInAnonymously(apiKey);
 
-// 団体1の有効な個人ID と memberId を、団体1のトークンで取得しておく
-const members = await listAll(projectId, `/groups/${G1}/members`, tokG1);
-const target1 = members.find((m) => /^\d{4}$/.test(m.data.personalId || ''));
-const PID = target1.data.personalId;
-const MID = target1.id;
+// 団体1の役の無い部員の個人ID（逆引き表。形 2）を、団体1のトークンで取っておく
+const 役 = await req(projectId, `/groups/${G1}/config/roles`, { token: tokG1 });
+const 割り当て =
+  (役.json && 役.json.fields && 役.json.fields.割り当て && 役.json.fields.割り当て.mapValue.fields) || {};
+const 逆引き = await listAll(projectId, `/groups/${G1}/member_lookup`, tokG1);
+const 行 = 逆引き.find(
+  (d) =>
+    /^[A-HJKMNP-Z2-9]{6}$/.test(d.id) && d.data.memberId && !d.data.招待 && !(d.data.memberId in 割り当て)
+);
+if (!行) throw new Error('役の無い部員の個人ID が見つかりません');
+const PID = 行.id;
+const MID = 行.data.memberId;
 
 const cases = [
   // ── 未認証 ────────────────────────────────────────────
@@ -58,63 +68,38 @@ const cases = [
     path: `/groups/${G1}/officialPracticeDays`,
     expect: [200],
   },
-  // ── 匿名（部員） ─────────────────────────────────────
+  { name: '団体：他団体を読む', token: tokG1, path: `/groups/${G2}/sessions`, expect: [403] },
+  { name: '団体：他団体のメンバーを読む', token: tokG1, path: `/groups/${G2}/members`, expect: [403] },
+  { name: '団体：groups を list', token: tokG1, path: '/groups', expect: [403] },
+  // ── 匿名（所属の証の無い部員） ─────────────────────────
   { name: '匿名：inquiries を読む', token: anon.idToken, path: '/inquiries', expect: [403] },
+  {
+    name: '匿名(証無)：団体データを読む',
+    token: anon.idToken,
+    path: `/groups/${G1}/sessions`,
+    expect: [403],
+  },
+  { name: '匿名(証無)：名簿を list', token: anon.idToken, path: `/groups/${G1}/members`, expect: [403] },
+  {
+    name: '匿名：member_lookup を list',
+    token: anon.idToken,
+    path: `/groups/${G1}/member_lookup`,
+    expect: [403],
+  },
+  {
+    name: '匿名：誤った個人IDで get',
+    token: anon.idToken,
+    path: `/groups/${G1}/member_lookup/AAAAAA`,
+    expect: [403, 404],
+  },
+  // 前は正しい個人ID なら引けた（総当たりで試せた）。今は持ち主だけ。部員は中継の /kojin で入る（2026-11-04）
+  {
+    name: '匿名：正しい個人IDでも get できない',
+    token: anon.idToken,
+    path: `/groups/${G1}/member_lookup/${PID}`,
+    expect: [403],
+  },
 ];
-
-if (stage === 'stage1') {
-  // 第1段階では所属による絞り込みはまだ無い＝認証済みなら他団体も読める
-  cases.push(
-    {
-      name: '団体：他団体を読む（第1段階では許可）',
-      token: tokG1,
-      path: `/groups/${G2}/sessions`,
-      expect: [200],
-    },
-    {
-      name: '匿名：団体データを読む（同上）',
-      token: anon.idToken,
-      path: `/groups/${G1}/sessions`,
-      expect: [200],
-    }
-  );
-} else {
-  cases.push(
-    { name: '団体：他団体を読む', token: tokG1, path: `/groups/${G2}/sessions`, expect: [403] },
-    { name: '団体：他団体のメンバーを読む', token: tokG1, path: `/groups/${G2}/members`, expect: [403] },
-    { name: '団体：groups を list', token: tokG1, path: '/groups', expect: [403] },
-    {
-      name: '匿名(クレーム無)：団体データを読む',
-      token: anon.idToken,
-      path: `/groups/${G1}/sessions`,
-      expect: [403],
-    },
-    {
-      name: '匿名(クレーム無)：名簿を list',
-      token: anon.idToken,
-      path: `/groups/${G1}/members`,
-      expect: [403],
-    },
-    {
-      name: '匿名：member_lookup を list',
-      token: anon.idToken,
-      path: `/groups/${G1}/member_lookup`,
-      expect: [403],
-    },
-    {
-      name: '匿名：誤った個人IDで get',
-      token: anon.idToken,
-      path: `/groups/${G1}/member_lookup/0000`,
-      expect: [403, 404],
-    },
-    {
-      name: '匿名：正しい個人IDで get',
-      token: anon.idToken,
-      path: `/groups/${G1}/member_lookup/${PID}`,
-      expect: [200],
-    }
-  );
-}
 
 let pass = 0,
   fail = 0;
@@ -127,92 +112,82 @@ for (const c of cases) {
   ok ? pass++ : fail++;
 }
 
-// ── 書き込み系（第2段階のみ）────────────────────────────
-if (stage === 'stage2') {
+// ── 書き込み系 ────────────────────────────────────────
+{
+  const 記す = (項目, 期待, 実際) => {
+    const ok = String(実際) === String(期待);
+    rows.push({ 項目, 期待: String(期待), 実際, 判定: ok ? 'OK' : 'NG' });
+    ok ? pass++ : fail++;
+  };
   const claimPath = `/member_claims/${anon.uid}`;
 
-  // memberId を偽ったクレームは拒否されること
-  const bad = await setDoc(
-    projectId,
-    claimPath,
-    { groupId: G1, memberId: 'にせもの', personalId: PID, claimedAt: Date.now() },
-    anon.idToken
+  // 端末は所属の証を書けない。memberId を偽っても、正しい値でも断る（書くのは中継だけ。2026-11-04）
+  記す(
+    '匿名：memberId を偽って証を作る',
+    403,
+    (
+      await setDoc(
+        projectId,
+        claimPath,
+        { groupId: G1, memberId: 'にせもの', personalId: PID, claimedAt: Date.now() },
+        anon.idToken
+      )
+    ).status
   );
-  rows.push({
-    項目: '匿名：memberId を偽ってクレーム作成',
-    期待: '403',
-    実際: bad.status,
-    判定: bad.status === 403 ? 'OK' : 'NG',
-  });
-  bad.status === 403 ? pass++ : fail++;
-
-  // 正しいクレームは通ること
-  const good = await setDoc(
-    projectId,
-    claimPath,
-    { groupId: G1, memberId: MID, personalId: PID, claimedAt: Date.now() },
-    anon.idToken
+  記す(
+    '匿名：正しい値でも証を自分では作れない',
+    403,
+    (
+      await setDoc(
+        projectId,
+        claimPath,
+        { groupId: G1, memberId: MID, personalId: PID, claimedAt: Date.now() },
+        anon.idToken
+      )
+    ).status
   );
-  rows.push({
-    項目: '匿名：正しい値でクレーム作成',
-    期待: '200',
-    実際: good.status,
-    判定: good.status === 200 ? 'OK' : 'NG',
-  });
-  good.status === 200 ? pass++ : fail++;
 
-  // クレーム後は自団体が読め、他団体は読めないこと
-  const after = [
-    { name: 'クレーム済：自団体を読む', path: `/groups/${G1}/sessions`, expect: 200 },
-    { name: 'クレーム済：名簿を読む', path: `/groups/${G1}/members`, expect: 200 },
-    { name: 'クレーム済：他団体を読む', path: `/groups/${G2}/sessions`, expect: 403 },
-  ];
-  for (const a of after) {
-    const { status } = await req(projectId, a.path, { token: anon.idToken, query: '?pageSize=1' });
-    rows.push({
-      項目: a.name,
-      期待: String(a.expect),
-      実際: status,
-      判定: status === a.expect ? 'OK' : 'NG',
-    });
-    status === a.expect ? pass++ : fail++;
-  }
+  // 中継の /kojin で入る（中継が確かめて証を書く）
+  const 入 = await 部員として入る('stg', G1, PID, anon);
+  記す('部員：中継の /kojin で入る', '入れた', 入.結果);
 
-  // 記録の書き込みができること（部員も記録を保存するため）
-  const w = await setDoc(
-    projectId,
-    `/groups/${G1}/sessions/verify-by-member`,
-    { id: 'verify-by-member', title: '検証', date: Date.now(), archers: [] },
-    anon.idToken
+  // 役の無い部員（部員（自分））は、自団体の文書と名簿は読めるが、記録は直接読めない（中継の /jibun から受け取る。3 段目）
+  const 読む = async (path) =>
+    (
+      await req(projectId, path, {
+        token: anon.idToken,
+        query: path.split('/').length % 2 === 1 ? '?pageSize=1' : '',
+      })
+    ).status;
+  記す('証あり：自団体の文書を読む', 200, await 読む(`/groups/${G1}`));
+  記す('証あり：名簿を読む', 200, await 読む(`/groups/${G1}/members`));
+  記す('証あり（役無し）：記録を直接読めない', 403, await 読む(`/groups/${G1}/sessions`));
+  記す('証あり：他団体を読む', 403, await 読む(`/groups/${G2}`));
+
+  // 記録を作る（部員の端末は作った人に自分のメンバーの id を付ける。4 段目）
+  記す(
+    '証あり：記録を作る',
+    200,
+    (
+      await setDoc(
+        projectId,
+        `/groups/${G1}/sessions/verify-by-member`,
+        { id: 'verify-by-member', title: '検証', date: Date.now(), archers: [], createdBy: MID },
+        anon.idToken
+      )
+    ).status
   );
-  rows.push({
-    項目: 'クレーム済：記録を書く',
-    期待: '200',
-    実際: w.status,
-    判定: w.status === 200 ? 'OK' : 'NG',
-  });
-  w.status === 200 ? pass++ : fail++;
   await req(projectId, `/groups/${G1}/sessions/verify-by-member`, { token: tokG1, method: 'DELETE' });
 
-  // SEC-7：退部した部員はクレームが残っていてもアクセスできないこと。
-  // members から消して、同じクレームで読めなくなることを確認する。
+  // SEC-7：退部した部員は証が残っていても読めないこと。
+  // members から消して、同じ証で読めなくなることを確認する。
   // 控えは REST の生の形（型付き）で取り、そのまま書き戻す。listAll の data（JS の値）で書き戻すと、
   // 日時（timestampValue）が文字（stringValue）に化ける（2026-09-24 に気づいた）
   const 生の控え = await req(projectId, `/groups/${G1}/members/${MID}`, { token: tokG1 });
   if (生の控え.status !== 200 || !生の控え.json?.fields)
     throw new Error(`控えを取れませんでした (HTTP ${生の控え.status})`);
   await req(projectId, `/groups/${G1}/members/${MID}`, { token: tokG1, method: 'DELETE' });
-  const revoked = await req(projectId, `/groups/${G1}/sessions`, {
-    token: anon.idToken,
-    query: '?pageSize=1',
-  });
-  rows.push({
-    項目: 'SEC-7 退部した部員のクレーム',
-    期待: '403',
-    実際: revoked.status,
-    判定: revoked.status === 403 ? 'OK' : 'NG',
-  });
-  revoked.status === 403 ? pass++ : fail++;
+  記す('SEC-7 名簿から消した部員の証', 403, await 読む(`/groups/${G1}`));
   const 戻した = await req(projectId, `/groups/${G1}/members/${MID}`, {
     token: tokG1,
     method: 'PATCH',
@@ -226,7 +201,7 @@ if (stage === 'stage2') {
   await req(projectId, claimPath, { token: anon.idToken, method: 'DELETE' });
 }
 
-// ── 異常系：断られるべき書き込み（どちらの段階でも流す。通ってしまえば NG）──────────
+// ── 異常系：断られるべき書き込み（通ってしまえば NG）──────────
 // 診断（2026-10-02 の別 AI のレビュー）が「異常系の自動検査が無い」と指摘したぶん。
 // どれも 403 が正しい。ルールが緩んでいると検証環境に紛れ込みが残るので、NG が出たら団体の
 // 外の入れ物（inquiries / errorReports）を見て消す。
@@ -268,7 +243,7 @@ if (stage === 'stage2') {
   );
   await 断られる(
     '匿名：member_lookup へ書く（逆引き表を偽る）',
-    await setDoc(projectId, `/groups/${G1}/member_lookup/9999`, { memberId: MID }, anon.idToken)
+    await setDoc(projectId, `/groups/${G1}/member_lookup/ZZZZZZ`, { memberId: MID, 形: 2 }, anon.idToken)
   );
   await 断られる(
     '匿名：他団体の group_accounts を書き換える',

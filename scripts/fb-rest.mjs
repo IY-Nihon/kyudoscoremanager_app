@@ -24,6 +24,8 @@ export function configFor(target) {
     apiKey: env.EXPO_PUBLIC_FIREBASE_API_KEY,
     projectId: env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
     databaseURL: env.EXPO_PUBLIC_FIREBASE_DATABASE_URL,
+    // AI の中継（部員のログイン /kojin も受ける）
+    chukeiURL: String(env.EXPO_PUBLIC_GEMINI_CHUKEI_URL || '').replace(/\/+$/, ''),
   };
 }
 
@@ -94,6 +96,33 @@ export async function signInAnonymously(apiKey) {
   const j = await r.json();
   if (!r.ok) throw new Error(`匿名サインインに失敗: ${JSON.stringify(j)}`);
   return { idToken: j.idToken, uid: j.localId };
+}
+
+/**
+ * 部員として入る（アプリの src/groupLogin.js の 部員として入る と同じ道）。匿名で入り、中継の /kojin に個人ID か
+ * 招待の合言葉を確かめてもらい、所属の証（member_claims/{uid}）を書いてもらう。決まりは端末に証を書かせない（2026-11-04）。
+ * 検証環境の中継は App Check を見ない（中継の APPCHECK_SKIP_PROJECTS）。本番の中継は印が要るので、ここからは入れない。
+ * @param {'stg'|'prod'} target
+ * @param {{idToken: string, uid: string}} [今の匿名] 同じ端末で入り直すときの匿名の口座（無ければ新しく作る）
+ * @returns {Promise<{idToken: string, uid: string, 結果: string, memberId?: string}>} 結果 が '入れた' 以外なら入れていない
+ */
+export async function 部員として入る(target, 団体, 鍵, 今の匿名) {
+  const { apiKey, chukeiURL, projectId } = configFor(target);
+  if (!chukeiURL) throw new Error('中継の宛先（EXPO_PUBLIC_GEMINI_CHUKEI_URL）がありません');
+  const 匿名 = 今の匿名 || (await signInAnonymously(apiKey));
+  const r = await fetch(`${chukeiURL}/kojin`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${匿名.idToken}`,
+      // 中継は出どころを見る（ALLOWED_ORIGINS）。アプリと同じ住所から来た形にする
+      Origin: `https://${projectId}.web.app`,
+    },
+    body: JSON.stringify({ 団体, 鍵 }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`中継の /kojin が ${r.status} を返しました: ${JSON.stringify(j)}`);
+  return { ...匿名, 結果: j.結果, memberId: j.memberId };
 }
 
 const base = (projectId) =>
@@ -265,9 +294,19 @@ export async function 検証環境で登録のリンクを作る(メール, 戻�
   ).json();
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${企画}/accounts:sendOobCode`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json', 'x-goog-user-project': 企画 },
+    headers: {
+      Authorization: `Bearer ${access_token}`,
+      'Content-Type': 'application/json',
+      'x-goog-user-project': 企画,
+    },
     // E2E の頁（127.0.0.1）は検証環境の許可された住所に無い。頼むときだけ localhost にする（oobCode は住所に関係しない）
-    body: JSON.stringify({ requestType: 'EMAIL_SIGNIN', email: メール, continueUrl: 戻り先.replace('//127.0.0.1', '//localhost'), canHandleCodeInApp: true, returnOobLink: true }),
+    body: JSON.stringify({
+      requestType: 'EMAIL_SIGNIN',
+      email: メール,
+      continueUrl: 戻り先.replace('//127.0.0.1', '//localhost'),
+      canHandleCodeInApp: true,
+      returnOobLink: true,
+    }),
   });
   const j = await r.json();
   if (!j.oobLink) throw new Error('リンクを作れません: ' + JSON.stringify(j).slice(0, 200));
@@ -307,7 +346,11 @@ async function 検証環境の通行証() {
 export async function 検証環境の作った団体を片付ける(メール) {
   const 企画 = 'kyudoscoremanager-stg';
   const 証 = await 検証環境の通行証();
-  const 頭 = { Authorization: `Bearer ${証}`, 'Content-Type': 'application/json', 'x-goog-user-project': 企画 };
+  const 頭 = {
+    Authorization: `Bearer ${証}`,
+    'Content-Type': 'application/json',
+    'x-goog-user-project': 企画,
+  };
   const 根 = `https://firestore.googleapis.com/v1/projects/${企画}/databases/(default)/documents`;
   const 探す = await (
     await fetch(`${根}:runQuery`, {
@@ -316,21 +359,38 @@ export async function 検証環境の作った団体を片付ける(メール) {
       body: JSON.stringify({
         structuredQuery: {
           from: [{ collectionId: 'group_accounts' }],
-          where: { fieldFilter: { field: { fieldPath: 'email' }, op: 'EQUAL', value: { stringValue: メール } } },
+          where: {
+            fieldFilter: { field: { fieldPath: 'email' }, op: 'EQUAL', value: { stringValue: メール } },
+          },
         },
       }),
     })
   ).json();
   const 団体 = (探す || []).map((r) => r.document && r.document.name.split('/').pop()).filter(Boolean);
   for (const id of 団体) {
-    for (const 道 of [`groups/${id}/config/app_settings`, `groups/${id}`, `group_accounts/${id}/private/consent`, `group_accounts/${id}`])
+    for (const 道 of [
+      `groups/${id}/config/app_settings`,
+      `groups/${id}`,
+      `group_accounts/${id}/private/consent`,
+      `group_accounts/${id}`,
+    ])
       await fetch(`${根}/${道}`, { method: 'DELETE', headers: 頭 });
   }
   const 認 = `https://identitytoolkit.googleapis.com/v1/projects/${企画}`;
-  const j = await (await fetch(`${認}/accounts:lookup`, { method: 'POST', headers: 頭, body: JSON.stringify({ email: [メール] }) })).json();
+  const j = await (
+    await fetch(`${認}/accounts:lookup`, {
+      method: 'POST',
+      headers: 頭,
+      body: JSON.stringify({ email: [メール] }),
+    })
+  ).json();
   let 口座 = 0;
   for (const u of j.users || []) {
-    const r = await fetch(`${認}/accounts:delete`, { method: 'POST', headers: 頭, body: JSON.stringify({ localId: u.localId }) });
+    const r = await fetch(`${認}/accounts:delete`, {
+      method: 'POST',
+      headers: 頭,
+      body: JSON.stringify({ localId: u.localId }),
+    });
     if (r.ok) 口座++;
   }
   return { 団体, 口座 };
@@ -345,7 +405,11 @@ export async function 検証環境でメールのリンクの符号を作る(種
   const 証 = await 検証環境の通行証();
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${企画}/accounts:sendOobCode`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${証}`, 'Content-Type': 'application/json', 'x-goog-user-project': 企画 },
+    headers: {
+      Authorization: `Bearer ${証}`,
+      'Content-Type': 'application/json',
+      'x-goog-user-project': 企画,
+    },
     body: JSON.stringify({ requestType: 種類, email: メール, newEmail: 新しいメール, returnOobLink: true }),
   });
   const j = await r.json();
