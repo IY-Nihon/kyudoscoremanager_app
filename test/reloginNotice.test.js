@@ -75,14 +75,14 @@ test('ふつうの通信の失敗は、入り直しの案内を出さない', ()
   assert.strictEqual(見分ける({ message: 'client is offline' }), false, 'オフラインで入り直させる');
 });
 
-test('断られた3か所すべてで、案内を立てている', () => {
-  // syncSessions / fetchAndOverwriteFromCloud / listenToSessions の3か所。
-  // 本番の便りは、この3つの出どころから届いた
+test('断られた4か所すべてで、案内を立てている', () => {
+  // syncSessions / fetchAndOverwriteFromCloud / listenToSessions の3か所（本番の便りは、この3つの出どころから届いた）と、
+  // syncSessions で部員（自分）の記録を中継から取れなかったとき（送るほうは続ける。12/11）
   // if (入り直せば直るか(誤り)) 入り直しを頼む(書く, 状態)。改行の有無と名前は問わない。
   // 入り直しを頼む（storeShared）が、ログアウトの途中は立てない（2026-11-13）・App Check の印が取れていない間は
   // 印が戻るのを待って黙って取り直す（11/20 本人。動きは test/irinaoshiWoTanomu.test.js）
   const 数 = (店.match(/if \(入り直せば直るか\([^)]+\)\)\s*\{?\s*入り直しを頼む\([^)]+\)/g) || []).length;
-  assert.strictEqual(数, 3, '案内を立てている所が3か所ではない（' + 数 + 'か所）');
+  assert.strictEqual(数, 4, '案内を立てている所が4か所ではない（' + 数 + 'か所）');
   const 頼む = 店.slice(店.indexOf('function 入り直しを頼む('));
   assert.match(頼む, /if \(状態\(\)\.出ている途中\) return;/, 'ログアウトの途中にも案内を立てる');
 });

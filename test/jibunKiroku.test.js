@@ -590,3 +590,24 @@ test('中継から取る：呼びすぎ（429）で断られたら、待って�
     (誤り) => 誤り.code === 'resource-exhausted'
   );
 });
+
+test('中継から記録を取れなくても、送れていない記録は雲へ送る。同期は誤りにして、入り直しの窓は出さない（12/11 本人）', async () => {
+  const 落ちた = 偽の中継(() => ({ __状態: 503, error: '混んでいます' }));
+  const 戻す = 中継を差し替える(落ちた);
+  try {
+    const 記録 = { id: 's9', title: '練習', date: Date.now() - 1000, lastModified: Date.now(), archers: [] };
+    const { store, 雲 } = 部員の店({ sessions: [Object.assign({}, 記録, { syncStatus: '未同期' })] });
+    await store.getState().syncSessions();
+    await 待つ(50);
+    assert.ok(落ちた.呼んだ.length > 0, '中継を呼んでいない');
+    assert.ok(雲.値(記録の道, 's9'), '中継が落ちているあいだ、送れていない記録を送らなかった');
+    assert.strictEqual(store.getState().syncStatus, '同期エラー');
+    assert.ok(!store.getState().入り直しが要る, '入り直しの窓を出した');
+    assert.ok(
+      store.getState().sessions.some((一つ) => 一つ.id === 's9'),
+      '取れなかったのに手元の記録を消した'
+    );
+  } finally {
+    戻す();
+  }
+});
