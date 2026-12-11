@@ -11,7 +11,8 @@
  * ■ なぜ写してから消すか
  *   規約第18条は「削除した団体データは復旧できない」と書いているが、押し間違いや
  *   なりすましの申出に備えて、30日だけ運営者の手元に残す（プライバシーポリシー
- *   第18条第3項）。30日を過ぎたものは scripts/prune-deleted-accounts.mjs で消す。
+ *   第18条第3項）。30日を過ぎたものは、毎晩のバックアップの仕事（バックアップの倉庫の scripts/prune-expired.mjs）が
+ *   消す（2026-12-04 から。手で消す道具 scripts/prune-deleted-accounts.mjs も残してある）。
  *
  * ■ 順番の理由
  *   決まり（firestore.rules）は、団体の持ち主かどうかを group_accounts の email で
