@@ -486,3 +486,30 @@ test('送り残し：送っている最中にもう一度直したら、送り�
   assert.equal(雲.値(記録の道, 's1').archers[0].name, '新姓 次郎', 'あとの名前が雲に残る');
   assert.deepStrictEqual(store.getState().名前の送り残し, []);
 });
+
+test('送り残し：射手に性別・学年が無くても（undefined を書かずに）名前が雲に届く', async () => {
+  const 欠けた射手 = { id: 'a1', name: '旧姓 太郎', memberId: 'mem-1', marks: ['○', '×'] };
+  const { store, 雲 } = await 用意([記録('s1', [欠けた射手])]);
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  for (let i = 0; i < 20 && store.getState().名前の送り残し.length; i++) await 待つ(50);
+  const 雲の射手 = 雲.値(記録の道, 's1').archers[0];
+  assert.equal(雲の射手.name, '新姓 太郎');
+  assert.ok(!('gender' in 雲の射手) && !('grade' in 雲の射手), '直していない項目を作った');
+  assert.deepStrictEqual(store.getState().名前の送り残し, []);
+});
+
+test('送り残し：直して送れていない記録（雲にある・未同期）でも、名前の変更は雲に届く（同期は直した項目しか送らない）', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()], { syncStatus: '同期済み' })]);
+  雲.状態.失敗させる = true;
+  await store.getState().updateSession('s1', { title: '直した題' });
+  await 待つ(1000);
+  assert.equal(store.getState().sessions[0].syncStatus, '未同期', '題が送れていない');
+  雲.状態.失敗させる = false;
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  for (let i = 0; i < 20 && store.getState().名前の送り残し.length; i++) await 待つ(50);
+  await store.getState().syncSessions();
+  for (let i = 0; i < 20 && Object.keys(store.getState().直した項目の控え).length; i++) await 待つ(50);
+  const 雲のs1 = 雲.値(記録の道, 's1');
+  assert.equal(雲のs1.title, '直した題', '題が届く');
+  assert.equal(雲のs1.archers[0].name, '新姓 太郎', '名前の変更が雲に届かない');
+});

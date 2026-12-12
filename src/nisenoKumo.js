@@ -121,10 +121,14 @@ function 偽Firestore() {
       通知();
       return 決着しない();
     }
-    // 決まりに断られた形（permission-denied）。断る(やること) が真の書き込みだけ（4 段目の送れない記録の検査）
-    if (状態.断る && 状態.断る(やること))
+    // 決まりに断られた形（permission-denied）。断る(やること) が真の書き込みだけ（4 段目の送れない記録の検査）。
+    // 文字を返したら、その種類（code）で断る（'not-found' など。12/12 の直した項目の送り直しの検査）
+    const 断り = 状態.断る && 状態.断る(やること);
+    if (断り)
       return Promise.reject(
-        Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
+        typeof 断り === 'string'
+          ? Object.assign(new Error('偽の断り: ' + 断り), { code: 断り })
+          : Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
       );
     if (状態.失敗させる) return Promise.reject(new Error('偽の失敗'));
     if (状態.遅延 > 0) {

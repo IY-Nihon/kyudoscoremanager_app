@@ -2,6 +2,7 @@
 
 const { 色 } = require('./iro.js');
 const React = require('react');
+const { 変えた項目だけ } = require('./kawattaKoumoku');
 const { HiroiSwitch } = require('./HiroiSwitch');
 const { View, Modal, StyleSheet, Text, TouchableOpacity, TextInput, ScrollView } = require('./rn');
 const { IS_IOS } = require('./IS_WEB');
@@ -81,6 +82,9 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
   // 同じ記録が雲から届き直すと（同期で記録の一覧が入れ替わると、中身が同じでも別のオブジェクトになる）、
   // 打っている途中の題・タグ・出欠が開いたときの内容に戻っていた（2026-09-26 に e2e で踏んだ）
   const 下書きの記録 = React.useRef(null);
+  // 開いたときの値。保存では、これと比べて変えた項目だけを送る（12/12 の見直し）。全部を送ると、窓を開いている間に
+  // ほかの端末が直した項目（日付など）を、開いたときの古い値で戻した
+  const 開いたときの値 = React.useRef({});
   React.useEffect(() => {
     if (!visible) {
       下書きの記録.current = null;
@@ -102,6 +106,16 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
         記録に出た部員のid(session, allMembers).forEach((id) => (出欠[id] = 'present'));
       }
       setAttendanceEdit(出欠);
+      開いたときの値.current = {
+        title: session.title || '',
+        note: session.note || '',
+        shotCount: session.shotCount || 8,
+        includeInStats: session.includeInStats !== false,
+        date: new Date(session.date).getTime(),
+        tags: Array.from(new Set((session.tags || []).map(normalizeTag).filter(Boolean))),
+        // 出欠は記録に入っていた値と比べる。まだ無い記録は上で出た人を出席にして見せており、前から保存すると残した
+        attendance: session.attendance || {},
+      };
     }
   }, [session, visible, allMembers]);
   /** タグを 1 つ足す（整えて、同じものがあれば足さない） */
@@ -132,7 +146,9 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
     if (isAdminMode) {
       変更.attendance = attendanceEdit;
     }
-    if (session && 本数 !== session.shotCount) {
+    // 射数を変えたときだけ射手の印を作り直す。開いたときの射数と比べる（射数の入っていない記録は 8 として開くので、記録の
+    // 射数と比べると、触っていないのに 8 射に切り詰めて送った）
+    if (session && 本数 !== 開いたときの値.current.shotCount) {
       変更.archers = session.archers.map((射手) => {
         if (射手.isSeparator || 射手.isTotalCalculator) return 射手;
         const 印 = [...(射手.marks || [])];
@@ -169,7 +185,13 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
       });
     }
     // 保存を止められたら（オフラインで雲にある記録を直そうとした。12/12）、窓は閉じずに直した中身を残す
-    if (onSave(変更) === false) return;
+    // 変えていない項目は送らない（開いたときの値と同じもの。src/kawattaKoumoku.js）
+    const 送る変更 = 変えた項目だけ(変更, 開いたときの値.current);
+    if (Object.keys(送る変更).length === 0) {
+      onClose();
+      return;
+    }
+    if (onSave(送る変更) === false) return;
     onClose();
     ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Success);
   };

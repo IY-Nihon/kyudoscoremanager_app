@@ -137,3 +137,62 @@ test('記録画面で直した履歴の記録の保存：オフラインなら�
   assert.notEqual(store.getState().履歴の編集を終える(true), false);
   assert.equal(store.getState().履歴の編集, null);
 });
+
+// 直したあと送れなかった記録を、同期で直した項目だけ送るときの失敗（12/12 の見直し）
+async function 送れずに残す(store, 雲, id) {
+  雲.状態.失敗させる = true;
+  await store.getState().updateSession(id, { title: '直した題' });
+  await 待つ(1000);
+  雲.状態.失敗させる = false;
+  assert.ok(store.getState().直した項目の控え[id], '控えがある');
+}
+
+test('送り直しで雲に記録が無い（ほかの端末で完全に消した）と言われたら、控えを外し、次の同期で前と同じく丸ごと送る', async () => {
+  const { store, 雲 } = 用意();
+  const 元 = 記録('s1', { syncStatus: '同期済み' });
+  雲.置く(記録の道, 's1', Object.assign({}, 元));
+  store.setState({ sessions: [Object.assign({}, 元)] });
+  await 送れずに残す(store, 雲, 's1');
+  雲.状態.断る = (やること) => (やること.種別 === 'updateDoc' ? 'not-found' : false);
+  await store.getState().syncSessions();
+  await 待つ(100);
+  assert.deepStrictEqual(
+    store.getState().直した項目の控え,
+    {},
+    '控えを外していない（同期のたびに送り直して失敗し続ける）'
+  );
+  雲.状態.断る = null;
+  await store.getState().syncSessions();
+  await 待つ(100);
+  assert.equal(雲.値(記録の道, 's1').title, '直した題', '次の同期で丸ごと送る');
+});
+
+test('部員の端末で送り直しが決まりに断られたら「送れない」の印を付け、控えは残す（丸ごと送る道と同じ）', async () => {
+  const { store, 雲 } = 用意();
+  const 元 = 記録('s1', { syncStatus: '同期済み' });
+  雲.置く(記録の道, 's1', Object.assign({}, 元));
+  store.setState({ sessions: [Object.assign({}, 元)] });
+  await 送れずに残す(store, 雲, 's1');
+  store.setState({ activeRole: 'member' });
+  雲.状態.断る = (やること) => やること.種別 === 'updateDoc';
+  await store.getState().syncSessions();
+  await 待つ(100);
+  const s1 = store.getState().sessions.find((x) => x.id === 's1');
+  assert.equal(s1.送れない, true, '送れないの印が無い（同期のたびに送り直して断られ続ける）');
+  assert.ok(store.getState().直した項目の控え.s1, '控えは残す（次に開いたときも直した項目だけ送る）');
+});
+
+test('同期のとき、手元に無い記録・もう送り終えた記録の控えは片付ける。送れていない記録の控えは残す', async () => {
+  const { store } = 用意();
+  store.setState({
+    sessions: [記録('s1', { syncStatus: '同期済み' }), 記録('s2', { syncStatus: '未同期', 送れない: true })],
+    直した項目の控え: {
+      s1: { 項目: ['title'], 回: '1' },
+      s2: { 項目: ['title'], 回: '2' },
+      無い: { 項目: ['title'], 回: '3' },
+    },
+  });
+  await store.getState().syncSessions();
+  await 待つ(50);
+  assert.deepStrictEqual(Object.keys(store.getState().直した項目の控え), ['s2']);
+});
