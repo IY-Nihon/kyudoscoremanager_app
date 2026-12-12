@@ -774,6 +774,11 @@ const useScoreStore = zustand.create()(
             const 今 = await Firestore.getDoc(場所);
             const 有 = (今.data() || {}).liveSecret;
             if (秘.枝として使えるか(有)) return 有;
+            // 「無い」と決めて作るのは、雲から読んだときだけ。Firestore がまだつながっていないと getDoc は端末の控えで答え、
+            // その控えがライブを使う前の古い団体の文書だと、新しく作って merge で書き、つながったあとに雲の合言葉を上書きして
+            // ライブが割れた（12/13 の点検。団体の口座の端末。部員の端末は決まりが断る）。控えなら、つながるまで待って試し直す
+            if (今.metadata && 今.metadata.fromCache)
+              throw Object.assign(new Error('雲からまだ読めません'), { code: 'unavailable' });
             // 今の卒業・退部の人の一覧も一緒に書く（無いと、直後の見直しが作り直しが要ると見て、作ったばかりの合言葉を
             // 作り直し、ちょうど始めたライブが割れることがあった。2026-11-28 src/aikotobaMinaoshi.js）
             const 見 = require('./aikotobaMinaoshi');

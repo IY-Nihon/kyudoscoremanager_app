@@ -905,3 +905,36 @@ test('○×：雲が空きの多い行を { "3": "○" } の形で返しても�
   assert.equal(行[1], '○', '触っていない射手の、届く前の相手の手を消した');
   assert.equal(行[3], '○');
 });
+
+test('合言葉を用意する：端末の控えから答えた団体の文書に合言葉が無くても作らず、雲の合言葉を使う（上書きしてライブを割らない。12/13 の点検）', async () => {
+  const { store, 雲 } = ストアを用意する();
+  store.setState({ activeGroupId: 団体, activeRole: 'group', ライブの合言葉: null });
+  // 店は団体の文書を doc(db, 'groups/100001') で指す。偽の雲はこの形を { 道: 'groups/100001', id: null } で持つ
+  const 団体の道 = `groups/${団体}`;
+  // 雲には、ほかの端末が作った合言葉がある。この端末の控えは、ライブを使う前の古い団体の文書（合言葉が無い）
+  const 雲の合言葉 = 'cloud-live-secret-0123456789';
+  雲.置く(団体の道, null, { groupName: '検査', liveSecret: 雲の合言葉 });
+  const 元のgetDoc = 雲.api.getDoc;
+  let 控えで答えた = 0;
+  雲.api.getDoc = (参照) => {
+    // 1 回目だけ、Firestore がまだつながっていない形（控えから答える）
+    if (参照.道 === 団体の道 && 控えで答えた === 0) {
+      控えで答えた++;
+      return {
+        exists: () => true,
+        data: () => ({ groupName: '検査' }),
+        id: 団体,
+        metadata: { fromCache: true },
+      };
+    }
+    return 元のgetDoc(参照);
+  };
+  try {
+    const 合言葉 = await store.getState().ライブの合言葉を用意する();
+    assert.equal(控えで答えた, 1, '前提：1 回目は控えから答えた');
+    assert.equal(合言葉, 雲の合言葉, '雲の合言葉を使っていない');
+    assert.equal(雲.値(団体の道, null).liveSecret, 雲の合言葉, '雲の合言葉を上書きした');
+  } finally {
+    雲.api.getDoc = 元のgetDoc;
+  }
+});
