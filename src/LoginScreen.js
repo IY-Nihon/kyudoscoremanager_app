@@ -53,6 +53,18 @@ const { IDを整える, メールを整える } = require('./totonoeru');
 // 見た目では気づけない。使うたびに整えるのではなく、ここを通す。
 // パスワードには使わないこと（空白も文字のうち）。整え方は src/totonoeru.js
 const 整えたID = IDを整える;
+/**
+ * 同じメールの団体を引く（1 つのメールで団体は 1 つ）。入った直後に呼ぶので、断られても少し待って聞き直す
+ * （src/memberInvite.js の 何度か送る の 入った直後。同じブラウザのほかの窓が、まだ前の証で問い合わせを流すため）
+ */
+const 同じメールの団体を引く = (宛先) =>
+  何度か送る(
+    () =>
+      Firestore.getDocs(
+        Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', 宛先))
+      ),
+    { 回数: 6, 間: 2000, 入った直後: true }
+  );
 // 入力の誤りを、押す前に知らせるための判定。
 // 空のうちは何も言わない。打ち始める前から赤字を出しても急かすだけで、
 // 直しようがない。中身が入っていて、かつ形が違うときだけ言う。
@@ -398,11 +410,10 @@ const LoginScreen = () => {
       }
       // 同じメールでもう団体を持っていないか。持っていれば作らずに知らせる（1 つのメールで団体は 1 つ）。
       // 団体を作った口座には必ずパスワードがある（メールで作る・Google で作るときも持たせる）。
-      // 決まり（firestore.rules の group_accounts の list）は、自分のメールで絞った問い合わせだけ通す。断られたら見ない
+      // 決まり（firestore.rules の group_accounts の list）は、自分のメールで絞った問い合わせだけ通す。
+      // 入った直後はほかの窓の古い証で断られることがあるので、少し待って聞き直す（何度か送る の 入った直後）。それでも断られたら見ない
       const パスワードがある = (結果.user.providerData || []).some((p) => p && p.providerId === 'password');
-      const 既に = await Firestore.getDocs(
-        Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', メール))
-      ).catch(() => null);
+      const 既に = await 同じメールの団体を引く(メール).catch(() => null);
       if (既に && !既に.empty) {
         // このメールの団体がもうある：Google で確かめた本人（帳面のメール）なので、そのまま団体に入れる（A27）。
         // 前は「ログインからお入りください」で止まり、確認の済んでいない口座では Firebase がパスワードの入り方を外していて、
@@ -582,9 +593,8 @@ const LoginScreen = () => {
       // 1 つのメールで団体は 1 つ。もう団体があれば作らず、パスワードも変えない（黙って変えると、
       // 部の人が知らないうちに団体のパスワードが替わる）。団体IDを知らせ、入口へ
       const 宛先 = (auth.currentUser && auth.currentUser.email) || 登録.メール;
-      const 既に = await Firestore.getDocs(
-        Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('email', '==', 宛先))
-      ).catch(() => null);
+      // リンクで入った直後は、同じブラウザで開いている元の窓の古い証で断られることがある。少し待って聞き直す
+      const 既に = await 同じメールの団体を引く(宛先).catch(() => null);
       // 確かめられなかったら作らない（無いものとして進むと、もう団体があるアドレスのパスワードを黙って変えてしまう）。
       // リンクで入ったままにしておき、もう一度押せば続きから確かめる
       if (!既に) {

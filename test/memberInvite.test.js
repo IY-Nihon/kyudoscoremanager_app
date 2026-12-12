@@ -368,6 +368,36 @@ test('何度か送る：通信の誤りは送り直し、決まりに断られ�
   assert.equal(断られた回, 1);
 });
 
+test('何度か送る：入った直後は決まりの断りも送り直す。最後まで断られたら断りのまま投げる（12/12）', async () => {
+  const 断り = () =>
+    Promise.reject(
+      Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
+    );
+  let 回 = 0;
+  const 答え = await 何度か送る(
+    () => {
+      回++;
+      return 回 < 3 ? 断り() : Promise.resolve('引けた');
+    },
+    { 上限: 1000, 間: 0, 入った直後: true }
+  );
+  assert.equal(答え, '引けた');
+  assert.equal(回, 3);
+
+  let 断られた回 = 0;
+  await assert.rejects(
+    何度か送る(
+      () => {
+        断られた回++;
+        return 断り();
+      },
+      { 回数: 4, 上限: 1000, 間: 0, 入った直後: true }
+    ),
+    (誤り) => 誤り.code === 'permission-denied'
+  );
+  assert.equal(断られた回, 4);
+});
+
 test('何度か送る：何度送っても戻らなければ「つながらない」として投げる', async () => {
   let 回 = 0;
   await assert.rejects(

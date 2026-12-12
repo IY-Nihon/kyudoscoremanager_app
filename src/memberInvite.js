@@ -211,9 +211,15 @@ function 招待を取り消す(道具, 団体, memberId) {
  * 電波の弱い所でも同じことが起きうるので、上限を過ぎたら送り直し、それでもだめなら「つながらない」として投げる。
  * 送り直すのは、上限を過ぎたときと通信の誤り（network・unavailable・deadline-exceeded）だけ。
  * 決まりに断られた（期限切れ・作り直された）などは、送り直しても同じなのでそのまま投げる。
+ *
+ * 注文.入った直後 が true のときだけ、決まりの断り（permission-denied）も送り直す（2026-12-12）。同じブラウザでアプリの窓を
+ * もう 1 つ開いていると、Firestore の問い合わせはそちらの窓（控えの主。src/db.js の persistentMultipleTabManager）が雲へ流す。
+ * この窓で入った直後は、その窓の証がまだ前のまま（入っていない）で断られ、1〜数秒でその窓も新しい証に替わる。
+ * メールのリンクを別のタブで開いて団体を作る E2E が、エミュレーターでは毎回・検証環境の iPhone でもときどき
+ * 「団体がもうあるかを確かめられませんでした」で止まり、もう一度押すと通った。最後まで断られたら、その断りを投げる
  * @template T
  * @param {() => Promise<T>} 関数
- * @param {{回数?: number, 上限?: number, 間?: number}} [注文]
+ * @param {{回数?: number, 上限?: number, 間?: number, 入った直後?: boolean}} [注文]
  * @returns {Promise<T>}
  */
 async function 何度か送る(関数, 注文 = {}) {
@@ -236,13 +242,16 @@ async function 何度か送る(関数, 注文 = {}) {
       ]);
     } catch (誤り) {
       const 符号 = String((誤り && 誤り.code) || '');
-      if (!/network|unavailable|deadline-exceeded/.test(符号)) throw 誤り;
+      const 入った直後の断り = !!注文.入った直後 && 符号 === 'permission-denied';
+      if (!入った直後の断り && !/network|unavailable|deadline-exceeded/.test(符号)) throw 誤り;
       最後の誤り = 誤り;
       if (回 < 回数) await new Promise((r) => setTimeout(r, 間));
     } finally {
       if (時計) clearTimeout(時計);
     }
   }
+  // 入った直後の断りが最後まで続いたら、つながらないではなく断りとして投げる
+  if (String((最後の誤り && 最後の誤り.code) || '') === 'permission-denied') throw 最後の誤り;
   throw Object.assign(new Error('接続できませんでした'), { code: 'unavailable', 元: 最後の誤り });
 }
 
