@@ -102,6 +102,47 @@ async function 入る(page) {
   // ここで書いて reload していたのをやめた（上の 案内を止める が代わり）
 }
 
+/**
+ * メンバーの一覧で部員を 1 人開く。名簿が空の団体では false（そのときだけ検査を流す）。
+ * 名前は店の控えから取り、一覧の中で名前を押す（ほかの検査と同じ）。
+ * 行の説明の字で探していたころは、10/16 に学年が「1年生」→「1年」になってから一度も当たらず、
+ * 「部員がいない」として 2 か月黙って流れていた（2026-12-12 に気づいた）。名簿に人がいて開けなければ落とす
+ */
+async function 部員を1人開く(page) {
+  const 名前たち = await page.evaluate(() => {
+    const s =
+      JSON.parse((globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}')
+        ?.state || {};
+    return (s.members || []).map((人) => 人 && 人.name).filter(Boolean);
+  });
+  if (名前たち.length === 0) return false;
+  const 一覧 = page.getByTestId('メンバーの一覧');
+  // 卒業・退部の人は一覧の下に畳まれているので、見えている人を探す
+  let 押す名 = null;
+  await expect
+    .poll(
+      async () => {
+        for (const 名 of 名前たち) {
+          if (
+            await 一覧
+              .getByText(名, { exact: true })
+              .first()
+              .isVisible()
+              .catch(() => false)
+          ) {
+            押す名 = 名;
+            return true;
+          }
+        }
+        return false;
+      },
+      { timeout: 10_000, message: `名簿に ${名前たち.length} 人いるのに、一覧に押せる人が出ない` }
+    )
+    .toBe(true);
+  await 一覧.getByText(押す名, { exact: true }).first().click();
+  return true;
+}
+
 test.describe('確認とお知らせ', () => {
   // 入力漏れは欄の下に出す（帯にはしない。2026-11-26 U5）。帯そのものは検査の口（src/AppDialog.js の __帯を出す）で出す
   test('ログインの前でも、知らせはアプリの中の帯に出る（入力漏れは欄の下）', async ({ page }) => {
@@ -177,22 +218,10 @@ test.describe('確認とお知らせ', () => {
     await page.getByText('メンバー', { exact: true }).first().click();
     await 画面が変わるまで待つ(page, 'メンバーを追加');
 
-    // 一覧の先頭の部員を開く。1人もいない団体ではこの検査は流す
+    // 部員を 1 人開く。名簿が空の団体ではこの検査は流す
+    test.skip(!(await 部員を1人開く(page)), 'この団体に部員がいない');
     const 削除ボタン = page.getByText('メンバーを削除', { exact: true }).first();
-    await page
-      .locator('div')
-      .filter({ hasText: /^\S+$/ })
-      .first()
-      .waitFor()
-      .catch(() => {});
-    const 開けた = await (async () => {
-      const 行 = page.getByText(/さん|年生|その他/).first();
-      if (!(await 行.isVisible().catch(() => false))) return false;
-      await 行.click().catch(() => {});
-      await page.waitForTimeout(1200);
-      return await 削除ボタン.isVisible().catch(() => false);
-    })();
-    test.skip(!開けた, '部員が開けなかった（この団体に部員がいない）');
+    await expect(削除ボタン, '部員の窓に「メンバーを削除」が出ない').toBeVisible({ timeout: 10_000 });
 
     const 人数の前 = await page.evaluate(() => {
       const s =
@@ -236,14 +265,11 @@ test.describe('帯は窓の上に出る', () => {
     await page.getByText('メンバー', { exact: true }).first().click();
     await 画面が変わるまで待つ(page, 'メンバーを追加');
 
-    const 行 = page.getByText(/年生|その他/).first();
-    test.skip(!(await 行.isVisible().catch(() => false)), 'この団体に部員がいない');
-    await 行.click();
-    await page.waitForTimeout(1200);
+    test.skip(!(await 部員を1人開く(page)), 'この団体に部員がいない');
 
     // うしろの検索欄をつかまないよう、窓の中の名前欄だけを指す
     const 名前欄 = page.locator('input:not([placeholder="メンバーを検索..."])').first();
-    test.skip(!(await 名前欄.isVisible().catch(() => false)), '部員の窓が開かなかった');
+    await expect(名前欄, '部員の窓が開かない').toBeVisible({ timeout: 10_000 });
     await 名前欄.click();
     await 名前欄.fill('');
     await page.getByText('保存する', { exact: true }).first().click();
