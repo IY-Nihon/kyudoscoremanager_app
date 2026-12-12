@@ -122,21 +122,26 @@ const useScoreStore = zustand.create()(
       const 入れ替える = (今の = [], タグ) =>
         今の.includes(タグ) ? 今の.filter((タグ1つ) => タグ1つ !== タグ) : [...今の, タグ];
       // 目印の候補を置き、団体の設定（config/app_settings）へも送る。送れなくても手元は変える
-      const 目印の候補を置く = async (一覧, 出どころ) => {
+      // 雲へ … 送る形。足す・消すは 1 つずつ（arrayUnion・arrayRemove）。一覧を丸ごと送ると、ほかの端末が足した
+      // 候補を、それを受け取る前の古い一覧で消した。電波が無くても送り待ちに積む（Firestore が端末に残し、つながったら
+      // 送る）。前は送らずに手元だけ変え、次の同期で雲の一覧に戻されて消えた（12/13 の点検）。完了は待たない
+      //（電波が無いと届くまで終わらない）
+      const 目印の候補を置く = (一覧, 雲へ, 出どころ) => {
         書く({ tagTemplates: 一覧, lastLocalChange: Date.now() });
-        const { activeGroupId, isNetworkOnline } = 状態();
-        if (!isNetworkOnline || !activeGroupId) return;
+        const { activeGroupId } = 状態();
+        if (!activeGroupId) return;
+        // タグの候補だけ送る（部員の決まりもタグの候補しか書かせない）。前は端末に残っている「1 年生の期」も
+        // 一緒に送っていて、ほかの端末が直した期や進級で進んだ期を、古い写しで戻しうった（部員の端末は 11/04 に、
+        // 団体の端末は 12/12 に外した）
+        const 誤りを控える = (誤り) => console.error(`[Store] ${出どころ} sync error:`, 誤り);
         try {
-          // タグの候補だけ送る（部員の決まりもタグの候補しか書かせない）。前は端末に残っている「1 年生の期」も
-          // 一緒に送っていて、ほかの端末が直した期や進級で進んだ期を、古い写しで戻しうった（部員の端末は 11/04 に、
-          // 団体の端末は 12/12 に外した）
-          await Firestore.setDoc(
+          Firestore.setDoc(
             Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
-            { tagTemplates: 一覧, lastModified: Firestore.serverTimestamp() },
+            { tagTemplates: 雲へ, lastModified: Firestore.serverTimestamp() },
             { merge: true }
-          );
+          ).catch(誤りを控える);
         } catch (誤り) {
-          console.error(`[Store] ${出どころ} sync error:`, 誤り);
+          誤りを控える(誤り);
         }
       };
       return {
@@ -701,21 +706,22 @@ const useScoreStore = zustand.create()(
             ),
           });
         },
-        setTagTemplates: (タグたち) =>
-          目印の候補を置く(
-            Array.from(new Set((タグたち || []).map(normalizeTag).filter(Boolean))),
-            'setTagTemplates'
-          ),
+        setTagTemplates: (タグたち) => {
+          const 一覧 = Array.from(new Set((タグたち || []).map(normalizeTag).filter(Boolean)));
+          目印の候補を置く(一覧, 一覧, 'setTagTemplates');
+        },
         addTagTemplate: async (タグ) => {
           const 今の = 状態().tagTemplates || [];
           const 整えた = normalizeTag(タグ);
-          if (整えた && !今の.includes(整えた)) await 目印の候補を置く([...今の, 整えた], 'addTagTemplate');
+          if (整えた && !今の.includes(整えた))
+            目印の候補を置く([...今の, 整えた], Firestore.arrayUnion(整えた), 'addTagTemplate');
         },
-        removeTagTemplate: (タグ) => {
+        removeTagTemplate: async (タグ) => {
           // 定型から消したタグは、いつも付けるタグからも外す
           書く({ いつも付けるタグ: (状態().いつも付けるタグ || []).filter((タグ1つ) => タグ1つ !== タグ) });
-          return 目印の候補を置く(
+          目印の候補を置く(
             (状態().tagTemplates || []).filter((タグ1つ) => タグ1つ !== タグ),
+            Firestore.arrayRemove(タグ),
             'removeTagTemplate'
           );
         },
@@ -1192,6 +1198,7 @@ const useScoreStore = zustand.create()(
          * 学年まわりの団体の設定を読み、進級を待っているかを決める（同期の初めに 1 度）。
          * 4 月 1 日を過ぎ、その年の進級がまだなら 進級待ちの年 を置く。団体ログインの画面が進級の窓を出す。
          * 前の版のように全員を自動で進級させることはしない（docs/plans/group-types-and-grades.md）
+         * 雲に届かず端末の控えから答えたときは、読めなかったときと同じく何も決めない（12/13 の点検）
          */
         checkAndAutoIncrementGrades: async () => {
           const { activeGroupId: 団体 } = 状態();
@@ -1202,6 +1209,10 @@ const useScoreStore = zustand.create()(
             const 設定の帳面 = await Firestore.getDoc(
               Firestore.doc(Firebaseの器.db, `groups/${団体}/config`, 'app_settings')
             );
+            // getDoc は雲に届かないと端末の控えで答える。控えが古い（進級した年や段 1 の項目が無い）と、下で
+            // 「進級した年が無い」と決めて今年を書き（その年の進級の窓が出なくなる）、項目の書き足しで
+            // ほかの端末が切った進級の確認を入れ直した。手元の値は前に雲から読んだものなので、そのまま使う
+            if (設定の帳面.metadata && 設定の帳面.metadata.fromCache) return;
             if (設定の帳面.exists()) {
               設定 = 設定の帳面.data();
               const 取り込む = Object.assign({}, 学.設定から読む(設定));

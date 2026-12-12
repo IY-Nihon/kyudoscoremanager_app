@@ -825,6 +825,47 @@ test('進級の確かめ：進級の確認を切っていれば窓を出さな�
   assert.equal(store.getState().promotionCheck, false);
 });
 
+test('進級の確かめ：雲に届かず端末の控え（古い形）から答えたときは、何も決めず何も書かない（12/13 の点検）', async () => {
+  // 控えは、進級した年も段 1 の項目も無い古い形。雲には去年の進級の年（今年の進級を待っている）と、ほかの端末が切った
+  // 進級の確認がある。控えのまま「進級した年が無い」と決めて今年を書くと、その年の進級の窓が出なくなり、古い版の項目を
+  // 書き足すと切った進級の確認を入れ直した
+  const { store, 雲 } = 用意();
+  名簿を置く(store, 雲, [1]);
+  const 雲の設定 = {
+    lastPromotionYear: 前の年度,
+    promotionCheck: false,
+    useTerm: true,
+    autoPromotionEnabled: false,
+  };
+  雲.置く(設定の道, 'app_settings', Object.assign({}, 雲の設定));
+  store.setState({ lastPromotionYear: 前の年度, promotionCheck: false, 進級待ちの年: null });
+  const 元のgetDoc = 雲.api.getDoc;
+  雲.api.getDoc = (参照) =>
+    参照.道 === 設定の道 && 参照.id === 'app_settings'
+      ? {
+          exists: () => true,
+          data: () => ({ currentFreshmanTerm: 50 }),
+          id: 'app_settings',
+          metadata: { fromCache: true },
+        }
+      : 元のgetDoc(参照);
+  const 前の数 = 雲.記録.length;
+  try {
+    await store.getState().checkAndAutoIncrementGrades();
+    await 待つ(50);
+  } finally {
+    雲.api.getDoc = 元のgetDoc;
+  }
+  assert.strictEqual(雲.記録.length, 前の数, '控えの答えで雲に書いた');
+  assert.deepStrictEqual(雲.値(設定の道, 'app_settings'), 雲の設定, '雲の設定が変わった');
+  assert.strictEqual(
+    store.getState().lastPromotionYear,
+    前の年度,
+    '手元の進級した年を控えの答えで書き換えた'
+  );
+  assert.strictEqual(store.getState().promotionCheck, false, '手元の進級の確認を控えの答えで入れ直した');
+});
+
 test('進級の確かめ：段 1 より前の団体には項目を書き足し、古い版の自動進級を切る（団体ログインのときだけ）', async () => {
   const { store, 雲 } = 用意();
   名簿を置く(store, 雲, [1]);
@@ -879,6 +920,40 @@ test('設定：タグの候補を直しても、期は送らない（団体の�
   const 設定 = 雲.値(設定の道, 'app_settings');
   assert.deepEqual(設定.tagTemplates, ['#試合', '#記録会']);
   assert.equal(設定.currentFreshmanTerm, 55, 'ほかの端末が直した期（進級で進んだ期）を戻さない');
+});
+
+test('設定：タグの候補を足す・消すとき、ほかの端末が足した候補を古い一覧で消さない（1 つずつ送る。12/13 の点検）', async () => {
+  // この端末の一覧は、ほかの端末が「#合宿」を足す前のまま。前は一覧を丸ごと送り、雲の「#合宿」を消した
+  const { store, 雲 } = 用意();
+  雲.置く(設定の道, 'app_settings', { tagTemplates: ['#試合', '#合宿'] });
+  store.setState({ tagTemplates: ['#試合'] });
+  await store.getState().addTagTemplate('記録会');
+  assert.deepEqual(雲.値(設定の道, 'app_settings').tagTemplates, ['#試合', '#合宿', '#記録会'], '足すとき');
+  await store.getState().removeTagTemplate('#試合');
+  assert.deepEqual(雲.値(設定の道, 'app_settings').tagTemplates, ['#合宿', '#記録会'], '消すとき');
+  assert.deepEqual(
+    store.getState().tagTemplates,
+    ['#記録会'],
+    '手元はこの端末の一覧のまま（次の同期でそろう）'
+  );
+});
+
+test('設定：電波の無いときに足したタグの候補も送り待ちに積み、次の同期で消えない（12/13 の点検）', async () => {
+  // 前は電波が無いと送らず手元だけ変え、次の同期で雲の一覧（足す前）に戻されて消えた
+  const { store, 雲 } = 用意();
+  雲.置く(設定の道, 'app_settings', { tagTemplates: ['#試合'], lastPromotionYear: 今年度 });
+  store.setState({ tagTemplates: ['#試合'], isNetworkOnline: false });
+  雲.状態.オフライン = true;
+  try {
+    await store.getState().addTagTemplate('合宿');
+  } finally {
+    雲.状態.オフライン = false;
+  }
+  store.setState({ isNetworkOnline: true });
+  await store.getState().checkAndAutoIncrementGrades();
+  await 待つ(50);
+  assert.deepEqual(store.getState().tagTemplates, ['#試合', '#合宿'], '次の同期で消えた');
+  assert.deepEqual(雲.値(設定の道, 'app_settings').tagTemplates, ['#試合', '#合宿']);
 });
 
 // ──────────────────────────────────────────────────────────────

@@ -165,6 +165,28 @@ function 偽Firestore() {
     return 値;
   };
 
+  /**
+   * arrayUnion・arrayRemove の目印を、今の中身の配列に重ねる（本物はサーバー側で重ねる。配列で無ければ空から）。
+   * 重ねないと、ほかの端末が足した項目を消さないことを検査で確かめられない（12/13 のタグの候補）
+   */
+  const 同じ値か = (甲, 乙) => JSON.stringify(甲) === JSON.stringify(乙);
+  const 配列を重ねる = (今, 値) => {
+    const out = {};
+    for (const k in 値) {
+      const v = 値[k];
+      const 元 = 今 && Array.isArray(今[k]) ? 今[k] : [];
+      if (v && v.__配列に足す)
+        out[k] = v.__配列に足す.reduce(
+          (並び, x) => (並び.some((y) => 同じ値か(x, y)) ? 並び : [...並び, x]),
+          元
+        );
+      else if (v && v.__配列から外す)
+        out[k] = 元.filter((y) => !v.__配列から外す.some((x) => 同じ値か(x, y)));
+      else out[k] = v;
+    }
+    return out;
+  };
+
   const 適用 = (やること) => {
     for (const o of やること.操作) {
       const 表 = 取り出す(o.道);
@@ -172,8 +194,16 @@ function 偽Firestore() {
       else if (o.種類 === 'set')
         // merge を渡されたときは、本物と同じく、渡した鍵だけを重ねる。
         // 差を付けないと「消えないはずの中身が消える」検査が書けない
-        表.set(o.id, 解決(o.重ねる ? Object.assign({}, 表.get(o.id) || {}, o.値) : Object.assign({}, o.値)));
-      else if (o.種類 === 'update') 表.set(o.id, 解決(Object.assign({}, 表.get(o.id) || {}, o.値)));
+        表.set(
+          o.id,
+          解決(
+            o.重ねる
+              ? Object.assign({}, 表.get(o.id) || {}, 配列を重ねる(表.get(o.id), o.値))
+              : Object.assign({}, 配列を重ねる({}, o.値))
+          )
+        );
+      else if (o.種類 === 'update')
+        表.set(o.id, 解決(Object.assign({}, 表.get(o.id) || {}, 配列を重ねる(表.get(o.id), o.値))));
       // deleteField() の欄は消す（本物と同じ）
       if (o.種類 !== 'delete' && 表.has(o.id)) {
         const 中身 = 表.get(o.id);
@@ -215,6 +245,8 @@ function 偽Firestore() {
     limit: (n) => ({ 上限: n }),
     serverTimestamp: () => ({ __サーバー日時: true }),
     deleteField: () => ({ __欄を消す: true }),
+    arrayUnion: (...要素) => ({ __配列に足す: 要素 }),
+    arrayRemove: (...要素) => ({ __配列から外す: 要素 }),
     Timestamp: 偽の日時,
     getDoc: (参照) => {
       const 値 = 取り出す(参照.道).get(参照.id);
