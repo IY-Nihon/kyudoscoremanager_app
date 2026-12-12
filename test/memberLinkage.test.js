@@ -383,3 +383,106 @@ test('取りこぼし：別の団体に入り直したら、続きは直さな�
   const 直った = 記録たち.filter((r) => 雲.値(記録の道, r.id).archers[0].name === '桐原 光').length;
   assert.ok(直った < 30, '別の団体に入ったあとも直し続けた（' + 直った + ' 件）');
 });
+
+// ── 名前の送り残し（12/12 本人「直して」）──────────────────────────────────────────
+// 雲の記録は取引（雲を読んでから射手だけ直す）で直すので、電波が無いと書けない。直す先を端末に控え、
+// 電波が戻ったとき・同期が終わったときに送り直す（前は書けなかった記録が雲に前の名前のまま残り、
+// 名前を直した端末では手元の記録がもう新しい名前なので、名前のずれを直す も見つけられなかった）
+
+test('送り残し：電波が無くて書けなかった記録の名前は、電波が戻ったら送り直す', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()]), 記録('s2', [射手({ id: 'a2' })])]);
+  雲.状態.オフライン = true;
+  store.setState({ isNetworkOnline: false });
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  await 待つ(300);
+  assert.equal(store.getState().sessions[0].archers[0].name, '新姓 太郎', '手元はすぐ');
+  assert.equal(雲.値(記録の道, 's1').archers[0].name, '旧姓 太郎', '電波が無いので雲はまだ');
+  assert.equal(store.getState().名前の送り残し.length, 2, '直す先を控える');
+  assert.deepStrictEqual(
+    store.persist.getOptions().partialize(store.getState()).名前の送り残し,
+    store.getState().名前の送り残し,
+    '控えは端末に残す（閉じても消えない）'
+  );
+  // 電波が戻った
+  雲.状態.オフライン = false;
+  store.setState({ isNetworkOnline: true });
+  await store.getState().名前の送り残しを送る();
+  assert.equal(雲.値(記録の道, 's1').archers[0].name, '新姓 太郎');
+  assert.equal(雲.値(記録の道, 's2').archers[0].name, '新姓 太郎');
+  assert.deepStrictEqual(store.getState().名前の送り残し, [], '送れたら外す');
+});
+
+test('送り残し：電波はあるのに書けなかったときも残し、同期が終わったら送り直す', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()])]);
+  雲.状態.失敗させる = true;
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  await 待つ(300);
+  assert.equal(store.getState().名前の送り残し.length, 1, '書けなかった先は残る');
+  雲.状態.失敗させる = false;
+  await store.getState().syncSessions();
+  for (let i = 0; i < 20 && store.getState().名前の送り残し.length; i++) await 待つ(50);
+  assert.equal(雲.値(記録の道, 's1').archers[0].name, '新姓 太郎', '同期のあとに送り直す');
+  assert.deepStrictEqual(store.getState().名前の送り残し, []);
+});
+
+test('送り残し：送り直しで写すのは直した項目だけ（名前だけ直したのに、昔の記録の学年を今の学年で上書きしない）', async () => {
+  // 1 年生のときの記録。いまは 2 年生
+  const { store, 雲 } = await 用意([記録('s1', [射手({ grade: 1 })])]);
+  雲.状態.オフライン = true;
+  store.setState({ isNetworkOnline: false });
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  await 待つ(300);
+  雲.状態.オフライン = false;
+  store.setState({ isNetworkOnline: true });
+  await store.getState().名前の送り残しを送る();
+  const 雲の射手 = 雲.値(記録の道, 's1').archers[0];
+  assert.equal(雲の射手.name, '新姓 太郎');
+  assert.equal(雲の射手.grade, 1, '学年はそのまま');
+});
+
+test('送り残し：送るまでに続けて直したら、送るときの最後の値を送る', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()])]);
+  雲.状態.オフライン = true;
+  store.setState({ isNetworkOnline: false });
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  store.getState().updateMember('mem-1', { name: '新姓 次郎', gender: '女性' });
+  await 待つ(300);
+  assert.equal(store.getState().名前の送り残し.length, 1, '同じ記録は 1 つにまとめる');
+  assert.deepStrictEqual([...store.getState().名前の送り残し[0].項目].sort(), ['gender', 'name']);
+  雲.状態.オフライン = false;
+  store.setState({ isNetworkOnline: true });
+  await store.getState().名前の送り残しを送る();
+  const 雲の射手 = 雲.値(記録の道, 's1').archers[0];
+  assert.equal(雲の射手.name, '新姓 次郎');
+  assert.equal(雲の射手.gender, '女性');
+});
+
+test('送り残し：決まりに断られた先は（何度送っても通らないので）外す。雲は触らない', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()])]);
+  雲.状態.断る = () => true;
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  await 待つ(300);
+  assert.deepStrictEqual(store.getState().名前の送り残し, []);
+  assert.equal(雲.値(記録の道, 's1').archers[0].name, '旧姓 太郎');
+});
+
+test('送り残し：送るのはいま入っている団体の分だけ。ほかの団体の分は残す', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()])]);
+  store.setState({
+    名前の送り残し: [{ 団体: '999999', 置き場: 'sessions', id: 'x1', 部員ID: 'mem-1', 項目: ['name'] }],
+  });
+  await store.getState().名前の送り残しを送る();
+  assert.equal(store.getState().名前の送り残し.length, 1);
+  assert.ok(!雲.記録.some((x) => x.種別 === 'transaction'), '雲へは何も送らない');
+});
+
+test('送り残し：送っている最中にもう一度直したら、送り終えても控えから外さず、あとの名前も送る', async () => {
+  const { store, 雲 } = await 用意([記録('s1', [射手()])]);
+  雲.状態.遅延 = 200; // 1 回目の取引が雲へ届く前に、もう一度直す
+  store.getState().updateMember('mem-1', { name: '新姓 太郎' });
+  await 待つ(50);
+  store.getState().updateMember('mem-1', { name: '新姓 次郎' });
+  for (let i = 0; i < 40 && store.getState().名前の送り残し.length; i++) await 待つ(50);
+  assert.equal(雲.値(記録の道, 's1').archers[0].name, '新姓 次郎', 'あとの名前が雲に残る');
+  assert.deepStrictEqual(store.getState().名前の送り残し, []);
+});

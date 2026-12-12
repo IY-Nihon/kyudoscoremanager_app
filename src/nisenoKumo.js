@@ -217,8 +217,12 @@ function 偽Firestore() {
       return { exists: () => 値 !== undefined, data: () => 値, id: 参照.id };
     },
     // Firestore の runTransaction。読んで、書く。実物は競合すると読み直してやり直すが、偽物は 1 回で通す
-    // （競合の検査はここではしない）。書き込みは一括と同じ道（送る）を通るので、オフラインなら決着しない
+    // （競合の検査はここではしない）。本物と同じく、オフラインなら待ち行列に入れずに断る（unavailable。取引はサーバーで読むため）
     runTransaction: async (db, 決める) => {
+      if (状態.オフライン)
+        throw Object.assign(new Error('Failed to get document because the client is offline.'), {
+          code: 'unavailable',
+        });
       const 操作 = [];
       const 取引 = {
         get: (参照) => api.getDoc(参照),

@@ -221,6 +221,8 @@ const useScoreStore = zustand.create()(
         // 控えを書くときに決める（partialize）。起動したら、差分の同期と一緒に id で取り直し、
         // 雲から取り直せたら空にする（取り直せるまでは控えにも残る）
         端末から外した記録: [],
+        // メンバーを直したとき、雲の記録の射手を直しに行く先（storeMembers の 名前の送り残しを送る）。端末に残す
+        名前の送り残し: [],
         offlineSaveWarning: null,
         // 入り直しが要るときの案内。permission-denied を拾ったときだけ立てる
         再ログインの案内: null,
@@ -483,6 +485,7 @@ const useScoreStore = zustand.create()(
               雲の境目: null,
               全部そろえた時刻: 0,
               端末から外した記録: [],
+              名前の送り残し: [],
               練習日の控え: null,
               メールの確認: null,
               個人IDの表: {},
@@ -562,6 +565,7 @@ const useScoreStore = zustand.create()(
                 雲の境目: null,
                 全部そろえた時刻: 0,
                 端末から外した記録: [],
+                名前の送り残し: [],
                 練習日の控え: null,
                 メールの確認: null,
                 個人IDの表: {},
@@ -1580,6 +1584,7 @@ const useScoreStore = zustand.create()(
           端末から外した記録: 外した記録のid(状態の中身.sessions, 残す記録, 状態の中身.端末から外した記録),
           alumni: 状態の中身.alumni,
           trash: 状態の中身.trash,
+          名前の送り残し: 状態の中身.名前の送り残し,
           permanentlyDeleted: 状態の中身.permanentlyDeleted,
           deletedMembers: 状態の中身.deletedMembers,
           // 個人ID の表は持ち主の端末だけ残す（部員の端末には元から届かない）

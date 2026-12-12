@@ -43,6 +43,78 @@ const 逆引きの印 = (団体, 部員たち, 削除の控え) =>
   ]);
 
 /**
+ * 記録の射手の並びに、メンバーの直した項目（名前・性別・学年）を写す。部員に結び付いた射手（memberId）だけ。
+ * 途中交代で入った人は、名前だけ（交代の欄は名前しか持たない）。
+ * 変更 には直した項目だけを入れる（名前だけ直したのに、昔の記録の学年を今の学年で上書きしない）
+ */
+function 部員の射手を直す(射手たち, 部員ID, 変更) {
+  let 触った = false;
+  const 直した射手 = (射手たち || [])
+    .map((射手) => {
+      if (!射手 || 射手.memberId !== 部員ID) return 射手;
+      触った = true;
+      return Object.assign({}, 射手, {
+        name: 変更.name !== undefined ? 変更.name : 射手.name,
+        gender: 変更.gender !== undefined ? 変更.gender : 射手.gender,
+        grade: 変更.grade !== undefined ? 変更.grade : 射手.grade,
+        lastModified: Date.now(),
+      });
+    })
+    .map((射手) => {
+      if (射手 && 射手.substitutionIds) {
+        let 交代を直した = false;
+        const 交代 = Object.assign({}, 射手.substitutions || {});
+        Object.entries(射手.substitutionIds).forEach(([番, id]) => {
+          const 添字 = Number(番);
+          if (id === 部員ID && 変更.name !== undefined) {
+            交代[添字] = 変更.name;
+            交代を直した = true;
+          }
+        });
+        if (交代を直した) {
+          触った = true;
+          return Object.assign({}, 射手, { substitutions: 交代, lastModified: Date.now() });
+        }
+      }
+      return 射手;
+    });
+  return { 直した射手, 触った };
+}
+
+/**
+ * 名前の送り残し（店の 名前の送り残し。端末に残す）：メンバーを直したとき、雲の記録の射手を直しに行く先。
+ * { 団体, 置き場（sessions・trash）, id（記録）, 部員ID, 項目（直した項目の名前） }。
+ * 雲の記録は、雲のいまの中身を読んで射手だけを直す（取引）ので、電波が無いと書けない。送る前に控え、書けたら外し、
+ * 電波が戻ったとき・同期が終わったとき（開き直したときも）に残りを送り直す（12/12 本人「直して」。
+ * 前は書けなかった記録は雲に前の名前のまま残り、名前を直した端末では手元の記録がもう新しい名前なので、ずれも見つからなかった）
+ */
+const 送り残しの鍵 = (先) => `${先.団体}/${先.置き場}/${先.id}/${先.部員ID}`;
+/** 足すたびに新しくする印。送っている間に同じ先へまた足されたら（続けて直した）、送り終えても外さない */
+let 送り残しの回 = 0;
+function 送り残しに足す(書く, 状態, 足すもの) {
+  const 表 = new Map((状態().名前の送り残し || []).map((先) => [送り残しの鍵(先), 先]));
+  for (const 先 of 足すもの) {
+    const 前 = 表.get(送り残しの鍵(先));
+    表.set(
+      送り残しの鍵(先),
+      Object.assign({}, 前 || 先, {
+        項目: [...new Set([...((前 && 前.項目) || []), ...先.項目])],
+        回: ++送り残しの回 + '-' + Date.now(),
+      })
+    );
+  }
+  書く({ 名前の送り残し: [...表.values()] });
+}
+/** 送り終えた先を外す。送っている間に同じ先へまた足されていたら（続けて直した。回が違う）、残して次に送る */
+function 送り残しから外す(書く, 状態, 先) {
+  書く({
+    名前の送り残し: (状態().名前の送り残し || []).filter(
+      (残り) => !(送り残しの鍵(残り) === 送り残しの鍵(先) && 残り.回 === 先.回)
+    ),
+  });
+}
+
+/**
  * 個人ID は逆引き表（groups/{団体}/member_lookup/{個人ID} → memberId）にだけ置く（2026-11-04。C）。
  * 前は名簿の文書（members・alumni）にも personalId を置いていて、部員はみな名簿を読めるので全員の個人ID が見えた。
  * 持ち主の端末は逆引き表を読んで 個人IDの表（memberId → 個人ID）を店に持つ（メンバーのタブ・設定はここから）。
@@ -210,41 +282,10 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
         );
     }
     if (変更.name !== undefined || 変更.gender !== undefined || 変更.grade !== undefined) {
-      // 射手の並びに、直した名前・性別・学年を写す。部員に結び付いた射手（memberId）だけ。
-      // 途中交代で入った人は、名前だけ（交代の欄は名前しか持たない）
-      const 射手たちを直す = (射手たち) => {
-        let 触った = false;
-        const 直した射手 = 射手たち
-          .map((射手) => {
-            if (!射手 || 射手.memberId !== 部員ID) return 射手;
-            触った = true;
-            return Object.assign({}, 射手, {
-              name: 変更.name !== undefined ? 変更.name : 射手.name,
-              gender: 変更.gender !== undefined ? 変更.gender : 射手.gender,
-              grade: 変更.grade !== undefined ? 変更.grade : 射手.grade,
-              lastModified: Date.now(),
-            });
-          })
-          .map((射手) => {
-            if (射手 && 射手.substitutionIds) {
-              let 交代を直した = false;
-              const 交代 = Object.assign({}, 射手.substitutions || {});
-              Object.entries(射手.substitutionIds).forEach(([番, id]) => {
-                const 添字 = Number(番);
-                if (id === 部員ID && 変更.name !== undefined) {
-                  交代[添字] = 変更.name;
-                  交代を直した = true;
-                }
-              });
-              if (交代を直した) {
-                触った = true;
-                return Object.assign({}, 射手, { substitutions: 交代, lastModified: Date.now() });
-              }
-            }
-            return 射手;
-          });
-        return { 直した射手, 触った };
-      };
+      // 射手の並びに、直した項目（名前・性別・学年）だけを写す（部員の射手を直す）
+      const 直した項目 = {};
+      for (const 鍵 of ['name', 'gender', 'grade']) if (変更[鍵] !== undefined) 直した項目[鍵] = 変更[鍵];
+      const 射手たちを直す = (射手たち) => 部員の射手を直す(射手たち, 部員ID, 直した項目);
       const 記録に写す = (一覧) => {
         let 変わった = false;
         const 直した一覧 = 一覧.map((記録) => {
@@ -293,47 +334,24 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
         // 前は手元の写しを丸ごと（日付・○×・題も）書き戻していたので、ほかの端末で直したばかりの項目が
         // 手元の古い写しで戻った（12/11：別の端末で 12/05 → 12/03 に直した日付が、メンバーを直した端末の
         // 書き直しで 12/05 に戻った。メンバーを直した秒に、その人の入った記録が約 100 件まとめて書き直されていた）。
-        // 送れていない記録（未同期）と消して送る途中の記録は、雲へ書かない。手元は直したので、いつもの同期が送る
-        // 少しずつ（5 件ずつ、間を空けて）送る：Firestore は書く前に中身を端末の保存領域へ控えるので、
-        // 151 件を 1 回で渡すと約 4 秒画面が止まった（2026-10-03）。途中で閉じても、送れなかった記録は雲に前の名前が
-        // 残るだけで、次に団体の端末が開いたときの「名前のずれを直す」が直す
+        // 送れていない記録（未同期）と消して送る途中の記録は、雲へ書かない。手元は直したので、いつもの同期が送る。
+        // 直す先は先に名前の送り残しへ控え、書けたら外す（電波が無い・途中で閉じたときは、戻ったときに送り直す）
+        const 団体ID = 状態().activeGroupId;
+        const 項目 = Object.keys(直した項目);
         const 直す先 = [];
         const 集める = (一覧, 元の一覧, 置き場) => {
           一覧.forEach((記録, 番) => {
-            if (記録.lastModified === 元の一覧[番].lastModified) return;
+            if (記録 === 元の一覧[番]) return; // 射手を直した記録だけ（直していない記録は同じ物のまま）
             if (記録.syncStatus === '未同期' || 記録.pendingDelete) return;
-            直す先.push({ 置き場, id: 記録.id });
+            直す先.push({ 団体: 団体ID, 置き場, id: 記録.id, 部員ID, 項目 });
           });
         };
         if (記録が変わった) 集める(記録の一覧, 元の記録, 'sessions');
         if (ごみ箱が変わった) 集める(ごみ箱の一覧, 元のごみ箱, 'trash');
-        const 団体ID = 状態().activeGroupId;
-        const 一件を直す = ({ 置き場, id }) =>
-          Firestore.runTransaction(Firebaseの器.db, async (取引) => {
-            const 参照 = Firestore.doc(Firebaseの器.db, `groups/${団体ID}/${置き場}`, id);
-            const 文書 = await 取引.get(参照);
-            if (!文書.exists()) return;
-            const 雲の射手 = Array.isArray(文書.data().archers) ? 文書.data().archers : [];
-            const { 直した射手, 触った } = 射手たちを直す(雲の射手);
-            if (!触った) return;
-            取引.update(参照, {
-              archers: 直した射手,
-              archerNames: 名前の整合.射手の名前たち(直した射手),
-              lastModified: Firestore.serverTimestamp(),
-            });
-          });
-        const 少しずつ送る = (頭) => {
-          // 途中で別の団体に入り直したら、続きは送らない
-          if (頭 >= 直す先.length || 状態().activeGroupId !== 団体ID) return;
-          Promise.all(
-            直す先
-              .slice(頭, 頭 + 5)
-              .map((先) =>
-                一件を直す(先).catch((誤り) => console.error('Member Linkage Sync Error:', 先.id, 誤り))
-              )
-          ).then(() => setTimeout(() => 少しずつ送る(頭 + 5), 30));
-        };
-        少しずつ送る(0);
+        if (直す先.length) {
+          送り残しに足す(書く, 状態, 直す先);
+          状態().名前の送り残しを送る();
+        }
       }
     }
     if (状態().activeGroupId) {
@@ -468,6 +486,74 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
     if (跡.もう一度) {
       跡.もう一度 = false;
       await 状態().syncMemberLookup();
+    }
+  },
+  /**
+   * 名前の送り残し（上の 送り残しに足す）を雲へ送る。メンバーを直したとき・電波が戻ったとき・同期が終わったときに呼ぶ。
+   * 送るのは、いま入っている団体の分だけ。項目の値は、送るときの手元のメンバー（卒業生）の値（続けて直しても最後の値になる）。
+   * 書けたら・記録が雲に無いなら・メンバーが居なくなったなら外す。決まりに断られたら（役が変わったなど）何度送っても通らないので外す。
+   * ほかの誤り（電波・混み合い）は残して、次の機会に送り直す。5 件ずつ、間を空けて送る（151 件を 1 回で渡すと
+   * 約 4 秒画面が止まった。2026-10-03）。走っている間に呼ばれたら、終わってから 1 回だけ見直す
+   */
+  名前の送り残しを送る: async () => {
+    if (場.名前の送り残しを送っている) {
+      場.名前の送り残しをもう一度 = true;
+      return;
+    }
+    const 団体 = 状態().activeGroupId;
+    if (!団体 || !状態().isNetworkOnline) return;
+    const 今回 = (状態().名前の送り残し || []).filter((先) => 先 && 先.団体 === 団体);
+    if (!今回.length) return;
+    場.名前の送り残しを送っている = true;
+    try {
+      if (!(await waitForDb())) return;
+      const 一件送る = async (先) => {
+        const 部員 =
+          (状態().members || []).find((人) => 人 && 人.id === 先.部員ID) ||
+          (状態().alumni || []).find((人) => 人 && 人.id === 先.部員ID);
+        if (!部員) return 送り残しから外す(書く, 状態, 先);
+        const 直した項目 = {};
+        for (const 鍵 of 先.項目 || []) if (部員[鍵] !== undefined) 直した項目[鍵] = 部員[鍵];
+        try {
+          await Firestore.runTransaction(Firebaseの器.db, async (取引) => {
+            const 参照 = Firestore.doc(Firebaseの器.db, `groups/${先.団体}/${先.置き場}`, 先.id);
+            const 文書 = await 取引.get(参照);
+            if (!文書.exists()) return;
+            const 雲の射手 = Array.isArray(文書.data().archers) ? 文書.data().archers : [];
+            const { 直した射手, 触った } = 部員の射手を直す(雲の射手, 先.部員ID, 直した項目);
+            if (!触った) return;
+            取引.update(参照, {
+              archers: 直した射手,
+              archerNames: 名前の整合.射手の名前たち(直した射手),
+              lastModified: Firestore.serverTimestamp(),
+            });
+          });
+          送り残しから外す(書く, 状態, 先);
+        } catch (誤り) {
+          if (String((誤り && 誤り.code) || '').includes('permission-denied')) {
+            console.warn('[名前の送り残し] 決まりに断られたので送るのをやめます:', 先.id);
+            送り残しから外す(書く, 状態, 先);
+          } else {
+            console.warn(
+              '[名前の送り残し] 送れませんでした（次の機会に送り直します）:',
+              先.id,
+              誤り && 誤り.message
+            );
+          }
+        }
+      };
+      for (let 頭 = 0; 頭 < 今回.length; 頭 += 5) {
+        // 途中で別の団体に入り直したり、電波が切れたら、続きは次の機会に送る
+        if (状態().activeGroupId !== 団体 || !状態().isNetworkOnline) break;
+        await Promise.all(今回.slice(頭, 頭 + 5).map(一件送る));
+        await new Promise((済んだ) => setTimeout(済んだ, 30));
+      }
+    } finally {
+      場.名前の送り残しを送っている = false;
+      if (場.名前の送り残しをもう一度) {
+        場.名前の送り残しをもう一度 = false;
+        状態().名前の送り残しを送る();
+      }
     }
   },
   /**
