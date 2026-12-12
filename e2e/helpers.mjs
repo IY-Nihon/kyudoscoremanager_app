@@ -19,6 +19,9 @@ export const お知らせの版 = (fs
   .readFileSync('src/WhatsNewModal.js', 'utf8')
   .match(/NOTICE_VERSION = '([^']+)'/) || [])[1];
 
+/** 案内を見た印の値（src/TutorialGuide.js の TUTORIAL_VERSION と同じ） */
+const 案内を見た印 = '2026-08-13-01';
+
 /**
  * 案内とお知らせを、**開く前**に止める。
  *
@@ -32,20 +35,26 @@ export const お知らせの版 = (fs
  * page.goto の前に呼ぶ。
  */
 export async function 案内を止める(page) {
-  await page.addInitScript((版) => {
-    // あえて案内を出す検査（案内をあえて出す）のときは、止め直さない。
-    // addInitScript は移動のたびに走るので、断りを入れないと、
-    // 検査が消した設定を毎回もとに戻してしまう（実際それで2件落ちた）
-    if (localStorage.getItem('検査：案内をあえて出す')) return;
-    localStorage.setItem('tutorialDoneVersion', '2026-08-13-01');
-    localStorage.setItem('whatsNewDismissedVersion', 版);
-  }, お知らせの版);
+  await page.addInitScript(
+    ({ 版, 印 }) => {
+      // あえて案内を出す検査（案内をあえて出す）のときは、止め直さない。
+      // addInitScript は移動のたびに走るので、断りを入れないと、
+      // 検査が消した設定を毎回もとに戻してしまう（実際それで2件落ちた）
+      if (localStorage.getItem('検査：案内をあえて出す')) return;
+      localStorage.setItem('tutorialDoneVersion', 印);
+      localStorage.setItem('whatsNewDismissedVersion', 版);
+    },
+    { 版: お知らせの版, 印: 案内を見た印 }
+  );
   // 止めたのに、ログインのあとに案内が出て、案内の蓋でタブが押せずに落ちることがある（GitHub の iPhone＝Linux の WebKit だけ。
   // 25 回中 3 回：12/04 memberInvite:78・12/10 と 12/12 dialog:173。覆いが案内の蓋なのは手元で同じ断りの文を出して確かめた）。
   // アプリが案内を自動で始めるのは印（tutorialDoneVersion）が無いときだけで、手元の WebKit では上の台本が 600 回中 600 回
-  // 印を書けていた。理由はまだ分からない（12/12）。出たら、そのときの印と localStorage の鍵をログに「[案内が出た]」で書いてから
-  // 「スキップ」で閉じて先へ進む（次に出たときの手がかり）。案内そのものを見る検査（案内をあえて出す）と、入ると案内が出る
-  // 決まりのお試し（お試しの帯がある）では閉じない
+  // 印を書けていた。理由はまだ分からない（12/12）。印が無いのに出たら、そのときの印と localStorage の鍵をログに「[案内が出た]」で
+  // 書いてから「スキップ」で閉じて先へ進む（次に出たときの手がかり）。閉じないもの：案内そのものを見る検査（案内をあえて出す）・
+  // 入ると案内が出る決まりのお試し（お試しの帯がある）・印があるのに出た案内（使い方の「画面でやってみる」や AI が始めた案内。
+  // 前は閉じていて usageVideos:20 が落ちた。アプリが自分で始めるのは印が無いときだけなので、印があれば検査が始めた案内）。
+  // 印があるのに出たときも、手がかりとしてページごとに 1 回だけ「[案内が出た・印あり]」で書く
+  let 印ありを書いた = false;
   await page.addLocatorHandler(
     page.getByText('記録表に触ったぶんは、終わると元に戻ります', { exact: true }),
     async () => {
@@ -58,6 +67,12 @@ export async function 案内を止める(page) {
         }))
         .catch((誤り) => ({ 読めない: String(誤り) }));
       if (様子.あえて || 様子.お試し) return;
+      if (様子.印 === 案内を見た印) {
+        if (!印ありを書いた)
+          console.log(`[案内が出た・印あり] 検査が始めた案内とみて閉じない ${JSON.stringify(様子)}`);
+        印ありを書いた = true;
+        return;
+      }
       console.log(`[案内が出た] 止めたはずの案内が出たので閉じる ${JSON.stringify(様子)}`);
       await page.getByText('スキップ', { exact: true }).first().click();
     },
