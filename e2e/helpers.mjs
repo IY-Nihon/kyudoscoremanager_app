@@ -40,6 +40,29 @@ export async function 案内を止める(page) {
     localStorage.setItem('tutorialDoneVersion', '2026-08-13-01');
     localStorage.setItem('whatsNewDismissedVersion', 版);
   }, お知らせの版);
+  // 止めたのに、ログインのあとに案内が出て、案内の蓋でタブが押せずに落ちることがある（GitHub の iPhone＝Linux の WebKit だけ。
+  // 25 回中 3 回：12/04 memberInvite:78・12/10 と 12/12 dialog:173。覆いが案内の蓋なのは手元で同じ断りの文を出して確かめた）。
+  // アプリが案内を自動で始めるのは印（tutorialDoneVersion）が無いときだけで、手元の WebKit では上の台本が 600 回中 600 回
+  // 印を書けていた。理由はまだ分からない（12/12）。出たら、そのときの印と localStorage の鍵をログに「[案内が出た]」で書いてから
+  // 「スキップ」で閉じて先へ進む（次に出たときの手がかり）。案内そのものを見る検査（案内をあえて出す）と、入ると案内が出る
+  // 決まりのお試し（お試しの帯がある）では閉じない
+  await page.addLocatorHandler(
+    page.getByText('記録表に触ったぶんは、終わると元に戻ります', { exact: true }),
+    async () => {
+      const 様子 = await page
+        .evaluate(() => ({
+          あえて: !!localStorage.getItem('検査：案内をあえて出す'),
+          お試し: !!document.querySelector('[data-testid="お試しの帯"]'),
+          印: localStorage.getItem('tutorialDoneVersion'),
+          鍵: Object.keys(localStorage).sort(),
+        }))
+        .catch((誤り) => ({ 読めない: String(誤り) }));
+      if (様子.あえて || 様子.お試し) return;
+      console.log(`[案内が出た] 止めたはずの案内が出たので閉じる ${JSON.stringify(様子)}`);
+      await page.getByText('スキップ', { exact: true }).first().click();
+    },
+    { noWaitAfter: true }
+  );
 }
 
 /**
