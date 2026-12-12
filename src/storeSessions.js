@@ -36,6 +36,7 @@ const {
   雲にある記録か,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
+const { 直しを今の記録に重ねる } = require('./syncRules');
 
 // 中身だけを写す（undefined の項目は落ちる。Firestore は undefined を受け付けない）
 const 深く写す = (値) => JSON.parse(JSON.stringify(値));
@@ -203,6 +204,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
    * 端末に残す（partialize）ので、途中で閉じても元の盤面は失われない。
    *
    * ライブ中は載せ替えない（盤面がライブと結びついている）。
+   * 開いたときの記録の射手も控える（開いた射手）。保存するとき、開いているあいだにほかの端末が直した分を
+   * 残すのに使う（履歴の編集を終える。12/13 の点検）
    * @returns {boolean} 載せ替えたか
    */
   履歴の記録を記録画面で開く: (id) => {
@@ -213,9 +216,11 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     );
     if (!記録) return false;
     行動を控える('履歴の記録を記録画面で開く', id);
+    const 開いた射手 = JSON.parse(JSON.stringify(記録の射手を整える(記録)));
     書く({
       履歴の編集: {
         id,
+        開いた射手,
         控え: {
           archers: 店.archers,
           shotsPerRound: 店.shotsPerRound,
@@ -223,7 +228,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
           redoStack: 店.redoStack,
         },
       },
-      archers: JSON.parse(JSON.stringify(記録の射手を整える(記録))),
+      archers: JSON.parse(JSON.stringify(開いた射手)),
       shotsPerRound: 記録.shotCount || 8,
       historyStack: [],
       redoStack: [],
@@ -244,10 +249,20 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       return false;
     }
     if (保存する) {
-      const 射手たち = 深く写す(Array.isArray(店.archers) ? 店.archers : []);
+      const 盤面 = 深く写す(Array.isArray(店.archers) ? 店.archers : []);
+      const 今の記録 = (Array.isArray(店.sessions) ? 店.sessions : []).find(
+        (記録1件) => 記録1件 && 記録1件.id === 編集.id
+      );
+      // 開いているあいだにほかの端末が直した分（見張りで手元の記録に届いている）は残し、盤面で直した分だけを重ねる。
+      // 開いた射手の無い控え（前の版で開いたまま）は、前と同じく盤面のまま書き戻す
+      const 射手たち =
+        Array.isArray(編集.開いた射手) && 今の記録
+          ? 直しを今の記録に重ねる(編集.開いた射手, 盤面, 記録の射手を整える(今の記録))
+          : 盤面;
+      const 重ねた = 射手たち !== 盤面;
       店.updateSession(編集.id, {
-        archers: 射手たち,
-        shotCount: 店.shotsPerRound,
+        archers: 重ねた ? 深く写す(射手たち) : 盤面,
+        shotCount: 重ねた ? 今の記録.shotCount || 店.shotsPerRound : 店.shotsPerRound,
         archerNames: 名前の一覧(射手たち),
       });
     }

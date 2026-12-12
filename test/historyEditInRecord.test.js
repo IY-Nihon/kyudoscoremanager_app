@@ -16,6 +16,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { ストアを用意する } = require('./helpers/storeHarness');
+const { 直しを今の記録に重ねる } = require('../src/syncRules');
 
 const 射手 = (id, name, marks) => ({
   id,
@@ -114,6 +115,93 @@ test('保存して終えると、記録に書き戻り、題やメモは残り�
   );
   assert.equal(s.shotsPerRound, 8);
   assert.deepEqual(s.historyStack, [{ 何か: 1 }]);
+});
+
+test('保存して終えるとき、開いているあいだにほかの端末が直した ○× は残す（盤面で直したマスだけ重ねる。12/13 の点検）', () => {
+  const store = 端末();
+  store.getState().履歴の記録を記録画面で開く('kiroku-1');
+  // ほかの端末が乙の 1 射目を ○ に直し、見張りで手元の記録に届いた
+  store.setState({
+    sessions: store.getState().sessions.map((s) =>
+      s.id === 'kiroku-1'
+        ? Object.assign({}, s, {
+            archers: [s.archers[0], Object.assign({}, s.archers[1], { marks: ['○', '×', '○', '○'] })],
+            lastModified: s.lastModified + 1000,
+          })
+        : s
+    ),
+  });
+  // この端末は盤面で甲の 2 射目を ○ に直す
+  store.setState({
+    archers: store
+      .getState()
+      .archers.map((a) => (a.id === 'k1' ? Object.assign({}, a, { marks: ['○', '○', '○', '○'] }) : a)),
+  });
+  store.getState().履歴の編集を終える(true);
+  const 直した = store.getState().sessions.find((x) => x.id === 'kiroku-1');
+  assert.deepEqual(
+    直した.archers.map((a) => a.marks),
+    [
+      ['○', '○', '○', '○'],
+      ['○', '×', '○', '○'],
+    ],
+    'ほかの端末の直しを消した'
+  );
+  assert.equal(直した.shotCount, 4);
+  assert.deepEqual(直した.archerNames, ['甲', '乙']);
+});
+
+test('重ね方：同じ射手の別の射の直しは両方残り、同じ射を両方が直したら盤面（後から保存したほう）が勝つ', () => {
+  const 開いた = [射手('k1', '甲', ['○', '×', '○', '○'])];
+  const 盤面 = [射手('k1', '甲', ['○', '○', '×', '○'])]; // 2 射目と 3 射目を直した
+  const 今 = [射手('k1', '甲', ['×', '×', '', '○'])]; // ほかの端末が 1 射目と 3 射目を直した
+  assert.deepEqual(直しを今の記録に重ねる(開いた, 盤面, 今)[0].marks, ['×', '○', '×', '○']);
+});
+
+test('重ね方：盤面で何も直していなければ今の記録のまま、今の記録が開いたときのままなら盤面のまま（前と同じ）', () => {
+  const 開いた = [射手('k1', '甲', ['○', '×', '○', '○'])];
+  const 今 = [射手('k1', '甲', ['×', '×', '○', '○'])];
+  assert.strictEqual(直しを今の記録に重ねる(開いた, JSON.parse(JSON.stringify(開いた)), 今), 今);
+  const 盤面 = [射手('k1', '甲', ['○', '○', '○', '○'])];
+  assert.strictEqual(直しを今の記録に重ねる(開いた, 盤面, JSON.parse(JSON.stringify(開いた))), 盤面);
+  // 日時だけ違うのは同じとみなす
+  const 日時だけ = [Object.assign({}, 開いた[0], { lastModified: 5000 })];
+  assert.strictEqual(直しを今の記録に重ねる(開いた, 盤面, 日時だけ), 盤面);
+});
+
+test('重ね方：盤面で人を足した・射数を変えたときは重ねない（前と同じく盤面のまま）', () => {
+  const 開いた = [射手('k1', '甲', ['○', '×', '○', '○'])];
+  const 今 = [射手('k1', '甲', ['×', '×', '○', '○'])];
+  const 足した = [射手('k1', '甲', ['○', '○', '○', '○']), 射手('k2', '乙')];
+  assert.strictEqual(直しを今の記録に重ねる(開いた, 足した, 今), 足した);
+  const 射数 = [射手('k1', '甲', ['○', '×', '○', '○', '', '', '', ''])];
+  assert.strictEqual(直しを今の記録に重ねる(開いた, 射数, 今), 射数);
+});
+
+test('重ね方：ほかの端末が足した人は残し、直した射手がほかの端末で消されていたら重ねない', () => {
+  const 開いた = [射手('k1', '甲', ['○', '×', '○', '○']), 射手('k2', '乙', ['×', '×', '×', '×'])];
+  const 盤面 = [射手('k1', '甲', ['○', '○', '○', '○']), 射手('k2', '乙', ['×', '×', '×', '×'])];
+  const 足された = [...JSON.parse(JSON.stringify(開いた)), 射手('k3', '丙', ['○', '', '', ''])];
+  const 結果 = 直しを今の記録に重ねる(開いた, 盤面, 足された);
+  assert.deepEqual(
+    結果.map((a) => [a.id, a.marks.join('')]),
+    [
+      ['k1', '○○○○'],
+      ['k2', '××××'],
+      ['k3', '○'],
+    ]
+  );
+  const 消された = [射手('k2', '乙', ['×', '×', '×', '×'])];
+  assert.strictEqual(直しを今の記録に重ねる(開いた, 盤面, 消された), 盤面);
+});
+
+test('重ね方：名前の直しと ○× の直しを、別々の端末でしても両方残る', () => {
+  const 開いた = [射手('k1', '甲', ['○', '×', '○', '○'])];
+  const 盤面 = [射手('k1', '甲野', ['○', '×', '○', '○'])];
+  const 今 = [射手('k1', '甲', ['○', '×', '×', '○'])];
+  const 結果 = 直しを今の記録に重ねる(開いた, 盤面, 今);
+  assert.equal(結果[0].name, '甲野');
+  assert.deepEqual(結果[0].marks, ['○', '×', '×', '○']);
 });
 
 test('やめて終えると、記録は変わらず、盤面は控えに戻る', () => {
