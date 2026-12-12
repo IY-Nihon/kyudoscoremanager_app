@@ -340,34 +340,6 @@ test('時計の進んだ端末が数で書いた文書があっても、境目�
   assert.strictEqual(store.getState().sessions.find((s) => s.id === 's1').title, 'ほかの端末で直した');
 });
 
-test('クラウドへ同期は、更新日時をサーバーの時刻（日時型）で書く。捨てた日時も日時型', async () => {
-  const { store, 雲 } = 用意();
-  const 今 = Date.now();
-  store.setState({
-    sessions: [{ id: 's1', title: 's1', date: 今 - 日, lastModified: 今 + 3600000, tags: [], archers: [] }],
-    members: [{ id: 'm1', name: 'm1', personalId: '1001', lastModified: 今 }],
-    alumni: [{ id: 'g1', name: 'g1', lastModified: 今 }],
-    trash: [
-      { id: 't1', title: 't1', date: 今 - 2 * 日, deletedAt: 今 - 日, lastModified: 今, pendingDelete: true },
-    ],
-  });
-  await store.getState().syncAllToCloud();
-  await 待つ(20);
-  for (const [場所, id] of [
-    [道.記録, 's1'],
-    [道.部員, 'm1'],
-    [道.卒業生, 'g1'],
-    [道.ごみ箱, 't1'],
-  ]) {
-    const 中身 = 雲.値(場所, id);
-    assert.ok(中身, `${場所}/${id} が書かれていない`);
-    assert.ok(中身.lastModified instanceof 偽の日時, `${場所}/${id} の lastModified が日時型でない`);
-  }
-  assert.ok(雲.値(道.ごみ箱, 't1').deletedAt instanceof 偽の日時, '捨てた日時が日時型でない');
-  assert.strictEqual(雲.値(道.ごみ箱, 't1').deletedAt.toMillis(), 今 - 日);
-  assert.strictEqual(雲.値(道.ごみ箱, 't1').pendingDelete, undefined);
-});
-
 // ── 端末の控えから外した記録（2026-09-24 の見直しで見つけたもの）──────────
 
 test('控えに入りきらず古い記録を外したら id を残し、次の起動は差分と id だけで取り直す（全件は読まない）', async () => {

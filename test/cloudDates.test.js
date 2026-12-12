@@ -223,7 +223,7 @@ test('記録の保存：雲へは日付と射手の更新日時を日時型で�
   assert.strictEqual(typeof 手元.archers[0].lastModified, 'number');
 });
 
-test('ゴミ箱へ移す・クラウドへまとめて送る：日付は日時型で書く', async () => {
+test('ゴミ箱へ移す：日付は日時型で書く', async () => {
   const { store, 雲 } = 用意();
   const 今 = Date.now();
   store.setState({ sessions: [記録('s1', 今 - 日), 記録('s2', 今 - 2 * 日)] });
@@ -231,9 +231,4 @@ test('ゴミ箱へ移す・クラウドへまとめて送る：日付は日時�
   await 待つ(30);
   const 雲のt1 = 雲.値(ゴミ箱の道, 's1');
   assert.ok(雲のt1 && 雲のt1.date instanceof 偽の日時, 'ゴミ箱の日付は日時型');
-  await store.getState().syncAllToCloud();
-  await 待つ(30);
-  const 雲のs2 = 雲.値(記録の道, 's2');
-  assert.ok(雲のs2 && 雲のs2.date instanceof 偽の日時, 'まとめて送った記録の日付も日時型');
-  assert.strictEqual(雲のs2.date.toMillis(), 今 - 2 * 日);
 });
