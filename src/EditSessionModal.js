@@ -168,7 +168,8 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
         );
       });
     }
-    onSave(変更);
+    // 保存を止められたら（オフラインで雲にある記録を直そうとした。12/12）、窓は閉じずに直した中身を残す
+    if (onSave(変更) === false) return;
     onClose();
     ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Success);
   };

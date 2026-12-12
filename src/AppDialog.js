@@ -73,6 +73,9 @@ const 帯の層 = ({ children }) => {
   return 箱 ? require('react-dom').createPortal(children, 箱) : null;
 };
 
+// 窓（Modal）より手前に描く層。オフラインの札（src/OfflineIndicator.js）も使う（窓を開いたまま出す知らせが、窓に隠れていた。12/12）
+exports.帯の層 = 帯の層;
+
 /** 帯の見た目。出るとき 300 ミリ秒かけて濃くなる（前の Modal の fade と同じ） */
 const 帯の見た目 = ({ 字 }) => {
   const 濃さ = useRef(new Animated.Value(0)).current;

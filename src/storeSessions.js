@@ -32,6 +32,9 @@ const {
   名前の整合,
   送った版に印を付ける,
   送った版の表,
+  直した項目を控える,
+  直した項目の控えを外す,
+  雲にある記録か,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
 
@@ -53,13 +56,6 @@ const 雲へ送る記録 = (記録) =>
     syncStatus: '同期済み',
     lastModified: Firestore.serverTimestamp(),
   });
-
-/**
- * 記録を直したとき、まだ雲へ送っていない項目の名前（記録の id → 項目の名前の集まり）。続けて直したら（800ms のまとめ送り）
- * 足していく。雲へは、直した項目だけを送る（12/11：手元の記録を丸ごと送ると、ほかの端末で直したばかりの項目
- * （日付など）を、手元の古い写しで戻してしまう）
- */
-const 送っていない項目 = new Map();
 
 /** 捨てた記録を雲のゴミ箱へ書く形にする */
 const ゴミ箱へ送る記録 = (記録) =>
@@ -279,12 +275,17 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
   },
   /**
    * 記録画面での履歴の直しを終える。保存するなら記録を書き戻し（題・メモ・タグ・日付は
-   * そのまま）、どちらでも直す前の盤面を据え直す
+   * そのまま）、どちらでも直す前の盤面を据え直す。
+   * オフラインで雲にある記録なら保存せず、直している途中のまま残して札で知らせ、false を返す（12/12 本人「通信中だけ」）
    */
   履歴の編集を終える: (保存する) => {
     const 店 = 状態();
     const 編集 = 店.履歴の編集;
     if (!編集) return;
+    if (保存する && !店.記録を今直せるか(編集.id)) {
+      店.オフラインで止めたと知らせる('オフラインのため保存できません');
+      return false;
+    }
     if (保存する) {
       const 射手たち = 深く写す(Array.isArray(店.archers) ? 店.archers : []);
       店.updateSession(編集.id, {
@@ -520,6 +521,17 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
   updateState: (変更) => {
     書く(変更);
   },
+  /**
+   * 保存済みの記録をいま直せるか（12/12 本人「通信中だけ」）。雲にある記録は、オフラインの間は直さない
+   * （オフラインで直して、あとで送ると、その間にほかの端末が直した項目とぶつかる）。雲にまだ無い記録
+   * （オフラインで付けて、まだ一度も送れていない記録）は、ぶつからないのでいつでも直せる
+   */
+  記録を今直せるか: (記録ID) => {
+    const 記録 = (状態().sessions || []).find((記録1件) => 記録1件 && 記録1件.id === 記録ID);
+    return !!状態().isNetworkOnline || !雲にある記録か(状態, 記録);
+  },
+  /** オフラインのために止めた操作を、下の札（OfflineIndicator）で知らせる。押すたびに出し直す */
+  オフラインで止めたと知らせる: (文) => 書く({ オフラインの知らせ: { 文, 時刻: Date.now() } }),
   updateSession: async (記録ID, 変更) => {
     const 今の記録 = 状態().sessions || [];
     const 位置 = 今の記録.findIndex((記録) => 記録 && 記録.id === 記録ID);
@@ -554,10 +566,10 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     書く({ sessions: 直した一覧 });
     const 団体 = 状態().activeGroupId;
     if (!団体) return;
-    const 項目 = 送っていない項目.get(記録ID) || new Set();
-    for (const 鍵 of Object.keys(変更)) 項目.add(鍵);
-    if (変更.archers) 項目.add('archerNames');
-    送っていない項目.set(記録ID, 項目);
+    // 雲にある記録なら、直した項目を控える（端末に残す）。雲へは直した項目だけを送る（手元を丸ごと送ると、ほかの端末で
+    // 直したばかりの項目を古い写しで戻す。12/11）。雲にまだ無い記録は控えず、丸ごと送る（同期の送り直しも丸ごと）
+    const 直す項目 = Object.keys(変更).concat(変更.archers ? ['archerNames'] : []);
+    if (雲にある記録か(状態, 元の記録)) 直した項目を控える(書く, 状態, 記録ID, 直す項目);
     if (状態()._pendingUpdateTimers[記録ID]) clearTimeout(状態()._pendingUpdateTimers[記録ID]);
     const 予約 = setTimeout(() => {
       // タイマーの控えは先に片付ける。通信できないと送信は終わらないので、
@@ -568,19 +580,18 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         return { _pendingUpdateTimers: 予約の表 };
       });
       const 記録 = 状態().sessions.find((記録1件) => 記録1件 && 記録1件.id === 記録ID);
-      const 送る項目 = 送っていない項目.get(記録ID);
-      送っていない項目.delete(記録ID);
       if (!記録) return;
-      // 直した項目だけを送る（手元の記録を丸ごと送ると、ほかの端末で直したばかりの項目を古い写しで戻す。12/11）
+      const 控え = (状態().直した項目の控え || {})[記録ID];
       const 全部 = 雲へ送る記録(記録);
       const 送る中身 = { syncStatus: 全部.syncStatus, lastModified: 全部.lastModified };
-      for (const 鍵 of 送る項目 || Object.keys(全部)) if (鍵 in 全部) 送る中身[鍵] = 全部[鍵];
+      for (const 鍵 of 控え ? 控え.項目 : Object.keys(全部)) if (鍵 in 全部) 送る中身[鍵] = 全部[鍵];
       // 送信の完了は待たない。通信できないときは Firestore の待ち行列に
-      // 入り、つながった時点で送られる。届いたら、送った版のままなら同期済みにする
+      // 入り、つながった時点で送られる。届いたら、送った版のままなら同期済みにし、控えを外す
       Firestore.updateDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID), 送る中身)
         .then(() => {
           console.log(`[Store] Debounced sync finished for ${記録ID}`);
           届いた記録を同期済みに(書く, [記録]);
+          if (控え) 直した項目の控えを外す(書く, 状態, 記録ID, 控え.回);
         })
         .catch((誤り) => {
           console.error('Update Session Sync Error:', 誤り);

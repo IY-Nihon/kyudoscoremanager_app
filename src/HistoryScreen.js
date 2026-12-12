@@ -72,7 +72,7 @@ const HistoryScreen = () => {
     deleteMultipleSessions,
     restoreSession,
     emptyTrash,
-    updateSession,
+    updateSession: 記録をそのまま直す,
     historySelectedTags,
     historyTagLogic = 'AND',
     setHistorySelectedTags,
@@ -119,6 +119,18 @@ const HistoryScreen = () => {
   const 直せる = useScoreStore((状態) => 役の決まり.できるか(状態, '記録を直す'));
   const 消せる = useScoreStore((状態) => 役の決まり.できるか(状態, '記録を消す'));
   const 自分の分だけ = useScoreStore((状態) => 役の決まり.自分の分だけか(状態));
+  // 雲にある記録は、オフラインの間は直さない（12/12 本人「通信中だけ」。あとで送ると、その間にほかの端末が直した
+  // 項目とぶつかる）。この画面で記録を書き換える呼び出しはみなここを通す。止めたら下の札で知らせ、false を返す
+  const つながっている = useScoreStore((状態) => !!状態.isNetworkOnline);
+  const updateSession = (記録ID, 変更, 止めた文 = 'オフラインのため直せません') => {
+    const 店 = useScoreStore.getState();
+    if (!店.記録を今直せるか(記録ID)) {
+      店.オフラインで止めたと知らせる(止めた文);
+      return false;
+    }
+    記録をそのまま直す(記録ID, 変更);
+    return true;
+  };
   const 航路 = 航.useNavigation();
   // タグと月の並びは横に流す。パソコンの車の動きは横に読み替える
   const タグの横流し = use横流し();
@@ -1184,12 +1196,20 @@ const HistoryScreen = () => {
   };
   const 人を選ぶ = (射手ID, 順) => {
     if (直せる && !ゴミ箱を見ている) {
+      const 店 = useScoreStore.getState();
+      if (見ている記録 && !店.記録を今直せるか(見ている記録.id)) {
+        店.オフラインで止めたと知らせる('オフラインのため直せません');
+        return;
+      }
       選んだ射手IDを置く(射手ID);
       選んだ射手の順を置く(順);
       人の窓を出す(true);
     }
   };
   const 選んだ列 = 並びにする(見ている記録?.archers).find((射手) => 射手.id === 選んだ射手ID);
+  // オフラインで、見ている記録が雲にある（直すと、あとでほかの端末の直しとぶつかる）。≡ の 2 つを薄くして押せなくする
+  const オフラインで止める =
+    !!見ている記録 && !つながっている && !useScoreStore.getState().記録を今直せるか(見ている記録.id);
   return (
     <View style={styles.safeArea}>
       {historyViewMode === 'detail' ? (
@@ -1608,7 +1628,8 @@ const HistoryScreen = () => {
             /* 間隔追加・計追加」は記録画面で足せるので外した（使う人の指摘 2026-09-17） */}
             {!ゴミ箱を見ている && (
               <TouchableOpacity
-                style={styles.adminMenuItem}
+                style={[styles.adminMenuItem, オフラインで止める && { opacity: 0.35 }]}
+                disabled={オフラインで止める}
                 accessibilityRole="button"
                 accessibilityLabel="記録画面で編集"
                 aria-label="記録画面で編集"
@@ -1640,7 +1661,8 @@ const HistoryScreen = () => {
             {/* 記録の情報（日付・題・メモ・タグ・出欠）の窓。前は「記録を編集」で、 */
             /* 何が直せるのか分からなかった */}
             <TouchableOpacity
-              style={styles.adminMenuItem}
+              style={[styles.adminMenuItem, オフラインで止める && { opacity: 0.35 }]}
+              disabled={オフラインで止める}
               accessibilityRole="button"
               accessibilityLabel="記録の情報を変える"
               aria-label="記録の情報を変える"
@@ -1657,6 +1679,20 @@ const HistoryScreen = () => {
                 </Text>
               </View>
             </TouchableOpacity>
+            {オフラインで止める && (
+              <Text
+                testID="オフラインの間は使えません"
+                style={{
+                  fontSize: 11,
+                  color: 基本色.灰,
+                  marginLeft: 12,
+                  paddingHorizontal: 16,
+                  paddingBottom: 8,
+                }}
+              >
+                オフラインの間は使えません
+              </Text>
+            )}
           </View>
         </View>
       </Modal>
@@ -1664,7 +1700,7 @@ const HistoryScreen = () => {
         visible={記録の情報の窓}
         session={見ている記録}
         onClose={() => 記録の情報の窓を出す(false)}
-        onSave={(変更) => updateSession(見ている記録.id, 変更)}
+        onSave={(変更) => updateSession(見ている記録.id, 変更, 'オフラインのため保存できません')}
       />
       <ArcherActionModal
         visible={人の窓}

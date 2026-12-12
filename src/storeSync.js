@@ -32,6 +32,7 @@ const {
   送った版に印を付ける,
   送った版の表,
   名簿へ書く形,
+  直した項目の控えを外す,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
 const 学 = require('./gakunen');
@@ -358,7 +359,6 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         // 1 件で set と delete の 2 つ使う。250 件を超えると 1 つの束に収まらないので分ける
         const 一括 = 分けた一括(Firebaseの器.db);
         const 今 = Date.now();
-        const 送った版 = 送った版の表(未送信の記録);
         const 送る団体 = 状態().activeGroupId;
         // 「直す」の無い役の部員の端末にある送れていない記録は、その人が作ったもの（ほかの人の保存した記録は直せない）。
         // 作った人の印が無ければ付けて送る（決まりは、自分が作った記録の送り直しだけ通す。4 段目・11/20 本人）
@@ -375,7 +375,35 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           const 中身 = Object.assign(雲へ書く記録(送る形), { lastModified: Firestore.serverTimestamp() });
           return { 記録, 中身 };
         });
-        送るもの.forEach(({ 記録, 中身 }) => {
+        // 雲にある記録を直したもの（直した項目の控えがある）は、一括で丸ごと書かずに、直した項目だけを 1 件ずつ送る。
+        // 丸ごと書くと、手元の古い写しで、ほかの端末が直したばかりの項目（日付・題・○× など）を戻す（12/11・12/12 本人）
+        const 控えの表 = 状態().直した項目の控え || {};
+        const 項目だけ送る = 送るもの.filter(({ 記録 }) => 控えの表[記録.id]);
+        const 丸ごと送る = 送るもの.filter(({ 記録 }) => !控えの表[記録.id]);
+        for (const { 記録, 中身 } of 項目だけ送る) {
+          const 控え = 控えの表[記録.id];
+          const 送る中身 = { syncStatus: 中身.syncStatus, lastModified: 中身.lastModified };
+          for (const 鍵 of 控え.項目) if (鍵 in 中身) 送る中身[鍵] = 中身[鍵];
+          Firestore.updateDoc(
+            Firestore.doc(Firebaseの器.db, `groups/${送る団体}/sessions`, 記録.id),
+            送る中身
+          )
+            .then(() => {
+              書く((前) => ({
+                sessions: 送った版に印を付ける(前.sessions, 送った版の表([記録]), {
+                  syncStatus: '同期済み',
+                  lastModified: 今,
+                }),
+              }));
+              直した項目の控えを外す(書く, 状態, 記録.id, 控え.回);
+            })
+            .catch((誤り) => {
+              // 雲に無い（ほかの端末で消した）・決まりに断られたなどは、控えと未同期の印を残し、次の同期でまた試す
+              console.warn('[syncSessions] 直した項目を送れませんでした:', 記録.id, 誤り && 誤り.message);
+            });
+        }
+        const 丸ごとの版 = 送った版の表(丸ごと送る.map(({ 記録 }) => 記録));
+        丸ごと送る.forEach(({ 記録, 中身 }) => {
           一括.set(Firestore.doc(Firebaseの器.db, `groups/${送る団体}/sessions`, 記録.id), 中身);
           // 戻した記録なら、クラウドのゴミ箱からも取り下げる。存在しない場合は
           // 何も起きないので、新規の記録に対しても安全。
@@ -390,7 +418,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         一括.commit()
           .then(() => {
             書く((前) => ({
-              sessions: 送った版に印を付ける(前.sessions, 送った版, {
+              sessions: 送った版に印を付ける(前.sessions, 丸ごとの版, {
                 syncStatus: '同期済み',
                 lastModified: 今,
               }),
@@ -401,7 +429,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             // 部員の端末で決まりに断られたら、1 件ずつ送り直し、断られた記録だけに「送れない」の印を付ける（作った人の印の
             // 無い前の記録への送り直しなど。ほかの記録まで送れなくならないように。設定の役の下で件数を知らせる。4 段目）
             if (!誤り || 誤り.code !== 'permission-denied' || 状態().activeRole !== 'member') return;
-            for (const { 記録, 中身 } of 送るもの) {
+            for (const { 記録, 中身 } of 丸ごと送る) {
               if (状態().activeGroupId !== 送る団体) return;
               try {
                 await Firestore.setDoc(
