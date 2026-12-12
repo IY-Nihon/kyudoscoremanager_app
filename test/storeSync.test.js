@@ -1348,3 +1348,20 @@ test('見張り：この端末でゴミ箱へ移してまだ雲に届いてい�
   assert.ok(!記録を見る(store, 'ses-2'), 'ゴミ箱へ移した記録が一覧に戻った');
   assert.ok(記録を見る(store, 'ses-9'), 'ほかの記録は届く');
 });
+
+test('進級：雲に届かない（端末の控えからしか答えられない）ときは、控えの進級した年や名簿で上げない（12/13 の点検）', async () => {
+  // ほかの端末で済んだばかりの進級が控えにまだ届いていないと、控えで確かめると「まだ」に見えて二重に上がる
+  const { store, 雲 } = 用意();
+  名簿を置く(store, 雲, [1, 2]);
+  雲.状態.控えから答える = true;
+  const 結果 = await store.getState().進級する([]);
+  雲.状態.控えから答える = false;
+  assert.ok(結果.誤り, '画面に出す文を返す');
+  assert.equal(学年(雲, 'mem-1'), 1, 'クラウドの学年が動かない');
+  assert.equal(学年(雲, 'mem-2'), 2);
+  assert.equal(store.getState().members.find((m) => m.id === 'mem-1').grade, 1, '手元の学年も動かない');
+  assert.equal(
+    雲.値(設定の道, 'app_settings') && 雲.値(設定の道, 'app_settings').lastPromotionYear,
+    undefined
+  );
+});

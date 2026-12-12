@@ -1257,6 +1257,9 @@ const useScoreStore = zustand.create()(
          * 選んだ人 … 部員の id → '残す'（上げない・卒業しない）か '院へ'（院生もいる部の 4 年 → M1）。
          * id の並び（配列）を渡したときは、みな '残す'（段 1 の形）。
          * 書く前に雲で今年の進級が済んでいないかを確かめる（ほかの端末で先に押されていたら何もしない）。
+         * 設定も名簿も雲に聞く（getDocFromServer・getDocsFromServer）。getDoc・getDocs は雲に届かないと端末の控えで答え、
+         * ほかの端末で済んだばかりの進級を見落として、もう一度上げうった（12/13 の点検。電波の札がつながっていても、
+         * Firestore がまだつながり直していないことがある）
          * 返すのは { 済んだ: true, 人数 }・{ 済んでいた: true }・{ 誤り: 画面に出す文 } のどれか
          */
         進級する: async (残す人) => {
@@ -1273,14 +1276,14 @@ const useScoreStore = zustand.create()(
           let 設定;
           let 雲の部員 = [];
           try {
-            const 設定の帳面 = await Firestore.getDoc(設定の道);
+            const 設定の帳面 = await Firestore.getDocFromServer(設定の道);
             設定 = 設定の帳面.exists() ? 設定の帳面.data() : {};
             if (設定.lastPromotionYear && 設定.lastPromotionYear >= 今年) {
               console.log(`[進級] ${今年} 年の進級はほかの端末で済んでいました`);
               書く({ lastPromotionYear: 設定.lastPromotionYear, 進級待ちの年: null });
               return { 済んでいた: true };
             }
-            const 返り = await Firestore.getDocs(
+            const 返り = await Firestore.getDocsFromServer(
               Firestore.collection(Firebaseの器.db, `groups/${団体}/members`)
             );
             返り.forEach((文書) => 雲の部員.push(Object.assign({}, 文書.data(), { id: 文書.id })));
