@@ -256,6 +256,20 @@ function 偽Firestore() {
         metadata: { fromCache: !!状態.控えから答える, hasPendingWrites: false },
       });
     },
+    // 雲に聞く読み。本物は雲に届かないと、控えで答えずに断る（unavailable。getDocs は控えから空を返す）。
+    // 団体の有無や、写して消す一覧を決める所はこちらを使う（12/13 の点検）
+    getDocsFromServer: (集まり) =>
+      状態.オフライン || 状態.控えから答える
+        ? Promise.reject(
+            Object.assign(new Error('Failed to get documents from server.'), { code: 'unavailable' })
+          )
+        : api.getDocs(集まり),
+    getDocFromServer: (参照) =>
+      状態.オフライン || 状態.控えから答える
+        ? Promise.reject(
+            Object.assign(new Error('Failed to get document from server.'), { code: 'unavailable' })
+          )
+        : Promise.resolve(api.getDoc(参照)),
     setDoc: (参照, 値, 選び) =>
       送る({
         種別: 'setDoc',

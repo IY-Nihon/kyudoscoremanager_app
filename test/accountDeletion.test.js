@@ -223,3 +223,18 @@ test('管理者モードでない・部員で入っている・ライブ中、�
   assert.match((await store.getState().deleteGroupAccount('seikai')).訳, /ライブ/);
   assert.equal(数える(雲, `groups/${団体}/sessions`), 2, '何かが消えた');
 });
+
+test('パスワードが通っても、雲に届かない（端末の控えからしか答えられない）ときは、何も写さず何も消さない（12/13 の点検）', async () => {
+  // 前は一覧を getDocs で作り、雲に届かないと控えから答えた。控えに無い文書（逆引き表・練習日など）は写さず消さずに残った
+  const { store, 雲 } = 用意();
+  雲.状態.控えから答える = true;
+  const 結果 = await store.getState().deleteGroupAccount('seikai');
+  雲.状態.控えから答える = false;
+  assert.equal(結果.ok, false);
+  assert.match(結果.訳, /電波の良い場所/);
+  assert.equal(雲.値('deleted_accounts', 団体), undefined, '写しを書き始めている');
+  assert.equal(数える(雲, `groups/${団体}/sessions`), 2, '記録を消している');
+  assert.equal(数える(雲, `groups/${団体}/member_lookup`), 1, '逆引き表を消している');
+  assert.ok(雲.値('group_accounts', 団体), 'アカウントの文書を消している');
+  assert.equal(雲.状態.消した口座, undefined, 'ログインの口座を消している');
+});
