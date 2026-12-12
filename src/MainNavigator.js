@@ -185,7 +185,9 @@ const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
             const 印を出す = (絞っているタグ[道.name] || []).length > 0;
             return (
               <Pressable
-                key={番}
+                // 鍵は画面ごとの key（番目にしない）。番目だと、役が替わってタブが増えた・減ったとき（運営になって「出欠」が
+                // 入るなど）、同じ部品が別の画面のタブに化け、そのとき押した「設定」が「出欠」へ移った（12/13。E2E の部員の役で再現）
+                key={道.key}
                 onPress={() => {
                   const 合図 = nav.emit({ type: 'tabPress', target: 道.key, canPreventDefault: true });
                   // 不具合の便りに載せる。どの画面で起きたかが分かると原因を絞れる
