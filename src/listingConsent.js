@@ -15,7 +15,8 @@
  *
  * ■ どこに残すか
  *   groups/{団体ID}/config/listing。決まり（firestore.rules）で団体の持ち主だけが書ける（部員は読むだけ）。
- *   app_settings に入れないのは、全部の同期が app_settings を merge なしで上書きするため。
+ *   app_settings に入れなかったのは、作った当時、全部の同期（syncAllToCloud。2026-12-12 に消した）が app_settings を
+ *   merge なしで上書きしたため。
  *   運営者は scripts/list-listing-consent.mjs で一覧にする。答えた日時と、聞いた文の版も残す。
  *
  * 画面にも Firebase にも触れない純粋な関数だけ。test/listingConsent.test.js
