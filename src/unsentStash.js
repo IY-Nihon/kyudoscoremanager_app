@@ -17,6 +17,18 @@
 
 const 種類 = ['sessions', 'members', 'alumni', 'trash'];
 const 未同期 = '未同期';
+// 直した項目の控え（店の鍵）と、その控えが指すもの（種類）。控えた中身と一緒に退避して、戻すときに戻す。
+// 無いと、戻した記録・メンバーが「雲にまだ無いもの」に見えて丸ごと上書きで送られ、ログアウトしているあいだに
+// ほかの端末が直した項目を古い写しで戻した（12/12 の点検。storeShared の 直した項目を控える）
+const 控えの種類 = { 直した項目の控え: 'sessions', 直したメンバーの項目: 'members' };
+
+/** 店の直した項目の控えのうち、一覧にあるものの分だけを抜き出す */
+function 控えの分(表, 一覧) {
+  const 出 = {};
+  const 元 = 表 && typeof 表 === 'object' ? 表 : {};
+  for (const 一つ of 一覧 || []) if (一つ && 一つ.id && 元[一つ.id]) 出[一つ.id] = 元[一つ.id];
+  return 出;
+}
 
 /**
  * 控えの鍵。団体の見える ID（個人ログインでも同じになる）と、入り方（group / member）。
@@ -70,6 +82,10 @@ function 控えに入れる(控え, 鍵, 状態) {
   const 前 = 元[鍵] || {};
   const 箱 = { 退避した時刻: Date.now() };
   for (const 種 of 種類) 箱[種] = 重ねる(前[種], 足す[種]);
+  for (const [店の鍵, 種] of Object.entries(控えの種類)) {
+    const 分 = Object.assign({}, 前[店の鍵] || {}, 控えの分(状態 && 状態[店の鍵], 足す[種]));
+    if (Object.keys(分).length) 箱[店の鍵] = 分;
+  }
   return Object.assign({}, 元, { [鍵]: 箱 });
 }
 
@@ -92,9 +108,22 @@ function 控えを戻す(控え, 鍵, 状態, 選ぶ) {
   }
   if (!件数(戻す箱)) return { 控え: 元, 手元: null, 戻した数: 0 };
   const 手元 = {};
+  const 勝った = {};
   for (const 種 of 種類) {
     const 戻すもの = 戻す箱[種].map((一つ) => Object.assign({}, 一つ, { syncStatus: 未同期 }));
     手元[種] = 重ねる(Array.isArray(状態 && 状態[種]) ? 状態[種] : [], 戻すもの);
+    // 手元のほうが新しくて控えの中身が捨てられたものは、直した項目の控えも戻さない
+    const 残った = new Set(手元[種]);
+    勝った[種] = 戻すもの.filter((一つ) => 残った.has(一つ));
+  }
+  // 直した項目の控えも、戻したものの分を手元の控えへ戻す（残すものの分は控えに残す）
+  for (const [店の鍵, 種] of Object.entries(控えの種類)) {
+    if (!箱[店の鍵]) continue;
+    const 戻す分 = 控えの分(箱[店の鍵], 勝った[種]);
+    const 残す分 = 控えの分(箱[店の鍵], 残す箱[種]);
+    if (Object.keys(戻す分).length)
+      手元[店の鍵] = Object.assign({}, (状態 && 状態[店の鍵]) || {}, 戻す分);
+    if (Object.keys(残す分).length) 残す箱[店の鍵] = 残す分;
   }
   const 残り = Object.assign({}, 元);
   if (件数(残す箱)) 残り[鍵] = 残す箱;

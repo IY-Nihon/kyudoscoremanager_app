@@ -22,6 +22,8 @@ const {
   送った版の表,
   雲から読んだか,
   名簿へ書く形,
+  直した項目を控える,
+  直した項目の控えを外す,
 } = require('./storeShared');
 const 学 = require('./gakunen');
 const 区 = require('./kubun');
@@ -163,6 +165,62 @@ const 届いた人を同期済みに = (書く, 送った人たち) => {
   書く((前) => ({ members: 送った版に印を付ける(前.members, 版) }));
 };
 
+/**
+ * 直したメンバーの項目（店の 直したメンバーの項目。端末に残す）：雲にいる人を直したとき、まだ雲へ届いていない項目の名前。
+ * { [部員ID]: { 項目: [...], 回 } }。雲へは直した項目だけを送る（直してすぐ送るときも、同期で送り直すときも）。
+ * 記録の 直した項目の控え と同じ形（storeShared）。前は手元の写しを丸ごと送っていて（同期の送り直しは上書き）、
+ * 電波の無い所で直した人を、そのあいだにほかの端末が直した名前・学年や本人が足した弓具ごと古い写しで戻し、
+ * ほかの端末で消した人を生き返らせた（12/12 の点検で再現）。雲にまだいない人（足して送れていない人）は控えず、丸ごと送る
+ */
+const 直した人の置き場 = '直したメンバーの項目';
+/** 雲にいる人か（ほかの端末とぶつかりうるか）。同期済みか、直した項目の控えがあれば雲にいる */
+const 雲にいる人か = (状態, 人) =>
+  !!人 && (人.syncStatus !== '未同期' || !!(状態()[直した人の置き場] || {})[人.id]);
+/** 直す中身のうち、値が前と変わった項目の名前（編集の窓は名前・性別・学年・期・区分を毎回まとめて渡す） */
+const 変わった項目 = (前, 直す中身) => {
+  const 形 = (値) => JSON.stringify(値 === undefined ? null : 値);
+  return Object.keys(直す中身).filter((鍵) => 形(直す中身[鍵]) !== 形((前 || {})[鍵]));
+};
+/** 直した項目だけを雲へ書く形。個人ID は名簿の文書に置かない（名簿へ書く形 と同じ） */
+const 直した項目だけの形 = (人, 項目たち) => {
+  const 形 = { lastModified: Firestore.serverTimestamp(), syncStatus: '同期済み' };
+  for (const 鍵 of 項目たち || []) {
+    if (['personalId', 'id', 'syncStatus', 'lastModified'].includes(鍵) || 人[鍵] === undefined) continue;
+    形[鍵] = 人[鍵];
+  }
+  return 形;
+};
+/**
+ * 直した人を雲へ送る。直した項目の控えがあればその項目だけ、無ければ（雲にまだいない人）丸ごと。部員の端末
+ * （メンバーを管理できない）は自分の弓具だけ。届いたら同期済みにして控えを外す。控えがあるのに雲にその人が
+ * もういない（ほかの端末で消した）ときは、控えを外して手元からも外す（消したほうを勝たせる）
+ */
+function 直した人を送る(書く, 状態, 部員ID, 名) {
+  const 部員 = (状態().members || []).find((一人) => 一人 && 一人.id === 部員ID);
+  const 団体 = 状態().activeGroupId;
+  if (!部員 || !団体) return Promise.resolve();
+  const 控え = (状態()[直した人の置き場] || {})[部員ID];
+  const 中身 = !役の決まり.できるか(状態(), 'メンバーを管理する')
+    ? 弓具だけ送る形(部員)
+    : 控え
+      ? 直した項目だけの形(部員, 控え.項目)
+      : 雲へ送る人(部員);
+  return Firestore.updateDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 部員ID), 中身)
+    .then(() => {
+      届いた人を同期済みに(書く, [部員]);
+      if (控え) 直した項目の控えを外す(書く, 状態, 部員ID, 控え.回, 直した人の置き場);
+    })
+    .catch((誤り) => {
+      if (控え && String((誤り && 誤り.code) || '').includes('not-found') && 状態().activeGroupId === 団体) {
+        console.warn(`[Store] ${名}: 雲にもういない人でした（ほかの端末で消した）。手元からも外します`);
+        直した項目の控えを外す(書く, 状態, 部員ID, 控え.回, 直した人の置き場);
+        書く((前) => ({ members: (前.members || []).filter((一人) => !一人 || 一人.id !== 部員ID) }));
+        return;
+      }
+      console.error(`${名} Sync Error:`, 誤り);
+    });
+}
+
 const 部員の操作 = (書く, 状態, そのまま書く) => ({
   /**
    * 部員を足す。足すもの … 区分（divisionIds）・入会した年（joinedYear。学年の無い団体）。
@@ -255,6 +313,10 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
     // 送らない項目（undefined）は前の値のまま。残すと雲へ送るときに断られる
     //（期を使わない団体では画面が termKi: undefined を付けて送り、直した人が雲へ届いていなかった。10/25）
     for (const 鍵 of Object.keys(直す中身)) if (直す中身[鍵] === undefined) delete 直す中身[鍵];
+    // 雲にいる人なら、値が変わった項目を控える（送るのも送り直すのも、この項目だけ。直した人を送る）。
+    // 変わった項目が無くても控えを作る（無いと丸ごと送る道へ行く）
+    if (雲にいる人か(状態, 前の人))
+      直した項目を控える(書く, 状態, 部員ID, 変わった項目(前の人, 直す中身), 直した人の置き場);
     const 直した部員 = 状態().members.map((部員) =>
       部員.id === 部員ID
         ? Object.assign({}, 部員, 直す中身, { lastModified: Date.now(), syncStatus: '未同期' })
@@ -360,20 +422,9 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
       // 続けて直したときは、最後の 1 回だけ送る
       if (場.部員を送る予約[部員ID]) clearTimeout(場.部員を送る予約[部員ID]);
       場.部員を送る予約[部員ID] = setTimeout(() => {
-        const 部員 = 状態().members.find((部員1人) => 部員1人.id === 部員ID);
-        if (!部員) return;
-        Firestore.updateDoc(
-          Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/members`, 部員ID),
-          雲へ送る人(部員)
-        )
-          .then(() => {
-            console.log(`[Store] Debounced Member Sync Success: ${部員.name}`);
-            届いた人を同期済みに(書く, [部員]);
-          })
-          .catch((誤り) => console.error('Update Member Sync Error:', 誤り))
-          .finally(() => {
-            delete 場.部員を送る予約[部員ID];
-          });
+        直した人を送る(書く, 状態, 部員ID, 'Update Member').finally(() => {
+          delete 場.部員を送る予約[部員ID];
+        });
       }, 300);
     }
   },
@@ -834,6 +885,7 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
  */
 function 弓具を書き換える(書く, 状態, memberId, 名, 直し方) {
   const 今 = Date.now();
+  const 前の人 = 状態().members.find((部員) => 部員 && 部員.id === memberId);
   const 直した = 状態().members.map((部員) =>
     部員.id === memberId
       ? Object.assign({}, 部員, {
@@ -844,14 +896,12 @@ function 弓具を書き換える(書く, 状態, memberId, 名, 直し方) {
       : 部員
   );
   書く({ members: 直した, lastLocalChange: 今 });
-  const 本人 = 直した.find((部員) => 部員.id === memberId);
-  if (!本人 || !状態().activeGroupId) return;
-  Firestore.updateDoc(
-    Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/members`, memberId),
-    役の決まり.できるか(状態(), 'メンバーを管理する') ? 雲へ送る人(本人) : 弓具だけ送る形(本人)
-  )
-    .then(() => 届いた人を同期済みに(書く, [本人]))
-    .catch((誤り) => console.error(`${名} Sync Error:`, 誤り));
+  if (!前の人 || !状態().activeGroupId) return;
+  // 管理できる人の端末は、弓具を直した項目として控え、直した項目だけを送る（前は名簿の行を丸ごと送り、
+  // そのあいだにほかの端末が直した名前・学年を古い写しで戻しえた。部員の端末は前から弓具だけ送る）
+  if (役の決まり.できるか(状態(), 'メンバーを管理する') && 雲にいる人か(状態, 前の人))
+    直した項目を控える(書く, 状態, memberId, ['equipments'], 直した人の置き場);
+  直した人を送る(書く, 状態, memberId, 名);
 }
 
-module.exports = { 部員の操作, 弓具だけ送る形, 届いた人を同期済みに };
+module.exports = { 部員の操作, 弓具だけ送る形, 届いた人を同期済みに, 直した人を送る };

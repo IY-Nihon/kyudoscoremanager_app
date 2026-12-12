@@ -221,6 +221,8 @@ const useScoreStore = zustand.create()(
         名前の送り残し: [],
         // 雲にある記録を直したとき、まだ雲へ届いていない項目の名前（storeShared の 直した項目を控える）。端末に残す
         直した項目の控え: {},
+        // メンバーも同じ（雲にいる人を直したとき。storeMembers の 直した人を送る）。端末に残す
+        直したメンバーの項目: {},
         // オフラインのために止めた操作の知らせ（{ 文, 時刻 }。端末に残さない）
         オフラインの知らせ: null,
         offlineSaveWarning: null,
@@ -487,6 +489,7 @@ const useScoreStore = zustand.create()(
               端末から外した記録: [],
               名前の送り残し: [],
               直した項目の控え: {},
+              直したメンバーの項目: {},
               練習日の控え: null,
               メールの確認: null,
               個人IDの表: {},
@@ -568,6 +571,7 @@ const useScoreStore = zustand.create()(
                 端末から外した記録: [],
                 名前の送り残し: [],
                 直した項目の控え: {},
+                直したメンバーの項目: {},
                 練習日の控え: null,
                 メールの確認: null,
                 個人IDの表: {},
@@ -1586,6 +1590,7 @@ const useScoreStore = zustand.create()(
           trash: 状態の中身.trash,
           名前の送り残し: 状態の中身.名前の送り残し,
           直した項目の控え: 状態の中身.直した項目の控え,
+          直したメンバーの項目: 状態の中身.直したメンバーの項目,
           permanentlyDeleted: 状態の中身.permanentlyDeleted,
           deletedMembers: 状態の中身.deletedMembers,
           // 個人ID の表は持ち主の端末だけ残す（部員の端末には元から届かない）

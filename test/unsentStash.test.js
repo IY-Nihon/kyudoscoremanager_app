@@ -114,3 +114,38 @@ test('前の形の個人ログインの控えは、本人の分だけ戻し、�
   assert.equal(全部.戻した数, 7);
   assert.equal(全部.控え['ABC123:member'], undefined);
 });
+
+test('直した項目の控えも、送れていないものの分だけ一緒に残し、戻すときに戻す（12/12）', () => {
+  const 状態 = {
+    sessions: [記録('a', false, 5), 記録('b', true)],
+    members: [記録('m', false, 5)],
+    直した項目の控え: { a: { 項目: ['title'], 回: '1-1' }, b: { 項目: ['date'], 回: '2-1' } },
+    直したメンバーの項目: { m: { 項目: ['grade'], 回: '3-1' } },
+  };
+  const 控え = 控.控えに入れる({}, 'G1', 状態);
+  assert.deepEqual(控え.G1.直した項目の控え, { a: { 項目: ['title'], 回: '1-1' } }, '送れていない記録の分だけ');
+  assert.deepEqual(控え.G1.直したメンバーの項目, { m: { 項目: ['grade'], 回: '3-1' } });
+  const { 手元 } = 控.控えを戻す(控え, 'G1', { sessions: [], members: [], 直した項目の控え: {} });
+  assert.deepEqual(手元.直した項目の控え, { a: { 項目: ['title'], 回: '1-1' } });
+  assert.deepEqual(手元.直したメンバーの項目, { m: { 項目: ['grade'], 回: '3-1' } });
+});
+
+test('手元のほうが新しくて控えの中身を捨てたものは、直した項目の控えも戻さない（12/12）', () => {
+  const 控え = 控.控えに入れる({}, 'G1', {
+    sessions: [記録('a', false, 5)],
+    直した項目の控え: { a: { 項目: ['title'], 回: '1-1' } },
+  });
+  const { 手元 } = 控.控えを戻す(控え, 'G1', { sessions: [記録('a', true, 9)] });
+  assert.equal(手元.sessions[0].syncStatus, '同期済み', '手元の新しいほうが残る');
+  assert.equal(手元.直した項目の控え, undefined, '捨てた中身の控えは戻さない');
+});
+
+test('選んで戻すときは、戻さなかったものの直した項目の控えを控えに残す（12/12）', () => {
+  const 控え = 控.控えに入れる({}, 'G1:member', {
+    members: [記録('m1', false, 5), 記録('m2', false, 5)],
+    直したメンバーの項目: { m1: { 項目: ['equipments'], 回: '1-1' }, m2: { 項目: ['equipments'], 回: '2-1' } },
+  });
+  const { 控え: 後, 手元 } = 控.控えを戻す(控え, 'G1:member', { members: [] }, 控.前の形の控えから本人の分('m1'));
+  assert.deepEqual(Object.keys(手元.直したメンバーの項目), ['m1']);
+  assert.deepEqual(Object.keys(後['G1:member'].直したメンバーの項目), ['m2']);
+});
