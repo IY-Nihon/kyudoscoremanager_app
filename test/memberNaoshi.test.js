@@ -218,3 +218,22 @@ test('記録：直して送れないままログアウトし、入り直した�
   assert.equal(後.title, '直した題', '直した題は届く');
   assert.equal(日時(後.date), 新しい日付, 'ログアウトしているあいだに、ほかの端末が直した日付を戻さない');
 });
+
+test('直して 0.3 秒のうちに弓具も直すと、弓具の送りが直した項目を届けて控えを外す。あとから出る送りは丸ごと送らない（ほかの端末が直した名前を戻さない）', async () => {
+  const { store, 雲 } = 用意();
+  store.getState().updateMember('m1', { grade: 2 });
+  // 0.3 秒の送りが出る前に、同じ人の弓具を足す（弓具の送りはすぐ出る。直した学年も控えにあるので一緒に届く）
+  store.getState().addEquipment('m1', { date: Date.now(), weight: '14' });
+  await 待つ(50);
+  assert.equal(store.getState().直したメンバーの項目.m1, undefined, '届いたので控えは外れた');
+  assert.equal(store.getState().members[0].syncStatus, '同期済み');
+  // そのあと、0.3 秒の送りが出る前に、ほかの端末が名前を直して雲に届いた（この端末にはまだ届いていない）
+  雲で直す(雲, 'm1', { name: '山田 太朗' });
+  const 前の数 = 雲.記録.length;
+  await 待つ(400);
+  const 後 = 雲.値(名簿の道, 'm1');
+  assert.equal(後.grade, 2, '直した学年は届いている');
+  assert.equal((後.equipments || []).length, 2, '足した弓具も届いている');
+  assert.equal(後.name, '山田 太朗', 'あとから出る送りが、手元の古い名前で戻さない');
+  assert.equal(雲.記録.length, 前の数, '送るものが無いので送らない');
+});
