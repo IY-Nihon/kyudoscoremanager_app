@@ -182,17 +182,25 @@ async function メールで団体に入る(道具, メール, 合言葉) {
   const 宛先 = メールを整える(メール);
   await FirebaseAuth.signInWithEmailAndPassword(auth, 宛先, 合言葉);
   const 認証のメール = (auth.currentUser && auth.currentUser.email) || 宛先;
-  // 入った直後は、同じブラウザのほかの窓の古い証で断られることがある。少し待って聞き直す（何度か送る の 入った直後）
-  const 返り = await 何度か送る(
-    () =>
-      Firestore.getDocs(
-        Firestore.query(
-          Firestore.collection(db, 'group_accounts'),
-          Firestore.where('email', '==', 認証のメール)
-        )
-      ),
-    { 回数: 6, 間: 2000, 入った直後: true }
-  );
+  // 入った直後は、同じブラウザのほかの窓の古い証で断られることがある。少し待って聞き直す（何度か送る の 入った直後）。
+  // 雲に聞く（getDocsFromServer）。getDocs は雲に届かないと端末の控えから空を返し、電波が無いだけなのに
+  // 「団体が見つかりません」と出していた（12/13 の点検）。引けなかったら、見つからないときと同じく入ったまま残さない
+  let 返り;
+  try {
+    返り = await 何度か送る(
+      () =>
+        Firestore.getDocsFromServer(
+          Firestore.query(
+            Firestore.collection(db, 'group_accounts'),
+            Firestore.where('email', '==', 認証のメール)
+          )
+        ),
+      { 回数: 6, 間: 2000, 入った直後: true }
+    );
+  } catch (誤り) {
+    await FirebaseAuth.signOut(auth).catch(() => {});
+    throw 誤り;
+  }
   const 帳面 = 返り && 返り.docs && 返り.docs[0];
   if (!帳面) {
     await FirebaseAuth.signOut(auth).catch(() => {});

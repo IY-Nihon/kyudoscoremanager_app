@@ -325,7 +325,9 @@ test('メールで団体に入る：団体ID の欄にメールアドレスが�
       collection: (_db, 道) => ({ 道 }),
       where: (欄, 比べ, 値) => ({ 欄, 値 }),
       query: (集まり, 絞り) => ({ 集まり, 絞り }),
-      getDocs: async (問い) => {
+      // 端末の控えから答える getDocs は使わない（雲に届かないと空を返し、「団体が見つかりません」と出していた。12/13）
+      getDocs: async () => assert.fail('雲に聞かず、端末の控えで答える getDocs を使った'),
+      getDocsFromServer: async (問い) => {
         assert.deepStrictEqual(
           問い.絞り,
           { 欄: 'email', 値: 'club@example.jp' },
@@ -356,4 +358,35 @@ test('メールで団体に入る：団体ID の欄にメールアドレスが�
   });
   await assert.rejects(メールで団体に入る(道具(false), 'club@example.jp', 'pw'), /団体が見つかりません/);
   assert.strictEqual(出た, 1, '団体が無いのに入ったまま');
+});
+
+test('メールで団体に入る：団体を引けなかったら（電波など）、見つからないとは言わず、その誤りのまま投げて入ったまま残さない', async () => {
+  const { メールで団体に入る } = require('../src/groupLogin');
+  const 認証 = { currentUser: null };
+  let 出た = 0;
+  const 道具 = {
+    Firestore: {
+      collection: (_db, 道) => ({ 道 }),
+      where: (欄, 比べ, 値) => ({ 欄, 値 }),
+      query: (集まり, 絞り) => ({ 集まり, 絞り }),
+      getDocs: async () => assert.fail('雲に聞かず、端末の控えで答える getDocs を使った'),
+      getDocsFromServer: async () => {
+        throw Object.assign(new Error('雲に届かない'), { code: 'internal' });
+      },
+    },
+    FirebaseAuth: {
+      signInWithEmailAndPassword: async (auth, メール) => {
+        auth.currentUser = { email: メール };
+      },
+      signOut: async () => void 出た++,
+    },
+    db: {},
+    auth: 認証,
+  };
+  await assert.rejects(メールで団体に入る(道具, 'club@example.jp', 'pw'), (誤り) => {
+    assert.equal(誤り.code, 'internal');
+    assert.doesNotMatch(String(誤り.message), /見つかりません/);
+    return true;
+  });
+  assert.strictEqual(出た, 1, '引けないのに入ったまま');
 });

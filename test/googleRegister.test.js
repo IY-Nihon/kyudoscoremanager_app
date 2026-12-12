@@ -45,10 +45,31 @@ test('Google を選ぶ：このメールの団体がもうあれば、作らず�
   // 2026-11-04 本人：「Google で作る」で団体がもうあれば、そのまま入れる（A27）
   const 中 = 本体('Googleを選ぶ');
   assert.match(中, /providerId === 'password'/);
-  const 既に = 中.slice(中.indexOf('if (既に && !既に.empty)'), 中.indexOf('Googleのメールを置く(メール)'));
+  const 既に = 中.slice(中.indexOf('if (!既に.empty)'), 中.indexOf('Googleのメールを置く(メール)'));
   assert.ok(既に.length > 0, '団体があるときの分かれ道が無い');
   assert.match(既に, /setAuth\(入る\.id, 'group'/, 'そのまま団体に入っていない');
   assert.match(既に, /パスワードを決め直すを置く\(入る\)/, 'パスワードが無いときに決めてもらっていない');
   assert.doesNotMatch(既に, /deleteUser/);
   assert.match(既に, /return;/);
+});
+
+test('Google を選ぶ：同じメールの団体があるかを確かめられなかったら、作る欄へ進まずに出る。口座は消さない（12/13 の点検）', () => {
+  // 11/2 本人「1 つのメールで団体は 1 つ。Google で作るときも止める」。Google は同じメールの口座に入る（A27）ので、
+  // 無いものとして進むと、もう団体があるアドレスのパスワードを変え、窓の「やめる」でその口座ごと消しうった
+  const 中 = 本体('Googleを選ぶ');
+  const 頭 = 中.indexOf('if (!既に) {');
+  const 尻 = 中.indexOf('if (!既に.empty)');
+  assert.ok(頭 >= 0 && 頭 < 尻, '確かめられなかったときの分かれ道が無い');
+  assert.ok(尻 < 中.indexOf('Googleのメールを置く(メール)'), '確かめる前に作る欄へ進んでいる');
+  const 止める = 中.slice(頭, 尻);
+  assert.match(止める, /signOut/);
+  assert.doesNotMatch(止める, /deleteUser/, '同じメールの口座（もうある団体）を消しうる');
+  assert.match(止める, /return;/);
+  // 雲に聞く。getDocs は雲に届かないと端末の控えから空を返し、団体が無いものとして進んでいた
+  const 頭2 = 文.indexOf('const 同じメールの団体を引く = ');
+  const 尻2 = 文.indexOf('{ 回数', 頭2);
+  assert.ok(頭2 >= 0 && 尻2 > 頭2, 'LoginScreen.js に 同じメールの団体を引く が無い');
+  const 引く = 文.slice(頭2, 尻2);
+  assert.match(引く, /getDocsFromServer\(/);
+  assert.doesNotMatch(引く, /getDocs\(/);
 });
