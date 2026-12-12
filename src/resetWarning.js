@@ -8,7 +8,7 @@
 'use strict';
 
 /**
- * @param {{sessions?: Array<any>, trash?: Array<any>, archers?: Array<any>, activeSessionID?: any}} 状態
+ * @param {{sessions?: Array<any>, trash?: Array<any>, archers?: Array<any>}} 状態
  * @returns {{未送信の記録: number, 記録中の盤面: boolean}}
  */
 function 失われるもの(状態) {

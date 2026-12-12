@@ -776,7 +776,7 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
       状態().stopLiveSync(true);
       // 盤面も片付ける（よその団体の名前と ○×）。残すと、そのあと自分の団体で入ったときに、よその記録を
       // 自分の記録として保存できた（A37）
-      書く({ 共有の来客: false, archers: [], activeSessionID: null, historyStack: [], redoStack: [] });
+      書く({ 共有の来客: false, archers: [], historyStack: [], redoStack: [] });
     },
     /**
      * アプリを閉じて戻ったとき、続けていたライブへ戻る。

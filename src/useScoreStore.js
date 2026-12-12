@@ -197,7 +197,6 @@ const useScoreStore = zustand.create()(
         sessions: [],
         trash: [],
         shotsPerRound: 8,
-        activeSessionID: null,
         historyStack: [],
         redoStack: [],
         // 履歴の記録を記録画面で直しているあいだの目印。{ id, 控え }。
@@ -483,7 +482,6 @@ const useScoreStore = zustand.create()(
               alumni: [],
               trash: [],
               archers: [],
-              activeSessionID: null,
               雲の境目: null,
               全部そろえた時刻: 0,
               端末から外した記録: [],
@@ -1174,8 +1172,7 @@ const useScoreStore = zustand.create()(
         setIsLiveActive: (入れる) => {
           書く({ isLiveActive: 入れる });
           if (入れる) {
-            const 記録ID = 状態().activeSessionID || 'live-current';
-            const 名前 = 状態().liveSessionName || 記録ID;
+            const 名前 = 状態().liveSessionName || 'live-current';
             const 射手たち = 状態().archers || [];
             const 枝 = ライブの枝();
             if (Firebaseの器.rtdb && 枝)
@@ -1403,7 +1400,6 @@ const useScoreStore = zustand.create()(
             archers: [],
             historyStack: [],
             redoStack: [],
-            activeSessionID: null,
             currentSessionTags: [],
             いつものタグを入れた: false,
             lastLocalChange: 今,
@@ -1609,7 +1605,6 @@ const useScoreStore = zustand.create()(
           個人IDの表: 状態の中身.activeRole === 'group' ? 状態の中身.個人IDの表 : {},
           練習日の控え: 状態の中身.練習日の控え,
           shotsPerRound: 状態の中身.shotsPerRound,
-          activeSessionID: 状態の中身.activeSessionID,
           viewScale: 状態の中身.viewScale,
           表示の大きさを決めた: 状態の中身.表示の大きさを決めた,
           includeInStats: 状態の中身.includeInStats,

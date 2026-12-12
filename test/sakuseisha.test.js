@@ -55,20 +55,27 @@ test('保存：部員の端末はメンバーの id、団体の端末は group �
   }
 });
 
-test('保存：直して保存し直すときは元の作った人のまま（前の版の記録には付けない）', async () => {
-  const { store, 雲 } = 店('group', {
-    sessions: [
-      記録('s1', { createdBy: 'm2', syncStatus: '同期済み' }),
-      記録('s2', { syncStatus: '同期済み' }),
-    ],
-  });
-  for (const id of ['s1', 's2']) {
-    store.setState({ activeSessionID: id, archers: [{ id: 'a1', name: 'x', marks: ['○'] }] });
-    await store.getState().saveSession('直した', '', true, '');
+test('保存：前の版の端末に記録中の id が残っていても、新しい記録として保存し、保存済みの記録を書き直さない（12/13）', async () => {
+  // 前は loadSession が付けた記録中の id（activeSessionID）で保存し、その記録を日付ごと丸ごと書き直した。
+  // loadSession は 8 月より前から画面のどこからも呼ばれておらず、12/13 に消した（本人「うん、消して」）
+  for (const 役 of ['group', 'member']) {
+    const 元 = 記録('s1', { createdBy: 'm2', syncStatus: '同期済み' });
+    const { store, 雲 } = 店(役, { sessions: [Object.assign({}, 元)] });
+    雲.置く(記録の道, 's1', Object.assign({}, 元));
+    const 前の雲 = JSON.stringify(雲.値(記録の道, 's1'));
+    store.setState({ activeSessionID: 's1' });
+    await store.getState().saveSession('新しい練習', '', true, '');
     await 待つ(30);
+    assert.strictEqual(JSON.stringify(雲.値(記録の道, 's1')), 前の雲, `${役}：保存済みの記録を書き直した`);
+    assert.strictEqual(
+      store.getState().sessions.find((s) => s.id === 's1').title,
+      '練習',
+      `${役}：手元の記録も変わった`
+    );
+    const 新しい = store.getState().sessions.find((s) => s.id !== 's1');
+    assert.ok(新しい && 新しい.title === '新しい練習', `${役}：新しい記録として保存していない`);
+    assert.strictEqual(雲.値(記録の道, 新しい.id).createdBy, 役 === 'member' ? 'm1' : 'group');
   }
-  assert.strictEqual(雲.値(記録の道, 's1').createdBy, 'm2', '直した人が作った人になった');
-  assert.strictEqual(雲.値(記録の道, 's2').createdBy, undefined, '前の版の記録に作った人を付けた');
 });
 
 test('送り直し：「直す」の無い部員の端末は、作った人の印が無ければ自分を付けて送る', async () => {

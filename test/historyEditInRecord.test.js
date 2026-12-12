@@ -55,7 +55,6 @@ function 端末() {
     trash: [],
     archers: [射手('now-1', '記録中の人')],
     shotsPerRound: 8,
-    activeSessionID: 'ima',
     historyStack: [{ 何か: 1 }],
     redoStack: [],
     isLiveActive: false,
@@ -74,14 +73,11 @@ test('載せ替えると、記録中の盤面が控えに残り、記録の射�
     ['記録中の人']
   );
   assert.equal(s.履歴の編集.控え.shotsPerRound, 8);
-  assert.equal(s.履歴の編集.控え.activeSessionID, 'ima');
   assert.deepEqual(
     s.archers.map((a) => a.name),
     ['甲', '乙']
   );
   assert.equal(s.shotsPerRound, 4);
-  // 記録中の id は外す。付いたままだと「終了・保存」やライブがその記録に結びつく
-  assert.equal(s.activeSessionID, null);
   assert.deepEqual(s.historyStack, []);
   // 盤面は写し。盤面をいじっても記録そのものは変わらない
   s.archers[0].marks[0] = '×';
@@ -117,7 +113,6 @@ test('保存して終えると、記録に書き戻り、題やメモは残り�
     ['記録中の人']
   );
   assert.equal(s.shotsPerRound, 8);
-  assert.equal(s.activeSessionID, 'ima');
   assert.deepEqual(s.historyStack, [{ 何か: 1 }]);
 });
 

@@ -7,7 +7,6 @@
  * 店（useScoreStore.js）が ...記録の操作(書く, 状態, そのまま書く) で広げる。
  */
 const {
-  Alert,
   Firebaseの器,
   Firestore,
   RTDB,
@@ -75,19 +74,15 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     if (状態().書き換えを止めるか()) return;
     // よその団体のライブも、自分の記録には残さない（保存を止めるか を参照）
     if (状態().保存を止めるか()) return;
-    const 記録ID = 状態().activeSessionID || generateUUID();
+    // いつも新しい記録として保存する。保存済みの記録を記録画面に載せて上書きする道（loadSession と記録中の id）は、
+    // 8 月より前から画面のどこからも使われておらず、前の版の端末に残った id で保存した記録を日付ごと書き直しうったので
+    // 消した（12/13 本人「うん、消して」）。保存済みの記録を直すのは、履歴の記録を記録画面で開く（直した項目だけ送る）
+    const 記録ID = generateUUID();
     const { archers, shotsPerRound, activeGroupId, activeRole } = 状態();
     const 射手たち = Array.isArray(archers) ? archers : [];
-    // 作った人（4 段目・11/20 本人）。部員の端末はメンバーの id、団体の端末は group。直して保存し直すときは元のまま
-    // （決まりは、「直す」の無い部員に自分が作った記録の送り直しだけを通す）。前の版の記録（印が無い）には付けない
-    const 前の記録 = (Array.isArray(状態().sessions) ? 状態().sessions : []).find(
-      (記録1件) => 記録1件 && 記録1件.id === 記録ID
-    );
-    const 作った人 = 前の記録
-      ? 前の記録.createdBy || ''
-      : activeRole === 'member'
-        ? String(状態().myMemberId || '')
-        : 'group';
+    // 作った人（4 段目・11/20 本人）。部員の端末はメンバーの id、団体の端末は group
+    // （決まりは、「直す」の無い部員に自分が作った記録の送り直しだけを通す）
+    const 作った人 = activeRole === 'member' ? String(状態().myMemberId || '') : 'group';
     const 記録 = {
       id: 記録ID,
       date: Date.now(),
@@ -103,27 +98,6 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       syncStatus: '未同期',
       lastModified: Date.now(),
     };
-    // 個人ログインでの上書き（雲に届いている記録を直す）は、手元に確定する前に止める。
-    // 雲には聞かない。以前は getDoc で確かめていたが、電波が弱い（つながって
-    // いるのに応答が来ない）と返らず、保存が終わらないまま記録表が残り、もう一度
-    // 押せてしまった（2026-09-19）。新しい記録（id を今作った）は雲に無いので
-    // 見る必要がなく、履歴から載せた記録なら手元の控えの 同期済み が雲にある印
-    // 運営の役で管理者の合言葉を入れているとき（記録を直すができる。src/yaku.js・2026-11-19）は止めない
-    if (
-      activeGroupId &&
-      activeRole === 'member' &&
-      状態().activeSessionID &&
-      !役の決まり.できるか(状態(), '記録を直す')
-    ) {
-      const 手元 = (Array.isArray(状態().sessions) ? 状態().sessions : []).find(
-        (記録1件) => 記録1件 && 記録1件.id === 記録ID
-      );
-      if (手元 && 手元.syncStatus === '同期済み') {
-        const 文 = 'この記録はすでにクラウドに保存されているため、個人ログインでは直せません。';
-        Alert.alert('保存制限', 文);
-        return;
-      }
-    }
     // まず手元に確定する。クラウドの応答は待たない。
     // 待つと、通信できないときに射手が消えず履歴にも出ないうえ、
     // 画面には何も知らされないままになる。
@@ -134,8 +108,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     const 閲覧枝 = 状態().いまのライブの閲覧枝;
     状態().stopLiveSync(true);
     書く((前) => ({
-      sessions: [記録, ...前.sessions.filter((記録1件) => 記録1件.id !== 記録ID)],
-      activeSessionID: null,
+      sessions: [記録, ...前.sessions],
       archers: [],
       // 次の記録の保存の窓で、いつも付けるタグをまた入れる
       いつものタグを入れた: false,
@@ -220,19 +193,6 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         });
     }
   },
-  loadSession: (記録ID) => {
-    const 記録 = (Array.isArray(状態().sessions) ? 状態().sessions : []).find(
-      (記録1件) => 記録1件 && 記録1件.id === 記録ID
-    );
-    if (記録)
-      書く({
-        archers: 記録.archers,
-        shotsPerRound: 記録.shotCount,
-        activeSessionID: 記録.id,
-        historyStack: [],
-        redoStack: [],
-      });
-  },
   /**
    * 履歴の記録を、記録画面に載せて直す（管理者モードの履歴から）。
    *
@@ -259,15 +219,12 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         控え: {
           archers: 店.archers,
           shotsPerRound: 店.shotsPerRound,
-          activeSessionID: 店.activeSessionID,
           historyStack: 店.historyStack,
           redoStack: 店.redoStack,
         },
       },
       archers: JSON.parse(JSON.stringify(記録の射手を整える(記録))),
       shotsPerRound: 記録.shotCount || 8,
-      // 記録中の id を外す。付けたままだと「終了・保存」やライブがその記録に結びつく
-      activeSessionID: null,
       historyStack: [],
       redoStack: [],
     });
@@ -738,7 +695,6 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       alumni: [],
       trash: [],
       archers: [],
-      activeSessionID: null,
     }),
 });
 

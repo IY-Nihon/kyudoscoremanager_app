@@ -152,7 +152,7 @@ function 射手を置く(store, 人数 = 2) {
   const 射手 = [];
   for (let i = 1; i <= 人数; i++)
     射手.push({ id: 'arc-' + i, name: '射手' + i, marks: ['○', '×', '○', '○'] });
-  store.setState({ archers: 射手, activeSessionID: null, shotsPerRound: 4 });
+  store.setState({ archers: 射手, shotsPerRound: 4 });
   return 射手;
 }
 const 新しい記録 = (store, 既存) => store.getState().sessions.find((s) => s && !既存.includes(s.id));
@@ -171,13 +171,12 @@ test('保存：手元に入り、届いたら「同期済み」になる', async
   assert.ok(雲.値(記録の道, s.id), 'クラウドにも届く');
 });
 
-test('保存：射手と編集中の記録が片付く', async () => {
+test('保存：記録表が片付く', async () => {
   const { store } = 用意();
   射手を置く(store);
   await store.getState().saveSession('練習', '', true, [], null);
   await 待つ(50);
   assert.deepEqual(store.getState().archers, [], '記録表が空になる');
-  assert.equal(store.getState().activeSessionID, null);
 });
 
 test('保存：通信できないときは「未同期」で手元に残る', async () => {
@@ -212,21 +211,19 @@ test('保存：送信が失われても、次の同期で送り直される', as
   assert.equal(雲.値(記録の道, id).archers.length, 3, '射手も届く');
 });
 
-test('保存：部員は既にある記録を上書きできない', async () => {
-  // 部員の端末が、団体の保存した記録を丸ごと差し替えてしまわないための守り
-  const { store, 雲, 知らせ } = 用意();
-  射手を置く(store, 1); // 先に射手を置く（この中で編集中の記録が外れる）
-  store.setState({ activeRole: 'member', activeSessionID: 'ses-1' });
+test('保存：部員の端末に記録中の id（前の版の loadSession の名残）が残っていても、既にある記録を上書きしない', async () => {
+  // 部員の端末が、団体の保存した記録を丸ごと差し替えてしまわないための守り。上書きの道は 12/13 に消した
+  //（前は記録中の id があると、その記録を書き直そうとして、個人ログインでは止めていた）。いつも新しい記録になる
+  const { store, 雲 } = 用意();
+  射手を置く(store, 1);
+  store.setState({ activeRole: 'member', myMemberId: 'm-1', activeSessionID: 'ses-1' });
   const 元 = 雲.値(記録の道, 'ses-1').title;
-  const 記録数 = store.getState().sessions.length;
-  await store.getState().saveSession('部員が上書き', '', true, [], null);
+  const 既存 = store.getState().sessions.map((s) => s.id);
+  await store.getState().saveSession('部員が保存', '', true, [], null);
   await 待つ(50);
-  assert.equal(雲.値(記録の道, 'ses-1').title, 元, 'クラウドが変わらない');
-  assert.equal(store.getState().sessions.length, 記録数, '手元にも増えない');
-  assert.ok(
-    知らせ.some((m) => m.includes('個人ログインでは直せません')),
-    '理由が画面に出る'
-  );
+  assert.equal(雲.値(記録の道, 'ses-1').title, 元, 'クラウドの記録が変わった');
+  const s = 新しい記録(store, 既存);
+  assert.ok(s && s.title === '部員が保存', '新しい記録として保存していない');
 });
 
 // ──────────────────────────────────────────────────────────────
@@ -1049,21 +1046,6 @@ test('個人ログインの保存：雲が応答しなくても、手元にす�
   const s = 新しい記録(store, 既存);
   assert.ok(s, '履歴に入っていない');
   assert.equal(s.syncStatus, '未同期');
-});
-
-test('個人ログインの保存：雲にある記録（同期済み）を載せていたら、雲に聞かずに止める', async () => {
-  const { store, 雲, 知らせ } = 用意();
-  store.setState({ activeRole: 'member', myMemberId: 'm-1' });
-  雲.api.getDoc = () => new Promise(() => {});
-  射手を置く(store);
-  store.setState({ activeSessionID: 'ses-1' }); // 用意() の記録は 同期済み
-  await store.getState().saveSession('上書き', '', true, [], null);
-  assert.ok(
-    知らせ.some((文) => /個人ログインでは直せません/.test(文)),
-    '止めた理由を言っていない'
-  );
-  assert.equal(store.getState().archers.length, 2, '止めたのに記録表が片付いている');
-  assert.equal(記録を見る(store, 'ses-1').title, '練習1', '雲の記録を上書きしている');
 });
 
 // ──────────────────────────────────────────────────────────────
