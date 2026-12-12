@@ -196,3 +196,23 @@ test('同期のとき、手元に無い記録・もう送り終えた記録の�
   await 待つ(50);
   assert.deepStrictEqual(Object.keys(store.getState().直した項目の控え), ['s2']);
 });
+
+test('直して 0.8 秒のうちに同期が走ると、同期が直した項目を届けて控えを外す。あとから出る 0.8 秒の送りは全部の項目を送らない（ほかの端末が直した日付を戻さない）', async () => {
+  const { store, 雲 } = 用意();
+  const 元 = 記録('s1', { syncStatus: '同期済み' });
+  雲.置く(記録の道, 's1', Object.assign({}, 元));
+  store.setState({ sessions: [Object.assign({}, 元)] });
+  await store.getState().updateSession('s1', { title: '直した題' });
+  // 0.8 秒の送りが出る前に、5 分ごとの同期（引いて更新・電波が戻ったときも）が走る
+  await store.getState().syncSessions();
+  await 待つ(50);
+  assert.equal(雲.値(記録の道, 's1').title, '直した題', '同期が直した題を届けた');
+  assert.equal(store.getState().直した項目の控え.s1, undefined, '届いたので控えは外れた');
+  // そのあと、0.8 秒の送りが出る前に、ほかの端末が日付を直して雲に届いた（この端末にはまだ届いていない）
+  const 新しい日付 = 元.date - 2 * 86400000;
+  雲.置く(記録の道, 's1', Object.assign({}, 雲.値(記録の道, 's1'), { date: 新しい日付 }));
+  await 待つ(900);
+  const 後 = 雲.値(記録の道, 's1');
+  assert.equal(後.title, '直した題');
+  assert.equal(日時(後.date), 新しい日付, 'あとから出る送りが、手元の古い日付で戻さない');
+});
