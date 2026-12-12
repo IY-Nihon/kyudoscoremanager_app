@@ -127,16 +127,12 @@ const useScoreStore = zustand.create()(
         const { activeGroupId, isNetworkOnline } = 状態();
         if (!isNetworkOnline || !activeGroupId) return;
         try {
-          // 部員の端末はタグの候補だけ送る（決まりも部員にはタグの候補しか書かせない）。前は端末に残っている
-          // 古い「1 年生の期」も一緒に送っていて、団体が直した期を古い値に戻しうった
-          const 部員 = 状態().activeRole === 'member';
+          // タグの候補だけ送る（部員の決まりもタグの候補しか書かせない）。前は端末に残っている「1 年生の期」も
+          // 一緒に送っていて、ほかの端末が直した期や進級で進んだ期を、古い写しで戻しうった（部員の端末は 11/04 に、
+          // 団体の端末は 12/12 に外した）
           await Firestore.setDoc(
             Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
-            {
-              tagTemplates: 一覧,
-              ...(部員 ? {} : { currentFreshmanTerm: 状態().currentFreshmanTerm }),
-              lastModified: Firestore.serverTimestamp(),
-            },
+            { tagTemplates: 一覧, lastModified: Firestore.serverTimestamp() },
             { merge: true }
           );
         } catch (誤り) {
@@ -1359,18 +1355,16 @@ const useScoreStore = zustand.create()(
           return { 済んだ: true, 人数: 変更たち.length };
         },
         updateCurrentFreshmanTerm: async (期) => {
-          const { activeGroupId, tagTemplates, lastPromotionYear, isNetworkOnline } = 状態();
+          const { activeGroupId, isNetworkOnline } = 状態();
           書く({ currentFreshmanTerm: 期, lastLocalChange: Date.now() });
           if (isNetworkOnline && activeGroupId)
             try {
+              // 期だけ送る。前は端末に残っているタグの候補と「進級した年」も一緒に送っていて、写しの古い端末
+              //（ほかの端末で進級した直後・電波が無く送るのが遅れた）が期を直すと、雲の進級した年が去年に戻り、
+              // 進級の窓がまた出て、押すともう一度進級できた（12/12 の点検で再現）
               await Firestore.setDoc(
                 Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
-                {
-                  currentFreshmanTerm: 期,
-                  tagTemplates,
-                  lastPromotionYear,
-                  lastModified: Firestore.serverTimestamp(),
-                },
+                { currentFreshmanTerm: 期, lastModified: Firestore.serverTimestamp() },
                 { merge: true }
               );
               書く({ syncStatus: '同期済み', lastSyncTime: Date.now() });

@@ -852,6 +852,38 @@ test('進級の確かめ：段 1 より前の団体には項目を書き足し�
   );
 });
 
+test('設定：期を直しても、進級した年とタグの候補は送らない（写しの古い端末で戻さない。12/12）', async () => {
+  // ほかの端末で今年度の進級が済んだのに、この端末の写しはまだ去年のまま（進級の直後・電波が無く送るのが遅れた）。
+  // 前はここで期を直すと進級した年も手元の値で送り、雲が去年に戻って、もう一度進級できた
+  const { store, 雲 } = 用意();
+  名簿を置く(store, 雲, [2]);
+  雲.置く(設定の道, 'app_settings', {
+    lastPromotionYear: 今年度,
+    currentFreshmanTerm: 54,
+    useTerm: true,
+    tagTemplates: ['#試合', '#新しい目印'],
+  });
+  store.setState({ lastPromotionYear: 今年度 - 1, currentFreshmanTerm: 53, tagTemplates: ['#試合'] });
+  await store.getState().updateCurrentFreshmanTerm(55);
+  const 設定 = 雲.値(設定の道, 'app_settings');
+  assert.equal(設定.currentFreshmanTerm, 55, '直した期は届く');
+  assert.equal(設定.lastPromotionYear, 今年度, '進級した年を戻さない');
+  assert.deepEqual(設定.tagTemplates, ['#試合', '#新しい目印'], 'ほかの端末が足したタグの候補を戻さない');
+  const 結果 = await store.getState().進級する([]);
+  assert.ok(結果.済んでいた, '今年度の進級は済んだまま（もう一度進級しない）');
+  assert.equal(学年(雲, 'mem-1'), 2, '学年が 2 回上がらない');
+});
+
+test('設定：タグの候補を直しても、期は送らない（団体の端末でも。12/12）', async () => {
+  const { store, 雲 } = 用意();
+  雲.置く(設定の道, 'app_settings', { currentFreshmanTerm: 55, tagTemplates: ['#試合'] });
+  store.setState({ currentFreshmanTerm: 54, tagTemplates: ['#試合'] });
+  await store.getState().addTagTemplate('記録会');
+  const 設定 = 雲.値(設定の道, 'app_settings');
+  assert.deepEqual(設定.tagTemplates, ['#試合', '#記録会']);
+  assert.equal(設定.currentFreshmanTerm, 55, 'ほかの端末が直した期（進級で進んだ期）を戻さない');
+});
+
 // ──────────────────────────────────────────────────────────────
 // 突き合わせ
 // ──────────────────────────────────────────────────────────────
