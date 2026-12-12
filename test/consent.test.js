@@ -260,3 +260,26 @@ test('口頭：記録には、どうやって同意を得たかを必ず書く',
   assert.strictEqual(指定.同意の取り方, '口頭（改定を説明のうえ同意）');
   assert.strictEqual(指定.同意の版, 法.同意の版);
 });
+
+test('雲に届かない（端末の控えからしか答えられない）ときは、何も書かない（控えの古い形で、画面で取った同意を口頭の記録で上書きしない。12/13 の点検）', async () => {
+  const { store, 雲 } = ストアを用意する();
+  // 雲には、ほかの端末が画面で取った同意がある。この端末の控えは、それより前の「同意の記録が無い」形
+  団体を用意(雲, '100001', { 同意の版: 法.同意の版, 同意した日時: 1000 });
+  store.setState({ isHydrated: true, activeGroupId: '100001', activeRole: 'group' });
+  雲.状態.控えから答える = true;
+  const 元のgetDoc = 雲.api.getDoc;
+  雲.api.getDoc = (参照) =>
+    参照.道 === 記録の道('100001') && 参照.id === 'consent'
+      ? { exists: () => false, data: () => undefined, id: 'consent', metadata: { fromCache: true } }
+      : 元のgetDoc(参照);
+  const 前の数 = 雲.記録.length;
+  try {
+    await store.getState().同意を確かめる();
+    await 待つ(10);
+  } finally {
+    雲.状態.控えから答える = false;
+    雲.api.getDoc = 元のgetDoc;
+  }
+  assert.strictEqual(雲.記録.length, 前の数, '雲に届かないのに書いた');
+  assert.deepStrictEqual(記録を見る(雲, '100001'), { 同意の版: 法.同意の版, 同意した日時: 1000 });
+});

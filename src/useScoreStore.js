@@ -841,14 +841,18 @@ const useScoreStore = zustand.create()(
           const id = (公開ID || 団体 || '').toUpperCase();
           if (!id) return;
           try {
+            // 帳面と同意の記録は雲に聞く（getDocFromServer）。getDoc は雲に届かないと端末の控えで答え、控えの古い形を見て、
+            // ほかの端末が画面で取った同意を「口頭」の記録で上書きしうった（12/13 の点検）。届かなければ次の起動でまた試す
             // 帳面そのものが無い団体には、何も作らない。
             // 作ると、存在しない団体の同意記録が生まれる
-            const 帳面 = await Firestore.getDoc(Firestore.doc(Firebaseの器.db, 'group_accounts', id));
+            const 帳面 = await Firestore.getDocFromServer(
+              Firestore.doc(Firebaseの器.db, 'group_accounts', id)
+            );
             if (!帳面.exists()) return;
             // 同意の記録は private に置く。誰でも読める場所に置くと、
             // 団体IDを知る者に「いつ・どうやって同意を得たか」まで見える
             const 場所 = Firestore.doc(Firebaseの器.db, 'group_accounts', id, 'private', 'consent');
-            const 中身 = await Firestore.getDoc(場所);
+            const 中身 = await Firestore.getDocFromServer(場所);
             const 法 = require('./legalDocs');
             // 記録が無いのが、画面を入れる前からの団体。静かに補う
             const 版 = 中身.exists() ? (中身.data() || {}).同意の版 : undefined;
