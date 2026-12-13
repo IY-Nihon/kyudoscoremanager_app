@@ -443,7 +443,7 @@ test('消すときの順：持ち主は控えを書いてから中身・帳面�
 
 test('管理者の印（11/18）：招待リンクは印のある持ち主だけ。記録を消す・ゴミ箱・メンバー・設定は今までどおり。印は端末から書けない', async () => {
   await 団体を用意する();
-  const 印の道 = `admin_sessions/${団体}_${持ち主.uid}`;
+  const 印の道 = `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`;
   const 招待の道 = `groups/${団体}/member_lookup/INV${'x'.repeat(29)}`;
   // 印が無い持ち主：招待は断る。記録を作る・消す・ゴミ箱・メンバー・設定・個人IDの行は通る（前から管理者モードなしでできる）
   assert.equal(
@@ -587,7 +587,7 @@ test('ライブの合言葉の作り直し（11/26 本人）：メンバーを�
 test('部員の役（11/19）：役の無い部員は付けるだけ。見るだけは作れない。運営は消す・名簿・練習日・設定。直す・個人IDは合言葉も要る', async () => {
   await 団体を用意する();
   const 役の道 = `groups/${団体}/config/roles`;
-  const 部員の印 = `admin_sessions/${団体}_${部員.uid}`;
+  const 部員の印 = `admin_sessions/${団体}_${部員.uid}_${ログインの時刻}`;
   // 役の無い部員（部員（自分））：作る・射手を減らさない送り直しは通る。消す・ゴミ箱・名簿・練習日・設定は断る
   assert.ok((await 作る(部員, `groups/${団体}/sessions/s2`, { id: 's2', archers: [{ name: 'a' }] })).通った);
   assert.equal((await 消す(部員, `groups/${団体}/sessions/s1`)).通った, false, '部員（自分）が記録を消せた');
@@ -614,7 +614,7 @@ test('部員の役（11/19）：役の無い部員は付けるだけ。見るだ
     false,
     '印なしで役を割り当てられた'
   );
-  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}`, {
+  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`, {
     expiresAt: new Date(Date.now() + 3600000),
     authTime: ログインの時刻,
   });
@@ -732,7 +732,7 @@ test('一括（11/19）：部員が送れていない記録を 20 件まとめ�
   assert.ok(部員の一括.通った, '部員の一括が断られた：' + JSON.stringify(部員の一括.中身).slice(0, 300));
   // 運営＋管理者の印：射手を減らす直し・ゴミ箱・消すをまとめた一括（印の文書も読む）
   await 書く('owner', `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } });
-  await 書く('owner', `admin_sessions/${団体}_${部員.uid}`, {
+  await 書く('owner', `admin_sessions/${団体}_${部員.uid}_${ログインの時刻}`, {
     expiresAt: new Date(Date.now() + 3600000),
     authTime: ログインの時刻,
   });
@@ -753,7 +753,7 @@ test('一括（11/19）：部員が送れていない記録を 20 件まとめ�
 test('管理者の印は端末ごと（11/19 本人）：同じ団体のアカウントでも、ログインした時刻の違う端末には効かない', async () => {
   await 団体を用意する();
   const 招待の道 = `groups/${団体}/member_lookup/INV${'y'.repeat(29)}`;
-  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}`, {
+  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`, {
     expiresAt: new Date(Date.now() + 3600000),
     authTime: ログインの時刻,
   });
@@ -775,7 +775,7 @@ test('管理者の印は端末ごと（11/19 本人）：同じ団体のアカ�
     '別の端末で役を決められた'
   );
   // ログインの時刻の無い（前の形の）印は効かない
-  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}`, { expiresAt: new Date(Date.now() + 3600000) });
+  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`, { expiresAt: new Date(Date.now() + 3600000) });
   assert.equal(
     (await 書く(持ち主, `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } })).通った,
     false,
@@ -822,6 +822,27 @@ test('管理者の印を 2 台で（2026-12-11 本人「何台でも」）：置
     (await 書く(二台目, `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } })).通った,
     false,
     '切れた印で役を決められた'
+  );
+});
+
+test('前の置き場（{団体}_{uid}）の印はもう効かない（12/14 に外した。中継が新しい置き場に書くようになって 12 時間たった）', async () => {
+  await 団体を用意する();
+  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}`, {
+    groupId: 団体,
+    uid: 持ち主.uid,
+    expiresAt: new Date(Date.now() + 3600000),
+    authTime: ログインの時刻,
+  });
+  assert.equal(
+    (await 書く(持ち主, `groups/${団体}/config/roles`, { 割り当て: { m1: 'miru' } })).通った,
+    false,
+    '前の置き場の印で役を決められた'
+  );
+  const 招待の道 = `groups/${団体}/member_lookup/INV${'z'.repeat(29)}`;
+  assert.equal(
+    (await 書く(持ち主, 招待の道, { memberId: 'm1', 形: 2, 招待: true })).通った,
+    false,
+    '前の置き場の印で招待を作れた'
   );
 });
 
@@ -985,7 +1006,7 @@ test('4 段目（11/20 本人）：「直す」の無い部員は、自分が作
     );
   // 直す＋管理者の合言葉の運営は、どの記録も直せる。持ち主もどれでも
   await 書く('owner', `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } });
-  await 書く('owner', `admin_sessions/${団体}_${部員.uid}`, {
+  await 書く('owner', `admin_sessions/${団体}_${部員.uid}_${ログインの時刻}`, {
     expiresAt: new Date(Date.now() + 3600000),
     authTime: ログインの時刻,
   });
