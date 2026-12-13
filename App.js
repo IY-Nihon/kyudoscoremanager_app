@@ -2,7 +2,7 @@
 import { お試し中 } from './src/otameshi';
 import { お試しの部 } from './src/kumo';
 import { お試しの帯 } from './src/OtameshiGamen';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 // react-native の部品は src/rn.js から取る（StyleSheet はダークモードの変換を通したもの）
 import { View, Platform, AppState, StyleSheet } from './src/rn';
 import { useScoreStore } from './src/useScoreStore';
@@ -268,9 +268,15 @@ export default function App() {
     if (!auth.currentUser) useScoreStore.setState({ 入り直しが要る: true });
   }, [isHydrated, authReady, activeGroupId, 共有の来客]);
   // 団体の登録のリンクを、別の団体でログインしたままのブラウザで開いた。黙って何も起きないと分からないので知らせる。
-  // ログアウトはここではさせない（送れていない記録が消える）。リンクは使っていないので、ログアウトしてから押し直せる
+  // ログアウトはここではさせない（送れていない記録が消える）。リンクは使っていないので、ログアウトしてから押し直せる。
+  // 見るのは開いたとき（端末の控えを読み終えたとき。団体ID はその前に戻っている）の 1 度だけ。前はあとで入ったときにも
+  // 見ていて、リンクで開いた画面で団体を作って（または「もう団体があります」から）そのまま入ると、使ったリンクを
+  // 「別の団体でログインしたまま開いた」と取り違えて出していた（12/13 に検証環境で手で確かめて見つけた。12/10 から）
+  const 登録のリンクを見た = useRef(false);
   useEffect(() => {
-    if (!isHydrated || !activeGroupId || お試し中()) return;
+    if (!isHydrated || 登録のリンクを見た.current) return;
+    登録のリンクを見た.current = true;
+    if (!activeGroupId || お試し中()) return;
     const 読んだ = require('./src/touroku').リンクを読む(登録を見る住所);
     if (!読んだ || !読んだ.リンクのログインか) return;
     出す(
