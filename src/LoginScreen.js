@@ -67,6 +67,18 @@ const 同じメールの団体を引く = (宛先) =>
       ),
     { 回数: 6, 間: 2000, 入った直後: true }
   );
+// 団体名（groups/{団体}.groupName）を読む。知らせの文に添えるだけなので、読めない・遅いときは空にする（待たせない）
+const 団体名を読む = async (団体) => {
+  try {
+    const 帳面 = await Promise.race([
+      Firestore.getDoc(Firestore.doc(db, 'groups', 団体)),
+      new Promise((_, 遅い) => setTimeout(() => 遅い(new Error('時間切れ')), 4000)),
+    ]);
+    return (帳面.exists() && (帳面.data() || {}).groupName) || '';
+  } catch {
+    return '';
+  }
+};
 // 入力の誤りを、押す前に知らせるための判定。
 // 空のうちは何も言わない。打ち始める前から赤字を出しても急かすだけで、
 // 直しようがない。中身が入っていて、かつ形が違うときだけ言う。
@@ -436,6 +448,10 @@ const LoginScreen = () => {
         const 入る = { id: 中身.id || 帳面.id, 公開の団体ID: 帳面.id, メール: 中身.email || メール };
         if (パスワードがある) {
           setAuth(入る.id, 'group', null, 入る.メール, 入る.公開の団体ID);
+          // 作らずに入ったことを知らせる（12/13 本人「出す」。src/touroku.js の Googleでもう団体がある文）。入るのは待たせず、
+          // 団体名は入ったあとに読めたら添える（窓は画面の根に 1 つあるので、入ったあとの画面に出る）
+          const 団体名 = await 団体名を読む(入る.id);
+          Alert.alert('もう団体があります', 登.Googleでもう団体がある文({ 団体ID: 入る.公開の団体ID, 団体名 }));
           return;
         }
         パスワードを決め直すを置く(入る);
