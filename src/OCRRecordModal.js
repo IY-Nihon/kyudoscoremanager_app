@@ -107,6 +107,7 @@ const 端末の時間の上限 = () => {
   return Math.min(10 * 60 * 1000, Math.max(60 * 1000, 40 * 1000 * 何倍));
 };
 const 画像の道具 = require('./ocr/gazou-web');
+const { 書き方を見分ける } = require('./ocr/kakikata');
 // 板のマスは畳み込みの網（2026-10-09。板ごとに外して測って全結合 98.2% → 99.6〜99.9%。scripts/ocr-cells/tatami.mjs）
 const 板の重み = require('../scripts/ocr-cells/omomi-tatami.json');
 // 紙のマスも畳み込みの網（2026-10-10。本物の用紙 2 枚を混ぜて学んだ。scripts/ocr-cells/cnn/README.md）
@@ -420,6 +421,8 @@ const OCRRecordModal = ({
   const かかった時間 = React.useRef({ 始め: 0, Gemini: 0, Geminiの回数: 0 });
   // Gemini の答え（生の文）。本番で読み違えた写真を、同じ答えで手元に再現して直すために保存に添える（10/13 のノートで要った）
   const Geminiの答えたち = React.useRef([]);
+  // 記録表の書き方を Decision 1 に聞いた結果（src/ocr/kakikata.js。改善のための記録に残す。2026-12-15）
+  const 書き方の見分け = React.useRef(null);
   // lineup: ホワイトボードの立ち順表（名前のみ）
   // record: 紙に取った的中記録（名前＋各射の○×）
   const [mode, setMode] = useState('lineup');
@@ -749,6 +752,7 @@ const OCRRecordModal = ({
               写真の枚数: 写真たち.length,
               秒: 秒にする(かかった時間.current),
               Geminiの答え: Geminiの答えたち.current,
+              ...(書き方の見分け.current ? { 書き方: 書き方の見分け.current } : {}),
             },
             中身
           ),
@@ -789,6 +793,7 @@ const OCRRecordModal = ({
     };
     かかった時間.current = { 始め: Date.now(), Gemini: 0, Geminiの回数: 0 };
     Geminiの答えたち.current = [];
+    書き方の見分け.current = null;
     /** この回の段を始める（前の段は閉じる）。ほかの回の段はこの回と裏で読み続けている回だけ残す */
     const 段へ = (鍵) =>
       set段たち((前) => {
@@ -821,7 +826,17 @@ const OCRRecordModal = ({
       return;
     }
 
-    const prompt = buildPrompt();
+    let prompt = buildPrompt();
+    // 記録表の書き方（1 マスに 2 射を重ねるか 1 射ずつか）を Decision 1 に聞く（約 1 秒・待つのは 4 秒まで。2026-12-15 本人
+    // 「Decision 1 で見分ける」）。決まれば書き方ごとの指示文で読む（cellStyle の取り違えが消え、板・黒板など 19 枚の ○× が
+    // 82.3%→94.9%）。割れた・返らないときは今までの指示文。写真が 2 枚なら 1 枚目で見る
+    const 書き方の約束 =
+      IS_WEB && mode === 'record'
+        ? 書き方を見分ける(images[0].base64, {
+            切る: (b, m, 分け) => 画像の道具.まん中を切り分ける(b, m, 分け),
+            送る: (道, init) => 中継.中継へfetch(道, init),
+          })
+        : Promise.resolve(null);
     // 写真で学習済みの網の重みは、Gemini を待つあいだに取り寄せる（待つのは 8 秒まで。取れなければ畳み込みの網だけ）
     const 写真の網の重み = IS_WEB ? 写真の網の重みを待つ() : Promise.resolve(null);
     // Gemini に見せる写真。逆さに撮った手書きのノートなら、起こしたものに替えて読み直す。
@@ -921,6 +936,12 @@ const OCRRecordModal = ({
       // 前は最初の読みが終わってから送り直していた
       const 最初の止め =
         mode === 'record' && typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const 見分け = await 書き方の約束;
+      if (見分け) {
+        書き方の見分け.current = 見分け;
+        console.log('[OCRRecordModal] 書き方:', JSON.stringify(見分け));
+        if (見分け.書き方) prompt = buildRecordPrompt(見分け.書き方);
+      }
       const 最初の読み = 読ませる(prompt, 最初の止め ? 最初の止め.signal : undefined);
       最初の読み.catch(() => {});
       let 起こして読んだ = false;
@@ -1091,6 +1112,7 @@ const OCRRecordModal = ({
                 手がかり: buildNameHint(),
                 枚数: images.length,
                 向き,
+                書き方: (書き方の見分け.current && 書き方の見分け.current.書き方) || '',
                 ...注文,
               })
             );
@@ -1171,6 +1193,7 @@ const OCRRecordModal = ({
                         手がかり: buildNameHint(),
                         枚数: images.length,
                         向き,
+                        書き方: (書き方の見分け.current && 書き方の見分け.current.書き方) || '',
                         列の数たち: 人数たち,
                       })
                     )
@@ -1404,7 +1427,7 @@ const OCRRecordModal = ({
   // 記録表は「形」だけを読ませる（○× は端末の網で読む。2026-10-15）。○× を書かせないと答えが短く速くなり、
   // 人数・組の分け方・列の位置（x）もよく合った（3.8・3.7 で確かめた。3.6 は混雑で測れていない）。
   // 端末が ○× を読めなかったときだけ、○× つきの 記録の指示文 で読み直す（下の 印つきで読み直す）
-  const buildRecordPrompt = () => 記録の形の指示文({ 手がかり: buildNameHint(), 枚数: images.length, 向き });
+  const buildRecordPrompt = (書き方) => 記録の形の指示文({ 手がかり: buildNameHint(), 枚数: images.length, 向き, 書き方 });
 
   const buildLineupPrompt = () => 立ち順の指示文({ 手がかり: buildNameHint(), 枚数: images.length, 向き });
 
