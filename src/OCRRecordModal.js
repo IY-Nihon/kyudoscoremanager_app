@@ -898,16 +898,25 @@ const OCRRecordModal = ({
         if (頭.startsWith('R0lGOD')) return 'image/gif';
         return 'image/jpeg';
       };
-      const 読ませる = async (指示文, 止める) => {
+      // 考えない：考える量を 0 にして読む（記録表の書き方が 2 射＝板と決まったときの形の読み取りだけ。2026-12-15 に本番の鍵で
+      // 書き方ごとの指示文を比べ、板 20 枚で 考える量 0 が 91.6%・既定 82.4%、秒の中央 8 秒・18 秒。ノートは既定が 95.8%・0 が 94.0%
+      // なので既定のまま。本人「精度が変わらなければ 0」）
+      const 読ませる = async (指示文, 止める, 考えない = false) => {
         const parts = [{ text: 指示文 }];
         読む写真.forEach((img) => {
           parts.push({ inlineData: { mimeType: 写真の型(img.base64), data: img.base64 } });
         });
+        const 頼み = 考えない
+          ? {
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } },
+            }
+          : parts;
         const 頼み方 = 止める ? { signal: 止める } : undefined;
         let result;
         const 送った時刻 = Date.now();
         try {
-          result = await model.generateContent(parts, 頼み方);
+          result = await model.generateContent(頼み, 頼み方);
         } catch (誤り) {
           // 503（模型が混んでいる）。中継が 2・4・8 秒待って模型を替えながら送り直したうえでの 503。
           // 少しだけ待って、もう一度だけ読む（2026-09-20）。待ちは 3 秒（D2。前は 8 秒で、全体が iPhone の Safari が
@@ -919,7 +928,7 @@ const OCRRecordModal = ({
           set混み待ち(true);
           try {
             await new Promise((r) => setTimeout(r, 3000));
-            result = await model.generateContent(parts, 頼み方);
+            result = await model.generateContent(頼み, 頼み方);
           } finally {
             set混み待ち(false);
           }
@@ -942,7 +951,8 @@ const OCRRecordModal = ({
         console.log('[OCRRecordModal] 書き方:', JSON.stringify(見分け));
         if (見分け.書き方) prompt = buildRecordPrompt(見分け.書き方);
       }
-      const 最初の読み = 読ませる(prompt, 最初の止め ? 最初の止め.signal : undefined);
+      const 板と決まった = !!(書き方の見分け.current && 書き方の見分け.current.書き方 === '2射');
+      const 最初の読み = 読ませる(prompt, 最初の止め ? 最初の止め.signal : undefined, 板と決まった);
       最初の読み.catch(() => {});
       let 起こして読んだ = false;
       let parsed;
@@ -960,7 +970,7 @@ const OCRRecordModal = ({
             最初の止め.abort();
             段へ('向き');
             読む写真 = [{ ...images[0], base64: 起こした }];
-            parsed = await 読ませる(prompt);
+            parsed = await 読ませる(prompt, undefined, 板と決まった);
             起こして読んだ = true;
             console.log('[OCRRecordModal] 逆さのノートと分かったので、最初の読みを待たずに起こして読んだ');
           } catch (誤り) {
@@ -1015,7 +1025,7 @@ const OCRRecordModal = ({
             段へ('向き');
             const 起こした = await 画像の道具.写真を逆さにする(images[0].base64);
             読む写真 = [{ ...images[0], base64: 起こした }];
-            parsed = await 読ませる(prompt);
+            parsed = await 読ませる(prompt, undefined, 板と決まった);
             生のteams = 形で読んだ(parsed);
             console.log('[OCRRecordModal] 逆さのノートを起こして読み直した');
           } catch (誤り) {
@@ -1114,7 +1124,9 @@ const OCRRecordModal = ({
                 向き,
                 書き方: (書き方の見分け.current && 書き方の見分け.current.書き方) || '',
                 ...注文,
-              })
+              }),
+              undefined,
+              板と決まった
             );
             const 二度目のteams = 形で読んだ(二度目);
             console.log('[OCRRecordModal] 読み直した板:', 板の様子(二度目のteams));
@@ -1195,7 +1207,9 @@ const OCRRecordModal = ({
                         向き,
                         書き方: (書き方の見分け.current && 書き方の見分け.current.書き方) || '',
                         列の数たち: 人数たち,
-                      })
+                      }),
+                      undefined,
+                      板と決まった
                     )
                   );
                   if (

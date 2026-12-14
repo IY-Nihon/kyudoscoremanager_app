@@ -207,7 +207,11 @@ test.describe('確認画面', () => {
     // 書き方を聞いたあとに、書き方ごとの指示文で 1 回目を読む
     const 読み = 送った.filter((x) => /:generateContent$/.test(x.道));
     expect(送った.indexOf(読み[0])).toBeGreaterThan(送った.indexOf(見分け[0]));
-    const 指示文 = JSON.parse(読み[0].体).contents[0].parts[0].text;
+    const 最初の体 = JSON.parse(読み[0].体);
+    const 指示文 = 最初の体.contents[0].parts[0].text;
+    // 板と決まったら考える量 0 で読む（12/15 に本番の鍵で比べた：板は 0 のほうが正確で速い）
+    expect(最初の体.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(最初の体.generationConfig.responseMimeType).toBe('application/json');
     expect(指示文).toContain('ホワイトボード・黒板・大会の記録用紙のどれかです（機械で見分け済み）');
     expect(指示文).toContain('cellStyle は必ず "2射"');
     expect(指示文).not.toContain('表の形は2通り');
