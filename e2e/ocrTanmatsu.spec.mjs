@@ -118,8 +118,13 @@ import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 test.describe('確認画面', () => {
   test.use({ storageState: 'e2e/.auth/100007.json' });
 
-  /** Gemini の返事を差し替えて、板の写真を解析し、確認画面まで進める */
-  async function 確認画面まで(page, 行を直す, 箱の返事) {
+  /**
+   * Gemini の返事を差し替えて、板の写真を解析し、確認画面まで進める。送った道と体の控えを返す。
+   * 判定の返事：記録表の書き方を聞く Decision 1（/v1beta/decisions）への返事（2026-12-15）。無ければ Gemini と同じ返事
+   * （answers が無いので書き方は決まらず、今までの指示文で読む）
+   */
+  async function 確認画面まで(page, 行を直す, 箱の返事, 判定の返事) {
+    const 送った = [];
     const { 射手たち } = await import('../scripts/ocr-cells/kiroku.mjs');
     // Gemini の返事（名前は本番の記録の番号。マスは全部空）
     const 返事 = {
@@ -137,6 +142,9 @@ test.describe('確認画面', () => {
     await page.route(
       /generativelanguage\.googleapis\.com|(?:workers\.dev|127\.0\.0\.1:8788)\/v1beta\//,
       (route) => {
+        送った.push({ 道: route.request().url(), 体: route.request().postData() || '' });
+        if (判定の返事 && /\/v1beta\/decisions$/.test(route.request().url()))
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(判定の返事) });
         // 箱を聞く2度目の呼び出し（指示文に box_2d がある）には、箱の返事を返す
         const 箱を聞いている = 箱の返事 && /box_2d/.test(route.request().postData() || '');
         const 中身 = 箱を聞いている ? 箱の返事 : 返事;
@@ -177,7 +185,33 @@ test.describe('確認画面', () => {
     await (await 選ぶ).setFiles('docs/ocr-samples/PXL_20260906_081921509.jpg');
     await expect(page.getByText('1枚目', { exact: true })).toBeVisible();
     await page.getByText('この画像で解析する', { exact: true }).click();
+    return 送った;
   }
+
+  test('Decision 1 が「2 射」と答えたら、書き方ごとの指示文で読む（12/15）', async ({ page }) => {
+    test.setTimeout(300_000);
+    const 確 = { nisha: 0.9, issha: 0.05, nashi: 0.05 };
+    const 判定 = {
+      answers: Object.fromEntries(
+        Array.from({ length: 9 }, (_, i) => ['k' + (i + 1), { type: 'choice', choice: 'nisha', confidence: 0.9, probabilities: 確 }])
+      ),
+    };
+    const 送った = await 確認画面まで(page, undefined, undefined, 判定);
+    await expect(page.getByTestId('ocr-yomitori-tanmatsu')).toBeAttached({ timeout: 120_000 });
+    const 見分け = 送った.filter((x) => /\/v1beta\/decisions$/.test(x.道));
+    expect(見分け.length, '書き方を聞いていない').toBe(1);
+    const 体 = JSON.parse(見分け[0].体);
+    expect(体.model).toBe('gemini-decision-1');
+    expect(Object.keys(体.questions).length).toBe(9);
+    expect(体.input.filter((x) => x.type === 'image' && x.data.length > 1000).length, '切り抜きが 9 枚ない').toBe(9);
+    // 書き方を聞いたあとに、書き方ごとの指示文で 1 回目を読む
+    const 読み = 送った.filter((x) => /:generateContent$/.test(x.道));
+    expect(送った.indexOf(読み[0])).toBeGreaterThan(送った.indexOf(見分け[0]));
+    const 指示文 = JSON.parse(読み[0].体).contents[0].parts[0].text;
+    expect(指示文).toContain('ホワイトボード・黒板・大会の記録用紙のどれかです（機械で見分け済み）');
+    expect(指示文).toContain('cellStyle は必ず "2射"');
+    expect(指示文).not.toContain('表の形は2通り');
+  });
 
   test('改善のため、読み取りの直後に写真と最初の結果を、反映したら直したあとを送る', async ({ page }) => {
     test.setTimeout(300_000);
