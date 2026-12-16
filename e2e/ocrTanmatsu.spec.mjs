@@ -192,9 +192,7 @@ test.describe('確認画面', () => {
     test.setTimeout(300_000);
     const 確 = { nisha: 0.9, issha: 0.05, nashi: 0.05 };
     const 判定 = {
-      answers: Object.fromEntries(
-        Array.from({ length: 9 }, (_, i) => ['k' + (i + 1), { type: 'choice', choice: 'nisha', confidence: 0.9, probabilities: 確 }])
-      ),
+      answers: { kaki: { type: 'choice', choice: 'nisha', confidence: 0.9, probabilities: 確 } },
     };
     const 送った = await 確認画面まで(page, undefined, undefined, 判定);
     await expect(page.getByTestId('ocr-yomitori-tanmatsu')).toBeAttached({ timeout: 120_000 });
@@ -202,8 +200,8 @@ test.describe('確認画面', () => {
     expect(見分け.length, '書き方を聞いていない').toBe(1);
     const 体 = JSON.parse(見分け[0].体);
     expect(体.model).toBe('gemini-decision-2');
-    expect(Object.keys(体.questions).length).toBe(9);
-    expect(体.input.filter((x) => x.type === 'image' && x.data.length > 1000).length, '切り抜きが 9 枚ない').toBe(9);
+    expect(Object.keys(体.questions)).toEqual(['kaki']);
+    expect(体.input.filter((x) => x.type === 'image' && x.data.length > 1000).length, '写真が 1 枚ではない').toBe(1);
     // 書き方を聞いたあとに、書き方ごとの指示文で 1 回目を読む
     const 読み = 送った.filter((x) => /:generateContent$/.test(x.道));
     expect(送った.indexOf(読み[0])).toBeGreaterThan(送った.indexOf(見分け[0]));

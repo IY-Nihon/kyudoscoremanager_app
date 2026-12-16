@@ -193,32 +193,22 @@ export async function 写真を逆さにする(base64, mime) {
   return url.slice(url.indexOf(',') + 1);
 }
 
-/**
- * 写真のまん中（上下左右 1 割を除く）を 分け×分け に切り、長辺 768 までの JPEG（base64）の並びにする（左上から右へ、上から下へ）。
- * 記録表の書き方を Gemini Decision に聞く切り抜き（src/ocr/kakikata.js。2026-12-15）。hakari/keishiki/keishiki-f.mjs と同じ切り方
- */
-export async function まん中を切り分ける(base64, mime, 分け = 3) {
+/** 写真の全体を、長い辺 1536 までの JPEG（base64）に縮める。記録表の書き方を Gemini Decision に聞く写真（src/ocr/kakikata.js） */
+export async function 全体を縮める(base64, mime) {
   const img = await 画像にする(base64, mime);
   const 幅 = img.naturalWidth || img.width;
   const 高 = img.naturalHeight || img.height;
   if (!(幅 > 0 && 高 > 0)) throw new Error('写真の大きさを読めませんでした');
-  const w = (幅 * 0.8) / 分け;
-  const h = (高 * 0.8) / 分け;
-  const 倍 = Math.min(1, 768 / Math.max(w, h));
+  const 倍 = Math.min(1, 1536 / Math.max(幅, 高));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(w * 倍));
-  canvas.height = Math.max(1, Math.round(h * 倍));
+  canvas.width = Math.max(1, Math.round(幅 * 倍));
+  canvas.height = Math.max(1, Math.round(高 * 倍));
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('写真を切る画面の準備ができませんでした（Canvas を取れません）');
-  const 出 = [];
-  for (let 段 = 0; 段 < 分け; 段++)
-    for (let 列 = 0; 列 < 分け; 列++) {
-      ctx.drawImage(img, 幅 * 0.1 + 列 * w, 高 * 0.1 + 段 * h, w, h, 0, 0, canvas.width, canvas.height);
-      const url = canvas.toDataURL('image/jpeg', 0.88);
-      出.push(url.slice(url.indexOf(',') + 1));
-    }
+  if (!ctx) throw new Error('写真を縮める画面の準備ができませんでした（Canvas を取れません）');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const url = canvas.toDataURL('image/jpeg', 0.88);
   canvas.width = canvas.height = 0;
-  return 出;
+  return url.slice(url.indexOf(',') + 1);
 }
 
 export const 道具 = { 画を読む, 回す };

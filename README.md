@@ -75,7 +75,7 @@
 ○×を生成 AI に読ませると遅く（答えが長い）、読み違いも混ざる。マス目の○×は形が決まっているので、
 **端末の小さな網で読む**（畳み込みの網、迷ったマスだけ MobileNet。[scripts/ocr-cells/cnn/README.md](scripts/ocr-cells/cnn/README.md)）。
 AI（Gemini）には名前・何人の何射か・板の左右の端・日付だけを答えさせる（[src/ocrPrompts.js](src/ocrPrompts.js) の 記録の形の指示文）。
-その前に、写真のまん中を 9 つに切って Gemini Decision 2（文を作らず、選択肢に確率で答える模型。約 2 秒。だめなら中継が Decision 1 に聞き直す）に「1 マスに 2 射を重ねて書くか、
+その前に、縮めた写真を 1 枚、Gemini Decision 2（文を作らず、選択肢に確率で答える模型。約 1 秒。だめなら中継が Decision 1 に聞き直す）に送って「1 マスに 2 射を重ねて書くか、
 1 射ずつか」を聞き（[src/ocr/kakikata.js](src/ocr/kakikata.js)）、決まればその書き方だけの指示文で読ませる（板なら考える量 0）。決まらなければ今までの指示文。
 二つを突き合わせるのが [src/ocr/sashikae.js](src/ocr/sashikae.js)。端末が迷ったマスは黄色で出し、
 確認画面で人が見てから取り込む。読み違えるくらいなら空のまま黄色にする。
