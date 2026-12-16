@@ -120,7 +120,7 @@ test.describe('確認画面', () => {
 
   /**
    * Gemini の返事を差し替えて、板の写真を解析し、確認画面まで進める。送った道と体の控えを返す。
-   * 判定の返事：記録表の書き方を聞く Decision 1（/v1beta/decisions）への返事（2026-12-15）。無ければ Gemini と同じ返事
+   * 判定の返事：記録表の書き方を聞く Gemini Decision（/v1beta/decisions）への返事（2026-12-15）。無ければ Gemini と同じ返事
    * （answers が無いので書き方は決まらず、今までの指示文で読む）
    */
   async function 確認画面まで(page, 行を直す, 箱の返事, 判定の返事) {
@@ -188,7 +188,7 @@ test.describe('確認画面', () => {
     return 送った;
   }
 
-  test('Decision 1 が「2 射」と答えたら、書き方ごとの指示文で読む（12/15）', async ({ page }) => {
+  test('Gemini Decision が「2 射」と答えたら、書き方ごとの指示文で読む（12/15）', async ({ page }) => {
     test.setTimeout(300_000);
     const 確 = { nisha: 0.9, issha: 0.05, nashi: 0.05 };
     const 判定 = {
@@ -201,7 +201,7 @@ test.describe('確認画面', () => {
     const 見分け = 送った.filter((x) => /\/v1beta\/decisions$/.test(x.道));
     expect(見分け.length, '書き方を聞いていない').toBe(1);
     const 体 = JSON.parse(見分け[0].体);
-    expect(体.model).toBe('gemini-decision-1');
+    expect(体.model).toBe('gemini-decision-2');
     expect(Object.keys(体.questions).length).toBe(9);
     expect(体.input.filter((x) => x.type === 'image' && x.data.length > 1000).length, '切り抜きが 9 枚ない').toBe(9);
     // 書き方を聞いたあとに、書き方ごとの指示文で 1 回目を読む

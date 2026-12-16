@@ -17,7 +17,7 @@ test('端末が数えた人数を渡すと、板ごとの人数を必ず合わ�
   assert.match(文, /1つ目は 8 人、2つ目は 8 人/);
 });
 
-// 書き方（2026-12-15）：Decision 1 が見分けた 1 マスの射数を渡すと、その書き方だけの説明にし、cellStyle を決めて書く
+// 書き方（2026-12-15）：Gemini Decision が見分けた 1 マスの射数を渡すと、その書き方だけの説明にし、cellStyle を決めて書く
 const fs = require('node:fs');
 const path = require('node:path');
 test('書き方を渡さなければ今までどおり（2 通りの説明・cellStyle は AI が決める）', () => {

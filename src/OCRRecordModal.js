@@ -421,7 +421,7 @@ const OCRRecordModal = ({
   const かかった時間 = React.useRef({ 始め: 0, Gemini: 0, Geminiの回数: 0 });
   // Gemini の答え（生の文）。本番で読み違えた写真を、同じ答えで手元に再現して直すために保存に添える（10/13 のノートで要った）
   const Geminiの答えたち = React.useRef([]);
-  // 記録表の書き方を Decision 1 に聞いた結果（src/ocr/kakikata.js。改善のための記録に残す。2026-12-15）
+  // 記録表の書き方を Gemini Decision に聞いた結果（src/ocr/kakikata.js。改善のための記録に残す。2026-12-15）
   const 書き方の見分け = React.useRef(null);
   // lineup: ホワイトボードの立ち順表（名前のみ）
   // record: 紙に取った的中記録（名前＋各射の○×）
@@ -827,8 +827,8 @@ const OCRRecordModal = ({
     }
 
     let prompt = buildPrompt();
-    // 記録表の書き方（1 マスに 2 射を重ねるか 1 射ずつか）を Decision 1 に聞く（約 1 秒・待つのは 4 秒まで。2026-12-15 本人
-    // 「Decision 1 で見分ける」）。決まれば書き方ごとの指示文で読む（cellStyle の取り違えが消え、板・黒板など 19 枚の ○× が
+    // 記録表の書き方（1 マスに 2 射を重ねるか 1 射ずつか）を Gemini Decision に聞く（約 2 秒・待つのは 6 秒まで。既定は 2・予備は 1。
+    // 2026-12-15・17 本人）。決まれば書き方ごとの指示文で読む（cellStyle の取り違えが消え、板・黒板など 19 枚の ○× が
     // 82.3%→94.9%）。割れた・返らないときは今までの指示文。写真が 2 枚なら 1 枚目で見る
     const 書き方の約束 =
       IS_WEB && mode === 'record'

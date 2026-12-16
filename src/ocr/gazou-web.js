@@ -195,7 +195,7 @@ export async function 写真を逆さにする(base64, mime) {
 
 /**
  * 写真のまん中（上下左右 1 割を除く）を 分け×分け に切り、長辺 768 までの JPEG（base64）の並びにする（左上から右へ、上から下へ）。
- * 記録表の書き方を Gemini Decision 1 に聞く切り抜き（src/ocr/kakikata.js。2026-12-15）。hakari/keishiki/keishiki-f.mjs と同じ切り方
+ * 記録表の書き方を Gemini Decision に聞く切り抜き（src/ocr/kakikata.js。2026-12-15）。hakari/keishiki/keishiki-f.mjs と同じ切り方
  */
 export async function まん中を切り分ける(base64, mime, 分け = 3) {
   const img = await 画像にする(base64, mime);

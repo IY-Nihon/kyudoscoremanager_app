@@ -1,5 +1,5 @@
 'use strict';
-// 記録表の書き方を Decision 1 に聞く（src/ocr/kakikata.js。2026-12-15）
+// 記録表の書き方を Gemini Decision に聞く（src/ocr/kakikata.js。2026-12-15）
 const test = require('node:test');
 const assert = require('node:assert');
 const { 書き方を見分ける, 書き方を決める, 判定の体 } = require('../src/ocr/kakikata');
@@ -16,9 +16,9 @@ test('確からしさの和の差が 2 以上なら決め、届かなければ�
   assert.equal(書き方を決める(undefined).書き方, '');
 });
 
-test('体は切り抜きごとに字と写真・問いを 1 つずつ（模型は gemini-decision-1）', () => {
+test('体は切り抜きごとに字と写真・問いを 1 つずつ（模型は gemini-decision-2）', () => {
   const 体 = 判定の体(['a', 'b', 'c']);
-  assert.equal(体.model, 'gemini-decision-1');
+  assert.equal(体.model, 'gemini-decision-2');
   assert.equal(体.input.length, 6);
   assert.deepStrictEqual(Object.keys(体.questions), ['k1', 'k2', 'k3']);
   assert.deepStrictEqual(Object.keys(体.questions.k1.criteria), ['nisha', 'issha', 'nashi']);
