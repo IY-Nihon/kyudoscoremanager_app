@@ -37,8 +37,8 @@ const AnalysisScreen = ({ navigation }) => {
   // 個人ログインで「全員を見る」の無い役（部員（自分）など）は、自分の分だけ（src/yaku.js・2026-11-19）。
   // 全員を見る役は団体と同じ順位・絞り込みを出す
   const 自分の分だけ = useScoreStore((状態) => 役の決まり.自分の分だけか(状態));
-  // 部の年のふりかえり。A と B を見比べるための仮の入口（枝 furikaeri だけ。2026-12-17）
-  const [ふりかえりの版, ふりかえりの版を置く] = React.useState(/** @type {null|'A'|'B'} */ (null));
+  // 部の年のふりかえり（src/FurikaeriBuModal.js）。入口の置き場所は仮（2026-12-17）
+  const [ふりかえる, ふりかえるを置く] = React.useState(false);
   const {
     analysisSelectedTags = [],
     analysisTagLogic = 'AND',
@@ -685,22 +685,17 @@ const AnalysisScreen = ({ navigation }) => {
       <View style={styles.header}>
         <Text style={styles.title}>的中分析</Text>
         {自分の分だけ ? null : (
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            {/** @type {const} */ (['A', 'B']).map((版) => (
-              <TouchableOpacity
-                key={版}
-                testID={`振返を開く-${版}`}
-                accessibilityRole="button"
-                onPress={() => ふりかえりの版を置く(版)}
-                style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 色.地 }}
-              >
-                <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>ふりかえり {版}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <TouchableOpacity
+            testID="振返を開く"
+            accessibilityRole="button"
+            onPress={() => ふりかえるを置く(true)}
+            style={{ minHeight: 44, marginTop: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 色.地 }}
+          >
+            <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{new Date().getFullYear()}年の記録</Text>
+          </TouchableOpacity>
         )}
-        {ふりかえりの版 ? (
-          <部のふりかえりの窓 版={ふりかえりの版} 年={new Date().getFullYear()} 閉じる={() => ふりかえりの版を置く(null)} />
+        {ふりかえる ? (
+          <部のふりかえりの窓 年={new Date().getFullYear()} 閉じる={() => ふりかえるを置く(false)} />
         ) : null}
       </View>
       {引く.しるし}
