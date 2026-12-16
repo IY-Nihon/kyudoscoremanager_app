@@ -2,7 +2,7 @@
 
 /**
  * 部の年のふりかえりの窓（2026-12-17 本人「部のみんなで盛り上がる」。一覧と 1 枚ずつめくる版を作って見比べ、一覧を選んだ。
- * めくる版は枝 furikaeri の b135fc7）。部全体の数を頭に大きく、部門ごとに 1 位を大きく見せる。
+ * めくる版は枝 furikaeri の b135fc7）。部門ごとのタイルに、数字を主役にして 1 位を大きく見せる（12/17 本人が 3 つの見た目から選んだ）。
  * 数え方は src/furikaeriBu.js
  */
 const React = require('react');
@@ -12,15 +12,34 @@ const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 const { 部の年を数える } = require('./furikaeriBu');
 
-const 順位の行 = ({ 人 }) => {
-  const 一位 = 人.位 === 1;
+/** 部門 1 つのタイル。数字を主役に、1 位の名前、2・3 位を小さく */
+const タイル = ({ 部門, 大きい }) => {
+  const 一位 = 部門.上位.filter((人) => 人.位 === 1);
+  const 次 = 部門.上位.filter((人) => 人.位 > 1);
   return (
-    <View style={[styles.行, 一位 && styles.行_一位]}>
-      <Text style={[styles.位, 一位 && styles.字_一位]}>{人.位}</Text>
-      <Text style={[styles.人, 一位 && styles.人_一位]} numberOfLines={1}>
-        {人.名前}
+    <View style={[styles.タイル, 大きい && styles.タイル_大]}>
+      <Text style={styles.名}>{部門.名}</Text>
+      <Text style={[styles.数, 大きい && styles.数_大]} numberOfLines={1}>
+        {一位[0].値}
+        <Text style={styles.単位}> {部門.単位}</Text>
       </Text>
-      <Text style={[styles.値, 一位 && styles.値_一位]}>{人.値}</Text>
+      {一位.map((人) => (
+        <Text key={人.id} style={[styles.一位, 大きい && styles.一位_大]} numberOfLines={1}>
+          {人.名前}
+        </Text>
+      ))}
+      <View style={styles.次}>
+        {次.map((人) => (
+          <View key={人.id} style={styles.次の行}>
+            <Text style={styles.次の字}>{人.位}</Text>
+            <Text style={[styles.次の字, { flex: 1 }]} numberOfLines={1}>
+              {人.名前}
+            </Text>
+            <Text style={styles.次の数}>{人.値}</Text>
+          </View>
+        ))}
+      </View>
+      {部門.補足 ? <Text style={styles.補足}>{部門.補足}</Text> : null}
     </View>
   );
 };
@@ -51,34 +70,23 @@ const 部のふりかえりの窓 = ({ 年, 閉じる }) => {
             <Text style={styles.無い}>この年の記録はまだありません</Text>
           ) : (
             <View style={styles.幅}>
-              <Text style={styles.部の小}>部のみんなで</Text>
-              <Text style={styles.部の数} adjustsFontSizeToFit numberOfLines={1}>
-                {数.的中.toLocaleString('ja-JP')}
-                <Text style={styles.部の単位}> 中</Text>
-              </Text>
-              <View style={styles.部の行}>
-                {[
-                  [`${数.率.toFixed(1)}%`, '的中率'],
-                  [数.射.toLocaleString('ja-JP'), '射'],
-                  [`${数.日数}日`, '練習した日'],
-                ].map(([値, 名]) => (
-                  <View key={名} style={{ flex: 1 }}>
-                    <Text style={styles.部の値}>{値}</Text>
-                    <Text style={styles.部の小}>{名}</Text>
-                  </View>
+              <View style={styles.部}>
+                <Text style={styles.部の字}>部全体</Text>
+                <Text style={styles.部の数}>
+                  {`${数.的中.toLocaleString('ja-JP')}中`}
+                  <Text style={styles.部の字}>{` / ${数.射.toLocaleString('ja-JP')}射　${数.率.toFixed(1)}%`}</Text>
+                </Text>
+              </View>
+              <View style={styles.並び}>
+                {数.部門.map((部門, 番) => (
+                  // 1 つ目は横いっぱい。残りが奇数なら最後も横いっぱいにして、空きを作らない
+                  <タイル
+                    key={部門.名}
+                    部門={部門}
+                    大きい={番 === 0 || (番 === 数.部門.length - 1 && 数.部門.length % 2 === 0)}
+                  />
                 ))}
               </View>
-              {数.部門.map((部門) => (
-                <View key={部門.名} style={styles.部門}>
-                  <View style={styles.部門の頭}>
-                    <Text style={styles.部門の名}>{部門.名}</Text>
-                    {部門.補足 ? <Text style={styles.補足}>{部門.補足}</Text> : null}
-                  </View>
-                  {部門.上位.map((人) => (
-                    <順位の行 key={人.id} 人={人} />
-                  ))}
-                </View>
-              ))}
             </View>
           )}
         </ScrollView>
@@ -88,31 +96,31 @@ const 部のふりかえりの窓 = ({ 年, 閉じる }) => {
 };
 
 const styles = StyleSheet.create({
-  地: { flex: 1, backgroundColor: 色.白 },
-  幅: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20 },
-  頭: { borderBottomWidth: 1, borderBottomColor: 色.地_濃い },
-  題の行: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52 },
-  題: { fontSize: 17, fontWeight: 'bold', color: 色.文字 },
-  閉じる: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  中: { paddingTop: 24, paddingBottom: 40 },
+  地: { flex: 1, backgroundColor: 色.地 },
+  幅: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 12 },
+  頭: { backgroundColor: 色.地 },
+  題の行: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, paddingLeft: 4 },
+  題: { fontSize: 22, fontWeight: 'bold', color: 色.文字 },
+  閉じる: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  中: { paddingTop: 0, paddingBottom: 24 },
   無い: { textAlign: 'center', color: 色.灰_濃い, marginTop: 60, fontSize: 15 },
-  部の小: { fontSize: 13, lineHeight: 20, color: 色.灰_濃い },
-  部の数: { fontSize: 60, lineHeight: 70, fontWeight: 'bold', color: 色.文字, letterSpacing: -1.5 },
-  部の単位: { fontSize: 24, letterSpacing: 0 },
-  部の行: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  部の値: { fontSize: 20, lineHeight: 26, fontWeight: 'bold', color: 色.文字 },
-  部門: { marginTop: 36 },
-  部門の頭: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, marginBottom: 10 },
-  部門の名: { fontSize: 20, lineHeight: 28, fontWeight: 'bold', color: 色.文字 },
-  補足: { fontSize: 12, lineHeight: 18, color: 色.灰_濃い },
-  行: { flexDirection: 'row', alignItems: 'center', height: 44, marginHorizontal: 14, borderBottomWidth: 1, borderBottomColor: 色.地_濃い },
-  行_一位: { height: 68, marginHorizontal: 0, marginBottom: 4, paddingHorizontal: 14, borderRadius: 10, borderBottomWidth: 0, backgroundColor: 色.青_濃い },
-  位: { width: 26, fontSize: 15, color: 色.文字 },
-  人: { flex: 1, fontSize: 16, color: 色.文字 },
-  値: { fontSize: 16, fontWeight: 'bold', color: 色.文字, marginLeft: 8 },
-  字_一位: { color: 色.的の白, fontSize: 17, fontWeight: 'bold' },
-  人_一位: { color: 色.的の白, fontSize: 24, fontWeight: 'bold' },
-  値_一位: { color: 色.的の白, fontSize: 22 },
+  部: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8, paddingHorizontal: 4, marginBottom: 10 },
+  部の字: { fontSize: 13, fontWeight: 'normal', color: 色.灰_濃い },
+  部の数: { fontSize: 16, fontWeight: 'bold', color: 色.文字 },
+  並び: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  タイル: { flexGrow: 1, flexBasis: '45%', minWidth: 0, backgroundColor: 色.白, borderRadius: 16, padding: 14 },
+  タイル_大: { flexBasis: '100%' },
+  名: { fontSize: 13, lineHeight: 18, color: 色.灰_濃い },
+  数: { fontSize: 38, lineHeight: 46, fontWeight: 'bold', color: 色.青, letterSpacing: -1 },
+  数_大: { fontSize: 56, lineHeight: 64, letterSpacing: -2 },
+  単位: { fontSize: 15, letterSpacing: 0, color: 色.青 },
+  一位: { fontSize: 18, lineHeight: 26, fontWeight: 'bold', color: 色.文字 },
+  一位_大: { fontSize: 24, lineHeight: 32 },
+  次: { marginTop: 8 },
+  次の行: { flexDirection: 'row', gap: 6 },
+  次の字: { fontSize: 13, lineHeight: 21, color: 色.灰_濃い },
+  次の数: { fontSize: 13, lineHeight: 21, fontWeight: 'bold', color: 色.灰_濃い },
+  補足: { fontSize: 11, lineHeight: 16, color: 色.灰_濃い, marginTop: 6 },
 });
 
 module.exports = { 部のふりかえりの窓 };

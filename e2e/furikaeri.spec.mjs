@@ -8,7 +8,7 @@ test('部の年のふりかえりを分析から開いて、最後の部門ま�
   page.on('pageerror', (e) => 誤り.push(String(e)));
   const 撮る = async (名) => {
     await page.waitForTimeout(500);
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/bu2-${情報.project.name}${process.env.KURAI ? '-k' : ''}-${名}.png` });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/bu4-${情報.project.name}${process.env.KURAI ? '-k' : ''}-${名}.png` });
   };
   await page.goto('/');
   await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
