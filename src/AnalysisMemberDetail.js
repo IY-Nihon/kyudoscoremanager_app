@@ -16,6 +16,8 @@ const Icons = require('./ionicons-only');
 const Svgの部品 = require('react-native-svg');
 const Svg = require('react-native-svg').default ?? require('react-native-svg');
 const { ArrowLocationView } = require('./ArrowLocationView');
+const { IS_WEB } = require('./IS_WEB');
+const { ふりかえりの窓 } = require('./FurikaeriModal');
 // 見た目の決まりと部品は分析画面と同じ
 const { styles } = require('./analysisStyles');
 const {
@@ -71,6 +73,9 @@ const 部員の詳細の窓 = ({
   // 覚えるのは「閉じた学年」。開く側を決め打ちすると、想定外の学年が
   // 閉じたまま出て、中の人に辿り着けなくなる
   const [閉じた学年, 学年を開け閉め] = use入れ替える組();
+  // 年のふりかえり（2026-12-17。src/FurikaeriModal.js）。絵を canvas で描くので web だけ
+  const [ふりかえる, ふりかえるを置く] = React.useState(false);
+  const 今年 = new Date().getFullYear();
   // 個人の詳細を開いているときの、その人の成績
   const 詳細の期間の成績 = React.useMemo(
     () => (詳細の部員 ? 期間の成績(詳細の部員.id, selectedModalTrendLabel) : null),
@@ -337,6 +342,26 @@ const 部員の詳細の窓 = ({
               ) : (
                 <Text style={styles.modalTitle}>{詳細の部員.name}の分析詳細</Text>
               )}
+              {IS_WEB && compareMembers.length === 0 ? (
+                <TouchableOpacity
+                  testID="振返を開く"
+                  accessibilityRole="button"
+                  onPress={() => ふりかえるを置く(true)}
+                  style={{
+                    minHeight: 44,
+                    marginBottom: 12,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 基本色.振返_紺,
+                  }}
+                >
+                  <Text style={{ color: 基本色.振返_金, fontSize: 15, fontWeight: 'bold' }}>{今年}年のふりかえり</Text>
+                </TouchableOpacity>
+              ) : null}
+              {ふりかえる ? (
+                <ふりかえりの窓 部員={詳細の部員} 年={今年} 閉じる={() => ふりかえるを置く(false)} />
+              ) : null}
               {compareMembers.length > 0 ? (
                 <View>
                   <Text style={styles.modalDesc}>
