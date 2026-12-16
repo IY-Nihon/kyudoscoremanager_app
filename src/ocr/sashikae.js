@@ -222,6 +222,29 @@ export async function マスを端末で差し替える(teams, images, 設定) {
     return null;
   };
 
+  // 段も人の割り振りも違う答え（12/17。9/13 の板：4 人ずつの 2 組を 8 人 1 組・段は 10 なのに 5 と答え、5 段で読めて半分落ちた）。
+  // 帯の 2 倍の段で組み直して読み、格子に乗った丸が 1 割より多ければそちらを採る
+  const 帯の二倍で組み直す = async (読み) => {
+    const 二倍 = 帯の二倍(teams);
+    if (images.length !== 1 || 設定.行数 || !Array.isArray(読み) || !読み[0]?.列たち?.[0]) return null;
+    if (二倍 <= 読み[0].列たち[0].length) return null;
+    for (const 見当 of 組み直しの候補(teams, 板の数, null)) {
+      const 組み直し = 行を組み直す(teams, 見当);
+      if (!組み直し) continue;
+      let 別;
+      try {
+        別 = await 板を読む(組み直し, images, { ...設定, 行数: 二倍 });
+      } catch {
+        別 = null;
+      }
+      if (Array.isArray(別) && 乗った丸(別) > 乗った丸(読み) * 1.1) {
+        const 並び = 組み直し.length >= 2 ? 板の並びを確かめる(組み直し, 別, 設定) : null;
+        return { teams: 差し替えた(組み直し, 別, 設定, false, 並び && 並び.板の番), 読み取り元: '端末', 組み直した: 見当 };
+      }
+    }
+    return null;
+  };
+
   // 「1射」と答えた写真は、先にノートとして厳しく読む（端末の読みがはっきりノートらしいときだけ採る）。
   // ノートを最後に回すと、板として読む重い処理（段の数を探して MobileNet で何度も読む）をやり終えてからノートに
   // たどり着き、Pixel 8a で数分かかった（2026-10-13 の本番：PC でも 54 秒のうち 50 秒が板の読み）。
@@ -370,7 +393,7 @@ export async function マスを端末で差し替える(teams, images, 設定) {
     return { teams, 読み取り元: 'AI', 訳: 読んだ.訳, 列の見当たち: 読んだ.列の見当たち };
   }
   if (!紙) {
-    const 組み直して = await 段を確かめる(読んだ);
+    const 組み直して = (await 段を確かめる(読んだ)) || (await 帯の二倍で組み直す(読んだ));
     if (組み直して) return 組み直して;
   }
   // 写真 1 枚に板（紙なら表）が 2 つ以上なら、Gemini の板の順が写真の左からになっているかを中身で確かめる。
@@ -644,6 +667,20 @@ function マスの数(rows) {
   return 最多;
 }
 
+/** 帯（立）の数の 2 倍の段。板ごとに帯の数が違う・分からないときは 0 */
+function 帯の二倍(teams) {
+  const 帯たち = teams.map((t) => Number(t && t.bands) || 0);
+  return 帯たち.every((b) => b === 帯たち[0]) && 帯たち[0] * 2 <= 24 ? 帯たち[0] * 2 : 0;
+}
+
+/** 読みの格子にちゃんと乗った丸の数（行の間に落ちた印・乗らない印を引く）。段の数の違う読みを比べるのに使う */
+function 乗った丸(読み) {
+  return 読み.reduce((計, b) => {
+    const g = b.格子 || {};
+    return 計 + (g.範囲の丸 || 0) - (g.間の印 || 0) - (g.乗らない印 || 0);
+  }, 0);
+}
+
 /** 板。写真ごとに板を割り当てて読む。合わなければ訳の文字列を返す */
 async function 板を読む(teams, images, 設定) {
   const 人数たち = teams.map((t) => t.rows.length);
@@ -676,6 +713,19 @@ async function 板を読む(teams, images, 設定) {
         0,
         ...teams.map((t) => Number(t && t.bands) * Number(t && t.marks_per_band) || 0)
       );
+      // 板は 1 立（4 射）が 2 マスなので、段はふつう帯の数の 2 倍。Gemini が「5」と少なく答えると、5 段や 7 段の格子でも
+      // 見張りを通ることがあり、印を半分落としたり、色の付かないまま 82 射外れたりした（12/17。9/13 の板をブラウザーで読んだとき）。
+      // 帯の 2 倍の段でも読み、格子にちゃんと乗った丸（行の間に落ちた印・乗らない印を引いた数）が 1 割より多ければそちらを採る
+      const 帯の二倍で見直す = async (読み, n) => {
+        const 二倍 = 帯の二倍(teams);
+        if (二倍 <= n) return 読み;
+        try {
+          const 別 = await 板を読む(teams, images, { ...設定, 行数: 二倍 });
+          return Array.isArray(別) && 乗った丸(別) > 乗った丸(読み) * 1.1 ? 別 : 読み;
+        } catch {
+          return 読み;
+        }
+      };
       // Gemini の段の答え 2 つ（cells の数と 帯×帯の中の印）がそろい、その段で見張りを通れば、そのまま採る。
       // 段を増やすほど板の上の数字や下の名前を拾って丸が増え、多い段を採ってしまうことがある（9/27 の乙校の板：
       // cells 20・帯 2×10 を半分にした 10 段が正しいのに、16 段を採った）
@@ -686,7 +736,7 @@ async function 板を読む(teams, images, 設定) {
         } catch {
           そろった = null;
         }
-        if (Array.isArray(そろった)) return そろった;
+        if (Array.isArray(そろった)) return 帯の二倍で見直す(そろった, 行数);
       }
       const 候補 = [];
       for (const n of [行数, 帯の段, Math.floor(見当), Math.ceil(見当), 10, 8, 12, 6, 5, 4, 16, 20]) {
@@ -740,7 +790,7 @@ async function 板を読む(teams, images, 設定) {
           合計(答えの読み) - 合計(採る) >= ((合計(採る) / 採る.n) * (答えの読み.n - 採る.n)) / 3
         )
           採る = 答えの読み;
-        return 採る.r;
+        return 帯の二倍で見直す(採る.r, 採る.n);
       }
     }
   }
