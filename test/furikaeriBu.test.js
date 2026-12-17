@@ -69,3 +69,13 @@ test('架空の部：合計が分析と同じ・5 つの部門がそろう', () 
   assert.equal(数.的中, 分析.reduce((計, 一人) => 計 + 一人.hits, 0));
   assert.equal(数.部門.length, 5);
 });
+
+test('ふりかえる年：12 月はその年、1 月 15 日までは前の年、ほかの時期は出さない', () => {
+  const { ふりかえる年 } = require('../src/furikaeriBu');
+  assert.equal(ふりかえる年(new Date(2026, 11, 31, 23, 59)), 2026);
+  assert.equal(ふりかえる年(new Date(2027, 0, 1, 0, 0)), 2026);
+  assert.equal(ふりかえる年(new Date(2027, 0, 15, 23, 59)), 2026);
+  assert.equal(ふりかえる年(new Date(2027, 0, 16, 0, 0)), null);
+  assert.equal(ふりかえる年(new Date(2026, 10, 30, 23, 59)), null);
+  assert.equal(ふりかえる年(new Date(2026, 11, 1, 0, 0)), 2026);
+});

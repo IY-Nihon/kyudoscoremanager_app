@@ -29,6 +29,7 @@ const { 型の節, 立ちの結果の棒たち, 的の選び } = require('./anal
 // 部員の詳細の窓（成績・推移・比較・矢所・弓具）も別のファイル（2026-10-05）
 const { 部員の詳細の窓 } = require('./AnalysisMemberDetail');
 const { 部のふりかえりの窓 } = require('./FurikaeriBuModal');
+const { ふりかえる年 } = require('./furikaeriBu');
 
 const AnalysisScreen = ({ navigation }) => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
@@ -39,6 +40,7 @@ const AnalysisScreen = ({ navigation }) => {
   const 自分の分だけ = useScoreStore((状態) => 役の決まり.自分の分だけか(状態));
   // 部の年のふりかえり（src/FurikaeriBuModal.js）。入口の置き場所は仮（2026-12-17）
   const [ふりかえる, ふりかえるを置く] = React.useState(false);
+  const 振返の年 = ふりかえる年(new Date());
   const {
     analysisSelectedTags = [],
     analysisTagLogic = 'AND',
@@ -684,18 +686,18 @@ const AnalysisScreen = ({ navigation }) => {
     <View style={styles.safeArea}>
       <View style={styles.header}>
         <Text style={styles.title}>的中分析</Text>
-        {自分の分だけ ? null : (
+        {自分の分だけ || !振返の年 ? null : (
           <TouchableOpacity
             testID="振返を開く"
             accessibilityRole="button"
             onPress={() => ふりかえるを置く(true)}
             style={{ minHeight: 44, marginTop: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 色.地 }}
           >
-            <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{new Date().getFullYear()}年の記録</Text>
+            <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{振返の年}年の記録</Text>
           </TouchableOpacity>
         )}
-        {ふりかえる ? (
-          <部のふりかえりの窓 年={new Date().getFullYear()} 閉じる={() => ふりかえるを置く(false)} />
+        {ふりかえる && 振返の年 ? (
+          <部のふりかえりの窓 年={振返の年} 閉じる={() => ふりかえるを置く(false)} />
         ) : null}
       </View>
       {引く.しるし}
