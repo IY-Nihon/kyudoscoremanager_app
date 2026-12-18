@@ -838,7 +838,7 @@ const OCRRecordModal = ({
       const 名簿 = allCandidates.filter((人) => !人.isAlumni && 人.name);
       const 送った = Date.now();
       try {
-        const 写真 = await 画像の道具.全体を縮める(images[0].base64, undefined, 2400, 0.9);
+        const 写真 = await 画像の道具.全体を縮める(images[0].base64, undefined, 2400, 0.9, true);
         const 結果 = await Decisionで立ち順を読む(写真, 名簿, { 送る: (道, init) => 中継.中継へfetch(道, init) });
         かかった時間.current.Gemini += Date.now() - 送った;
         if (結果) {
