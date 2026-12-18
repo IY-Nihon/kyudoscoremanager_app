@@ -393,6 +393,9 @@ const AnalysisScreen = ({ navigation }) => {
   const 射数の下限 = rankingConfig.type === 'count' ? rankingConfig.value : Math.floor(最多の射数 * 割合);
   const 順位に入る = 順位の元.filter((人) => 人.shots >= 射数の下限);
   const 順位に入らない = 順位の元.filter((人) => 人.shots < 射数の下限).filter(名前で残す);
+  // 自分だけの画面の成績。ランキングの射数の下限では絞らない（12/19：下限を「20 射以上」のように射数で決めた部で、
+  // 一射・一手しか引いていない人は下限に届かず、自分の成績の欄がまるごと出なかった）
+  const 自分の行 = 自分の分だけ ? 順位の元[0] || null : null;
   const 順位つき = ((一覧) => {
     let 順位 = 1;
     return 一覧.map((部員, 番) => {
@@ -957,7 +960,7 @@ const AnalysisScreen = ({ navigation }) => {
             </>
           )}
         </View>
-        {自分の分だけ && 順位つき[0] && (
+        {自分の分だけ && 自分の行 && (
           <View style={styles.memberDashboard}>
             <View style={styles.dashboardHeader}>
               <Text style={styles.dashboardTitle}>マイ・パフォーマンス統計</Text>
@@ -967,17 +970,17 @@ const AnalysisScreen = ({ navigation }) => {
               <View style={styles.mainStatItem}>
                 <Text style={styles.mainStatLabel}>的中率</Text>
                 <Text style={styles.mainStatValue}>
-                  {順位つき[0].rate.toFixed(1)}
+                  {自分の行.rate.toFixed(1)}
                   <Text style={{ fontSize: 16 }}>%</Text>
                 </Text>
               </View>
               <View style={styles.mainStatItem}>
                 <Text style={styles.mainStatLabel}>的中/射数</Text>
                 <Text style={styles.mainStatValue}>
-                  {順位つき[0].hits}
+                  {自分の行.hits}
                   <Text style={{ fontSize: 16, color: 色.灰 }}>
                     {' / '}
-                    {順位つき[0].shots}
+                    {自分の行.shots}
                   </Text>
                 </Text>
               </View>
@@ -1012,7 +1015,7 @@ const AnalysisScreen = ({ navigation }) => {
                 {Array.from({ length: 4 }).map((_, 番) => {
                   // 点を押したらその期間で数え直す。矢所だけが連動して
                   // ここが全期間のままだと、同じ画面で見ている期間が食い違う
-                  const 元 = 自分の期間の成績 || 順位つき[0];
+                  const 元 = 自分の期間の成績 || 自分の行;
                   const そのマス = 元.perShotStats[番] || { shots: 0, hits: 0 };
                   const 率 = そのマス.shots > 0 ? (そのマス.hits / そのマス.shots) * 100 : 0;
                   return (
@@ -1035,12 +1038,12 @@ const AnalysisScreen = ({ navigation }) => {
                 {selectedTrendLabel ? `立ちの結果分布 (${selectedTrendLabel})` : '立ちの結果分布 (4射単位)'}
               </Text>
               <View style={styles.patternsCardDash}>
-                <立ちの結果の棒たち patterns={(自分の期間の成績 || 順位つき[0]).patterns} />
+                <立ちの結果の棒たち patterns={(自分の期間の成績 || 自分の行).patterns} />
               </View>
               {/* 4射そろわない末尾は分布に入れられない。 */
               /* 断らないと「的中率と数が合わない」と見える */}
               {(() => {
-                const 端 = (自分の期間の成績 || 順位つき[0] || {}).端数の射 || 0;
+                const 端 = (自分の期間の成績 || 自分の行 || {}).端数の射 || 0;
                 return 端 > 0 ? (
                   <Text
                     style={{ fontSize: 11, color: 色.灰, marginTop: 8, lineHeight: 16 }}
@@ -1050,7 +1053,7 @@ const AnalysisScreen = ({ navigation }) => {
             </View>
             {/* 的中の型。個人の詳細と同じものを、自分の画面にも出す。 */
             /* 片方だけに出すと「部長の画面にはあるのに自分には無い」になる */}
-            {型の節(自分の期間の成績 || 順位つき[0], selectedTrendLabel)}
+            {型の節(自分の期間の成績 || 自分の行, selectedTrendLabel)}
           </View>
         )}
         {!自分の分だけ && (

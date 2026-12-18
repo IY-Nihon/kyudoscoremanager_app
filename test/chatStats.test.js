@@ -1131,3 +1131,27 @@ test('聞き返し（2026-12-03 本人）：名前が違えば名前だけ。同
   assert.deepEqual(山田.候補, ['山田 一郎', '山田 次郎']);
   assert.doesNotMatch(山田.error, /grade/);
 });
+
+// 2026-12-19 本人：20 射の記録で立ごとに 2 本だけ引いた人が、一手に出なかった。立（4 マス）ごとに見る
+test('一射・一手：20 射の記録でも、立ごとに 2 本だけ引いた立は一手', () => {
+  const 名簿 = [{ id: '戸', name: '戸田' }];
+  const 記録たち = [
+    {
+      id: 'a',
+      date: new Date('2026-12-01T10:00:00').getTime(),
+      title: '練習',
+      archers: [
+        {
+          memberId: '戸',
+          name: '戸田',
+          marks: ['○', '×', '', '', '○', '×', '', '', '', '○', '', '', '×', '×', '○', '×'],
+        },
+      ],
+    },
+  ];
+  const { 一人の成績: 一人 } = require('../src/chatStats');
+  const r = 一人(名簿, 記録たち, '戸田');
+  assert.equal(r.oneHand.手の数, 2);
+  assert.equal(r.oneHand.的中率, '50.0%');
+  assert.equal(r.oneShot.射数, 1);
+});
