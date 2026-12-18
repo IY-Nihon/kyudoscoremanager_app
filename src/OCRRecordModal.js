@@ -107,7 +107,7 @@ const 端末の時間の上限 = () => {
   return Math.min(10 * 60 * 1000, Math.max(60 * 1000, 40 * 1000 * 何倍));
 };
 const 画像の道具 = require('./ocr/gazou-web');
-const { 立ち順を読む: Decisionで立ち順を読む } = require('./ocr/tachijunDecision');
+const { 立ち順を読む2: Decisionで立ち順を読む } = require('./ocr/tachijunDecision');
 /** 立ち順を Decision だけで読むのは検証環境だけ（2026-12-18 本人「やってみて」。画面で秒と正しさを今の読み方と比べる） */
 const 立ち順をDecisionで読む = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID === 'kyudoscoremanager-stg';
 const { 書き方を見分ける } = require('./ocr/kakikata');
@@ -848,6 +848,7 @@ const OCRRecordModal = ({
             形: 結果.形,
             秒: 結果.秒,
             回数: 結果.回数,
+            各回: 結果.各回,
             抜けの知らせ: 結果.抜けの知らせ,
             理由: 結果.理由,
           };
