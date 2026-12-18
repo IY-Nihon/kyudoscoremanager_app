@@ -5,6 +5,7 @@
 'use strict';
 
 const 学 = require('./gakunen');
+const 集 = require('./statsRules');
 
 /**
  * その立ちに、その部員が出ていたか。
@@ -115,17 +116,35 @@ function その日の出欠(記録たち, 練習日, 部員, 日付, 今日, 現
   /** @type {'present'|'late'|'early'|'absent'|'none'} */
   let 状態 = 'none';
   let 射った = false;
+  // 1 本でも引いたか。行に名前があっても 1 本も引かず、欠席の印が付いていれば欠席にする（2026-12-19。本番で欠席の印の
+  // 人が、立ち順に名前が残っていたため出欠画面で出席になっていた（2 件））
+  let 引いた = false;
+  let 出席の印 = false;
   let 遅刻の印 = false;
   let 早退の印 = false;
   for (const 記録 of その日の記録) {
-    if (Array.isArray(記録.archers) && 記録.archers.some((射手) => 射に出ているか(射手, 部員ID))) 射った = true;
+    if (Array.isArray(記録.archers) && 記録.archers.some((射手) => 射に出ているか(射手, 部員ID)))
+      射った = true;
+    if (
+      Array.isArray(記録.archers) &&
+      記録.archers.some(
+        (射手) =>
+          射手 &&
+          Array.isArray(射手.marks) &&
+          射手.marks.some((印, 射目) => 集.引いた射か(印) && 集.その人の射か(射手, 射目, 部員ID))
+      )
+    )
+      引いた = true;
     const 印 = 記録.attendance && 記録.attendance[部員ID];
+    if (印 === 'present') 出席の印 = true;
     if (印 === 'late') 遅刻の印 = true;
     if (印 === 'early') 早退の印 = true;
     if (印 && 印 !== 'none') {
       if (印 !== 'present' || 状態 === 'none') 状態 = 印;
     }
   }
+  // 同じ日のどれかの記録で出席の印なら出席のまま（2026-12-19 本人）
+  if (射った && !引いた && 状態 === 'absent' && !出席の印) return 'absent';
   if (射った) return 遅刻の印 ? 'late' : 早退の印 ? 'early' : 'present';
   if (状態 === 'none' && 練習日 && 練習日[日付]) {
     // 現役生のみ、記録がない場合に「欠席」とする（現役かは出席率の分母と同じ見方）

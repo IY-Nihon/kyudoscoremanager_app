@@ -127,14 +127,23 @@ test('その日の出欠：射っていても遅刻・早退の印はそのま�
     // 同じ日の 2 つ目の記録で（途中交代で）射っていても、1 つ目の印を見る
     { date: 日('2026-09-13'), archers: [], attendance: { a: 'early' } },
     { date: 日('2026-09-13'), archers: [{ memberId: 'x', substitutionIds: { 2: 'a' } }] },
-    { date: 日('2026-09-14'), archers: [{ memberId: 'a' }], attendance: { a: 'absent' } },
+    // 射っていれば欠席の印は付け間違い（1 本も引いていなければ欠席の印どおり。2026-12-19 本人）
+    {
+      date: 日('2026-09-14'),
+      archers: [{ memberId: 'a', marks: ['○', '×', '', ''] }],
+      attendance: { a: 'absent' },
+    },
     { date: 日('2026-09-15'), archers: [{ memberId: 'a' }], attendance: { a: 'present' } },
   ];
   const 今日 = '2026-09-20';
   const 人 = { id: 'a', grade: 2 };
   assert.strictEqual(その日の出欠(記録たち, 練習日, 人, '2026-09-06', 今日), 'late');
   assert.strictEqual(その日の出欠(記録たち, 練習日, 人, '2026-09-13', 今日), 'early', '交代で入っても');
-  assert.strictEqual(その日の出欠(記録たち, 練習日, 人, '2026-09-14', 今日), 'present', '欠席の印は付け間違い');
+  assert.strictEqual(
+    その日の出欠(記録たち, 練習日, 人, '2026-09-14', 今日),
+    'present',
+    '欠席の印は付け間違い'
+  );
   assert.strictEqual(その日の出欠(記録たち, 練習日, 人, '2026-09-15', 今日), 'present');
   const [数] = 練習日で数える([人], 記録たち, 練習日, { 今日 });
   assert.deepStrictEqual(
@@ -201,4 +210,40 @@ test('その日の出欠：記録があるのに印が無い日の欠席は、�
   );
   const [数] = 練習日で数える([卒業した人], 記録, 練習日, { 今日: '2026-11-04', 現役か: () => true });
   assert.equal(数.欠席, 1, '出席率の数え方でも欠席に数えていない');
+});
+
+// 2026-12-19：本番で、欠席の印の人が立ち順に名前だけ残っていて（1 本も引いていない）、出欠画面で出席になっていた
+test('その日の出欠：行に名前があっても 1 本も引かず欠席の印なら欠席。引いていれば出席', () => {
+  const 練習日 = { '2026-12-01': {} };
+  const 今日 = '2026-12-19';
+  const 人 = { id: 'a', grade: 2 };
+  const 記録 = (marks, 印) => [
+    { date: 日('2026-12-01'), archers: [{ memberId: 'a', marks }], attendance: { a: 印 } },
+  ];
+  assert.strictEqual(
+    その日の出欠(記録(['', '', '', ''], 'absent'), 練習日, 人, '2026-12-01', 今日),
+    'absent'
+  );
+  assert.strictEqual(
+    その日の出欠(記録(['○', '', '', ''], 'absent'), 練習日, 人, '2026-12-01', 今日),
+    'present'
+  );
+  assert.strictEqual(
+    その日の出欠(記録(['', '', '', ''], 'present'), 練習日, 人, '2026-12-01', 今日),
+    'present'
+  );
+  assert.strictEqual(
+    その日の出欠(記録(['', '', '', ''], undefined), 練習日, 人, '2026-12-01', 今日),
+    'present'
+  );
+  // 同じ日のほかの記録で出席の印なら、出席のまま（2026-12-19 本人）
+  const 二つ = [
+    {
+      date: 日('2026-12-01'),
+      archers: [{ memberId: 'a', marks: ['', '', '', ''] }],
+      attendance: { a: 'present' },
+    },
+    { date: 日('2026-12-01'), archers: [], attendance: { a: 'absent' } },
+  ];
+  assert.strictEqual(その日の出欠(二つ, 練習日, 人, '2026-12-01', 今日), 'present');
 });
