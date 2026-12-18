@@ -73,7 +73,7 @@ test('立ち順を読む：名簿の人が 2 人未満なら null（呼ぶ側が
   assert.strictEqual(await 立ち順を読む('x', [{ name: '甲 一' }, { name: '乙 二' }], { 送る }), null);
 });
 
-test('立ち順を読む2：2 回の頼みで同じ並びに読み、2 回目は預けた写真の目印で送る', async () => {
+test('立ち順を読む2：3 回の頼みで同じ並びに読み、2 回目からは預けた写真の目印で送る', async () => {
   const { 立ち順を読む2 } = require('../src/ocr/tachijunDecision');
   const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
   const 偽 = 偽の板();
@@ -93,9 +93,10 @@ test('立ち順を読む2：2 回の頼みで同じ並びに読み、2 回目は
       [2, 3],
     ]
   );
-  assert.strictEqual(r.回数, 2);
+  assert.strictEqual(r.回数, 3);
   assert.deepStrictEqual(体たち.map((x) => [x.頭, x.data]), [
     ['put', '写真'],
+    ['id:00000000-0000-0000-0000-000000000000', '@azuke'],
     ['id:00000000-0000-0000-0000-000000000000', '@azuke'],
   ]);
 });
@@ -115,6 +116,6 @@ test('立ち順を読む2：預かりが無い（409）なら写真を付けて�
     return { ...r, status: 200, headers: { get: (k) => (k === 'X-Kyudo-Azuke-Id' && 回 === 1 ? '00000000-0000-0000-0000-000000000000' : null) } };
   };
   const r = await 立ち順を読む2('写真', 名簿, { 送る });
-  assert.deepStrictEqual(見た, ['写真', '@azuke', '写真']);
+  assert.deepStrictEqual(見た, ['写真', '@azuke', '写真', '写真']);
   assert.strictEqual(r.立たち.flat().length, 4);
 });
