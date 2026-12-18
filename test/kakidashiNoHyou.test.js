@@ -270,3 +270,27 @@ test('書き出し：名前を直した人は、直す前の記録も今の名�
   ).シートたち[0];
   assert.strictEqual(選んだ.rows.length, 2);
 });
+
+// 2026-12-19 点検：本表だけ今の名前になり、「集計に含めない記録」のシートと書き出す前の人数は直す前の名前で数えていた
+test('書き出し：名前を直した人は、含めない記録のシートも今の名前・書き出す前の人数は 1 人', () => {
+  const 名簿 = [{ id: 'm1', name: '渡辺 優', grade: 2 }];
+  const 記録たち = [
+    {
+      id: 's1',
+      date: new Date('2026-05-22T10:00:00').getTime(),
+      includeInStats: false,
+      archers: [{ memberId: 'm1', name: '渡辺 優樹', marks: ['○', '×', '○', '○'] }],
+    },
+    {
+      id: 's2',
+      date: new Date('2026-06-01T10:00:00').getTime(),
+      archers: [{ memberId: 'm1', name: '渡辺 優', marks: ['×', '×', '○', '○'] }],
+    },
+  ];
+  const 条件 = { 範囲: 'all', 形: 'standard', 現役たち: 名簿, 卒業生たち: [] };
+  const シート = 書き出しのシートを作る(記録たち, 条件, 名簿).シートたち;
+  const 外した = シート.find((s) => s.rows.some((r) => r.includes('渡辺 優樹') || r.includes('渡辺 優')) && s !== シート[0]);
+  assert.ok(外した, '含めない記録のシートがある');
+  assert.ok(外した.rows.every((r) => !r.includes('渡辺 優樹')));
+  assert.strictEqual(書き出す内容(記録たち, 条件).人数, 1);
+});
