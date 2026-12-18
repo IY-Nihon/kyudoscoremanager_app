@@ -1,0 +1,433 @@
+'use strict';
+/**
+ * 立ち順の写真を Gemini Decision だけで読む（「任せる形」。2026-12-17・18 本人「端末の計算だとチューニング済みのものしかできなくない？」
+ * 「やってみて」）。写真は切らず、線も描かない。名簿の人ごとに「写っているか」「すぐ左どなり・右どなりは誰か」などを聞き、
+ * 端末は答えをつなぐだけ（形の決まりを持たない）。今は検証環境だけ（OCRRecordModal が選ぶ）。
+ *
+ * 聞く順（中継の /v1beta/decisions。1 回の頼みに問いをまとめる）
+ *   1. 名簿の全員：写っているか／欠席などの欄の中か／どこに書いてあるか ＋ 写真の形（記録用）
+ *   2. 立ち順の中の人：すぐ左どなり・すぐ右どなりの名前／何番目の立か／すぐ右どなりにある物（立の札か）／同じ名前が 2 か所にあるか
+ *   3. 並びの端：外にいる名簿の人から、すぐ左（右）どなりの名札を選ばせて拾う（最大 5 回）
+ *   4. まとめて聞き直す：つながりが弱い所（はい・いいえ）／同じ札を 2 人が取り合った所（札の側から）／札が 1 つも無いときの空き
+ * 色（fuzzy）：迷いの残る人。外れた写真 30 回すべてに色が付き、正しい写真の約 4 分の 1 にも付く
+ *
+ * 測ったこと（hakari/decision2-1217/nobasu.mjs・nijuu.mjs。12/18）
+ *   名札の板：元の写真 30 枚で並びも立も 29・崩した 119 枚で 110（切る形は 114）。表 7 枚で 4。手書きのノート 2/2。中央 3〜6 秒
+ *   決まり（境目）は同じ写真を見て決めた。ほかの部の写真では測っていない
+ * 読めない（名簿の人が 2 人未満）・失敗したときは null を返し、呼ぶ側が今の読み方（3.6）で読む。
+ */
+
+const 模型 = 'gemini-decision-2';
+const 前 = '弓道の立ち順の写真。';
+const 並びの説明 = '（間に空きや、立の番号の札があってもよい）';
+const 札の選択肢 = {
+  b1: '1 番目の立の札や見出し（壱・一・壱之立・前立）',
+  b2: '2 番目の立の札や見出し（弐・二・弐之立・後立）',
+  b3: '3 番目の立の札や見出し（参・三・参之立）',
+  b4: '4 番目の立の札や見出し（四・四之立）',
+  b5: '5 番目の立の札や見出し（五・五之立）',
+  b6: '6 番目より後の立の札や見出し',
+  hito: '別の人の名前',
+  other: '何も無い（空き・写真や紙の端）、またはほかの見出し',
+};
+const 札の名 = {
+  b1: '1 番目の立（壱・一・前立など）',
+  b2: '2 番目の立（弐・二・後立など）',
+  b3: '3 番目の立（参・三）',
+  b4: '4 番目の立（四）',
+  b5: '5 番目の立（五）',
+  b6: '6 番目より後の立',
+};
+
+/** 名字（名前の最初の区切り） */
+const 名字 = (名) => (String(名 || '').split(/[\s　]+/).filter(Boolean)[0] || '').replace(/^†/, '');
+/** 字の形をそろえる（聞くときに「〜とも書く」を添えるため） */
+const 形 = (t) =>
+  t
+    .replace(/髙/g, '高')
+    .replace(/﨑|嵜/g, '崎')
+    .replace(/濵|濱/g, '浜')
+    .replace(/邉|邊/g, '辺')
+    .replace(/[齊齋斎]/g, '斉')
+    .replace(/槇/g, '槙')
+    .replace(/澤/g, '沢')
+    .replace(/廣/g, '広')
+    .replace(/國/g, '国');
+
+/** 名簿から、聞くときの呼び名を作る（名字が同じ人がいれば名前の 1 字を添える。字の形が違えば「〜とも書く」） */
+function 呼び名を作る(名簿) {
+  const 数 = {};
+  for (const 人 of 名簿) 数[名字(人.name)] = (数[名字(人.name)] || 0) + 1;
+  const 短0 = (人) => {
+    const 字 = 名字(人.name);
+    if (数[字] > 1) return `${字}（${(String(人.name).split(/[\s　]+/).filter(Boolean)[1] || '').slice(0, 1)}）`;
+    return 字;
+  };
+  const 根 = (t) => 形(t).replace(/（.*|コーチ|先生|監督/g, '');
+  return 名簿.map((人) => {
+    const a = 短0(人);
+    const b = 形(a);
+    if (a === b || 名簿.some((他) => 他 !== 人 && 根(短0(他)) === 根(a))) return a;
+    return `${a}（${b} とも書く）`;
+  });
+}
+
+const 確 = (答え, 鍵, 選) => (答え && 答え[鍵] && 答え[鍵].probabilities && 答え[鍵].probabilities[選]) || 0;
+const はい = (答え, 鍵) => (答え && 答え[鍵] && Number(答え[鍵].noul)) || 0;
+
+/** 左右の答えから並び（鎖）をつなぐ。両方の答えの平均が高い順に、1 人に左は 1 人・右も 1 人・輪にしない */
+function つなぐ(居, 答え) {
+  const 辺 = [];
+  for (const i of 居)
+    for (const [c, v] of Object.entries((答え['n' + i] && 答え['n' + i].probabilities) || {})) {
+      const j = c === 'zowari' ? -1 : Number(c.slice(1));
+      const u = j < 0 ? v : 確(答え, 'm' + j, 'p' + i);
+      辺.push([(v + u) / 2, i, j]);
+    }
+  辺.sort((a, b) => b[0] - a[0]);
+  const 次 = {};
+  const 前人 = {};
+  const 頭 = (i) => {
+    while (前人[i] !== undefined) i = 前人[i];
+    return i;
+  };
+  for (const [v, i, j] of 辺) {
+    if (次[i] !== undefined || v < 0.05) continue;
+    if (j === -1) {
+      次[i] = -1;
+      continue;
+    }
+    if (前人[j] !== undefined || 頭(i) === j) continue;
+    次[i] = j;
+    前人[j] = i;
+  }
+  return 居
+    .filter((i) => 前人[i] === undefined)
+    .map((h) => {
+      const t = [];
+      for (let i = h; i !== undefined && i !== -1; i = 次[i]) t.push(i);
+      return t;
+    });
+}
+
+/** 並び（鎖）を、先頭の人の立の番号で並べる */
+function 並べる(鎖, 答え) {
+  const 番 = (i) =>
+    Object.entries((答え['t' + i] && 答え['t' + i].probabilities) || {}).reduce(
+      (s, [k, p]) => s + Number(k.slice(1)) * p,
+      0
+    );
+  return 鎖.map((t) => [t, 番(t[0])]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+}
+
+/** 並びの中で、立の番号が増えていく分け方のうち、いちばん確からしいもの（立の札の答え＋弱く立の番号） */
+function 分ける(列, 答え, 重 = 0.05) {
+  const n = 列.length;
+  if (!n) return [];
+  const L = Math.log;
+  const eT = (i, k) => L(確(答え, 't' + i, 't' + k) + 0.02);
+  const 札計 = (i) => 1 - 確(答え, 'f' + i, 'hito') - 確(答え, 'f' + i, 'other');
+  let 前段 = [...Array(9)].map((_, k) => (k ? 重 * eT(列[0], k) : -1e9));
+  const 跡 = [];
+  for (let m = 1; m < n; m++) {
+    const i = 列[m];
+    const 札 = (k) => 確(答え, 'f' + i, 'b' + Math.min(k, 6));
+    const nb = L(1 - 札計(i) + 0.05);
+    const 今 = Array(9).fill(-1e9);
+    const q = Array(9).fill(0);
+    for (let k = 1; k <= 8; k++) {
+      let best = 前段[k] + nb;
+      let from = k;
+      for (let j = 1; j < k; j++) {
+        const v = 前段[j] + L(札(k) + 0.02);
+        if (v > best) {
+          best = v;
+          from = j;
+        }
+      }
+      今[k] = best + 重 * eT(i, k);
+      q[k] = from;
+    }
+    跡.push(q);
+    前段 = 今;
+  }
+  let k = 前段.indexOf(Math.max(...前段));
+  const 出 = [k];
+  for (let m = n - 2; m >= 0; m--) {
+    k = 跡[m][k];
+    出.unshift(k);
+  }
+  return 出;
+}
+
+/**
+ * 立ち順の写真を読む。
+ * @param {string} 写真 縮めた JPEG の base64（長い辺 2400 まで）
+ * @param {{id?:string,name:string}[]} 名簿 聞く人（現役のメンバー）
+ * @param {{送る:(道:string, init:any)=>Promise<any>, 今?:()=>number, 待つ長さ?:number}} 道具
+ * @returns {Promise<null|{立たち:{名簿の番:number,色:boolean}[][], 形:string, 秒:number, 回数:number, 抜けの知らせ:number, 理由:Record<string,number>}>}
+ */
+async function 立ち順を読む(写真, 名簿, 道具) {
+  const 今 = (道具 && 道具.今) || Date.now;
+  const 始め = 今();
+  let 回数 = 0;
+  const 呼 = 呼び名を作る(名簿);
+  const 聞く = async (questions) => {
+    回数++;
+    const 止め = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const 時計 = setTimeout(() => 止め && 止め.abort(), 道具.待つ長さ || 20000);
+    try {
+      const 返り = await 道具.送る('/v1beta/decisions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 模型,
+          input: [{ type: 'image', data: 写真, mime_type: 'image/jpeg', resolution: 'ultra_high' }],
+          questions,
+        }),
+        ...(止め ? { signal: 止め.signal } : {}),
+      });
+      if (!返り || !返り.ok) throw new Error('Decision の状態 ' + (返り && 返り.status));
+      const j = await 返り.json();
+      if (!j || !j.answers) throw new Error('Decision の答えが無い');
+      return j.answers;
+    } finally {
+      clearTimeout(時計);
+    }
+  };
+  const 番たち = 名簿.map((_, i) => i);
+  const 鍵 = (i) => String(i + 10);
+
+  // 1. 名簿の全員
+  const 問1 = {
+    katachi: {
+      type: 'choice',
+      instructions: 前 + '写っている立ち順は、どの形で書かれていますか。',
+      criteria: {
+        fuda: '名前を書いた名札（札）を、板の上に横に並べている',
+        hyou: '行と列に見出し（壱之立、一的・二的など）が付いた表のマスに名前が入っている',
+        kami: '印刷された立順表の用紙に名前を書き込んでいる',
+        tegaki: 'ノートや紙に手で名前を書き並べている',
+        other: 'そのほか・立ち順が写っていない',
+      },
+    },
+  };
+  for (const i of 番たち) {
+    問1['u' + 鍵(i)] = { type: 'noul', instructions: 前 + `「${呼[i]}」と書いた名前または名札が、写真に写っている。` };
+    問1['k' + 鍵(i)] = {
+      type: 'noul',
+      instructions: 前 + `「${呼[i]}」の名前は、「欠席」「遅刻」「遅」「補欠」「控え」などの見出しの付いた欄の中にある。`,
+    };
+    問1['z' + 鍵(i)] = {
+      type: 'choice',
+      instructions: 前 + `「${呼[i]}」の名前が書いてある場所はどこですか。`,
+      criteria: {
+        hikite: '立ち順の並びや表の中（ほかの引く人と一緒に並んでいる）',
+        ran: '「欠席」「遅刻」「補欠」「控え」などと書かれた欄の中',
+        nai: '写っていない',
+      },
+    };
+  }
+  const a1 = await 聞く(問1);
+  const 形の答え = (a1.katachi && a1.katachi.choice) || '';
+  let 居 = 番たち.filter((i) => {
+    const z = (a1['z' + 鍵(i)] && a1['z' + 鍵(i)].probabilities) || {};
+    const 写る = (はい(a1, 'u' + 鍵(i)) + 1 - (z.nai || 0)) / 2;
+    const 欄 = (はい(a1, 'k' + 鍵(i)) + (z.ran || 0) / Math.max(0.05, (z.ran || 0) + (z.hikite || 0))) / 2;
+    return 写る >= 0.5 && 欄 < 0.5;
+  });
+  if (居.length < 2) return null;
+
+  // 2. 立ち順の中の人（答えは 番＋10 を鍵にする。つなぐ・分けるは 鍵 の数で扱う）
+  const 答え = {};
+  const 二の問い = (対象, 全員) => {
+    const 候 = Object.fromEntries(全員.map((i) => ['p' + 鍵(i), 呼[i]]));
+    const Q = {};
+    for (const i of 対象) {
+      const c = { ...候 };
+      delete c['p' + 鍵(i)];
+      Q['n' + 鍵(i)] = {
+        type: 'choice',
+        instructions:
+          前 +
+          `「${呼[i]}」の名前の、すぐ左どなりに書いてある名前は誰ですか。同じ横の並びで、左側にある名前のうちいちばん近いものを答えてください${並びの説明}。`,
+        criteria: { ...c, zowari: '左側に名前は無い（この横の並びの左端）' },
+      };
+      Q['m' + 鍵(i)] = {
+        type: 'choice',
+        instructions:
+          前 +
+          `「${呼[i]}」の名前の、すぐ右どなりに書いてある名前は誰ですか。同じ横の並びで、右側にある名前のうちいちばん近いものを答えてください${並びの説明}。`,
+        criteria: { ...c, zhajime: '右側に名前は無い（この横の並びの右端）' },
+      };
+      Q['t' + 鍵(i)] = {
+        type: 'choice',
+        instructions:
+          前 +
+          `「${呼[i]}」の名前は、何番目の立にありますか。立の番号の札や見出し（壱・弐・参、一・二・三、前立・後立など）は、その立の右端にあります。`,
+        criteria: Object.fromEntries([...Array(8).keys()].map((k) => ['t' + (k + 1), `${k + 1} 番目の立`])),
+      };
+      Q['f' + 鍵(i)] = {
+        type: 'choice',
+        instructions: 前 + `「${呼[i]}」の名前の、すぐ右どなりにあるものは何ですか。`,
+        criteria: 札の選択肢,
+      };
+      Q['d' + 鍵(i)] = {
+        type: 'noul',
+        instructions: 前 + `「${呼[i]}」という名前（名札・手書き・紙のどれでも）が、写真の中の 2 か所以上に書いてある。`,
+      };
+    }
+    return Q;
+  };
+  Object.assign(答え, await 聞く(二の問い(居, 居)));
+  const 鍵の数 = (xs) => xs.map((i) => i + 10);
+  const 番へ = (k) => k - 10;
+  let 鎖 = 並べる(つなぐ(鍵の数(居), 答え), 答え);
+
+  // 3. 並びの端から、抜けた人を拾う
+  for (let 回 = 0; 回 < 5; 回++) {
+    const 外 = 番たち.filter((i) => !居.includes(i));
+    if (!外.length) break;
+    const 候 = Object.fromEntries([
+      ...外.map((i) => ['p' + 鍵(i), 呼[i]]),
+      ['zz', '名札は無い（または上の名前の中にいない）'],
+    ]);
+    const Q = {};
+    for (const t of 鎖)
+      for (const [d, k] of [
+        ['L', t[t.length - 1]],
+        ['R', t[0]],
+      ])
+        Q['e' + d + k] = {
+          type: 'choice',
+          instructions:
+            前 +
+            `「${呼[番へ(k)]}」の名札のすぐ${d === 'L' ? '左' : '右'}どなり（同じ横の並び。間に空きや立の番号の札があってもよい）にある名札は誰ですか。`,
+          criteria: 候,
+        };
+    const r = await 聞く(Q);
+    const 足し = [];
+    for (const a of Object.values(r))
+      if (a && a.choice && a.choice !== 'zz' && Number(a.confidence) >= 0.7) {
+        const j = 番へ(Number(a.choice.slice(1)));
+        if (!居.includes(j) && !足し.includes(j)) 足し.push(j);
+      }
+    if (!足し.length) break;
+    居 = [...居, ...足し];
+    const r2 = await 聞く(二の問い(居, 居));
+    Object.assign(答え, r2);
+    鎖 = 並べる(つなぐ(鍵の数(居), 答え), 答え);
+  }
+
+  // 4. まとめて聞き直す（つながりの弱い所・札の取り合い・札が無いときの空き）
+  const P = (q, c) => 確(答え, q, c);
+  const 弱 = 鎖
+    .flatMap((t) => t.slice(1).map((j, k) => [t[k], j]))
+    .filter(([x, y]) => Math.min(P('n' + x, 'p' + y), P('m' + y, 'p' + x)) < 0.5);
+  const 札人 = {};
+  for (const k of 鍵の数(居))
+    for (const [b, v] of Object.entries((答え['f' + k] && 答え['f' + k].probabilities) || {}))
+      if (/^b/.test(b) && v >= 0.5) (札人[b] = 札人[b] || []).push(k);
+  const 争 = Object.entries(札人).filter(([, v]) => v.length > 1);
+  const 札無 = 鍵の数(居).every(
+    (k) =>
+      Object.entries((答え['f' + k] && 答え['f' + k].probabilities) || {})
+        .filter(([b]) => /^b/.test(b))
+        .reduce((a, [, v]) => a + v, 0) < 0.5
+  );
+  const 組 = 鎖.flatMap((t) => t.slice(1).map((j, k) => [t[k], j]));
+  const Q4 = {};
+  for (const [x, y] of 弱)
+    Q4[`y${x}_${y}`] = {
+      type: 'noul',
+      instructions:
+        前 +
+        `「${呼[番へ(x)]}」の名札のすぐ左どなりにある名札は、「${呼[番へ(y)]}」の名札である（間に立の番号の札や空きがあってもよいが、ほかの人の名札は無い）。`,
+    };
+  for (const [b, v] of 争)
+    Q4['s' + b] = {
+      type: 'choice',
+      instructions: 前 + `${札の名[b]}の番号の札（見出し）を見てください。その札のすぐ左どなりにある名札は誰ですか。`,
+      criteria: Object.fromEntries([...v.map((k) => ['p' + k, 呼[番へ(k)]]), ['other', 'どれでもない']]),
+    };
+  if (札無)
+    for (const [x, y] of 組)
+      Q4[`g${x}_${y}`] = {
+        type: 'noul',
+        instructions:
+          前 +
+          `「${呼[番へ(x)]}」の名札と「${呼[番へ(y)]}」の名札の間は、名札 1 枚分くらい以上あいている（くっついていない）。`,
+      };
+  const a4 = Object.keys(Q4).length ? await 聞く(Q4) : {};
+  for (const [b] of 争) {
+    const a = a4['s' + b];
+    if (a && Number(a.confidence) >= 0.8 && a.choice !== 'other')
+      for (const k of 札人[b])
+        if ('p' + k !== a.choice) {
+          const p = 答え['f' + k].probabilities;
+          p.hito = (p.hito || 0) + p[b];
+          p[b] = 0;
+        }
+  }
+
+  // 立に分ける
+  const 列 = 鎖.flat();
+  let 割 = 分ける(列, 答え);
+  if (札無) {
+    let k = 1;
+    割 = 列.map((o, m) => {
+      if (m && はい(a4, `g${列[m - 1]}_${o}`) >= 0.5) k++;
+      return k;
+    });
+  }
+
+  // 色
+  const 色 = new Set();
+  const 理由 = {};
+  const 足す = (k, r) => {
+    色.add(k);
+    理由[r] = (理由[r] || 0) + 1;
+  };
+  for (const k of 鍵の数(居)) if (はい(答え, 'd' + k) >= 0.5) 足す(k, '2か所');
+  for (const [b, v] of 争) {
+    const a = a4['s' + b];
+    if (!(a && Number(a.confidence) >= 0.8)) for (const k of v) 足す(k, '札の取り合い');
+  }
+  for (const t of 鎖) {
+    if (t.length === 1) 足す(t[0], '1人');
+    if (P('m' + t[0], 'zhajime') < 0.5) 足す(t[0], '先頭');
+    const e = t[t.length - 1];
+    if (P('n' + e, 'zowari') < 0.5) 足す(e, '末尾');
+    for (let k = 1; k < t.length; k++)
+      if (
+        Math.min(P('n' + t[k - 1], 'p' + t[k]), P('m' + t[k], 'p' + t[k - 1])) < 0.3 &&
+        !(はい(a4, `y${t[k - 1]}_${t[k]}`) >= 0.5)
+      )
+        足す(t[k], 'つなぎ');
+  }
+  let 抜けの知らせ = 0;
+  for (const i of 番たち) {
+    const u = はい(a1, 'u' + 鍵(i));
+    const k = はい(a1, 'k' + 鍵(i));
+    if (居.includes(i)) {
+      if (u < 0.8) 足す(i + 10, '写る');
+      if (k > 0.5) 足す(i + 10, '欠席欄');
+    } else if (u >= 0.2 && k < 0.9) 抜けの知らせ++;
+  }
+
+  const 立たち = [];
+  列.forEach((k, m) => {
+    if (m === 0 || 割[m] !== 割[m - 1]) 立たち.push([]);
+    立たち[立たち.length - 1].push({ 名簿の番: 番へ(k), 色: 色.has(k) });
+  });
+  return {
+    立たち,
+    形: 形の答え,
+    秒: Math.round((今() - 始め) / 100) / 10,
+    回数,
+    抜けの知らせ,
+    理由,
+  };
+}
+
+module.exports = { 立ち順を読む, 呼び名を作る, つなぐ, 並べる, 分ける, 名字 };

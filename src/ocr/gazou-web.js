@@ -193,20 +193,21 @@ export async function 写真を逆さにする(base64, mime) {
   return url.slice(url.indexOf(',') + 1);
 }
 
-/** 写真の全体を、長い辺 1536 までの JPEG（base64）に縮める。記録表の書き方を Gemini Decision に聞く写真（src/ocr/kakikata.js） */
-export async function 全体を縮める(base64, mime) {
+/** 写真の全体を、長い辺 1536（既定）までの JPEG（base64）に縮める。記録表の書き方を Gemini Decision に聞く写真（src/ocr/kakikata.js）。
+ *  立ち順を Decision で読むときは 2400・質 0.9（src/ocr/tachijunDecision.js。測ったときと同じ） */
+export async function 全体を縮める(base64, mime, 長い辺 = 1536, 質 = 0.88) {
   const img = await 画像にする(base64, mime);
   const 幅 = img.naturalWidth || img.width;
   const 高 = img.naturalHeight || img.height;
   if (!(幅 > 0 && 高 > 0)) throw new Error('写真の大きさを読めませんでした');
-  const 倍 = Math.min(1, 1536 / Math.max(幅, 高));
+  const 倍 = Math.min(1, 長い辺 / Math.max(幅, 高));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(幅 * 倍));
   canvas.height = Math.max(1, Math.round(高 * 倍));
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('写真を縮める画面の準備ができませんでした（Canvas を取れません）');
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const url = canvas.toDataURL('image/jpeg', 0.88);
+  const url = canvas.toDataURL('image/jpeg', 質);
   canvas.width = canvas.height = 0;
   return url.slice(url.indexOf(',') + 1);
 }

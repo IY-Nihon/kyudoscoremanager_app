@@ -107,6 +107,9 @@ const 端末の時間の上限 = () => {
   return Math.min(10 * 60 * 1000, Math.max(60 * 1000, 40 * 1000 * 何倍));
 };
 const 画像の道具 = require('./ocr/gazou-web');
+const { 立ち順を読む: Decisionで立ち順を読む } = require('./ocr/tachijunDecision');
+/** 立ち順を Decision だけで読むのは検証環境だけ（2026-12-18 本人「やってみて」。画面で秒と正しさを今の読み方と比べる） */
+const 立ち順をDecisionで読む = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID === 'kyudoscoremanager-stg';
 const { 書き方を見分ける } = require('./ocr/kakikata');
 // 板のマスは畳み込みの網（2026-10-09。板ごとに外して測って全結合 98.2% → 99.6〜99.9%。scripts/ocr-cells/tatami.mjs）
 const 板の重み = require('../scripts/ocr-cells/omomi-tatami.json');
@@ -732,6 +735,8 @@ const OCRRecordModal = ({
 
   // 読み取りが終わったら、送った写真と結果を取っておく。反映せずにやり直した・閉じた読み取りや、
   // 読めなかった読み取りも残す（使えなかった読み取りほど改善に要る。2026-09-26 に運用者から）。待たない
+  // 立ち順を Decision で読んだ様子（読み取りの記録に添える。読み方・秒・回数・色の理由・失敗の訳）
+  const 立ち順のDecision = React.useRef(null);
   const 読み取りを取っておく = (中身) => {
     const 記録 = require('./improvementLog');
     const id = 記録.新しいid();
@@ -753,6 +758,7 @@ const OCRRecordModal = ({
               秒: 秒にする(かかった時間.current),
               Geminiの答え: Geminiの答えたち.current,
               ...(書き方の見分け.current ? { 書き方: 書き方の見分け.current } : {}),
+              ...(立ち順のDecision.current ? { Decisionの立ち順: 立ち順のDecision.current } : {}),
             },
             中身
           ),
@@ -794,6 +800,7 @@ const OCRRecordModal = ({
     かかった時間.current = { 始め: Date.now(), Gemini: 0, Geminiの回数: 0 };
     Geminiの答えたち.current = [];
     書き方の見分け.current = null;
+    立ち順のDecision.current = null;
     /** この回の段を始める（前の段は閉じる）。ほかの回の段はこの回と裏で読み続けている回だけ残す */
     const 段へ = (鍵) =>
       set段たち((前) => {
@@ -824,6 +831,40 @@ const OCRRecordModal = ({
       );
       setStep('pick');
       return;
+    }
+
+    // 立ち順を Decision だけで読む（検証環境だけ。src/ocr/tachijunDecision.js）。読めない・失敗したときは今の読み方（3.6）へ
+    if (IS_WEB && mode === 'lineup' && 立ち順をDecisionで読む && images.length === 1) {
+      const 名簿 = allCandidates.filter((人) => !人.isAlumni && 人.name);
+      const 送った = Date.now();
+      try {
+        const 写真 = await 画像の道具.全体を縮める(images[0].base64, undefined, 2400, 0.9);
+        const 結果 = await Decisionで立ち順を読む(写真, 名簿, { 送る: (道, init) => 中継.中継へfetch(道, init) });
+        かかった時間.current.Gemini += Date.now() - 送った;
+        if (結果) {
+          かかった時間.current.Geminiの回数 += 結果.回数;
+          立ち順のDecision.current = {
+            読み方: 'Decision',
+            形: 結果.形,
+            秒: 結果.秒,
+            回数: 結果.回数,
+            抜けの知らせ: 結果.抜けの知らせ,
+            理由: 結果.理由,
+          };
+          if (捨てた() && !裏の回か()) return;
+          const rawTachi = 結果.立たち.map((立) => ({
+            seats: 立.map((席) => 名簿[席.名簿の番].name),
+            色: 立.map((席) => 席.色),
+          }));
+          applyMatching(rawTachi, !捨てた(), 裏の回か() ? 裏で受ける : null, 捨てた訳());
+          return;
+        }
+        立ち順のDecision.current = { 読み方: '今の読み方', 訳: '名簿の人が 2 人未満' };
+      } catch (誤り) {
+        かかった時間.current.Gemini += Date.now() - 送った;
+        立ち順のDecision.current = { 読み方: '今の読み方', 訳: String((誤り && 誤り.message) || 誤り).slice(0, 200) };
+        console.log('[OCRRecordModal] Decision の立ち順が失敗、今の読み方で読む:', 立ち順のDecision.current.訳);
+      }
     }
 
     let prompt = buildPrompt();
@@ -1455,9 +1496,11 @@ const OCRRecordModal = ({
   // 捨てた訳 … 画面に出さない回のログの印の中身（閉じた・やめた）
   const applyMatching = (rawTachi, 画面に出す = true, 裏へ = null, 捨てた訳 = '読んでいる途中で閉じた') => {
     const matched = rawTachi.map((立) => {
-      const seats = (Array.isArray(立.seats) ? 立.seats : []).map((rawText) => {
+      const seats = (Array.isArray(立.seats) ? 立.seats : []).map((rawText, 番) => {
         const 当たり = matchArcherName(rawText, allCandidates);
-        return { rawText: rawText || '', ...当たり };
+        // Decision の読みで迷いの残る人は黄色（あいまいな一致と同じ色）にする（src/ocr/tachijunDecision.js）
+        const 迷う = Array.isArray(立.色) && 立.色[番] && 当たり.status === 'matched';
+        return { rawText: rawText || '', ...当たり, ...(迷う ? { fuzzy: true } : {}) };
       });
       return { seats };
     });

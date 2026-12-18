@@ -1,0 +1,74 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { 立ち順を読む, 呼び名を作る, 分ける } = require('../src/ocr/tachijunDecision');
+
+test('呼び名：名字が同じ人は名前の 1 字を添え、字の形が違えば「とも書く」を添える', () => {
+  const 呼 = 呼び名を作る([{ name: '青木 斗真' }, { name: '青木 香' }, { name: '髙木 太郎' }, { name: '田中 一' }]);
+  assert.deepStrictEqual(呼, ['青木（斗）', '青木（香）', '髙木（高木 とも書く）', '田中']);
+});
+
+test('分ける：右どなりに 2 番目の立の札がある人の左から次の立になる', () => {
+  const 答え = {};
+  const 列 = [10, 11, 12, 13];
+  for (const k of 列) 答え['f' + k] = { probabilities: { hito: 0.9, other: 0.1 } };
+  答え.f12 = { probabilities: { b2: 0.95, hito: 0.05 } };
+  assert.deepStrictEqual(分ける(列, 答え), [1, 1, 2, 2]);
+});
+
+// 偽の Decision：板に右から A B | C D（D の右に弐の札）と並んでいる
+function 偽の板() {
+  const 並び = [0, 1, 2, 3];
+  let 回数 = 0;
+  const 送る = async (_道, init) => {
+    回数++;
+    const Q = JSON.parse(init.body).questions;
+    const answers = {};
+    for (const [鍵, 問] of Object.entries(Q)) {
+      const k = Number(鍵.replace(/^[a-zA-Z]+/, ''));
+      const 番 = k - 10;
+      const 位 = 並び.indexOf(番);
+      if (鍵 === 'katachi') answers[鍵] = { choice: 'fuda', confidence: 0.99, probabilities: { fuda: 0.99 } };
+      else if (/^u/.test(鍵)) answers[鍵] = { noul: 番 < 4 ? 0.99 : 0.01 };
+      else if (/^[kd]/.test(鍵)) answers[鍵] = { noul: 0.01 };
+      else if (/^z/.test(鍵)) answers[鍵] = { probabilities: 番 < 4 ? { hikite: 0.99 } : { nai: 0.99 } };
+      else if (/^[nm]/.test(鍵)) {
+        const 先 = 鍵[0] === 'n' ? 並び[位 + 1] : 並び[位 - 1];
+        const c = 先 === undefined ? (鍵[0] === 'n' ? 'zowari' : 'zhajime') : 'p' + (先 + 10);
+        answers[鍵] = { choice: c, confidence: 0.98, probabilities: { [c]: 0.98 } };
+        void 問;
+      } else if (/^t/.test(鍵)) answers[鍵] = { probabilities: { [位 < 2 ? 't1' : 't2']: 0.9 } };
+      else if (/^f/.test(鍵)) answers[鍵] = { probabilities: 位 === 2 ? { b2: 0.95 } : { hito: 0.9, other: 0.1 } };
+      else if (/^e/.test(鍵)) answers[鍵] = { choice: 'zz', confidence: 0.99 };
+      else answers[鍵] = { noul: 0.9, choice: 'other', confidence: 0.5 };
+    }
+    return { ok: true, json: async () => ({ answers }) };
+  };
+  return { 送る, 回数: () => 回数 };
+}
+
+test('立ち順を読む：左右の答えをつなぎ、札で 2 つの立に分ける。名簿にいない人は入れない', async () => {
+  const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
+  const 偽 = 偽の板();
+  const r = await 立ち順を読む('x', 名簿, { 送る: 偽.送る });
+  assert.deepStrictEqual(
+    r.立たち.map((立) => 立.map((席) => 席.名簿の番)),
+    [
+      [0, 1],
+      [2, 3],
+    ]
+  );
+  assert.strictEqual(r.形, 'fuda');
+  assert.ok(r.回数 >= 2);
+});
+
+test('立ち順を読む：名簿の人が 2 人未満なら null（呼ぶ側が今の読み方で読む）', async () => {
+  const 送る = async (_道, init) => {
+    const Q = JSON.parse(init.body).questions;
+    const answers = {};
+    for (const 鍵 of Object.keys(Q))
+      answers[鍵] = /^z/.test(鍵) ? { probabilities: { nai: 0.99 } } : { noul: 0.01, choice: 'other', probabilities: {} };
+    return { ok: true, json: async () => ({ answers }) };
+  };
+  assert.strictEqual(await 立ち順を読む('x', [{ name: '甲 一' }, { name: '乙 二' }], { 送る }), null);
+});
