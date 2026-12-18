@@ -751,25 +751,56 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     };
   const a2 = Object.keys(Q2).length ? await 聞く(Q2) : {};
 
-  // 端で拾った人を足して並びを作り直す
-  const 足し = [];
-  for (const [q, a] of Object.entries(a2))
-    if (/^e/.test(q) && a && a.choice && a.choice !== 'zz' && Number(a.confidence) >= 0.7) {
-      const j = 番へ(Number(a.choice.slice(1)));
-      if (!居.includes(j) && !足し.includes(j)) 足し.push(j);
-    }
-  if (足し.length) {
+  // 端で拾った人を足して並びを作り直す。拾えたら、新しい端でもう一度だけ拾う（最大 3 回。12/18：1 回だけだと最後の 3 人が抜けた）
+  const 端の問い = () => {
+    const 外2 = 番たち.filter((i) => !居.includes(i));
+    if (!外2.length) return {};
+    const 候 = Object.fromEntries([...外2.map((i) => ['p' + K(i), 呼[i]]), ['zz', '名札は無い（または上の名前の中にいない）']]);
+    const Q = {};
+    for (const t of 鎖)
+      for (const [d, k] of [
+        ['L', t[t.length - 1]],
+        ['R', t[0]],
+      ])
+        Q['e' + d + k] = {
+          type: 'choice',
+          instructions:
+            前 +
+            `「${呼[番へ(k)]}」の名札のすぐ${d === 'L' ? '左' : '右'}どなり（同じ横の並び。間に空きや立の番号の札があってもよい）にある名札は誰ですか。`,
+          criteria: 候,
+        };
+    return Q;
+  };
+  let 弱い拾い = 0;
+  const 拾う = (答) => {
+    const 足し = [];
+    for (const [q, a] of Object.entries(答))
+      if (/^e/.test(q) && a && a.choice && a.choice !== 'zz') {
+        const j = 番へ(Number(a.choice.slice(1)));
+        if (居.includes(j) || 足し.includes(j)) continue;
+        if (Number(a.confidence) >= 0.7) 足し.push(j);
+        else if (Number(a.confidence) >= 0.3) 弱い拾い++;
+      }
+    return 足し;
+  };
+  let 足し = 拾う(a2);
+  let 足した = false;
+  for (let 回 = 0; 足し.length && 回 < 3; 回++) {
+    足した = true;
     居 = [...居, ...足し];
-    // 足した人の左右を聞き、ほかの人の左右も足した人を候補に入れて聞き直す
-    Object.assign(答え, await 聞く(二の問い(居, 居)));
+    // 足した人の左右を聞き、ほかの人の左右も足した人を候補に入れて聞き直す。新しい端の拾い直しも一緒に聞く
+    for (const q of Object.keys(答え)) if (答え[q] && 答え[q].元) 答え[q].probabilities = 答え[q].元;
+    const 新答 = await 聞く({ ...二の問い(居, 居), ...(回 < 2 ? 端の問い() : {}) });
+    for (const [q, a] of Object.entries(新答)) if (!/^e/.test(q)) 答え[q] = a;
     for (const q of Object.keys(答え)) if (答え[q] && 答え[q].元) delete 答え[q].元;
     内に寄せる();
     鎖 = 並べる(つなぐ(居.map(K), 答え), 答え);
+    足し = 回 < 2 ? 拾う(新答) : [];
   }
   const 立 = 立に分ける(a2);
   const 終 = 色を見る(a2);
-  let 抜けの知らせ = 終.知人.length;
-  if (!足し.length) {
+  let 抜けの知らせ = 終.知人.length + 弱い拾い;
+  if (!足した) {
     for (const k of [...終.色]) if (はい(a2, 'c' + k) >= 0.95) 終.色.delete(k);
     for (const i of 終.知人) if (はい(a2, 'x' + K(i)) >= 0.95) 抜けの知らせ--;
   }
