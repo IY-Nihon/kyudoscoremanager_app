@@ -252,7 +252,10 @@ const AttendanceScreen = () => {
   // 表示している期間の練習日だけで数える（練習日で数える は日付の範囲で絞るので、絞った練習日をそのまま渡す）
   const 絞った練習日 = Object.fromEntries(filteredPracticeDays.map((日) => [日, practiceDays[日]]));
   // 区分で絞るのは人だけ（出席率の分母の練習日は同じ）
-  const stats = 練習日で数える(区.区分で絞る(members, 区分の絞り), sessions, 絞った練習日, {
+  // 退部した人は一覧に出さない（2026-12-19 本人。退部した日を持たないので、退部したあとの練習日まで欠席に数えていた。
+  // AI の出欠の答えも今は現役でない人を外している）
+  const 一覧の人 = 区.区分で絞る(members, 区分の絞り).filter((部員) => 学.在籍の状態(部員) !== 学.在籍.退部);
+  const stats = 練習日で数える(一覧の人, sessions, 絞った練習日, {
     今日: todayStr,
     現役か: isActiveInYear,
   })
