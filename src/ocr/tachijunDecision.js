@@ -790,6 +790,8 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     return Q;
   };
   let 弱い拾い = 0;
+  // 弱く拾った人（名簿の番）。並びには入れないが、画面の「写っているかもしれない部員」に出す
+  const 弱い人 = new Set();
   const 拾う = (答) => {
     const 足し = [];
     for (const [q, a] of Object.entries(答))
@@ -797,7 +799,10 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         const j = 番へ(Number(a.choice.slice(1)));
         if (居.includes(j) || 足し.includes(j)) continue;
         if (Number(a.confidence) >= 0.7) 足し.push(j);
-        else if (Number(a.confidence) >= 0.3) 弱い拾い++;
+        else if (Number(a.confidence) >= 0.3) {
+          弱い拾い++;
+          弱い人.add(j);
+        }
       }
     return 足し;
   };
@@ -817,13 +822,18 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   }
   const 立 = 立に分ける(a2);
   const 終 = 色を見る(a2);
-  let 抜けの知らせ = 終.知人.length + 弱い拾い;
+  // 写っているかもしれないのに並びに入らなかった人（名簿の番）。画面に名前を出す
+  //（12/19：知らせを画面に出しておらず、149 枚の外れ 5 枚が画面では何も出ない外れだった）
+  const 抜けかも = new Set(終.知人);
   if (!足した) {
     for (const k of [...終.色]) if (はい(a2, 'c' + k) >= 0.95) 終.色.delete(k);
     // 欄の中だと言い切れていない人（欄の答え 0.8 未満）は、確かめの答えで知らせを消さない（12/19：石塚が「遅」の欄の下の離れた所にいて、
     // 欄 0.61 なのに確かめ 0.96 で知らせが消え、色なしの外れになった）
-    for (const i of 終.知人) if (はい(a2, 'k' + K(i)) >= 0.8 && はい(a2, 'x' + K(i)) >= (終.食い違い.has(i) ? 0.5 : 0.95)) 抜けの知らせ--;
+    for (const i of 終.知人) if (はい(a2, 'k' + K(i)) >= 0.8 && はい(a2, 'x' + K(i)) >= (終.食い違い.has(i) ? 0.5 : 0.95)) 抜けかも.delete(i);
   }
+  for (const i of 弱い人) if (!居.includes(i)) 抜けかも.add(i);
+  // 知らせの数は、画面に名前を出す人の数（知らせがあるのに画面に何も出ない、を無くす）
+  const 抜けの知らせ = 抜けかも.size;
   return {
     立たち: 立.map((t) => t.map((k) => ({ 名簿の番: 番へ(k), 色: 終.色.has(k) }))),
     形: 形の答え,
@@ -831,6 +841,7 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     回数,
     各回,
     抜けの知らせ,
+    抜けかもの番: [...抜けかも],
     理由: 終.理由,
     色の数: 終.色.size,
   };

@@ -120,6 +120,28 @@ const styles = StyleSheet.create({
   // 立ち順の確認：名前の下に立の中の位置（大前〜落。折り返しても順が分かるように）
   席と位置: { alignItems: 'center', gap: 3 },
   席の位置: { fontSize: 11, fontWeight: 'bold', color: 色.文字_二, minHeight: 14 },
+  // 写っているかもしれない部員（Decision の読みで並びに入らなかった人）と、入れる所の ＋
+  入れる所: {
+    width: 28,
+    minHeight: 38,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: 色.黄,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  かもの段: {
+    marginTop: 4,
+    marginBottom: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 色.罫_明るい,
+  },
+  かもの見出し: { fontSize: 13, fontWeight: 'bold', color: 色.文字_二, marginBottom: 2 },
+  かもの説明: { fontSize: 12, color: 色.文字_二, marginBottom: 8 },
+  かもの名前: { backgroundColor: 色.黄の地, borderWidth: 2, borderColor: 色.黄 },
+  かもの名前_選んだ: { backgroundColor: 色.黄 },
 
   // 確認画面で、記録表に「合計」「総計」「間隔」の列が入る所の線（OCRRecordModal の 入る所の線）
   入る所の線: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, marginBottom: 14 },

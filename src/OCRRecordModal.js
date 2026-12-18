@@ -360,6 +360,51 @@ function 名前の色の凡例({ 迷いあり = false }) {
   );
 }
 
+/**
+ * 立ち順の確かめで、写っているかもしれない部員を入れる所（席の間の ＋）。名前を押して選んでいるあいだだけ出す
+ */
+function ここに入れる({ onPress }) {
+  return (
+    <TouchableOpacity style={styles.入れる所} onPress={onPress} accessibilityLabel="ここに入れる">
+      <Ionicons name="add" size={18} color={色.黄} />
+    </TouchableOpacity>
+  );
+}
+
+/**
+ * 写っているかもしれないのに並びに入らなかった部員（Decision の読み）。黄色で並べ、押すと入れる場所を選ぶ。
+ * 12/19 本人「部員かもしれない人みたいな感じで、色付ける」「外れなのに画面に何も出ない…これは絶対になくしたい」
+ */
+function 写っているかもしれない部員({ 人たち, 置く人, set置く人 }) {
+  if (!人たち.length) return null;
+  return (
+    <View style={styles.かもの段}>
+      <Text style={styles.かもの見出し}>写っているかもしれない部員</Text>
+      <Text style={styles.かもの説明}>
+        {置く人
+          ? `${置く人.name}を入れる所の ＋ を押してください`
+          : '写真にいれば、名前を押して入れる所を選んでください'}
+      </Text>
+      <View style={styles.seatRow}>
+        {人たち.map((人) => {
+          const 選んだ = 置く人 === 人;
+          return (
+            <TouchableOpacity
+              key={String(人.id)}
+              style={[styles.seatChip, styles.かもの名前, 選んだ && styles.かもの名前_選んだ]}
+              onPress={() => set置く人(選んだ ? null : 人)}
+            >
+              <Text style={styles.seatChipText} numberOfLines={2}>
+                {選んだ ? 'やめる' : `＋ ${人.name}`}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 /** 確かめの画面の下の段（撮り直す・記録表に反映する） */
 function 確かめの下の段({ 撮り直す, 反映する }) {
   return (
@@ -431,6 +476,11 @@ const OCRRecordModal = ({
   const [mode, setMode] = useState('lineup');
   const [images, setImages] = useState([]); // [{uri, base64}]
   const [tachiList, setTachiList] = useState([]); // [{seats:[{rawText,status,match,options}]}]
+  // 写っているかもしれないのに並びに入らなかった部員（Decision の読み。src/ocr/tachijunDecision.js の 抜けかもの番）。
+  // 確かめの画面の下に黄色で出し、押すと入れる場所を選べる（12/19 本人「部員かもしれない人みたいな感じで、色付ける」）
+  const [抜けかも, set抜けかも] = useState([]);
+  // 入れる場所を選んでいる人（null なら選んでいない）
+  const [置く人, set置く人] = useState(null);
   // record モード用: [{rawText, status, match, options, marks:['○','×','',...]}]
   const [recordRows, setRecordRows] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
@@ -477,6 +527,8 @@ const OCRRecordModal = ({
     set向き('右から');
     setImages([]);
     setTachiList([]);
+    set抜けかも([]);
+    set置く人(null);
     setRecordRows([]);
     setErrorMsg('');
     setPickerTarget(null);
@@ -608,7 +660,11 @@ const OCRRecordModal = ({
     set列の断り(届いた.列の断り || '');
     if (届いた.種類 === 'preview') {
       if (裏.モード === 'record') setRecordRows(届いた.recordRows || []);
-      else setTachiList(届いた.tachiList || []);
+      else {
+        setTachiList(届いた.tachiList || []);
+        set抜けかも(届いた.抜けかも || []);
+        set置く人(null);
+      }
       setStep('preview');
     } else if (届いた.種類 === 'dates') {
       set日付ごとの行(届いた.日付ごとの行);
@@ -839,7 +895,9 @@ const OCRRecordModal = ({
       const 送った = Date.now();
       try {
         const 写真 = await 画像の道具.全体を縮める(images[0].base64, undefined, 2400, 0.9, true);
-        const 結果 = await Decisionで立ち順を読む(写真, 名簿, { 送る: (道, init) => 中継.中継へfetch(道, init) });
+        const 結果 = await Decisionで立ち順を読む(写真, 名簿, {
+          送る: (道, init) => 中継.中継へfetch(道, init),
+        });
         かかった時間.current.Gemini += Date.now() - 送った;
         if (結果) {
           かかった時間.current.Geminiの回数 += 結果.回数;
@@ -858,14 +916,21 @@ const OCRRecordModal = ({
             seats: 立.map((席) => 名簿[席.名簿の番].name),
             色: 立.map((席) => 席.色),
           }));
-          applyMatching(rawTachi, !捨てた(), 裏の回か() ? 裏で受ける : null, 捨てた訳());
+          const 抜けた人 = (結果.抜けかもの番 || []).map((番) => 名簿[番]).filter(Boolean);
+          applyMatching(rawTachi, !捨てた(), 裏の回か() ? 裏で受ける : null, 捨てた訳(), 抜けた人);
           return;
         }
         立ち順のDecision.current = { 読み方: '今の読み方', 訳: '名簿の人が 2 人未満' };
       } catch (誤り) {
         かかった時間.current.Gemini += Date.now() - 送った;
-        立ち順のDecision.current = { 読み方: '今の読み方', 訳: String((誤り && 誤り.message) || 誤り).slice(0, 200) };
-        console.log('[OCRRecordModal] Decision の立ち順が失敗、今の読み方で読む:', 立ち順のDecision.current.訳);
+        立ち順のDecision.current = {
+          読み方: '今の読み方',
+          訳: String((誤り && 誤り.message) || 誤り).slice(0, 200),
+        };
+        console.log(
+          '[OCRRecordModal] Decision の立ち順が失敗、今の読み方で読む:',
+          立ち順のDecision.current.訳
+        );
       }
     }
 
@@ -952,7 +1017,10 @@ const OCRRecordModal = ({
         const 頼み = 考えない
           ? {
               contents: [{ role: 'user', parts }],
-              generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } },
+              generationConfig: {
+                responseMimeType: 'application/json',
+                thinkingConfig: { thinkingBudget: 0 },
+              },
             }
           : parts;
         const 頼み方 = 止める ? { signal: 止める } : undefined;
@@ -1484,7 +1552,8 @@ const OCRRecordModal = ({
   // 記録表は「形」だけを読ませる（○× は端末の網で読む。2026-10-15）。○× を書かせないと答えが短く速くなり、
   // 人数・組の分け方・列の位置（x）もよく合った（3.8・3.7 で確かめた。3.6 は混雑で測れていない）。
   // 端末が ○× を読めなかったときだけ、○× つきの 記録の指示文 で読み直す（下の 印つきで読み直す）
-  const buildRecordPrompt = (書き方) => 記録の形の指示文({ 手がかり: buildNameHint(), 枚数: images.length, 向き, 書き方 });
+  const buildRecordPrompt = (書き方) =>
+    記録の形の指示文({ 手がかり: buildNameHint(), 枚数: images.length, 向き, 書き方 });
 
   const buildLineupPrompt = () => 立ち順の指示文({ 手がかり: buildNameHint(), 枚数: images.length, 向き });
 
@@ -1496,7 +1565,13 @@ const OCRRecordModal = ({
   // 画面に出す … 読んでいる途中で閉じた・やめた回は false（ログだけ送り、窓には出さない）。
   // 裏へ … 閉じたあとも読み続けている回なら、結果を預ける先（次に開いたときに確かめの画面に出す）。
   // 捨てた訳 … 画面に出さない回のログの印の中身（閉じた・やめた）
-  const applyMatching = (rawTachi, 画面に出す = true, 裏へ = null, 捨てた訳 = '読んでいる途中で閉じた') => {
+  const applyMatching = (
+    rawTachi,
+    画面に出す = true,
+    裏へ = null,
+    捨てた訳 = '読んでいる途中で閉じた',
+    抜けた人 = []
+  ) => {
     const matched = rawTachi.map((立) => {
       const seats = (Array.isArray(立.seats) ? 立.seats : []).map((rawText, 番) => {
         const 当たり = matchArcherName(rawText, allCandidates);
@@ -1515,11 +1590,29 @@ const OCRRecordModal = ({
       ...(画面に出す ? {} : { 閉じた: 捨てた訳 }),
     });
     if (!画面に出す) {
-      if (裏へ) 裏へ({ 種類: 'preview', tachiList: matched, 記録id });
+      if (裏へ) 裏へ({ 種類: 'preview', tachiList: matched, 抜けかも: 抜けた人, 記録id });
       return;
     }
     setTachiList(matched);
+    set抜けかも(抜けた人);
+    set置く人(null);
     setStep('preview');
+  };
+
+  /** 写っているかもしれない部員を、選んだ立の sIdx の席の前（sIdx が席の数なら最後）に入れる */
+  const 抜けた人を入れる = (tachiIdx, seatIdx) => {
+    if (!置く人) return;
+    const 人 = 置く人;
+    setTachiList((prev) =>
+      prev.map((立, 番) => {
+        if (番 !== tachiIdx) return 立;
+        const seats = [...立.seats];
+        seats.splice(seatIdx, 0, { status: 'matched', match: 人, rawText: 人.name });
+        return { ...立, seats };
+      })
+    );
+    set抜けかも((前) => 前.filter((p) => p !== 人));
+    set置く人(null);
   };
 
   // ─────────────────────────────────────────
@@ -2333,36 +2426,47 @@ const OCRRecordModal = ({
                           if (seat.status === 'empty') return null; // 空欄の的はプレビュー画面にも何も入れない（表示しない）
                           const 中の番 = 載る席.indexOf(seat);
                           return (
-                            <View key={sIdx} style={styles.席と位置}>
-                              <TouchableOpacity
-                                style={[styles.seatChip, { backgroundColor: seatColor(seat) }]}
-                                onPress={() => {
-                                  setPickerTarget({ tachiIdx: tIdx, seatIdx: sIdx });
-                                  // 要確認・ゲストのセルは、OCRが読み取った文字列をそのまま検索欄に入れて
-                                  // 候補（例：渡辺姓の複数人）をすぐ絞り込んだ状態で開く
-                                  setPickerSearch(
-                                    seat.status === 'ambiguous' || seat.status === 'guest'
-                                      ? seat.rawText || ''
-                                      : ''
-                                  );
-                                }}
-                              >
-                                <Text style={styles.seatChipText} numberOfLines={2}>
-                                  {seatLabel(seat)}
+                            <React.Fragment key={sIdx}>
+                              {!!置く人 && <ここに入れる onPress={() => 抜けた人を入れる(tIdx, sIdx)} />}
+                              <View style={styles.席と位置}>
+                                <TouchableOpacity
+                                  style={[styles.seatChip, { backgroundColor: seatColor(seat) }]}
+                                  onPress={() => {
+                                    setPickerTarget({ tachiIdx: tIdx, seatIdx: sIdx });
+                                    // 要確認・ゲストのセルは、OCRが読み取った文字列をそのまま検索欄に入れて
+                                    // 候補（例：渡辺姓の複数人）をすぐ絞り込んだ状態で開く
+                                    setPickerSearch(
+                                      seat.status === 'ambiguous' || seat.status === 'guest'
+                                        ? seat.rawText || ''
+                                        : ''
+                                    );
+                                  }}
+                                >
+                                  <Text style={styles.seatChipText} numberOfLines={2}>
+                                    {seatLabel(seat)}
+                                  </Text>
+                                </TouchableOpacity>
+                                <Text style={styles.席の位置}>
+                                  {中の番 >= 0 ? 立の中の呼び名(中の番, 載る席.length) : ''}
                                 </Text>
-                              </TouchableOpacity>
-                              <Text style={styles.席の位置}>
-                                {中の番 >= 0 ? 立の中の呼び名(中の番, 載る席.length) : ''}
-                              </Text>
-                            </View>
+                              </View>
+                            </React.Fragment>
                           );
                         })}
+                        {!!置く人 && (
+                          <ここに入れる onPress={() => 抜けた人を入れる(tIdx, tachi.seats.length)} />
+                        )}
                       </View>
                       {/* 反映すると、立のあとに間隔が入る（最後の立のあとにも。buildArchersArray） */}
                       {載る席.length > 0 && <入る所の線 種="間隔" 字="ここに「間隔」の列が入ります" />}
                     </View>
                   );
                 })}
+                <写っているかもしれない部員
+                  人たち={抜けかも.filter((人) => !selectedMemberIds.has(人.id))}
+                  置く人={置く人}
+                  set置く人={set置く人}
+                />
               </ScrollView>
 
               <確かめの下の段 撮り直す={撮り直す} 反映する={handleApply} />
