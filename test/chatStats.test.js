@@ -1105,8 +1105,16 @@ test('聞き返し（2026-12-03 本人）：名前が違えば名前だけ。同
     人('山田 次郎', { id: 'y2', grade: 2 }),
   ];
   const 記録たち = [
-    { id: 'r1', date: new Date(2026, 10, 3).getTime(), archers: [{ memberId: 's1', name: '齋藤 花子', marks: ['○'] }] },
-    { id: 'r2', date: new Date(2026, 10, 20).getTime(), archers: [{ memberId: 's2', name: '斎藤 花子', marks: ['×'] }] },
+    {
+      id: 'r1',
+      date: new Date(2026, 10, 3).getTime(),
+      archers: [{ memberId: 's1', name: '齋藤 花子', marks: ['○'] }],
+    },
+    {
+      id: 'r2',
+      date: new Date(2026, 10, 20).getTime(),
+      archers: [{ memberId: 's2', name: '斎藤 花子', marks: ['×'] }],
+    },
   ];
   const 選び = { 区分たち };
   // 同姓同名：学年と区分
@@ -1123,9 +1131,15 @@ test('聞き返し（2026-12-03 本人）：名前が違えば名前だけ。同
   const 斎藤2 = 一人の成績(名簿, 記録たち, '斉藤花子', undefined, 選び);
   assert.equal(斎藤2.error, '選手が見つかりませんでした。', '斉と斎は別の字');
   const 斎藤3 = 一人の成績(名簿, [], '斎藤', undefined, 選び);
-  assert.deepEqual(斎藤3.候補, ['齋藤 花子（3年・まだ記録に出ていない）', '斎藤 花子（3年・まだ記録に出ていない）']);
+  assert.deepEqual(斎藤3.候補, [
+    '齋藤 花子（3年・まだ記録に出ていない）',
+    '斎藤 花子（3年・まだ記録に出ていない）',
+  ]);
   const 斎藤4 = 一人の成績(名簿, 記録たち, '斎藤', undefined, 選び);
-  assert.deepEqual(斎藤4.候補, ['齋藤 花子（3年・最後に来た日 2026年11月3日）', '斎藤 花子（3年・最後に来た日 2026年11月20日）']);
+  assert.deepEqual(斎藤4.候補, [
+    '齋藤 花子（3年・最後に来た日 2026年11月3日）',
+    '斎藤 花子（3年・最後に来た日 2026年11月20日）',
+  ]);
   // 名前が違えば名前だけ（前のまま）
   const 山田 = 一人の成績(名簿, 記録たち, '山田', undefined, 選び);
   assert.deepEqual(山田.候補, ['山田 一郎', '山田 次郎']);
@@ -1154,4 +1168,19 @@ test('一射・一手：20 射の記録でも、立ごとに 2 本だけ引い�
   assert.equal(r.oneHand.手の数, 2);
   assert.equal(r.oneHand.的中率, '50.0%');
   assert.equal(r.oneShot.射数, 1);
+});
+
+// 2026-12-19：名簿で名前を直した人の、直す前の射が別の人として並んでいた。ID があれば今の名簿の名前で束ねる
+test('射位ごとの成績：名前を直した人は、直す前の記録も今の名前で 1 人に束ねる', () => {
+  const { 射位ごとの成績 } = require('../src/chatStats');
+  const 人たち = [{ id: 'm1', name: '渡辺 優' }];
+  const 記録たち = [
+    { date: 1, archers: [{ memberId: 'm1', name: '渡辺 優樹', marks: ['○', '×', '○', '○'] }] },
+    { date: 2, archers: [{ memberId: 'm1', name: '渡辺 優', marks: ['×', '×', '○', '○'] }] },
+  ];
+  const { 一覧 } = 射位ごとの成績(人たち, 記録たち, {});
+  assert.deepStrictEqual(
+    一覧.map((x) => [x.名前, x.全体の射数]),
+    [['渡辺 優', 8]]
+  );
 });
