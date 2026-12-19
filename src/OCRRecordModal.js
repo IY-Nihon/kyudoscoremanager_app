@@ -108,8 +108,8 @@ const 端末の時間の上限 = () => {
 };
 const 画像の道具 = require('./ocr/gazou-web');
 const { 立ち順を読む2: Decisionで立ち順を読む } = require('./ocr/tachijunDecision');
-/** 立ち順を Decision だけで読むのは検証環境だけ（2026-12-18 本人「やってみて」。画面で秒と正しさを今の読み方と比べる） */
-const 立ち順をDecisionで読む = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID === 'kyudoscoremanager-stg';
+/** 立ち順を Decision で読む（2026-12-18 本人「やってみて」で検証環境から。12/19 本人「入れる」で本番も。読めないときは今の読み方） */
+const 立ち順をDecisionで読む = true;
 const { 書き方を見分ける } = require('./ocr/kakikata');
 // 板のマスは畳み込みの網（2026-10-09。板ごとに外して測って全結合 98.2% → 99.6〜99.9%。scripts/ocr-cells/tatami.mjs）
 const 板の重み = require('../scripts/ocr-cells/omomi-tatami.json');
