@@ -28,6 +28,8 @@ const { styles } = require('./analysisStyles');
 const { 型の節, 立ちの結果の棒たち, 的の選び } = require('./analysisParts');
 // 部員の詳細の窓（成績・推移・比較・矢所・弓具）も別のファイル（2026-10-05）
 const { 部員の詳細の窓 } = require('./AnalysisMemberDetail');
+const { 部のふりかえりの窓 } = require('./FurikaeriBuModal');
+const { ふりかえる年 } = require('./furikaeriBu');
 
 const AnalysisScreen = ({ navigation }) => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
@@ -36,6 +38,9 @@ const AnalysisScreen = ({ navigation }) => {
   // 個人ログインで「全員を見る」の無い役（部員（自分）など）は、自分の分だけ（src/yaku.js・2026-11-19）。
   // 全員を見る役は団体と同じ順位・絞り込みを出す
   const 自分の分だけ = useScoreStore((状態) => 役の決まり.自分の分だけか(状態));
+  // 部の年のふりかえり（src/FurikaeriBuModal.js）。入口の置き場所は仮（2026-12-17）
+  const [ふりかえる, ふりかえるを置く] = React.useState(false);
+  const 振返の年 = ふりかえる年(new Date());
   const {
     analysisSelectedTags = [],
     analysisTagLogic = 'AND',
@@ -684,6 +689,19 @@ const AnalysisScreen = ({ navigation }) => {
     <View style={styles.safeArea}>
       <View style={styles.header}>
         <Text style={styles.title}>的中分析</Text>
+        {自分の分だけ || !振返の年 ? null : (
+          <TouchableOpacity
+            testID="振返を開く"
+            accessibilityRole="button"
+            onPress={() => ふりかえるを置く(true)}
+            style={{ minHeight: 44, marginTop: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 色.地 }}
+          >
+            <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{振返の年}年の記録</Text>
+          </TouchableOpacity>
+        )}
+        {ふりかえる && 振返の年 ? (
+          <部のふりかえりの窓 年={振返の年} 閉じる={() => ふりかえるを置く(false)} />
+        ) : null}
       </View>
       {引く.しるし}
       <ScrollView ref={引く.ref} contentContainerStyle={styles.content} {...位置の控え}>
