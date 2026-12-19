@@ -224,7 +224,7 @@ src/LoginScreen.js      団体/メンバーログイン・メールアドレス�
 src/RecordScreen.js      記録画面
 src/HistoryScreen.js     履歴画面
 src/AnalysisScreen.js   分析画面
-src/FurikaeriBuModal.js  部の年のふりかえりの窓（分析の上の「○○年の記録」。数え方は furikaeriBu.js）
+src/FurikaeriBuModal.js  部の年のふりかえりの窓（分析の上の「○○年のふりかえり」。数え方は furikaeriBu.js）
 src/MemberScreen.js     メンバー管理
 src/SettingsScreen.js   設定・お問い合わせ
 src/AIChatBot.js        AIチャットボット（指示文と Q&A は chatKnowledge.js、道具の宣言は chatTools.js、見た目は chatStyles.js）

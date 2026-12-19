@@ -696,7 +696,7 @@ const AnalysisScreen = ({ navigation }) => {
             onPress={() => ふりかえるを置く(true)}
             style={{ minHeight: 44, marginTop: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 色.地 }}
           >
-            <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{振返の年}年の記録</Text>
+            <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{振返の年}年のふりかえり</Text>
           </TouchableOpacity>
         )}
         {ふりかえる && 振返の年 ? (

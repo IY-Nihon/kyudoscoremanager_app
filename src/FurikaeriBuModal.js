@@ -58,7 +58,7 @@ const 部のふりかえりの窓 = ({ 年, 閉じる }) => {
         <View style={styles.頭}>
           <View style={styles.幅}>
             <View style={styles.題の行}>
-              <Text style={styles.題}>{年}年の記録</Text>
+              <Text style={styles.題}>{年}年のふりかえり</Text>
               <Pressable testID="振返-閉じる" accessibilityRole="button" accessibilityLabel="閉じる" onPress={閉じる} style={styles.閉じる}>
                 <Icons.Ionicons name="close" size={26} color={色.文字} />
               </Pressable>
