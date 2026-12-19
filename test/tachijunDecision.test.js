@@ -119,3 +119,32 @@ test('立ち順を読む2：預かりが無い（409）なら写真を付けて�
   assert.deepStrictEqual(見た, ['写真', '@azuke', '写真', '写真']);
   assert.strictEqual(r.立たち.flat().length, 4);
 });
+
+// 12/19 本人「順番待ちでルーティング」：中継が待つ長さ付きの 429 を返したら、合計が上限に収まるあいだは待って送り直す
+test('立ち順を読む2：中継の順番待ち（429 と待ち）は待って送り直し、上限を超えたら投げる（今の読み方へ）', async () => {
+  const { 立ち順を読む2, 順番を待つ上限 } = require('../src/ocr/tachijunDecision');
+  const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
+  const 待ちの返事 = (待ち) => {
+    const r = { ok: false, status: 429, headers: { get: () => null }, json: async () => ({ 待ち }) };
+    r.clone = () => r;
+    return r;
+  };
+  // 1 回目だけ 2 回待たされる
+  const 偽 = 偽の板();
+  let 回 = 0;
+  const 待った = [];
+  const 送る = async (道, init) => {
+    回++;
+    if (回 <= 2) return 待ちの返事(5000);
+    const r = await 偽.送る(道, init);
+    return { ...r, status: 200, headers: { get: () => null } };
+  };
+  const r = await 立ち順を読む2('写真', 名簿, { 送る, 待つ: async (ms) => 待った.push(ms) });
+  assert.deepStrictEqual(待った, [5200, 5200]);
+  assert.strictEqual(r.立たち.flat().length, 4);
+  assert.strictEqual(r.各回[0].順番を待った秒, 10.4);
+
+  // 待ちが上限を超えるなら待たずに投げる
+  const 長い = async () => 待ちの返事(順番を待つ上限 + 1);
+  await assert.rejects(立ち順を読む2('写真', 名簿, { 送る: 長い, 待つ: async () => {} }), /429/);
+});

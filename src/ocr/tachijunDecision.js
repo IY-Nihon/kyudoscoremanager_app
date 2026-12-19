@@ -445,6 +445,9 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   const 呼 = 呼び名を作る(名簿);
   // 写真は 1 回目に中継へ預け、2 回目は目印だけ送る（12/18 本人「うん」。中継が 2 分だけ預かる。見つからなければ写真を付けて送り直す）
   let 預かりid = '';
+  // 中継の順番待ちで待った合計（ミリ秒）
+  let 順番を待った = 0;
+  const 待つ = 道具.待つ || ((ms) => new Promise((ok) => setTimeout(ok, ms)));
   const 送り出す = async (questions, 預かりで) => {
     const 止め = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const 時計 = setTimeout(() => 止め && 止め.abort(), 道具.待つ長さ || 25000);
@@ -475,12 +478,32 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
       預かり = false;
       ({ 返り, KB } = await 送り出す(questions, false));
     }
+    // 中継の順番待ち（chukei の src/junban-keisan.mjs。12/19 本人「順番待ちでルーティング」）：どの鍵も埋まっていると、
+    // 待つ長さ（ミリ秒）を付けた 429 が返る。1 枚で待った合計が 順番を待つ上限 に収まるあいだは待って送り直し、
+    // 超えるなら投げて今の読み方へ（今の読み方は混んだ日に 1〜3 分かかる）
+    while (返り && 返り.status === 429) {
+      const 中 = await 返り
+        .clone()
+        .json()
+        .catch(() => null);
+      const 待ち = Number(中 && 中.待ち);
+      if (!(待ち > 0) || 順番を待った + 待ち > 順番を待つ上限) break;
+      await 待つ(待ち + 200);
+      順番を待った += 待ち + 200;
+      ({ 返り, KB } = await 送り出す(questions, !!預かりid));
+    }
     if (!返り || !返り.ok) throw new Error('Decision の状態 ' + (返り && 返り.status));
     const id = 返り.headers && 返り.headers.get && 返り.headers.get('X-Kyudo-Azuke-Id');
     if (id) 預かりid = id;
     const j = await 返り.json();
     if (!j || !j.answers) throw new Error('Decision の答えが無い');
-    各回.push({ 問い: Object.keys(questions).length, KB, 預かり, 秒: Math.round((今() - 送った) / 100) / 10 });
+    各回.push({
+      問い: Object.keys(questions).length,
+      KB,
+      預かり,
+      秒: Math.round((今() - 送った) / 100) / 10,
+      ...(順番を待った ? { 順番を待った秒: Math.round(順番を待った / 100) / 10 } : {}),
+    });
     return j.answers;
   };
   const 番たち = 名簿.map((_, i) => i);
@@ -853,4 +876,7 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   };
 }
 
-module.exports = { 立ち順を読む, 立ち順を読む2, 呼び名を作る, つなぐ, 並べる, 分ける, 名字 };
+/** 立ち順 1 枚で、中継の順番待ちを待ってよい合計（ミリ秒）。超えたら今の読み方へ */
+const 順番を待つ上限 = 90000;
+
+module.exports = { 順番を待つ上限, 立ち順を読む, 立ち順を読む2, 呼び名を作る, つなぐ, 並べる, 分ける, 名字 };
