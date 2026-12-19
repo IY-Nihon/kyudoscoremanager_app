@@ -28,7 +28,8 @@ function 偽の板() {
       const k = Number(鍵.replace(/^[a-zA-Z]+/, ''));
       const 番 = k - 10;
       const 位 = 並び.indexOf(番);
-      if (鍵 === 'katachi') answers[鍵] = { choice: 'fuda', confidence: 0.99, probabilities: { fuda: 0.99 } };
+      if (鍵 === 'soto') answers[鍵] = { noul: 偽.外 };
+      else if (鍵 === 'katachi') answers[鍵] = { choice: 'fuda', confidence: 0.99, probabilities: { fuda: 0.99 } };
       else if (/^u/.test(鍵)) answers[鍵] = { noul: 番 < 4 ? 0.99 : 0.01 };
       else if (/^[kd]/.test(鍵)) answers[鍵] = { noul: 0.01 };
       else if (/^z/.test(鍵)) answers[鍵] = { probabilities: 番 < 4 ? { hikite: 0.99 } : { nai: 0.99 } };
@@ -44,7 +45,8 @@ function 偽の板() {
     }
     return { ok: true, json: async () => ({ answers }) };
   };
-  return { 送る, 回数: () => 回数 };
+  const 偽 = { 送る, 回数: () => 回数, 外: 0.02 };
+  return 偽;
 }
 
 test('立ち順を読む：左右の答えをつなぎ、札で 2 つの立に分ける。名簿にいない人は入れない', async () => {
@@ -147,4 +149,23 @@ test('立ち順を読む2：中継の順番待ち（429 と待ち）は待って
   // 待ちが上限を超えるなら待たずに投げる
   const 長い = async () => 待ちの返事(順番を待つ上限 + 1);
   await assert.rejects(立ち順を読む2('写真', 名簿, { 送る: 長い, 待つ: async () => {} }), /429/);
+});
+
+// 12/19 本人「切り替えを作って」：名簿にいない名前（卒業生など）が並びにありそうなら、落としたまま返さず今の読み方へ
+test('立ち順を読む2：並びに名簿にない名前がありそうなら null（今の読み方へ）。無ければそのまま読む', async () => {
+  const { 立ち順を読む2 } = require('../src/ocr/tachijunDecision');
+  const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
+  const 偽 = 偽の板();
+  let 問い = null;
+  const 送る = async (道, init) => {
+    if (!問い) 問い = JSON.parse(init.body).questions;
+    const r = await 偽.送る(道, init);
+    return { ...r, status: 200, headers: { get: () => null } };
+  };
+  偽.外 = 0.9;
+  assert.strictEqual(await 立ち順を読む2('写真', 名簿, { 送る }), null);
+  assert.match(問い.soto.instructions, /甲/);
+  偽.外 = 0.02;
+  const r = await 立ち順を読む2('写真', 名簿, { 送る });
+  assert.strictEqual(r.立たち.flat().length, 4);
 });
