@@ -335,7 +335,7 @@ const 秒にする = (時間) => {
 };
 
 /** 確かめの画面の、名前の色の見方（一致・要確認・ゲスト。紙の記録なら、迷ったマスも） */
-function 名前の色の凡例({ 迷いあり = false }) {
+function 名前の色の凡例({ 迷いあり = false, 迷った名前あり = false }) {
   return (
     <View style={styles.legendRow}>
       <View style={styles.legendItem}>
@@ -350,6 +350,12 @@ function 名前の色の凡例({ 迷いあり = false }) {
         <View style={[styles.legendDot, { backgroundColor: 色.地_F0F0F0 }]} />
         <Text style={styles.legendText}>ゲスト</Text>
       </View>
+      {迷った名前あり && (
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, styles.legendDotMayoiName]} />
+          <Text style={styles.legendText}>迷った名前</Text>
+        </View>
+      )}
       {迷いあり && (
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, styles.legendDotMayoi]} />
@@ -481,6 +487,11 @@ const OCRRecordModal = ({
   const [抜けかも, set抜けかも] = useState([]);
   // 入れる場所を選んでいる人（null なら選んでいない）
   const [置く人, set置く人] = useState(null);
+  // 確かめの画面で動かす名前（押して「この名前を動かす」・「もう 1 か所に入れる」）。{ tachiIdx, seatIdx, 足す }
+  const [動かす元, set動かす元] = useState(null);
+  // 長押しして掴んだ名前と、離すと入る所（{ tachiIdx, seatIdx }。seatIdx の席の前、席の数なら最後）
+  const [掴んだ, set掴んだ] = useState(null);
+  const [落とす先, set落とす先] = useState(null);
   // record モード用: [{rawText, status, match, options, marks:['○','×','',...]}]
   const [recordRows, setRecordRows] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
@@ -529,6 +540,7 @@ const OCRRecordModal = ({
     setTachiList([]);
     set抜けかも([]);
     set置く人(null);
+    set動かす元(null);
     setRecordRows([]);
     setErrorMsg('');
     setPickerTarget(null);
@@ -664,6 +676,8 @@ const OCRRecordModal = ({
         setTachiList(届いた.tachiList || []);
         set抜けかも(届いた.抜けかも || []);
         set置く人(null);
+        set動かす元(null);
+        set動かす元(null);
       }
       setStep('preview');
     } else if (届いた.種類 === 'dates') {
@@ -915,6 +929,7 @@ const OCRRecordModal = ({
           const rawTachi = 結果.立たち.map((立) => ({
             seats: 立.map((席) => 名簿[席.名簿の番].name),
             色: 立.map((席) => 席.色),
+            二か所: 立.map((席) => !!席.二か所),
           }));
           const 抜けた人 = (結果.抜けかもの番 || []).map((番) => 名簿[番]).filter(Boolean);
           applyMatching(rawTachi, !捨てた(), 裏の回か() ? 裏で受ける : null, 捨てた訳(), 抜けた人);
@@ -1577,7 +1592,14 @@ const OCRRecordModal = ({
         const 当たり = matchArcherName(rawText, allCandidates);
         // Decision の読みで迷いの残る人は黄色（あいまいな一致と同じ色）にする（src/ocr/tachijunDecision.js）
         const 迷う = Array.isArray(立.色) && 立.色[番] && 当たり.status === 'matched';
-        return { rawText: rawText || '', ...当たり, ...(迷う ? { fuzzy: true } : {}) };
+        // 2 か所に書いてあるのに 1 か所しか置けなかった人。名前を押すと「もう 1 か所に入れる」が出る
+        const 二か所 = Array.isArray(立.二か所) && 立.二か所[番] && 当たり.status === 'matched';
+        return {
+          rawText: rawText || '',
+          ...当たり,
+          ...(迷う ? { fuzzy: true } : {}),
+          ...(二か所 ? { 二か所: true } : {}),
+        };
       });
       return { seats };
     });
@@ -1596,6 +1618,7 @@ const OCRRecordModal = ({
     setTachiList(matched);
     set抜けかも(抜けた人);
     set置く人(null);
+    set動かす元(null);
     setStep('preview');
   };
 
@@ -1613,7 +1636,90 @@ const OCRRecordModal = ({
     );
     set抜けかも((前) => 前.filter((p) => p !== 人));
     set置く人(null);
+    set動かす元(null);
   };
+
+  /**
+   * 確かめの画面で、名前を別の所へ移す（元.足す なら写して、もう 1 か所に入れる）。
+   * 行き先は 先立 の 先番 の席の前（先番が席の数なら最後）。移した名前は見た上なので、迷いの色は消す
+   */
+  const 名前を移す = (元, 先立, 先番) => {
+    setTachiList((prev) => {
+      const 席 = prev[元.tachiIdx] && prev[元.tachiIdx].seats[元.seatIdx];
+      if (!席 || !prev[先立]) return prev;
+      const next = prev.map((立) => ({ ...立, seats: [...立.seats] }));
+      const 移す席 = { ...席, fuzzy: false, 二か所: false };
+      let 番 = 先番;
+      if (元.足す) next[元.tachiIdx].seats[元.seatIdx] = { ...席, fuzzy: false, 二か所: false };
+      else {
+        next[元.tachiIdx].seats.splice(元.seatIdx, 1);
+        if (元.tachiIdx === 先立 && 元.seatIdx < 先番) 番--;
+      }
+      next[先立].seats.splice(番, 0, 移す席);
+      return next;
+    });
+    set動かす元(null);
+  };
+  /** 入れる所の ＋ を押した。動かしている名前があればそれを、無ければ写っているかもしれない部員を入れる */
+  const 入れる所を押した = (tachiIdx, seatIdx) =>
+    動かす元 ? 名前を移す(動かす元, tachiIdx, seatIdx) : 抜けた人を入れる(tachiIdx, seatIdx);
+
+  // 長押しして掴んだ名前を、指（マウス）に合わせて動かし、離した所へ入れる（画面は web だけ。id で席の位置を測る）。
+  // 窓ごと受け止めるので、どこで離しても必ず終わる（記録表の並べ替えで 2026-09-09 に踏んだ「離しても付いてくる」を避ける）
+  React.useEffect(() => {
+    if (!掴んだ || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    let 先 = null;
+    const 測る = (x, y) => {
+      let 近い = null;
+      let 距離 = Infinity;
+      document.querySelectorAll('[id^="kakunin-seki-"]').forEach((el) => {
+        const m = el.id.match(/^kakunin-seki-(\d+)-(\d+)$/);
+        if (!m) return;
+        const 枠 = el.getBoundingClientRect();
+        const 横 = (枠.left + 枠.right) / 2;
+        // 段（縦）の違いを重く見る。同じ段のいちばん近い名前の、左右どちらか
+        const d = Math.hypot(x - 横, (y - (枠.top + 枠.bottom) / 2) * 2);
+        if (d < 距離) {
+          距離 = d;
+          近い = { tachiIdx: Number(m[1]), seatIdx: Number(m[2]), 横 };
+        }
+      });
+      return 近い
+        ? { tachiIdx: 近い.tachiIdx, seatIdx: x < 近い.横 ? 近い.seatIdx : 近い.seatIdx + 1 }
+        : null;
+    };
+    const 動く = (x, y) => {
+      先 = 測る(x, y);
+      set落とす先(先);
+    };
+    const 指 = (e) => {
+      if (!e.touches || !e.touches[0]) return;
+      // 掴んでいる間は、画面を流さない
+      if (e.cancelable) e.preventDefault();
+      動く(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    const 鼠 = (e) => 動く(e.clientX, e.clientY);
+    const 終える = () => {
+      set掴んだ(null);
+      set落とす先(null);
+    };
+    const 離す = () => {
+      if (先) 名前を移す(掴んだ, 先.tachiIdx, 先.seatIdx);
+      終える();
+    };
+    window.addEventListener('touchmove', 指, { passive: false });
+    window.addEventListener('mousemove', 鼠);
+    window.addEventListener('touchend', 離す);
+    window.addEventListener('mouseup', 離す);
+    window.addEventListener('touchcancel', 終える);
+    return () => {
+      window.removeEventListener('touchmove', 指);
+      window.removeEventListener('mousemove', 鼠);
+      window.removeEventListener('touchend', 離す);
+      window.removeEventListener('mouseup', 離す);
+      window.removeEventListener('touchcancel', 終える);
+    };
+  }, [掴んだ]);
 
   // ─────────────────────────────────────────
   // 紙の記録：認識結果へのメンバー名寄せ適用
@@ -1909,6 +2015,18 @@ const OCRRecordModal = ({
   // ─────────────────────────────────────────
   // セルの色分け（ステータス別）
   // ─────────────────────────────────────────
+  // 名前の一覧を開いている立ち順の席（紙の記録の行なら null）
+  const 選んだ席 =
+    pickerTarget && pickerTarget.rowIdx == null && tachiList[pickerTarget.tachiIdx]
+      ? tachiList[pickerTarget.tachiIdx].seats[pickerTarget.seatIdx]
+      : null;
+  /** 一覧の「この名前を動かす」「もう 1 か所に入れる」。一覧を閉じて、入れる所の ＋ を出す */
+  const 動かすを選んだ = (足す) => {
+    set置く人(null);
+    set動かす元({ tachiIdx: pickerTarget.tachiIdx, seatIdx: pickerTarget.seatIdx, 足す });
+    setPickerTarget(null);
+    setPickerSearch('');
+  };
   const seatColor = (seat) => {
     if (!seat) return 色.地;
     if (seat.status === 'matched') return seat.fuzzy ? 色.黄の地_2 : 色.青の地_2;
@@ -2406,10 +2524,24 @@ const OCRRecordModal = ({
 
           {step === 'preview' && mode !== 'record' && (
             <>
-              <ScrollView style={styles.body} contentContainerStyle={{ padding: 16 }}>
+              <ScrollView style={styles.body} contentContainerStyle={{ padding: 16 }} scrollEnabled={!掴んだ}>
                 <Text style={styles.hint}>内容を確認してください。色の付いた名前を押して編集できます。</Text>
                 {お試しの見本の断り}
-                <名前の色の凡例 />
+                <名前の色の凡例 迷った名前あり={tachiList.some((立) => 立.seats.some((席) => 席.fuzzy))} />
+                {(!!動かす元 || !!掴んだ) && (
+                  <View style={styles.動かす知らせ}>
+                    <Text style={styles.動かす知らせの字}>
+                      {掴んだ
+                        ? '入れたい所まで動かして離してください'
+                        : `${seatLabel(tachiList[動かす元.tachiIdx]?.seats[動かす元.seatIdx])}を入れる所の ＋ を押してください`}
+                    </Text>
+                    {!!動かす元 && (
+                      <TouchableOpacity onPress={() => set動かす元(null)}>
+                        <Text style={styles.動かす知らせのやめる}>やめる</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
 
                 {tachiList.map((tachi, tIdx) => {
                   // 空欄（status === "empty"）のセルを除外した有効な的のみをカウント
@@ -2427,10 +2559,27 @@ const OCRRecordModal = ({
                           const 中の番 = 載る席.indexOf(seat);
                           return (
                             <React.Fragment key={sIdx}>
-                              {!!置く人 && <ここに入れる onPress={() => 抜けた人を入れる(tIdx, sIdx)} />}
-                              <View style={styles.席と位置}>
+                              {(!!置く人 || !!動かす元) && (
+                                <ここに入れる onPress={() => 入れる所を押した(tIdx, sIdx)} />
+                              )}
+                              {!!落とす先 && 落とす先.tachiIdx === tIdx && 落とす先.seatIdx === sIdx && (
+                                <View style={styles.落とす線} />
+                              )}
+                              <View style={styles.席と位置} nativeID={`kakunin-seki-${tIdx}-${sIdx}`}>
                                 <TouchableOpacity
-                                  style={[styles.seatChip, { backgroundColor: seatColor(seat) }]}
+                                  style={[
+                                    styles.seatChip,
+                                    { backgroundColor: seatColor(seat), userSelect: 'none' },
+                                    !!掴んだ &&
+                                      掴んだ.tachiIdx === tIdx &&
+                                      掴んだ.seatIdx === sIdx &&
+                                      styles.掴んだ名前,
+                                  ]}
+                                  delayLongPress={350}
+                                  onLongPress={() => {
+                                    set動かす元(null);
+                                    set掴んだ({ tachiIdx: tIdx, seatIdx: sIdx });
+                                  }}
                                   onPress={() => {
                                     setPickerTarget({ tachiIdx: tIdx, seatIdx: sIdx });
                                     // 要確認・ゲストのセルは、OCRが読み取った文字列をそのまま検索欄に入れて
@@ -2453,9 +2602,12 @@ const OCRRecordModal = ({
                             </React.Fragment>
                           );
                         })}
-                        {!!置く人 && (
-                          <ここに入れる onPress={() => 抜けた人を入れる(tIdx, tachi.seats.length)} />
+                        {(!!置く人 || !!動かす元) && (
+                          <ここに入れる onPress={() => 入れる所を押した(tIdx, tachi.seats.length)} />
                         )}
+                        {!!落とす先 &&
+                          落とす先.tachiIdx === tIdx &&
+                          落とす先.seatIdx >= tachi.seats.length && <View style={styles.落とす線} />}
                       </View>
                       {/* 反映すると、立のあとに間隔が入る（最後の立のあとにも。buildArchersArray） */}
                       {載る席.length > 0 && <入る所の線 種="間隔" 字="ここに「間隔」の列が入ります" />}
@@ -2494,6 +2646,8 @@ const OCRRecordModal = ({
           pickAssign={pickAssign}
           pickAssignGuest={pickAssignGuest}
           submitGuest={submitGuest}
+          動かす={選んだ席 && 選んだ席.status !== 'empty' ? () => 動かすを選んだ(false) : null}
+          足す={選んだ席 && 選んだ席.二か所 ? () => 動かすを選んだ(true) : null}
         />
       )}
     </Modal>

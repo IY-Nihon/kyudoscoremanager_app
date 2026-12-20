@@ -29,6 +29,9 @@ const 名前を割り当てる窓 = ({
   pickAssign,
   pickAssignGuest,
   submitGuest,
+  // 確かめの画面の立ち順だけ：この名前を動かす・もう 1 か所に入れる（無ければ出さない）
+  動かす = null,
+  足す = null,
 }) => {
   /** 人の行（メンバーも卒業生も同じ形）。男女で字の色を分け、選んである人は薄く「選択済」 */
   const 人の行 = (人, 添え書き = '') => {
@@ -115,6 +118,16 @@ const 名前を割り当てる窓 = ({
           )}
 
           <ScrollView style={styles.pickerList}>
+            {!!足す && (
+              <TouchableOpacity style={styles.pickerRow} onPress={足す}>
+                <Text style={styles.pickerRowTextGuest}>＋ もう 1 か所に入れる</Text>
+              </TouchableOpacity>
+            )}
+            {!!動かす && (
+              <TouchableOpacity style={styles.pickerRow} onPress={動かす}>
+                <Text style={styles.pickerRowTextGuest}>この名前を動かす</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={styles.pickerRow} onPress={() => pickAssign(null)}>
               <Text style={styles.pickerRowTextMuted}>（空欄にする）</Text>
             </TouchableOpacity>

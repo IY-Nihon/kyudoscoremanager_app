@@ -142,6 +142,24 @@ const styles = StyleSheet.create({
   かもの説明: { fontSize: 12, color: 色.文字_二, marginBottom: 8 },
   かもの名前: { backgroundColor: 色.黄の地, borderWidth: 2, borderColor: 色.黄 },
   かもの名前_選んだ: { backgroundColor: 色.黄 },
+  // 名前を動かす（押して「この名前を動かす」・長押しして掴む。12/21 本人「ドラッグ＆ドロップと名前を動かすの両方」）
+  動かす知らせ: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 色.黄の地,
+    borderWidth: 2,
+    borderColor: 色.黄,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  動かす知らせの字: { flex: 1, fontSize: 13, color: 色.文字_二 },
+  動かす知らせのやめる: { fontSize: 13, fontWeight: 'bold', color: 色.藍 },
+  掴んだ名前: { opacity: 0.35 },
+  落とす線: { width: 4, alignSelf: 'stretch', minHeight: 38, borderRadius: 2, backgroundColor: 色.黄 },
+  legendDotMayoiName: { backgroundColor: 色.黄の地_2 },
 
   // 確認画面で、記録表に「合計」「総計」「間隔」の列が入る所の線（OCRRecordModal の 入る所の線）
   入る所の線: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, marginBottom: 14 },
