@@ -74,7 +74,7 @@ const 部のふりかえりの窓 = ({ 年, 閉じる }) => {
                 <Text style={styles.部の字}>部全体</Text>
                 <Text style={styles.部の数}>
                   {`${数.的中.toLocaleString('ja-JP')}中`}
-                  <Text style={styles.部の字}>{` / ${数.射.toLocaleString('ja-JP')}射　${数.率.toFixed(1)}%`}</Text>
+                  <Text style={styles.部の字}>{` / ${数.射.toLocaleString('ja-JP')}射\u3000${数.率.toFixed(1)}%`}</Text>
                 </Text>
               </View>
               <View style={styles.並び}>

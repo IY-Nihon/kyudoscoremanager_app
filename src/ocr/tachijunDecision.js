@@ -42,7 +42,7 @@ const 札の名 = {
 };
 
 /** 名字（名前の最初の区切り） */
-const 名字 = (名) => (String(名 || '').split(/[\s　]+/).filter(Boolean)[0] || '').replace(/^†/, '');
+const 名字 = (名) => (String(名 || '').split(/[\s\u3000]+/).filter(Boolean)[0] || '').replace(/^†/, '');
 /** 字の形をそろえる（聞くときに「〜とも書く」を添えるため） */
 const 形 = (t) =>
   t
@@ -62,7 +62,7 @@ function 呼び名を作る(名簿) {
   for (const 人 of 名簿) 数[名字(人.name)] = (数[名字(人.name)] || 0) + 1;
   const 短0 = (人) => {
     const 字 = 名字(人.name);
-    if (数[字] > 1) return `${字}（${(String(人.name).split(/[\s　]+/).filter(Boolean)[1] || '').slice(0, 1)}）`;
+    if (数[字] > 1) return `${字}（${(String(人.name).split(/[\s\u3000]+/).filter(Boolean)[1] || '').slice(0, 1)}）`;
     return 字;
   };
   const 根 = (t) => 形(t).replace(/（.*|コーチ|先生|監督/g, '');
