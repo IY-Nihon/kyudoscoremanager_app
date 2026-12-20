@@ -103,6 +103,52 @@ test('立ち順を読む2：3 回の頼みで同じ並びに読み、2 回目か
   ]);
 });
 
+test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所とも入れ、2 か所目に色を付ける（12/21 本人「2 回引く」「2 か所とも自動で入れる」）', async () => {
+  const { 立ち順を読む2 } = require('../src/ocr/tachijunDecision');
+  const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
+  // 板に右から 甲 乙 | 丙 丁 甲（丙の右に弐の札）。甲は 2 回引く
+  const 並び = [0, 1, 2, 3];
+  const 送る = async (_道, init) => {
+    const Q = JSON.parse(init.body).questions;
+    const answers = {};
+    const 選 = (c) => ({ choice: c, confidence: 0.97, probabilities: { [c]: 0.97 } });
+    for (const 鍵 of Object.keys(Q)) {
+      const k = Number(鍵.replace(/^[a-zA-Z]+/, ''));
+      const 番 = k - 10;
+      const 位 = 並び.indexOf(番);
+      if (鍵 === 'soto') answers[鍵] = { noul: 0.02 };
+      else if (鍵 === 'katachi') answers[鍵] = 選('fuda');
+      else if (/^oa/.test(鍵)) answers[鍵] = { R: 選('zhajime'), L: 選('p11'), T: { probabilities: { t1: 0.9 } }, F: { probabilities: { hito: 0.9 } } }[鍵[2]];
+      else if (/^ob/.test(鍵)) answers[鍵] = { R: 選('p13'), L: 選('zowari'), T: { probabilities: { t2: 0.9 } }, F: { probabilities: { hito: 0.9 } } }[鍵[2]];
+      else if (/^u/.test(鍵)) answers[鍵] = { noul: 番 < 4 ? 0.99 : 0.01 };
+      else if (/^d/.test(鍵)) answers[鍵] = { noul: 番 === 0 ? 0.99 : 0.01 };
+      else if (/^k/.test(鍵)) answers[鍵] = { noul: 0.01 };
+      else if (/^z/.test(鍵)) answers[鍵] = { probabilities: 番 < 4 ? { hikite: 0.99 } : { nai: 0.99 } };
+      else if (/^[nm]/.test(鍵)) {
+        // 丁の左どなりは 2 か所目の甲
+        const 先 = 鍵[0] === 'n' ? (番 === 3 ? 0 : 並び[位 + 1]) : 並び[位 - 1];
+        answers[鍵] = 選(先 === undefined ? (鍵[0] === 'n' ? 'zowari' : 'zhajime') : 'p' + (先 + 10));
+      } else if (/^t/.test(鍵)) answers[鍵] = { probabilities: { [位 < 2 ? 't1' : 't2']: 0.9 } };
+      else if (/^f/.test(鍵)) answers[鍵] = { probabilities: 位 === 2 ? { b2: 0.95 } : { hito: 0.9, other: 0.1 } };
+      else if (/^e/.test(鍵)) answers[鍵] = { choice: 'zz', confidence: 0.99 };
+      else answers[鍵] = { noul: 0.9, choice: 'other', confidence: 0.5 };
+    }
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ answers }) };
+  };
+  const r = await 立ち順を読む2('写真', 名簿, { 送る });
+  assert.deepStrictEqual(
+    r.立たち.map((立) => 立.map((席) => 席.名簿の番)),
+    [
+      [0, 1],
+      [2, 3, 0],
+    ]
+  );
+  assert.strictEqual(r.立たち[1][2].色, true, '2 か所目に色が無い');
+  assert.strictEqual(r.立たち[0][0].色, false, '1 か所目にも色が付いた');
+  assert.strictEqual(r.理由['2か所目'], 1);
+  assert.strictEqual(r.回数, 3, '問いの回数が増えた');
+});
+
 test('立ち順を読む2：預かりが無い（409）なら写真を付けて送り直す', async () => {
   const { 立ち順を読む2 } = require('../src/ocr/tachijunDecision');
   const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
