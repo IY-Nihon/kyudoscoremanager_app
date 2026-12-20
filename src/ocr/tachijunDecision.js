@@ -891,11 +891,99 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     鎖 = 並べる(つなぐ(居.map(K), 答え), 答え);
     足し = 回 < 2 ? 拾う(新答) : [];
   }
+  // 2 か所の人の場所を、候補ごとに「はい・いいえ」で確かめる（4 回目の頼み。2 か所の人がいる写真だけ）。
+  // 手書きの名前の左右どなりは、選ぶ形の問いでは外れやすい（12/21 本人「精度を上げる」。8e7a5773・d8c1ffe4）。
+  // 候補は、左右どなりの答えの上位 3 人・今の 1 か所のとなり・並びの両端の人。手書きは並びの端に書き足されやすい
+  const 場所の点 = {};
+  if (二か所の人.length) {
+    const Q4 = {};
+    for (const k of 二か所の人) {
+      const 候 = new Set();
+      for (const o of ['a', 'b'])
+        for (const Q of ['R', 'L'])
+          Object.entries((a2[`o${o}${Q}${k}`] && a2[`o${o}${Q}${k}`].probabilities) || {})
+            .filter(([c]) => /^p/.test(c))
+            .sort((x, y) => y[1] - x[1])
+            .slice(0, 3)
+            .forEach(([c]) => 候.add(Number(c.slice(1))));
+      for (const t of 鎖) {
+        const m = t.indexOf(k);
+        if (m > 0) 候.add(t[m - 1]);
+        if (m >= 0 && m < t.length - 1) 候.add(t[m + 1]);
+        候.add(t[0]);
+        候.add(t[t.length - 1]);
+      }
+      候.delete(k);
+      for (const x of 候)
+        for (const [d, 向] of [
+          ['L', '左'],
+          ['R', '右'],
+        ])
+          Q4[`v${d}${k}_${x}`] = {
+            type: 'noul',
+            instructions:
+              前 +
+              `「${呼[番へ(x)]}」の名前のすぐ${向}どなり（同じ横の並び。間に空きや立の番号の札があってもよいが、ほかの人の名前は無い）に、「${呼[番へ(k)]}」の名前（名札でも手書きでもよい）が書いてある。`,
+          };
+    }
+    const a4 = await 聞く(Q4);
+    for (const [q, a] of Object.entries(a4)) {
+      const m = q.match(/^v([LR])(\d+)_(\d+)$/);
+      if (m) (場所の点[m[2]] = 場所の点[m[2]] || []).push({ 向: m[1], 人: Number(m[3]), 点: はい(a4, q) });
+    }
+  }
   // 2 か所の人を、2 か所それぞれの場所に置く。足すほうは 別名（k + 二か所目）で並びに入れ、答え（左右・立・右どなりの物）も別名で持つ。
   // 手書きの名前の左右どなりは、左右とも同じ人と答えるなど食い違いやすい（12/21：8e7a5773・d8c1ffe4）。食い違う場所の答えは使わず、
   // 左どなりを先に使う。2 か所とも決まれば入れ直し、片方だけ決まれば、今の 1 か所を残して、決まったほうの場所に足す
   for (const k of 二か所の人) {
     const 別 = k + 二か所目;
+    // 確かめの答えで、点の高い 2 か所（0.5 以上）が見つかれば、そこに置く
+    {
+      const 新 = 鎖.map((t) => t.filter((x) => x !== k)).filter((t) => t.length);
+      const 点 = new Map();
+      for (const v of 場所の点[k] || []) {
+        if (v.点 < 0.5) continue;
+        for (const [ti, t] of 新.entries()) {
+          const xi = t.indexOf(v.人);
+          if (xi < 0) continue;
+          const 鍵 = ti + ':' + (v.向 === 'L' ? xi + 1 : xi);
+          点.set(鍵, Math.max(点.get(鍵) || 0, v.点));
+        }
+      }
+      const 上 = [...点.entries()].sort((x, y) => y[1] - x[1]).slice(0, 2);
+      if (上.length === 2) {
+        const 所 = 上.map(([鍵]) => 鍵.split(':').map(Number)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+        // 後ろから入れる（前を入れると後ろの番号がずれる）。先のほうが 1 か所目（k）、後のほうが 2 か所目（別）
+        新[所[1][0]].splice(所[1][1], 0, 別);
+        新[所[0][0]].splice(所[0][1], 0, k);
+        // 立と右どなりの物の答えは、その場所のとなりと合う問い（先・後）の答えを使う。合わなければ札は無いとみる
+        const 列 = 新.flat();
+        for (const x of [k, 別]) {
+          const m = 列.indexOf(x);
+          const 前人 = 列[m - 1], 次人 = 列[m + 1];
+          const 合う = ['a', 'b'].find((o) => {
+            const R = a2[`o${o}R${k}`], L = a2[`o${o}L${k}`];
+            return (R && R.choice === 'p' + 前人) || (L && L.choice === 'p' + 次人);
+          });
+          if (合う && a2[`o${合う}T${k}`]) 答え['t' + x] = a2[`o${合う}T${k}`];
+          答え['f' + x] = 合う && a2[`o${合う}F${k}`] ? a2[`o${合う}F${k}`] : { probabilities: { hito: 1 } };
+          for (const [q, n] of [
+            ['m', 前人],
+            ['n', 次人],
+          ])
+            答え[q + x] = { choice: n === undefined ? (q === 'm' ? 'zhajime' : 'zowari') : 'p' + 本(n), confidence: 1, probabilities: { [n === undefined ? (q === 'm' ? 'zhajime' : 'zowari') : 'p' + 本(n)]: 1 } };
+        }
+        鎖 = 新;
+        const 列2 = 鎖.flat();
+        for (const x of [k, 別]) {
+          const m = 列2.indexOf(x);
+          const 札 = Object.entries((答え['f' + x] && 答え['f' + x].probabilities) || {}).find(([b, v]) => /^b/.test(b) && v >= 0.5);
+          if (m >= 0 && 札 && m + 1 < 列2.length && 確(答え, 'f' + 列2[m + 1], 札[0]) >= 0.5) 答え['f' + x] = { probabilities: { hito: 1 } };
+        }
+        置けた二か所.add(k);
+        continue;
+      }
+    }
     const 場 = {};
     for (const o of ['a', 'b']) {
       const 人 = (a) => (a && Number(a.confidence) >= 0.5 && /^p/.test(a.choice) ? Number(a.choice.slice(1)) : null);

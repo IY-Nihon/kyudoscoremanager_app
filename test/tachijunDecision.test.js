@@ -118,6 +118,8 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
       const 位 = 並び.indexOf(番);
       if (鍵 === 'soto') answers[鍵] = { noul: 0.02 };
       else if (鍵 === 'katachi') answers[鍵] = 選('fuda');
+      // 場所の確かめ：右から 甲 乙 丙 丁 甲 なので、甲は「乙のすぐ右」と「丁のすぐ左」にある
+      else if (/^v/.test(鍵)) answers[鍵] = { noul: 鍵 === 'vR10_11' || 鍵 === 'vL10_13' ? 0.95 : 0.03 };
       else if (/^oa/.test(鍵)) answers[鍵] = { R: 選('zhajime'), L: 選('p11'), T: { probabilities: { t1: 0.9 } }, F: { probabilities: { hito: 0.9 } } }[鍵[2]];
       else if (/^ob/.test(鍵)) answers[鍵] = { R: 選('p13'), L: 選('zowari'), T: { probabilities: { t2: 0.9 } }, F: { probabilities: { hito: 0.9 } } }[鍵[2]];
       else if (/^u/.test(鍵)) answers[鍵] = { noul: 番 < 4 ? 0.99 : 0.01 };
@@ -146,7 +148,8 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
   assert.strictEqual(r.立たち[1][2].色, true, '2 か所目に色が無い');
   assert.strictEqual(r.立たち[0][0].色, false, '1 か所目にも色が付いた');
   assert.strictEqual(r.理由['2か所目'], 1);
-  assert.strictEqual(r.回数, 3, '問いの回数が増えた');
+  // 2 か所の人がいる写真だけ、場所を確かめる頼みが 1 回増える
+  assert.strictEqual(r.回数, 4);
 });
 
 test('立ち順を読む2：預かりが無い（409）なら写真を付けて送り直す', async () => {
