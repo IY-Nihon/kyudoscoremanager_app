@@ -26,6 +26,11 @@ const 返事たち = [
 
 async function 入る(page) {
   let 回 = 0;
+  // 立ち順を Decision で読む道（12/19 から本番も）は、この検査では断って今までの読み方を確かめる。
+  // 断らないと本物の検証用の中継へ届き、枠がある日は本物の答えで並びが変わって落ちる（12/20）
+  await page.route(/(?:workers\.dev|127\.0\.0\.1:8788)\/v1beta\/decisions/, (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"検査では使わない"}' })
+  );
   await page.route(/(?:workers\.dev|127\.0\.0\.1:8788)\/v1beta\/models\/[^/]+:generateContent/, (route) =>
     route.fulfill({
       status: 200,
