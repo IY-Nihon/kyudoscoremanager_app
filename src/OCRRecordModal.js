@@ -339,10 +339,10 @@ const 秒にする = (時間) => {
  *（12/21。iPhone の実機では確かめていない。手元の WebKit では指の動きを作れない）
  */
 function 長押しのメニューを出さない() {
-  if (typeof document === 'undefined' || !document.head || document.getElementById('kakunin-seki-osae'))
+  if (typeof document === 'undefined' || !document.head || document.getElementById('osae-kakunin-seki'))
     return;
   const 型 = document.createElement('style');
-  型.id = 'kakunin-seki-osae';
+  型.id = 'osae-kakunin-seki';
   型.textContent =
     '[id^="kakunin-seki-"],[id^="kakunin-seki-"] *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}';
   document.head.appendChild(型);
