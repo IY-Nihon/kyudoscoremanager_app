@@ -31,7 +31,7 @@ const { getShadowStyle } = require('./shadowStyle');
 const 最後に配信した版 = '2026-12-19-01';
 // お知らせの版。新しい項目を足したら、必ずこれを最新の項目の 版 に合わせる。
 // 「次のお知らせが来るまで表示しない」を選んだ端末でも、この値が変わるとまた出る
-const NOTICE_VERSION = '2026-12-19-01';
+const NOTICE_VERSION = '2026-12-21-01';
 const STORAGE_KEY = 'whatsNewDismissedVersion';
 // 最後に開いたときの版。閉じるたびに書く。
 // どこから下が「前に読んだぶん」かの線を引くためだけに使う。
