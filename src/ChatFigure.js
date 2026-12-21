@@ -544,7 +544,7 @@ function 縦の棒({ 図, 大きく }) {
                   x={4 + i * 幅 + 幅 * 0.15}
                   y={H - 下 - h}
                   width={幅 * 0.7}
-                  height={Math.max(h, 1)}
+                  height={項.値 > 0 ? Math.max(h, 1) : 0}
                   rx="3"
                   fill={色.青}
                   fillOpacity={濃い ? 1 : 0.35}
@@ -642,7 +642,7 @@ function 横の棒({ 図, 大きく }) {
                 styles.横の棒,
                 // 負の値は最短の棒にする（負の幅は描けない）
                 {
-                  width: `${Math.max(2, (Math.max(0, 項.値) / 上限) * 100)}%`,
+                  width: 項.値 > 0 ? `${Math.max(2, (項.値 / 上限) * 100)}%` : 0,
                   opacity: 項.値 === いちばん ? 1 : 0.4,
                 },
               ]}

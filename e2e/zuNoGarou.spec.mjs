@@ -110,3 +110,65 @@ test('折れ線の「0%から」を押すと、縦軸が 0% から始まり、�
   await 札.click();
   await expect.poll(目盛りに0).toBe(0);
 });
+
+test('組分けが 13 組以上のときは、図の中を縦にスクロールして最後の組まで見られる（12/22 本人）', async ({
+  page,
+}, 情報) => {
+  const 図 = {
+    形: 'カード',
+    題: '組分け',
+    組: Array.from({ length: 25 }, (無, i) => ({
+      名: `${i + 1}組`,
+      添え: '見込み 40.0%',
+      人たち: [1, 2, 3].map((n) => `見本${i + 1}の${n}`),
+    })),
+  };
+  await page.addInitScript(
+    (会話) => localStorage.setItem('aiChatMessages_v1_g_100007', JSON.stringify(会話)),
+    [
+      { id: 'q', role: 'user', text: '3 人ずつに分けて' },
+      { id: 'a', role: 'model', text: '見本です。', 図たち: [図] },
+    ]
+  );
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await page.getByText('履歴', { exact: true }).first().click();
+  await page.getByTestId('AIを開く').click();
+  const 箱 = page.getByTestId('組分けの巻く所');
+  await expect(箱).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('全 25 組。スクロールすると続きが出ます')).toBeVisible();
+  expect((await 箱.boundingBox()).height).toBeLessThanOrEqual(321);
+  const 最後 = 箱.getByText('見本25の3', { exact: true });
+  await expect(最後).not.toBeInViewport();
+  if (process.env.SHOT_DIR)
+    await page.screenshot({ path: path.join(process.env.SHOT_DIR, `組分け-${情報.project.name}-1.png`) });
+  if (情報.project.name === 'スマホ') {
+    // 指でなぞると中が動き、大きい窓は開かない（図は押すと大きく出るので、取り違えないか）
+    const 枠 = await 箱.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const x = 枠.x + 枠.width / 2;
+    const y = 枠.y + 枠.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 12; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 10 }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => 箱.evaluate((e) => e.scrollTop)).toBeGreaterThan(30);
+    await expect(page.getByTestId('AIの図の窓')).toBeHidden();
+  }
+  // e.scrollTo は RN-web が形の違うものに替えているので、scrollTop で動かす
+  await 箱.evaluate((e) => {
+    e.scrollTop = e.scrollHeight;
+  });
+  await expect(最後).toBeInViewport();
+  if (process.env.SHOT_DIR)
+    await page.screenshot({ path: path.join(process.env.SHOT_DIR, `組分け-${情報.project.name}-2.png`) });
+  // 図を押すと、大きい窓でも最後の組まである
+  await 箱.getByText('25組', { exact: true }).click();
+  const 窓 = page.getByTestId('AIの図の窓');
+  await 窓.getByText('見本25の3', { exact: true }).scrollIntoViewIfNeeded();
+  await expect(窓.getByText('見本25の3', { exact: true })).toBeInViewport();
+});

@@ -36,12 +36,14 @@ function 縦の幅(値たち) {
 }
 
 // ── カード（組分け） ──
+/** これより多い組は、図の中を縦にスクロールして見る（答えが長くなりすぎないように。12/22 本人） */
+const そのまま出す組 = 12;
 function カード({ 図, 大きく }) {
   const [幅, 測る] = use幅();
   if (!Array.isArray(図.組) || !図.組.length) return null;
   const 列 = 幅 >= 520 ? 4 : 幅 >= 360 || 大きく ? 3 : 2;
   const 字 = 大きく ? 14 : 12.5;
-  return (
+  const 並び = (
     <View style={styles.カードの並び} onLayout={測る}>
       {図.組.map((組, i) => (
         <View key={i} style={[styles.カード, { width: `${100 / 列 - 2}%` }]}>
@@ -54,6 +56,16 @@ function カード({ 図, 大きく }) {
           ))}
         </View>
       ))}
+    </View>
+  );
+  // 大きく出した窓は、窓ごとスクロールする
+  if (大きく || 図.組.length <= そのまま出す組) return 並び;
+  return (
+    <View>
+      <ScrollView style={styles.カードの巻く所} nestedScrollEnabled testID="組分けの巻く所">
+        {並び}
+      </ScrollView>
+      <Text style={styles.添え書き}>{`全 ${図.組.length} 組。スクロールすると続きが出ます`}</Text>
     </View>
   );
 }
@@ -354,6 +366,7 @@ function 足した形の中身({ 図, 大きく }) {
 const styles = StyleSheet.create({
   カードの並び: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   カード: { backgroundColor: 色.地, borderRadius: 10, padding: 8, marginBottom: 6 },
+  カードの巻く所: { maxHeight: 320 },
   カードの名: { fontWeight: 'bold', color: 色.文字 },
   カードの添え: { fontSize: 11, color: 色.灰, marginBottom: 4 },
   記録表の行: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2 },
