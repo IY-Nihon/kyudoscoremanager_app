@@ -42,7 +42,12 @@ const 札の名 = {
 };
 
 /** 名字（名前の最初の区切り） */
-const 名字 = (名) => (String(名 || '').split(/[\s\u3000]+/).filter(Boolean)[0] || '').replace(/^†/, '');
+const 名字 = (名) =>
+  (
+    String(名 || '')
+      .split(/[\s\u3000]+/)
+      .filter(Boolean)[0] || ''
+  ).replace(/^†/, '');
 /** 字の形をそろえる（聞くときに「〜とも書く」を添えるため） */
 const 形 = (t) =>
   t
@@ -62,7 +67,12 @@ function 呼び名を作る(名簿) {
   for (const 人 of 名簿) 数[名字(人.name)] = (数[名字(人.name)] || 0) + 1;
   const 短0 = (人) => {
     const 字 = 名字(人.name);
-    if (数[字] > 1) return `${字}（${(String(人.name).split(/[\s\u3000]+/).filter(Boolean)[1] || '').slice(0, 1)}）`;
+    if (数[字] > 1)
+      return `${字}（${(
+        String(人.name)
+          .split(/[\s\u3000]+/)
+          .filter(Boolean)[1] || ''
+      ).slice(0, 1)}）`;
     return 字;
   };
   const 根 = (t) => 形(t).replace(/（.*|コーチ|先生|監督/g, '');
@@ -123,7 +133,10 @@ function 並べる(鎖, 答え) {
       (s, [k, p]) => s + Number(k.slice(1)) * p,
       0
     );
-  return 鎖.map((t) => [t, 番(t[0])]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  return 鎖
+    .map((t) => [t, 番(t[0])])
+    .sort((a, b) => a[1] - b[1])
+    .map((x) => x[0]);
 }
 
 /** 並びの中で、立の番号が増えていく分け方のうち、いちばん確からしいもの（立の札の答え＋弱く立の番号） */
@@ -219,10 +232,15 @@ async function 立ち順を読む(写真, 名簿, 道具) {
     },
   };
   for (const i of 番たち) {
-    問1['u' + 鍵(i)] = { type: 'noul', instructions: 前 + `「${呼[i]}」と書いた名前または名札が、写真に写っている。` };
+    問1['u' + 鍵(i)] = {
+      type: 'noul',
+      instructions: 前 + `「${呼[i]}」と書いた名前または名札が、写真に写っている。`,
+    };
     問1['k' + 鍵(i)] = {
       type: 'noul',
-      instructions: 前 + `「${呼[i]}」の名前は、「欠席」「欠」「遅刻」「遅」「補欠」「控え」などの見出しの付いた欄の中にある。`,
+      instructions:
+        前 +
+        `「${呼[i]}」の名前は、「欠席」「欠」「遅刻」「遅」「補欠」「控え」などの見出しの付いた欄の中にある。`,
     };
     問1['z' + 鍵(i)] = {
       type: 'choice',
@@ -280,7 +298,8 @@ async function 立ち順を読む(写真, 名簿, 道具) {
       };
       Q['d' + 鍵(i)] = {
         type: 'noul',
-        instructions: 前 + `「${呼[i]}」という名前（名札・手書き・紙のどれでも）が、写真の中の 2 か所以上に書いてある。`,
+        instructions:
+          前 + `「${呼[i]}」という名前（名札・手書き・紙のどれでも）が、写真の中の 2 か所以上に書いてある。`,
       };
     }
     return Q;
@@ -353,7 +372,8 @@ async function 立ち順を読む(写真, 名簿, 道具) {
   for (const [b, v] of 争)
     Q4['s' + b] = {
       type: 'choice',
-      instructions: 前 + `${札の名[b]}の番号の札（見出し）を見てください。その札のすぐ左どなりにある名札は誰ですか。`,
+      instructions:
+        前 + `${札の名[b]}の番号の札（見出し）を見てください。その札のすぐ左どなりにある名札は誰ですか。`,
       criteria: Object.fromEntries([...v.map((k) => ['p' + k, 呼[番へ(k)]]), ['other', 'どれでもない']]),
     };
   if (札無)
@@ -436,7 +456,6 @@ async function 立ち順を読む(写真, 名簿, 道具) {
   };
 }
 
-
 /**
  * 3 回の頼みで読む形（12/18 本人「時間を短縮して」「完全に正しく読めたものにも色がつくのはどうにかできない？」）。
  * 1 回目：名簿の全員に、写っているか・どこか。2 回目：写っている人に、左右どなり・何番目の立か・右どなりの物・2 か所か
@@ -460,7 +479,14 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     try {
       const 体 = JSON.stringify({
         model: 模型,
-        input: [{ type: 'image', data: 預かりで ? '@azuke' : 写真, mime_type: 'image/jpeg', resolution: 'ultra_high' }],
+        input: [
+          {
+            type: 'image',
+            data: 預かりで ? '@azuke' : 写真,
+            mime_type: 'image/jpeg',
+            resolution: 'ultra_high',
+          },
+        ],
         questions,
       });
       const 返り = await 道具.送る('/v1beta/decisions', {
@@ -547,10 +573,15 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     const k = K(i);
     const c = { ...全候 };
     delete c['p' + k];
-    Q1['u' + k] = { type: 'noul', instructions: 前 + `「${呼[i]}」と書いた名前または名札が、写真に写っている。` };
+    Q1['u' + k] = {
+      type: 'noul',
+      instructions: 前 + `「${呼[i]}」と書いた名前または名札が、写真に写っている。`,
+    };
     Q1['k' + k] = {
       type: 'noul',
-      instructions: 前 + `「${呼[i]}」の名前は、「欠席」「欠」「遅刻」「遅」「遲」「補欠」「控え」などの見出しの付いた欄の中にある。`,
+      instructions:
+        前 +
+        `「${呼[i]}」の名前は、「欠席」「欠」「遅刻」「遅」「遲」「補欠」「控え」などの見出しの付いた欄の中にある。`,
     };
     Q1['z' + k] = {
       type: 'choice',
@@ -582,10 +613,15 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         `「${呼[i]}」の名前は、何番目の立にありますか。立の番号の札や見出し（壱・弐・参、一・二・三、前立・後立など）は、その立の右端にあります。`,
       criteria: Object.fromEntries([...Array(8).keys()].map((n) => ['t' + (n + 1), `${n + 1} 番目の立`])),
     };
-    Q1b['f' + k] = { type: 'choice', instructions: 前 + `「${呼[i]}」の名前の、すぐ右どなりにあるものは何ですか。`, criteria: 札の選択肢 };
+    Q1b['f' + k] = {
+      type: 'choice',
+      instructions: 前 + `「${呼[i]}」の名前の、すぐ右どなりにあるものは何ですか。`,
+      criteria: 札の選択肢,
+    };
     Q1b['d' + k] = {
       type: 'noul',
-      instructions: 前 + `「${呼[i]}」という名前（名札・手書き・紙のどれでも）が、写真の中の 2 か所以上に書いてある。`,
+      instructions:
+        前 + `「${呼[i]}」という名前（名札・手書き・紙のどれでも）が、写真の中の 2 か所以上に書いてある。`,
     };
   }
   const 答え = await 聞く(Q1);
@@ -613,7 +649,12 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         const 元 = Q1b[q + K(i)];
         Q[q + K(i)] =
           q === 'n' || q === 'm'
-            ? { ...元, criteria: Object.fromEntries(Object.entries(元.criteria).filter(([c]) => 鍵たち.has(c) || !/^p/.test(c))) }
+            ? {
+                ...元,
+                criteria: Object.fromEntries(
+                  Object.entries(元.criteria).filter(([c]) => 鍵たち.has(c) || !/^p/.test(c))
+                ),
+              }
             : 元;
       }
     return Q;
@@ -648,14 +689,12 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     for (const k of 居.map(K))
       for (const [b, v] of Object.entries((答え['f' + k] && 答え['f' + k].probabilities) || {}))
         if (/^b/.test(b) && v >= 0.5) (札人[b] = 札人[b] || []).push(k);
-    const 札無 = 居
-      .map(K)
-      .every(
-        (k) =>
-          Object.entries((答え['f' + k] && 答え['f' + k].probabilities) || {})
-            .filter(([b]) => /^b/.test(b))
-            .reduce((a, [, v]) => a + v, 0) < 0.5
-      );
+    const 札無 = 居.map(K).every(
+      (k) =>
+        Object.entries((答え['f' + k] && 答え['f' + k].probabilities) || {})
+          .filter(([b]) => /^b/.test(b))
+          .reduce((a, [, v]) => a + v, 0) < 0.5
+    );
     return { 札人, 争: Object.entries(札人).filter(([, v]) => v.length > 1), 札無 };
   };
   const 色を見る = (a2) => {
@@ -755,13 +794,19 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   const 仮の列 = 仮の立.flat();
   const 隣 = (k) => {
     const m = 仮の列.indexOf(k);
-    return [m > 0 ? 呼[番へ(仮の列[m - 1])] : 'なし', m >= 0 && m < 仮の列.length - 1 ? 呼[番へ(仮の列[m + 1])] : 'なし'];
+    return [
+      m > 0 ? 呼[番へ(仮の列[m - 1])] : 'なし',
+      m >= 0 && m < 仮の列.length - 1 ? 呼[番へ(仮の列[m + 1])] : 'なし',
+    ];
   };
   const Q2 = {};
   // 欄の中らしい人は端で拾わない（12/19：同じ高さの左端の「遅」の欄の 2 人を、並びの続きとして足した）
   const 外 = 番たち.filter((i) => !居.includes(i) && 欄の度(i) < 0.5);
   if (外.length) {
-    const 候 = Object.fromEntries([...外.map((i) => ['p' + K(i), 呼[i]]), ['zz', '名札は無い、または欠席・遅刻などの欄の名札（または上の名前の中にいない）']]);
+    const 候 = Object.fromEntries([
+      ...外.map((i) => ['p' + K(i), 呼[i]]),
+      ['zz', '名札は無い、または欠席・遅刻などの欄の名札（または上の名前の中にいない）'],
+    ]);
     for (const t of 鎖)
       for (const [d, k] of [
         ['L', t[t.length - 1]],
@@ -790,7 +835,8 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   for (const [b, v] of 様.争)
     Q2['s' + b] = {
       type: 'choice',
-      instructions: 前 + `${札の名[b]}の番号の札（見出し）を見てください。その札のすぐ左どなりにある名札は誰ですか。`,
+      instructions:
+        前 + `${札の名[b]}の番号の札（見出し）を見てください。その札のすぐ左どなりにある名札は誰ですか。`,
       criteria: Object.fromEntries([...v.map((k) => ['p' + k, 呼[番へ(k)]]), ['other', 'どれでもない']]),
     };
   if (様.札無)
@@ -816,12 +862,18 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   // それぞれの左右どなり・何番目の立・右どなりの物を聞く（12/21 本人「2 回引く」「2 か所とも自動で入れる」。8e7a5773・d8c1ffe4）
   const 二か所の人 = 居.map(K).filter((k) => はい(答え, 'd' + k) >= 0.5);
   for (const k of 二か所の人) {
-    const 候 = Object.fromEntries(居.map(K).filter((j) => j !== k).map((j) => ['p' + j, 呼[番へ(j)]]));
+    const 候 = Object.fromEntries(
+      居
+        .map(K)
+        .filter((j) => j !== k)
+        .map((j) => ['p' + j, 呼[番へ(j)]])
+    );
     for (const [o, どちら] of [
       ['a', '引く順で先にある（右側、または上の段の）'],
       ['b', '引く順で後にある（左側、または下の段の）'],
     ]) {
-      const 頭 = 前 + `「${呼[番へ(k)]}」の名前は写真の 2 か所に書いてある。${どちら}ほうの「${呼[番へ(k)]}」の、`;
+      const 頭 =
+        前 + `「${呼[番へ(k)]}」の名前は写真の 2 か所に書いてある。${どちら}ほうの「${呼[番へ(k)]}」の、`;
       Q2[`o${o}R${k}`] = {
         type: 'choice',
         instructions: 頭 + `すぐ右どなりに書いてある名前は誰ですか${並びの説明}。`,
@@ -832,7 +884,12 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         instructions: 頭 + `すぐ左どなりに書いてある名前は誰ですか${並びの説明}。`,
         criteria: { ...候, zowari: '左側に名前は無い（この横の並びの左端）' },
       };
-      Q2[`o${o}T${k}`] = { ...Q1b['t' + k], instructions: 頭 + '何番目の立にありますか。立の番号の札や見出し（壱・弐・参、一・二・三、前立・後立など）は、その立の右端にあります。' };
+      Q2[`o${o}T${k}`] = {
+        ...Q1b['t' + k],
+        instructions:
+          頭 +
+          '何番目の立にありますか。立の番号の札や見出し（壱・弐・参、一・二・三、前立・後立など）は、その立の右端にあります。',
+      };
       Q2[`o${o}F${k}`] = { ...Q1b['f' + k], instructions: 頭 + 'すぐ右どなりにあるものは何ですか。' };
     }
   }
@@ -840,7 +897,9 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     Q2['x' + K(i)] = {
       type: 'noul',
       instructions:
-        前 + 読文 + `。「${呼[i]}」の名札または名前は、この写真の立ち順の中には無い（写っていない、または欠席などの欄にある）。`,
+        前 +
+        読文 +
+        `。「${呼[i]}」の名札または名前は、この写真の立ち順の中には無い（写っていない、または欠席などの欄にある）。`,
     };
   const a2 = Object.keys(Q2).length ? await 聞く(Q2) : {};
 
@@ -848,7 +907,10 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   const 端の問い = () => {
     const 外2 = 番たち.filter((i) => !居.includes(i) && 欄の度(i) < 0.5);
     if (!外2.length) return {};
-    const 候 = Object.fromEntries([...外2.map((i) => ['p' + K(i), 呼[i]]), ['zz', '名札は無い、または欠席・遅刻などの欄の名札（または上の名前の中にいない）']]);
+    const 候 = Object.fromEntries([
+      ...外2.map((i) => ['p' + K(i), 呼[i]]),
+      ['zz', '名札は無い、または欠席・遅刻などの欄の名札（または上の名前の中にいない）'],
+    ]);
     const Q = {};
     for (const t of 鎖)
       for (const [d, k] of [
@@ -964,9 +1026,11 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         const 列 = 新.flat();
         for (const x of [k, 別]) {
           const m = 列.indexOf(x);
-          const 前人 = 列[m - 1], 次人 = 列[m + 1];
+          const 前人 = 列[m - 1],
+            次人 = 列[m + 1];
           const 合う = ['a', 'b'].find((o) => {
-            const R = a2[`o${o}R${k}`], L = a2[`o${o}L${k}`];
+            const R = a2[`o${o}R${k}`],
+              L = a2[`o${o}L${k}`];
             return (R && R.choice === 'p' + 前人) || (L && L.choice === 'p' + 次人);
           });
           if (合う && a2[`o${合う}T${k}`]) 答え['t' + x] = a2[`o${合う}T${k}`];
@@ -975,14 +1039,21 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
             ['m', 前人],
             ['n', 次人],
           ])
-            答え[q + x] = { choice: n === undefined ? (q === 'm' ? 'zhajime' : 'zowari') : 'p' + 本(n), confidence: 1, probabilities: { [n === undefined ? (q === 'm' ? 'zhajime' : 'zowari') : 'p' + 本(n)]: 1 } };
+            答え[q + x] = {
+              choice: n === undefined ? (q === 'm' ? 'zhajime' : 'zowari') : 'p' + 本(n),
+              confidence: 1,
+              probabilities: { [n === undefined ? (q === 'm' ? 'zhajime' : 'zowari') : 'p' + 本(n)]: 1 },
+            };
         }
         鎖 = 新;
         const 列2 = 鎖.flat();
         for (const x of [k, 別]) {
           const m = 列2.indexOf(x);
-          const 札 = Object.entries((答え['f' + x] && 答え['f' + x].probabilities) || {}).find(([b, v]) => /^b/.test(b) && v >= 0.5);
-          if (m >= 0 && 札 && m + 1 < 列2.length && 確(答え, 'f' + 列2[m + 1], 札[0]) >= 0.5) 答え['f' + x] = { probabilities: { hito: 1 } };
+          const 札 = Object.entries((答え['f' + x] && 答え['f' + x].probabilities) || {}).find(
+            ([b, v]) => /^b/.test(b) && v >= 0.5
+          );
+          if (m >= 0 && 札 && m + 1 < 列2.length && 確(答え, 'f' + 列2[m + 1], 札[0]) >= 0.5)
+            答え['f' + x] = { probabilities: { hito: 1 } };
         }
         置けた二か所.add(k);
         continue;
@@ -990,7 +1061,8 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     }
     const 場 = {};
     for (const o of ['a', 'b']) {
-      const 人 = (a) => (a && Number(a.confidence) >= 0.5 && /^p/.test(a.choice) ? Number(a.choice.slice(1)) : null);
+      const 人 = (a) =>
+        a && Number(a.confidence) >= 0.5 && /^p/.test(a.choice) ? Number(a.choice.slice(1)) : null;
       const 右人 = 人(a2[`o${o}R${k}`]);
       const 左人 = 人(a2[`o${o}L${k}`]);
       場[o] = { o, 右人, 左人, 確か: (右人 !== null || 左人 !== null) && 右人 !== 左人 };
@@ -1047,12 +1119,34 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     const 列 = 鎖.flat();
     for (const x of [k, 別]) {
       const m = 列.indexOf(x);
-      const 札 = Object.entries((答え['f' + x] && 答え['f' + x].probabilities) || {}).find(([b, v]) => /^b/.test(b) && v >= 0.5);
+      const 札 = Object.entries((答え['f' + x] && 答え['f' + x].probabilities) || {}).find(
+        ([b, v]) => /^b/.test(b) && v >= 0.5
+      );
       if (m < 0 || !札 || m + 1 >= 列.length) continue;
       if (確(答え, 'f' + 列[m + 1], 札[0]) >= 0.5) 答え['f' + x] = { probabilities: { hito: 1 } };
     }
     置けた二か所.add(k);
   }
+  // 並びの端の人で、写っているとほぼ答えておらず、確かめの問いでも強く否定された人は外す（写っているかもしれない部員には名前が出る）。
+  // 12/22：b9dc17f2（写る 0.14・立ち順の中 0.92・確かめ 0.03）で、写真にいない人が先頭に入った。
+  // 保存した 297 回・5,816 人で、この決まりで外れる写っている人は 0（写るの低い本物は確かめが 0.69 以上）
+  if (!足した)
+    for (;;) {
+      const 列 = 鎖.flat();
+      const 外す = [列[0], 列[列.length - 1]].find(
+        (k) =>
+          k !== undefined &&
+          k < 二か所目 &&
+          !二か所の人.includes(k) &&
+          a2['c' + k] &&
+          はい(a2, 'c' + k) <= 0.1 &&
+          はい(答え, 'u' + k) < 0.3
+      );
+      if (外す === undefined || 列.length <= 2) break;
+      鎖 = 鎖.map((t) => t.filter((k) => k !== 外す)).filter((t) => t.length);
+      居 = 居.filter((i) => K(i) !== 外す);
+      弱い人.add(番へ(外す));
+    }
   const 立 = 立に分ける(a2);
   const 終 = 色を見る(a2);
   // 写っているかもしれないのに並びに入らなかった人（名簿の番）。画面に名前を出す
@@ -1060,10 +1154,17 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   const 抜けかも = new Set(終.知人);
   if (!足した) {
     // 2 か所に書いてあるのに 2 か所目を置けなかった人の色は、確かめの答えでも消さない（12/21：d8c1ffe4 の 2 回引く人が、色なしで 1 回だけになった）
-    for (const k of [...終.色]) if (はい(a2, 'c' + k) >= 0.95 && !(二か所の人.includes(k) && !置けた二か所.has(k))) 終.色.delete(k);
+    for (const k of [...終.色])
+      if (はい(a2, 'c' + k) >= 0.95 && !(二か所の人.includes(k) && !置けた二か所.has(k))) 終.色.delete(k);
     // 欄の中だと言い切れていない人（欄の答え 0.8 未満）は、確かめの答えで知らせを消さない（12/19：石塚が「遅」の欄の下の離れた所にいて、
     // 欄 0.61 なのに確かめ 0.96 で知らせが消え、色なしの外れになった）
-    for (const i of 終.知人) if (!終.欄と食い違い.has(i) && はい(a2, 'k' + K(i)) >= 0.8 && はい(a2, 'x' + K(i)) >= (終.食い違い.has(i) ? 0.5 : 0.95)) 抜けかも.delete(i);
+    for (const i of 終.知人)
+      if (
+        !終.欄と食い違い.has(i) &&
+        はい(a2, 'k' + K(i)) >= 0.8 &&
+        はい(a2, 'x' + K(i)) >= (終.食い違い.has(i) ? 0.5 : 0.95)
+      )
+        抜けかも.delete(i);
   }
   for (const i of 弱い人) if (!居.includes(i)) 抜けかも.add(i);
   // 知らせの数は、画面に名前を出す人の数（知らせがあるのに画面に何も出ない、を無くす）

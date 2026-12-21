@@ -141,6 +141,7 @@ function 横に流せる行({ children, style }) {
   );
 }
 
+const { ポイントの字 } = require('./chatTeams');
 const generateMsgId = () => Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
 // 会話の控えの鍵は団体ごと（個人は団体＋本人）。src/chatHistory.js
 const 会話の控え = require('./chatHistory');
@@ -994,7 +995,7 @@ const AIChatBot = () => {
             if (!文) continue;
             if (!最初の字の時刻) 最初の字の時刻 = Date.now();
             途中の文 += 文;
-            const いま = 途中の文;
+            const いま = ポイントの字(途中の文);
             setMessages((前) => {
               const 最後 = 前[前.length - 1];
               const 札付き = { id: 途中の札, role: 'model', text: いま };
@@ -1118,7 +1119,7 @@ const AIChatBot = () => {
                       (絞り.性別 || 絞り.学年
                         ? '絞り込み の人だけで組んでいます。そのことを添えてください。'
                         : '') +
-                      '「見込みの的中率」は、次に組で立ったときの組の的中率の見込み（一人ひとりの期間の的中率を、射数が少ないほど部全体の的中率に寄せたものの平均）で、組どうしの差が 組の見込みの開き です。' +
+                      '「見込みの的中率」は、次に組で立ったときの組の的中率の見込み（一人ひとりの期間の的中率を、射数が少ないほど部全体の的中率に寄せたものの平均）で、組どうしの差が 組の見込みの開き です。各組の見込みの範囲や、いちばん高い組・低い組との差を言うときは、組の見込みの範囲 をそのまま写し、自分で数字を選び出さないでください。' +
                       (結果.見積もった人.length
                         ? '見積もった人 には、期間に記録が無いので期間の外の記録から見込んだことを必ず添えてください。'
                         : '') +
@@ -1921,7 +1922,7 @@ const AIChatBot = () => {
         }
 
         // 答えの文は、積んだ部品から取る（response.text() は使わない。理由は 返事の文 のところ）
-        let responseText = 返事の文;
+        let responseText = ポイントの字(返事の文);
         if (!responseText) {
           // 止められた（安全の判定など）ときも空になる。理由を追えるよう、終わりの印だけ残す
           const 候補 = response && response.candidates && response.candidates[0];

@@ -414,3 +414,49 @@ test('欠席の多い順の表には、来た回数の代わりに欠席の数�
   const 出席順 = 図を作る('getAttendanceStats', { 並び: '出席率', 一覧: [行] }, '表');
   assert.strictEqual(出席順.列[2], '来た回数');
 });
+
+test('図で省いたときは必ず断る：折れ線の古い点・矢所の古い矢・棒の全部の数。記録表は全員入れる（12/22）', () => {
+  const 日 = (i) =>
+    `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`;
+  const 一覧 = Array.from({ length: 70 }, (無, i) => ({ 日: 日(i), 射数: 10, 的中: 5, 的中率: 50 }));
+  const 線 = 図を作る('aggregateStats', { 切り口: ['日'], 一覧 }, '折れ線');
+  assert.strictEqual(線.系列[0].点.length, 60);
+  assert.strictEqual(線.注, '新しいほうから 60 個（全 70 個）');
+  const 短い線 = 図を作る('aggregateStats', { 切り口: ['日'], 一覧: 一覧.slice(0, 60) }, '折れ線');
+  assert.strictEqual(短い線.注, undefined);
+
+  const 矢 = (n, targetType) => Array.from({ length: n }, () => ({ x: 0, y: 0, 印: '○', targetType }));
+  const 所 = 図を作る(
+    'getArrowLocationStats',
+    { _点たち: [...矢(3, 'hoshi24'), ...矢(250, 'kasumi36')] },
+    '矢所'
+  );
+  assert.strictEqual(所.点たち.length, 200);
+  assert.strictEqual(
+    所.注,
+    '新しいほうから 200 本（全 250 本）・ほかの大きさ・種類の的の 3 本は入れていません'
+  );
+  assert.strictEqual(図を作る('getArrowLocationStats', { _点たち: 矢(5, 'kasumi36') }, '矢所').注, undefined);
+
+  const 順位 = Array.from({ length: 45 }, (無, i) => ({
+    順位: i + 1,
+    名前: `見本${i}`,
+    射位: '大前',
+    射数: 4,
+    的中率: 50,
+    見込みの的中率: 50,
+  }));
+  assert.strictEqual(
+    図を作る('getPositionStats', { その射位の順位: 順位 }, '棒').注,
+    '上から 30 件（全 45 件）'
+  );
+
+  const 行 = Array.from({ length: 45 }, (無, i) => ({ 名: `見本${i}`, 印たち: ['○'] }));
+  const 表 = 図を作る(
+    'getSessionsByDate',
+    { sessions: [{ date: '2026-12-01' }], _記録表: { 立の射数: 4, 行 } },
+    '記録表'
+  );
+  assert.strictEqual(表.行.length, 45);
+  assert.strictEqual(表.注, undefined);
+});

@@ -4,7 +4,12 @@ const assert = require('node:assert');
 const { 立ち順を読む, 呼び名を作る, 分ける } = require('../src/ocr/tachijunDecision');
 
 test('呼び名：名字が同じ人は名前の 1 字を添え、字の形が違えば「とも書く」を添える', () => {
-  const 呼 = 呼び名を作る([{ name: '青木 斗真' }, { name: '青木 香' }, { name: '髙木 太郎' }, { name: '田中 一' }]);
+  const 呼 = 呼び名を作る([
+    { name: '青木 斗真' },
+    { name: '青木 香' },
+    { name: '髙木 太郎' },
+    { name: '田中 一' },
+  ]);
   assert.deepStrictEqual(呼, ['青木（斗）', '青木（香）', '髙木（高木 とも書く）', '田中']);
 });
 
@@ -29,7 +34,8 @@ function 偽の板() {
       const 番 = k - 10;
       const 位 = 並び.indexOf(番);
       if (鍵 === 'soto') answers[鍵] = { noul: 偽.外 };
-      else if (鍵 === 'katachi') answers[鍵] = { choice: 'fuda', confidence: 0.99, probabilities: { fuda: 0.99 } };
+      else if (鍵 === 'katachi')
+        answers[鍵] = { choice: 'fuda', confidence: 0.99, probabilities: { fuda: 0.99 } };
       else if (/^u/.test(鍵)) answers[鍵] = { noul: 番 < 4 ? 0.99 : 0.01 };
       else if (/^[kd]/.test(鍵)) answers[鍵] = { noul: 0.01 };
       else if (/^z/.test(鍵)) answers[鍵] = { probabilities: 番 < 4 ? { hikite: 0.99 } : { nai: 0.99 } };
@@ -39,7 +45,8 @@ function 偽の板() {
         answers[鍵] = { choice: c, confidence: 0.98, probabilities: { [c]: 0.98 } };
         void 問;
       } else if (/^t/.test(鍵)) answers[鍵] = { probabilities: { [位 < 2 ? 't1' : 't2']: 0.9 } };
-      else if (/^f/.test(鍵)) answers[鍵] = { probabilities: 位 === 2 ? { b2: 0.95 } : { hito: 0.9, other: 0.1 } };
+      else if (/^f/.test(鍵))
+        answers[鍵] = { probabilities: 位 === 2 ? { b2: 0.95 } : { hito: 0.9, other: 0.1 } };
       else if (/^e/.test(鍵)) answers[鍵] = { choice: 'zz', confidence: 0.99 };
       else answers[鍵] = { noul: 0.9, choice: 'other', confidence: 0.5 };
     }
@@ -69,7 +76,9 @@ test('立ち順を読む：名簿の人が 2 人未満なら null（呼ぶ側が
     const Q = JSON.parse(init.body).questions;
     const answers = {};
     for (const 鍵 of Object.keys(Q))
-      answers[鍵] = /^z/.test(鍵) ? { probabilities: { nai: 0.99 } } : { noul: 0.01, choice: 'other', probabilities: {} };
+      answers[鍵] = /^z/.test(鍵)
+        ? { probabilities: { nai: 0.99 } }
+        : { noul: 0.01, choice: 'other', probabilities: {} };
     return { ok: true, json: async () => ({ answers }) };
   };
   assert.strictEqual(await 立ち順を読む('x', [{ name: '甲 一' }, { name: '乙 二' }], { 送る }), null);
@@ -85,7 +94,13 @@ test('立ち順を読む2：3 回の頼みで同じ並びに読み、2 回目か
     体たち.push({ 頭: init.headers['X-Kyudo-Azuke'], data: JSON.parse(init.body).input[0].data });
     const r = await 偽.送る(道, init);
     回++;
-    return { ...r, status: 200, headers: { get: (k) => (k === 'X-Kyudo-Azuke-Id' && 回 === 1 ? '00000000-0000-0000-0000-000000000000' : null) } };
+    return {
+      ...r,
+      status: 200,
+      headers: {
+        get: (k) => (k === 'X-Kyudo-Azuke-Id' && 回 === 1 ? '00000000-0000-0000-0000-000000000000' : null),
+      },
+    };
   };
   const r = await 立ち順を読む2('写真', 名簿, { 送る });
   assert.deepStrictEqual(
@@ -96,11 +111,14 @@ test('立ち順を読む2：3 回の頼みで同じ並びに読み、2 回目か
     ]
   );
   assert.strictEqual(r.回数, 3);
-  assert.deepStrictEqual(体たち.map((x) => [x.頭, x.data]), [
-    ['put', '写真'],
-    ['id:00000000-0000-0000-0000-000000000000', '@azuke'],
-    ['id:00000000-0000-0000-0000-000000000000', '@azuke'],
-  ]);
+  assert.deepStrictEqual(
+    体たち.map((x) => [x.頭, x.data]),
+    [
+      ['put', '写真'],
+      ['id:00000000-0000-0000-0000-000000000000', '@azuke'],
+      ['id:00000000-0000-0000-0000-000000000000', '@azuke'],
+    ]
+  );
 });
 
 test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所とも入れ、2 か所目に色を付ける（12/21 本人「2 回引く」「2 か所とも自動で入れる」）', async () => {
@@ -120,8 +138,20 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
       else if (鍵 === 'katachi') answers[鍵] = 選('fuda');
       // 場所の確かめ：右から 甲 乙 丙 丁 甲 なので、甲は「乙のすぐ右」と「丁のすぐ左」にある
       else if (/^v/.test(鍵)) answers[鍵] = { noul: 鍵 === 'vR10_11' || 鍵 === 'vL10_13' ? 0.95 : 0.03 };
-      else if (/^oa/.test(鍵)) answers[鍵] = { R: 選('zhajime'), L: 選('p11'), T: { probabilities: { t1: 0.9 } }, F: { probabilities: { hito: 0.9 } } }[鍵[2]];
-      else if (/^ob/.test(鍵)) answers[鍵] = { R: 選('p13'), L: 選('zowari'), T: { probabilities: { t2: 0.9 } }, F: { probabilities: { hito: 0.9 } } }[鍵[2]];
+      else if (/^oa/.test(鍵))
+        answers[鍵] = {
+          R: 選('zhajime'),
+          L: 選('p11'),
+          T: { probabilities: { t1: 0.9 } },
+          F: { probabilities: { hito: 0.9 } },
+        }[鍵[2]];
+      else if (/^ob/.test(鍵))
+        answers[鍵] = {
+          R: 選('p13'),
+          L: 選('zowari'),
+          T: { probabilities: { t2: 0.9 } },
+          F: { probabilities: { hito: 0.9 } },
+        }[鍵[2]];
       else if (/^u/.test(鍵)) answers[鍵] = { noul: 番 < 4 ? 0.99 : 0.01 };
       else if (/^d/.test(鍵)) answers[鍵] = { noul: 番 === 0 ? 0.99 : 0.01 };
       else if (/^k/.test(鍵)) answers[鍵] = { noul: 0.01 };
@@ -131,7 +161,8 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
         const 先 = 鍵[0] === 'n' ? (番 === 3 ? 0 : 並び[位 + 1]) : 並び[位 - 1];
         answers[鍵] = 選(先 === undefined ? (鍵[0] === 'n' ? 'zowari' : 'zhajime') : 'p' + (先 + 10));
       } else if (/^t/.test(鍵)) answers[鍵] = { probabilities: { [位 < 2 ? 't1' : 't2']: 0.9 } };
-      else if (/^f/.test(鍵)) answers[鍵] = { probabilities: 位 === 2 ? { b2: 0.95 } : { hito: 0.9, other: 0.1 } };
+      else if (/^f/.test(鍵))
+        answers[鍵] = { probabilities: 位 === 2 ? { b2: 0.95 } : { hito: 0.9, other: 0.1 } };
       else if (/^e/.test(鍵)) answers[鍵] = { choice: 'zz', confidence: 0.99 };
       else answers[鍵] = { noul: 0.9, choice: 'other', confidence: 0.5 };
     }
@@ -164,7 +195,13 @@ test('立ち順を読む2：預かりが無い（409）なら写真を付けて�
     回++;
     if (data === '@azuke') return { ok: false, status: 409, headers: { get: () => null } };
     const r = await 偽.送る(道, init);
-    return { ...r, status: 200, headers: { get: (k) => (k === 'X-Kyudo-Azuke-Id' && 回 === 1 ? '00000000-0000-0000-0000-000000000000' : null) } };
+    return {
+      ...r,
+      status: 200,
+      headers: {
+        get: (k) => (k === 'X-Kyudo-Azuke-Id' && 回 === 1 ? '00000000-0000-0000-0000-000000000000' : null),
+      },
+    };
   };
   const r = await 立ち順を読む2('写真', 名簿, { 送る });
   assert.deepStrictEqual(見た, ['写真', '@azuke', '写真', '写真']);
@@ -217,4 +254,29 @@ test('立ち順を読む2：並びに名簿にない名前がありそうなら 
   偽.外 = 0.02;
   const r = await 立ち順を読む2('写真', 名簿, { 送る });
   assert.strictEqual(r.立たち.flat().length, 4);
+});
+
+test('立ち順を読む2：写るがほぼ無く、確かめでも強く否定された端の人は外し、写っているかもしれない人に出す（12/22 b9dc17f2）', async () => {
+  const { 立ち順を読む2 } = require('../src/ocr/tachijunDecision');
+  const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
+  const 読む = async (確かめ) => {
+    const 偽 = 偽の板();
+    const 送る = async (道, init) => {
+      const r = await 偽.送る(道, init);
+      const { answers } = await r.json();
+      if (answers.u10) answers.u10 = { noul: 0.14 };
+      if (answers.c10) answers.c10 = { noul: 確かめ };
+      return { ...r, json: async () => ({ answers }) };
+    };
+    return 立ち順を読む2('写真', 名簿, { 送る });
+  };
+  const 番 = (r) => r.立たち.map((立) => 立.map((席) => 席.名簿の番));
+  const 否定 = await 読む(0.03);
+  assert.deepStrictEqual(番(否定), [[1], [2, 3]]);
+  assert.ok(否定.抜けかもの番.includes(0));
+  // 確かめで否定されなければ、写るが低くても残す（色は付く）
+  assert.deepStrictEqual(番(await 読む(0.7)), [
+    [0, 1],
+    [2, 3],
+  ]);
 });

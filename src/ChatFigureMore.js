@@ -36,6 +36,8 @@ function 縦の幅(値たち) {
 }
 
 // ── カード（組分け） ──
+/** これより多い人の記録表は、図の中を縦にスクロールする（12/22 本人） */
+const そのまま出す人 = 30;
 /** これより多い組は、図の中を縦にスクロールして見る（答えが長くなりすぎないように。12/22 本人） */
 const そのまま出す組 = 12;
 function カード({ 図, 大きく }) {
@@ -50,7 +52,11 @@ function カード({ 図, 大きく }) {
           <Text style={[styles.カードの名, { fontSize: 字 }]}>{組.名}</Text>
           {組.添え ? <Text style={styles.カードの添え}>{組.添え}</Text> : null}
           {(組.人たち || []).map((名, j) => (
-            <Text key={j} style={{ fontSize: 字, color: 色.文字, lineHeight: 字 + 6 }} numberOfLines={1}>
+            <Text
+              key={j}
+              style={{ fontSize: 字, color: 色.文字, lineHeight: 字 + 6 }}
+              numberOfLines={大きく ? undefined : 1}
+            >
               {名}
             </Text>
           ))}
@@ -78,7 +84,7 @@ function 記録表({ 図, 大きく }) {
   const 字 = 大きく ? 14 : 12;
   const 射の数 = Math.max(...図.行.map((行) => (行.印たち || []).length));
   const 立の数 = Math.ceil(射の数 / 立);
-  return (
+  const 本体 = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
       <View>
         <View style={styles.記録表の行}>
@@ -129,6 +135,15 @@ function 記録表({ 図, 大きく }) {
         })}
       </View>
     </ScrollView>
+  );
+  if (大きく || 図.行.length <= そのまま出す人) return 本体;
+  return (
+    <View>
+      <ScrollView style={styles.カードの巻く所} nestedScrollEnabled testID="記録表の巻く所">
+        {本体}
+      </ScrollView>
+      <Text style={styles.添え書き}>{`全 ${図.行.length} 人。スクロールすると続きが出ます`}</Text>
+    </View>
   );
 }
 
