@@ -1992,9 +1992,16 @@ const OCRRecordModal = ({
       モード: mode,
       読み取り元,
       端末の断り: 端末の断り || '',
+      // 間隔・計の列も残す（12/22 本人「記録が不十分」：名前だけだと、立の区切りが写真どおりか控えから確かめられなかった）
       直したあと: (反映した射手たち || [])
-        .filter((射手) => 射手 && !射手.isSeparator && !射手.isTotalCalculator)
-        .map((射手) => ({ 名前: 射手.name || '', 印: 射手.marks || [] })),
+        .filter(Boolean)
+        .map((射手) =>
+          射手.isSeparator
+            ? { 間隔: true, ...(射手.teamName ? { チーム名: 射手.teamName } : {}) }
+            : 射手.isTotalCalculator
+              ? { 計: 射手.name || '計' }
+              : { 名前: 射手.name || '', 印: 射手.marks || [] }
+        ),
     });
   };
 
