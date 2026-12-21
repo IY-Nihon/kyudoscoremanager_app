@@ -589,7 +589,11 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     };
   }
   const 答え = await 聞く(Q1);
-  if (はい(答え, 'soto') >= 名簿にない名前の閾) return null;
+  if (はい(答え, 'soto') >= 名簿にない名前の閾) {
+    // 呼ぶ側が記録に残す訳（12/22 本人「現役部員もいたからじゃないの？」：前は何でも「名簿の人が 2 人未満」と記録していた）
+    if (道具 && 道具.訳を受ける) 道具.訳を受ける('名簿にない名前がある');
+    return null;
+  }
   const 形の答え = (答え.katachi && 答え.katachi.choice) || '';
   const 欄の度 = (i) => {
     const z = (答え['z' + K(i)] && 答え['z' + K(i)].probabilities) || {};

@@ -24,8 +24,8 @@ test('roster が名簿の表記なら、その人に寄る（記号付きの表�
 });
 
 test('roster が null なら、編集距離では寄せない（相手校の選手が部員に化けない）', () => {
-  // 文字比較だけだと 近藤 → 佐藤 になっていた
-  assert.strictEqual(matchArcherName('近藤', 名簿).status, 'matched');
+  // 文字比較だけだと 近藤 → 佐藤 になっていた（12/22 からは文字比較でも 2 字の 1 字違いは「もしかして」）
+  assert.strictEqual(matchArcherName('近藤', 名簿).status, 'ambiguous');
   assert.strictEqual(名簿で名寄せ('近藤', null, 名簿).status, 'guest');
   assert.strictEqual(名簿で名寄せ('田村', null, 名簿).status, 'guest');
   // 完全一致・姓の一致だけは認める（Gemini が見落としても救う）
@@ -33,7 +33,8 @@ test('roster が null なら、編集距離では寄せない（相手校の選�
 });
 
 test('roster が無い（古い返事）なら、これまでの文字比較のまま', () => {
-  assert.strictEqual(名簿で名寄せ('近藤', undefined, 名簿).status, 'matched');
+  // 12/22 から、2 字の名字の 1 字違い（近藤→佐藤）は文字比較でも決めずに「もしかして」
+  assert.strictEqual(名簿で名寄せ('近藤', undefined, 名簿).status, 'ambiguous');
 });
 
 test('roster が複数の人に当たるなら「もしかして」', () => {
@@ -161,4 +162,14 @@ test('照合（roster）の人の 姓(名の頭) と読めた字が同じなら�
   // 異体字でも同じ字とみなす
   const 斎藤 = [{ id: 'x1', name: '斎藤 光太郎', isAlumni: false }];
   assert.strictEqual(名簿で名寄せ('齋藤(光)', '斎藤 光太郎', 斎藤).match.id, 'x1');
+});
+
+test('2 字の名字で 1 字だけ違う名前は決めずに「もしかして」に出す（高木→大木。12/22）', () => {
+  const 名簿 = [{ id: 'o1', name: '大木 裕翔' }, { id: 't1', name: '田中 一郎' }];
+  const r = matchArcherName('高木', 名簿);
+  assert.strictEqual(r.status, 'ambiguous');
+  assert.deepStrictEqual(r.options.map((x) => x.id), ['o1']);
+  assert.strictEqual(当たった名前(r), '');
+  // 3 字の名字の 1 字違いは今までどおり寄せる
+  assert.strictEqual(matchArcherName('佐々本', [{ id: 's1', name: '佐々木 花子' }]).status, 'matched');
 });

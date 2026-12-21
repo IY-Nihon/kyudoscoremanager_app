@@ -924,8 +924,12 @@ const OCRRecordModal = ({
       const 送った = Date.now();
       try {
         const 写真 = await 画像の道具.全体を縮める(images[0].base64, undefined, 2400, 0.9, true);
+        let 読まない訳 = '名簿の人が 2 人未満';
         const 結果 = await Decisionで立ち順を読む(写真, 名簿, {
           送る: (道, init) => 中継.中継へfetch(道, init),
+          訳を受ける: (訳) => {
+            読まない訳 = 訳;
+          },
         });
         かかった時間.current.Gemini += Date.now() - 送った;
         if (結果) {
@@ -950,7 +954,7 @@ const OCRRecordModal = ({
           applyMatching(rawTachi, !捨てた(), 裏の回か() ? 裏で受ける : null, 捨てた訳(), 抜けた人);
           return;
         }
-        立ち順のDecision.current = { 読み方: '今の読み方', 訳: '名簿の人が 2 人未満' };
+        立ち順のDecision.current = { 読み方: '今の読み方', 訳: 読まない訳 };
       } catch (誤り) {
         かかった時間.current.Gemini += Date.now() - 送った;
         立ち順のDecision.current = {

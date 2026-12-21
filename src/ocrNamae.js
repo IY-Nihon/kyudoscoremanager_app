@@ -205,6 +205,11 @@ function matchArcherName(rawText, candidates) {
         seiFuzzyMatches.push(候補);
       }
     });
+    // 2 字の名字で 1 字だけ違うときは決めない（「もしかして」に出す）。名簿にいない「高木」が「大木」に決まって
+    // そのまま記録された（12/22 本人「高木が大木に寄せられたのを直して」）。半分の字が違えば別の名字のことが多い
+    if (minSeiDistance === 1 && text.length === 2 && seiFuzzyMatches.length >= 1) {
+      return { status: 'ambiguous', options: seiFuzzyMatches, fuzzy: true };
+    }
     if (seiFuzzyMatches.length === 1 && minSeiDistance <= 1) {
       return { status: 'matched', match: seiFuzzyMatches[0], fuzzy: true };
     } else if (seiFuzzyMatches.length > 1 && minSeiDistance <= 1) {
