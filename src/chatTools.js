@@ -43,6 +43,12 @@ function 道具の宣言(学年の数) {
     type: 'INTEGER',
     description: `学年で絞る（1〜${学年の数}）。「1年生の中で」と聞かれたときに渡す。省略すると全員`,
   };
+  const 名前で絞る引数 = {
+    type: 'ARRAY',
+    items: { type: 'STRING' },
+    description:
+      '名前を挙げて聞かれたとき（「山田さんは」「山田さんと佐藤さんは」）に渡す。その人の行だけを、全員の中での順位つきで返す。省略すると全員',
+  };
   return [
     {
       functionDeclarations: [
@@ -66,6 +72,7 @@ function 道具の宣言(学年の数) {
                 description:
                   "並び順。'的中率'（既定）, '的中数', '射数', '名前', '安定' のいずれか。'安定' は記録ごとの的中率の散らばり（標準偏差・ポイント）が小さい順で、4射以上の記録が3件以上ある人だけを並べる",
               },
+              memberNames: 名前で絞る引数,
               limit: {
                 type: 'INTEGER',
                 description: '上位何人を返すか。「トップ3」なら3。省略すると全員',
@@ -184,6 +191,7 @@ function 道具の宣言(学年の数) {
                 type: 'STRING',
                 description: "並び順。'出席率'（既定）, '来た回数', '欠席', '名前' のいずれか",
               },
+              memberNames: 名前で絞る引数,
               limit: { type: 'INTEGER', description: '上位何人を返すか。省略すると全員' },
               gender: { type: 'STRING', description: "性別で絞る。'男子' か '女子'。省略すると全員" },
               grade: { type: 'INTEGER', description: '学年で絞る（1〜4 など）。省略すると全員' },
@@ -229,6 +237,7 @@ function 道具の宣言(学年の数) {
               },
               dateFrom: { type: 'STRING', description: '期間の開始日 (YYYY-MM-DD形式)' },
               dateTo: { type: 'STRING', description: '期間の終了日 (YYYY-MM-DD形式)' },
+              memberNames: 名前で絞る引数,
               limit: { type: 'INTEGER', description: '上位何人を返すか。省略すると全員' },
             },
             required: ['keyword'],
@@ -318,6 +327,7 @@ function 道具の宣言(学年の数) {
                 type: 'INTEGER',
                 description: '両方の期間でこの射数以上引いた人だけを比べる。既定は8',
               },
+              memberNames: 名前で絞る引数,
               limit: { type: 'INTEGER', description: '何人返すか。省略すると全員' },
               gender: 性別で絞る引数,
               grade: 学年で絞る引数,
@@ -347,6 +357,7 @@ function 道具の宣言(学年の数) {
                 type: 'INTEGER',
                 description: '前・後それぞれでこの射数以上の人だけを比べる。既定は8',
               },
+              memberNames: 名前で絞る引数,
               limit: { type: 'INTEGER', description: '何人返すか。省略すると全員' },
               gender: 性別で絞る引数,
               grade: 学年で絞る引数,

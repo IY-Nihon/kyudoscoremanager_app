@@ -10,9 +10,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { 集計する, 名簿を数える } = require('../src/chatAggregate');
+const { 集計する, 名簿を数える, 挙げた人だけにする } = require('../src/chatAggregate');
 const { 計算する } = require('../src/chatCalc');
-const { 全員の成績 } = require('../src/chatStats');
+const { 全員の成績, 射の前後で比べる } = require('../src/chatStats');
+const { 道具の宣言 } = require('../src/chatTools');
 
 const 人 = (name, o) => Object.assign({ id: name, name, grade: 1, gender: '男子' }, o);
 const 列 = (memberId, marks, o) => Object.assign({ id: 'a-' + memberId, name: memberId, memberId, marks }, o);
@@ -248,4 +249,31 @@ test('計算：四則と括弧・全角・桁。数と記号のほかは断る�
   assert.match(計算する('process.exit()').error, /数と/);
   assert.match(計算する('').error, /空/);
   assert.match(計算する('1'.repeat(400)).error, /長すぎ/);
+});
+
+test('名前を挙げたら、その人の行だけにする。順位は全員の中のまま。見つからない人・数字の無い人は分けて返す', () => {
+  const 全部 = 全員の成績(部員, 記録たち, { 最小射数: 1 });
+  const 最後 = 全部.一覧[全部.一覧.length - 1];
+  const { 結果, 添え書き } = 挙げた人だけにする(全部, ['一覧'], 部員, [最後.名前, '居ない人']);
+  assert.deepEqual(結果.一覧, [最後], '数字と順位は全員で並べたときのまま');
+  assert.deepEqual(結果.見つからない名前, ['居ない人']);
+  assert.match(添え書き, /居ない人 は名簿に見つかりません/);
+  // 後の射が足りない佐藤は、別の人の行で埋めず、数字が無いと返す
+  const 射 = 挙げた人だけにする(射の前後で比べる(部員, 記録たち, { 最小射数: 4 }), ['一覧'], 部員, ['佐藤']);
+  assert.deepEqual(射.結果.一覧, []);
+  assert.deepEqual(射.結果.条件に合わず出していない人, ['佐藤']);
+  // 挙げなければ何も変えない
+  assert.equal(挙げた人だけにする(全部, ['一覧'], 部員, undefined).結果, 全部);
+});
+
+test('人ごとに並べる道具は、どれも名前で絞れる（渡した名前を黙って捨てない）', () => {
+  const 道具たち = 道具の宣言(4)[0].functionDeclarations;
+  for (const 名 of [
+    'getAllMembersStats',
+    'getAttendanceStats',
+    'countSessionParticipation',
+    'compareMemberStats',
+    'compareShotRanges',
+  ])
+    assert.ok(道具たち.find((道具) => 道具.name === 名).parameters.properties.memberNames, 名);
 });
