@@ -6,6 +6,8 @@ const { 色 } = require('./iro.js');
  * 使い方の案内をまだ終えていない人には出さない。「次のお知らせが来るまで表示しない」を押すまでは、
  * 起動のたびに出す。前に開いたとき以降に足したぶんの下に「ここから下は前回まで」の線を引く。
  * 載せるのは使う人が行動を変えられることだけ（notes の決まり）
+ *
+ * 運営が配信なしで出すお知らせ（src/shirase.js）も、同じ窓に混ぜて出す（並べ方は src/oshiraseMazeru.js。2026-12-23）
  */
 
 Object.defineProperty(exports, '__esModule', { value: true });
@@ -17,6 +19,8 @@ const { Text, StyleSheet, View, TouchableOpacity, Modal, ScrollView } = require(
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 const { Ionicons } = require('./ionicons-only');
 const { getShadowStyle } = require('./shadowStyle');
+const { お知らせを並べる, 窓を開くか } = require('./oshiraseMazeru');
+const 運営の印 = require('./shirase');
 
 // ─────────────────────────────────────────
 // お知らせの版
@@ -38,6 +42,13 @@ const STORAGE_KEY = 'whatsNewDismissedVersion';
 // 自動で出すかどうかは STORAGE_KEY のほうで決めるので、混ぜない
 //（あちらは「次のお知らせが来るまで表示しない」を選んだときだけ書く）
 const LAST_SEEN_KEY = 'whatsNewLastSeenVersion';
+// 配信なしのお知らせの、同じ 2 つの印。こちらは版ではなく、読んだうちでいちばん新しいものを出した時刻
+const 雲を閉じた鍵 = 'whatsNewCloudDismissed';
+const 雲を見た鍵 = 'whatsNewCloudSeen';
+// 配信なしのお知らせの写し。電波が悪くて起動のときに間に合わなくても、次の起動で出せるように置いておく
+const 写しの鍵 = 'shiraseUtsushi';
+// 起動からこれだけのあいだに届いた新しいお知らせは、窓を開いて出す。遅れたら次の起動で（使っている途中に窓を出さない）
+const 届くのを待つ長さ = 3000;
 
 // 新しい順に並べる。上から「前に見た版より新しいか」を数えて、
 // そこで線を引くため、順番が崩れると線の位置が狂う（検査で見ている）
@@ -1349,28 +1360,13 @@ const NOTICE_ITEMS = [
 // この目印が無いと閉じたお知らせが切り替えのたびに出てきてしまう。
 let shownThisSession = false;
 
-/**
- * 前に開いたときより後に足した項目の数。
- *
- * 版は '2026-08-18-02' の形なので、そのまま文字として比べれば新しい順になる。
- * 版を持たない古い項目は「前からあったもの」として扱う。
- * 一度も開いていない人（最後に見た版が無い）は、全部が新しい。
- */
-function 未読の数(最後に見た版) {
-  let 数 = 0;
-  for (const 項目 of NOTICE_ITEMS) {
-    if (!項目.版) break;
-    if (最後に見た版 && !(項目.版 > 最後に見た版)) break;
-    数++;
-  }
-  return 数;
-}
-
 const WhatsNewModal = () => {
   const [visible, setVisible] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
   const [checkedStorage, setCheckedStorage] = useState(false);
-  const [未読, set未読] = useState(0);
+  // 窓に出す並びと、そのうち上から何個がまだ読んでいないか。雲の最新 … 出している「配信なしのお知らせ」でいちばん新しい時刻
+  const [出すもの, 出すものを置く] = useState({ 項目: NOTICE_ITEMS, 未読: 0, 雲の最新: 0 });
+  const { 項目: 項目たち, 未読 } = 出すもの;
   // 開いたときに「ここから下は前回まで」の線まで送るための控え。
   // 未読がたくさんあると、上から順に読むと新しい順（時系列の逆）になる。
   // 線が画面の下に来るように送れば、いちばん古い未読が目の高さに入り、
@@ -1406,6 +1402,16 @@ const WhatsNewModal = () => {
     if (!visible) 送った.current = false;
   }, [visible]);
 
+  // 中継の答えが届くたびに、配信なしのお知らせの写しを端末に置く
+  useEffect(() => {
+    const 写す = () => {
+      const 雲 = 運営の印.お知らせたち();
+      if (雲) AsyncStorage.setItem(写しの鍵, JSON.stringify(雲)).catch(() => {});
+    };
+    写す();
+    return 運営の印.購読(写す);
+  }, []);
+
   useEffect(() => {
     if (shownThisSession) {
       setCheckedStorage(true);
@@ -1427,17 +1433,27 @@ const WhatsNewModal = () => {
           return;
         }
         const dismissedVersion = await AsyncStorage.getItem(STORAGE_KEY);
-        if (dismissedVersion !== NOTICE_VERSION) {
-          // どこから下が前に読んだぶんか、線を引くために数えておく。
-          // 「見たところ」の印は今回から付け始めたので、まだ無い人が居る。
-          // その人には「今後表示しない」を押した版を代わりに使う。
-          // 印が無いからと全部を新しい扱いにすると、切り替え直後の
-          // ――線がいちばん要る一回目に――線が最上段へ行って役に立たない
-          const 見たところ = (await AsyncStorage.getItem(LAST_SEEN_KEY)) || dismissedVersion;
-          set未読(未読の数(見たところ));
-          shownThisSession = true;
+        // どこから下が前に読んだぶんか、線を引くために見ておく。
+        // 「見たところ」の印は今回から付け始めたので、まだ無い人が居る。
+        // その人には「今後表示しない」を押した版を代わりに使う。
+        // 印が無いからと全部を新しい扱いにすると、切り替え直後の
+        // ――線がいちばん要る一回目に――線が最上段へ行って役に立たない
+        const 見たところ = (await AsyncStorage.getItem(LAST_SEEN_KEY)) || dismissedVersion;
+        const 閉じた時 = Number(await AsyncStorage.getItem(雲を閉じた鍵)) || 0;
+        const 見た時 = Number(await AsyncStorage.getItem(雲を見た鍵)) || 0;
+        const 写し = 運営の印.写しを読む(await AsyncStorage.getItem(写しの鍵));
+        const 新しければ開く = () => {
+          const 雲 = 運営の印.お知らせたち() || 写し;
+          if (!窓を開くか({ 閉じた版: dismissedVersion, 今の版: NOTICE_VERSION, 雲, 閉じた時 })) return false;
+          出すものを置く({
+            ...お知らせを並べる({ 束: NOTICE_ITEMS, 雲, 見た版: 見たところ, 見た時 }),
+            雲の最新: Math.max(0, ...雲.map((x) => x.at)),
+          });
           setVisible(true);
-        }
+          return true;
+        };
+        shownThisSession = true;
+        if (!新しければ開く() && (await 運営の印.印を待つ(届くのを待つ長さ))) 新しければ開く();
       } catch (誤り) {
         console.error('[WhatsNewModal] Failed to read storage:', 誤り);
         // 読み込み失敗時は安全側に倒して表示する
@@ -1455,12 +1471,14 @@ const WhatsNewModal = () => {
       // 開いた時点までを「読んだ」ことにする。閉じ方によらず必ず書く。
       // 次に開いたとき、ここから上が新しいぶんになる
       await AsyncStorage.setItem(LAST_SEEN_KEY, NOTICE_VERSION);
+      if (出すもの.雲の最新) await AsyncStorage.setItem(雲を見た鍵, String(出すもの.雲の最新));
     } catch (誤り) {
       console.error('[WhatsNewModal] Failed to save last seen:', 誤り);
     }
     if (dontShowAgain) {
       try {
         await AsyncStorage.setItem(STORAGE_KEY, NOTICE_VERSION);
+        if (出すもの.雲の最新) await AsyncStorage.setItem(雲を閉じた鍵, String(出すもの.雲の最新));
       } catch (誤り) {
         console.error('[WhatsNewModal] Failed to save dismissal:', 誤り);
       }
@@ -1513,7 +1531,7 @@ const WhatsNewModal = () => {
               送る();
             }}
           >
-            {NOTICE_ITEMS.map((section, idx) => (
+            {項目たち.map((section, idx) => (
               <React.Fragment key={idx}>
                 {/* 前に開いたとき以降に足したぶんと、それより前との境目。
                     新しいものが上に並ぶので、この線から下は読んだことがある */}

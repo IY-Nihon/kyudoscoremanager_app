@@ -172,6 +172,31 @@ function 購読(f) {
   return () => 聞き手.delete(f);
 }
 
+/** 印が読めるのを、長さ（ミリ秒）まで待つ。読めたら（もう読めていても）true */
+const 印を待つ = (長さ) =>
+  new Promise((解く) => {
+    if (印) return 解く(true);
+    const やめる = 購読(() => 終える(true));
+    const 時計 = setTimeout(() => 終える(false), 長さ);
+    const 終える = (読めた) => {
+      やめる();
+      clearTimeout(時計);
+      解く(読めた);
+    };
+  });
+
+/** 配信なしのお知らせ（新しい順とは限らない）。まだ読めていなければ null */
+const お知らせたち = () => 印 && 印.お知らせ;
+
+/** 端末に置いたお知らせの写し（お知らせたち を JSON にしたもの）を読む。無い・壊れているなら空 */
+function 写しを読む(字) {
+  try {
+    return 印を整える({ 今: 0, お知らせ: JSON.parse(字) }, 0).お知らせ;
+  } catch {
+    return [];
+  }
+}
+
 /** 画面で使う印（読み直すと描き直す）。まだ読めていなければ null */
 const use印 = () =>
   require('react').useSyncExternalStore(
@@ -220,6 +245,9 @@ module.exports = {
   読む,
   見張りを始める,
   購読,
+  印を待つ,
+  お知らせたち,
+  写しを読む,
   use印,
   use止めの案内,
   次の帯,

@@ -289,6 +289,29 @@ test('読むのは、はじめ・戻ったとき（前から 5 分）・開い�
   assert.equal(読んだ.length, 4);
 });
 
+test('お知らせたち：まだ読めていなければ null。読めたら中継の並び。端末の写しは、壊れていても落ちない', async (t) => {
+  const 良い = { id: 'b', at: 1, 題: '題', 点: ['一'] };
+  const { 印 } = 場を作る(t, () => 印の体({ お知らせ: [良い] }));
+  assert.equal(印.お知らせたち(), null);
+  await 印.読む();
+  assert.deepEqual(印.お知らせたち(), [良い]);
+  assert.deepEqual(印.写しを読む(JSON.stringify([良い, { id: 'c' }])), [良い]);
+  for (const x of [null, '', '{', '{}', 'null', '"x"', '[1]'])
+    assert.deepEqual(印.写しを読む(x), [], String(x));
+});
+
+test('印を待つ：届いたら true。決めた長さまでに届かなければ false（あとから届いても変わらない）', async (t) => {
+  const { 印 } = 場を作る(t, () => 印の体({}));
+  const 遅い = 印.印を待つ(3000);
+  t.mock.timers.tick(3000);
+  assert.equal(await 遅い, false);
+  const 早い = 印.印を待つ(3000);
+  t.mock.timers.tick(2999);
+  await 印.読む();
+  assert.equal(await 早い, true);
+  assert.equal(await 印.印を待つ(3000), true, 'もう読めていれば、待たない');
+});
+
 test('お試しでは読まない', async (t) => {
   const { 印, 読んだ } = 場を作る(t, () => 印の体({ 帯 }));
   t.mock.method(require('../src/otameshi'), 'お試し中', () => true);
