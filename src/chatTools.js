@@ -604,4 +604,33 @@ function 道具の宣言(学年の数) {
   ];
 }
 
-module.exports = { 道具の宣言 };
+/**
+ * 模型が渡した引数を、宣言した形にそろえる（2026-12-24）。並びの所に文字（'佐藤花、田中一'）、数の所に字（'3'）で来ると、
+ * 道具が読まずに捨てて、絞っていない全員の成績などを返していた。知らない引数・そろえられない値はそのまま渡す
+ * @param {Array<any>} 宣言たち 道具の宣言 の返り
+ * @param {string} 名
+ * @param {any} 引数
+ */
+function 引数をそろえる(宣言たち, 名, 引数) {
+  const 元 = 引数 && typeof 引数 === 'object' && !Array.isArray(引数) ? 引数 : {};
+  const 道具 = 宣言たち.flatMap((組) => 組.functionDeclarations || []).find((一つ) => 一つ.name === 名);
+  const 欄たち = (道具 && 道具.parameters && 道具.parameters.properties) || {};
+  const 出 = { ...元 };
+  for (const [鍵, 値] of Object.entries(元)) {
+    const 型 = 欄たち[鍵] && 欄たち[鍵].type;
+    if (値 === null) delete 出[鍵];
+    else if (型 === 'ARRAY' && 欄たち[鍵].items && 欄たち[鍵].items.type === 'STRING') {
+      const 並び = Array.isArray(値) ? 値 : typeof 値 === 'string' ? 値.split(/[、,，\n]/) : [値];
+      出[鍵] = 並び
+        .filter((x) => typeof x === 'string' || typeof x === 'number')
+        .map((x) => String(x).trim())
+        .filter(Boolean);
+    } else if ((型 === 'INTEGER' || 型 === 'NUMBER') && typeof 値 === 'string') {
+      // 「3年」の学年などは道具の側で読むので、数だけの字のときに直す
+      if (/^\s*-?\d+(\.\d+)?\s*$/.test(値)) 出[鍵] = Number(値);
+    } else if (型 === 'BOOLEAN' && typeof 値 === 'string') 出[鍵] = /^(true|はい)$/i.test(値.trim());
+  }
+  return 出;
+}
+
+module.exports = { 道具の宣言, 引数をそろえる };

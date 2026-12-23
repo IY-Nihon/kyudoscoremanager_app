@@ -101,7 +101,7 @@ const { systemInstructionBase, selectQAs } = require('./chatKnowledge');
 // 見た目の決まりは別のファイル（2026-10-05）
 const { styles } = require('./chatStyles');
 // 道具（Function Calling）の宣言は別のファイル（2026-10-24）
-const { 道具の宣言 } = require('./chatTools');
+const { 道具の宣言, 引数をそろえる } = require('./chatTools');
 // 答えの下に出す図（2026-10-25）。図の形は chatFigures、描くのは ChatFigure
 const 図 = require('./chatFigures');
 const { ChatFigure } = require('./ChatFigure');
@@ -1034,7 +1034,9 @@ const AIChatBot = () => {
           const 残りの知らせ = [];
           // 待っているカードを閉じるか（書き方の直し、または同じ人をまた頼んだとき）。別の人の頼みなら前のカードは残す
           let 前のカードを閉じる = false;
-          for (const call of calls) {
+          for (const 来た of calls) {
+            // 来た のほうは会話の控え（模型へ返す）なので、書き換えない
+            const call = { ...来た, args: 引数をそろえる(tools, 来た.name, 来た.args) };
             // 引数の中身には部員の氏名が入る。共用端末で読まれるので、
             // どの引数が来たかだけにする（不具合を追うにはこれで足りる）
             console.log('[AIChatBot] Function Called:', call.name, Object.keys(call.args || {}));
