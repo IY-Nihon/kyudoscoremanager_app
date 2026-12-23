@@ -692,7 +692,6 @@ const OCRRecordModal = ({
         set抜けかも(届いた.抜けかも || []);
         set置く人(null);
         set動かす元(null);
-        set動かす元(null);
       }
       setStep('preview');
     } else if (届いた.種類 === 'dates') {
@@ -1679,6 +1678,11 @@ const OCRRecordModal = ({
     });
     set動かす元(null);
   };
+  /** 写っているかもしれない部員を選んだ。動かしかけの名前はやめる（残すと、＋ を押したとき別の名前が動く。12/24） */
+  const 置く人を選ぶ = (人) => {
+    set動かす元(null);
+    set置く人(人);
+  };
   /** 入れる所の ＋ を押した。動かしている名前があればそれを、無ければ写っているかもしれない部員を入れる */
   const 入れる所を押した = (tachiIdx, seatIdx) =>
     動かす元 ? 名前を移す(動かす元, tachiIdx, seatIdx) : 抜けた人を入れる(tachiIdx, seatIdx);
@@ -2553,7 +2557,11 @@ const OCRRecordModal = ({
               <ScrollView style={styles.body} contentContainerStyle={{ padding: 16 }} scrollEnabled={!掴んだ}>
                 <Text style={styles.hint}>内容を確認してください。色の付いた名前を押して編集できます。</Text>
                 {お試しの見本の断り}
-                <名前の色の凡例 迷った名前あり={tachiList.some((立) => 立.seats.some((席) => 席.fuzzy))} />
+                <名前の色の凡例
+                  迷った名前あり={tachiList.some((立) =>
+                    立.seats.some((席) => 席.status === 'matched' && 席.fuzzy)
+                  )}
+                />
                 {(!!動かす元 || !!掴んだ) && (
                   <View style={styles.動かす知らせ}>
                     <Text style={styles.動かす知らせの字}>
@@ -2643,7 +2651,7 @@ const OCRRecordModal = ({
                 <写っているかもしれない部員
                   人たち={抜けかも.filter((人) => !selectedMemberIds.has(人.id))}
                   置く人={置く人}
-                  set置く人={set置く人}
+                  set置く人={置く人を選ぶ}
                 />
               </ScrollView>
 
