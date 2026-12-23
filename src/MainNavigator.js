@@ -310,19 +310,19 @@ const MainNavigator = () => {
   const 帯を描く = React.useCallback((渡す) => <下の帯 {...渡す} />, []);
   const リンク = React.useMemo(() => リンクの決まり, []);
   const 航路のref = Navigation.useNavigationContainerRef();
+  const 画面が決まった = () => {
+    const 今の道 = 航路のref.getCurrentRoute();
+    if (!今の道) return;
+    画面名を控える(今の道.name);
+    require('./kaisu').画面を数える(今の道.name);
+  };
   return (
     <Navigation.NavigationContainer
       ref={航路のref}
       theme={画面の色()}
       linking={リンク}
-      onStateChange={() => {
-        const 今の道 = 航路のref.getCurrentRoute();
-        if (今の道) 画面名を控える(今の道.name);
-      }}
-      onReady={() => {
-        const 今の道 = 航路のref.getCurrentRoute();
-        if (今の道) 画面名を控える(今の道.name);
-      }}
+      onStateChange={画面が決まった}
+      onReady={画面が決まった}
     >
       <Tab.Navigator tabBar={帯を描く} screenOptions={{ headerShown: false }}>
         <Tab.Screen name="記録" component={RecordScreen} />

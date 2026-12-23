@@ -33,6 +33,7 @@ import { UpdateBar } from './src/UpdateBar';
 import { お知らせの帯 } from './src/ShiraseObi';
 import { URLから荷を取る } from './src/liveShare';
 import { 見張りを作る } from './src/backgroundSaver';
+import { 見張りを始める as 回数の見張りを始める } from './src/kaisu';
 import { アイコンの字体を読んでおく } from './src/iconFont';
 // 部員の認証方式の版（上げると、古い方式でログイン中の部員は次に開いたときにログアウトされる）
 import { 部員のログインの版 } from './src/groupLogin';
@@ -132,6 +133,9 @@ export default function App() {
       見張り.片付ける();
     };
   }, []);
+
+  // どの画面が使われているかを、回数だけ数えて送る（src/kaisu.js）
+  useEffect(() => 回数の見張りを始める(), []);
 
   // 招待リンクで開かれたかを、起動のときに一度だけ見る。合言葉は「#」の後ろにあるので、
   // サーバーの記録や Referer には流れない。読んだら URL から消し、タブの控えへ移す

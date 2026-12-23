@@ -500,6 +500,7 @@ const AIChatBot = () => {
             typeof 出来事.preventDefault === 'function'
           )
             出来事.preventDefault();
+          require('./kaisu').一つ数える('AI');
           setModalVisible(true);
         } else {
           const initX = layoutRef.current.width - 20 - 60;

@@ -548,6 +548,10 @@ const LoginScreen = () => {
   const リンクを送る = async (宛先, 団体名, 種類) => {
     const 元 = typeof window !== 'undefined' && window.location ? window.location.origin : '';
     await FirebaseAuth.sendSignInLinkToEmail(auth, 宛先, 登.リンクの設定(元, { 団体名, 種類, メール: 宛先 }));
+    // 1 日に送れる数に近づいたことに、運営が気づけるように（回数だけ。宛先は送らない。src/kaisu.js）
+    const 回数 = require('./kaisu');
+    回数.一つ数える('登録のメール');
+    回数.数えを送る();
     try {
       window.localStorage.setItem(登.送った時刻の鍵, String(Date.now()));
     } catch {
