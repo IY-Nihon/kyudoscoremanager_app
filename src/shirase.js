@@ -1,0 +1,188 @@
+'use strict';
+
+/**
+ * 運営からの印：画面の上に出す帯・止めている AI・配信なしのお知らせ（2026-12-23）。
+ * 障害の日や混んだ日に、アプリを配り直さずに知らせる・止めるため。中継（kyudo-chukei）の GET /shirase を読む。
+ * 帯は src/ShiraseObi.js、お知らせの窓は src/WhatsNewModal.js、止めたときの案内は AI の入口（チャット・写真・予定表）が出す。
+ *
+ * ■ 読めないときは、今までどおり
+ *   電波が無い・中継が古い・答えの形が違うときは、前に読めた印のまま。いちども読めていなければ、帯も止めも無い。
+ * ■ 終わりは中継の時計で見る
+ *   端末の時計が狂っていると、帯が出ない・いつまでも消えない・AI がずっと使えない、になる。答えに付いてくる
+ *   中継の時刻とのずれを覚えておく。
+ */
+
+const 読む間隔 = 10 * 60 * 1000;
+/** 戻ってきたとき・時計が鳴ったときに、前に読めてからこれだけたっていれば読む */
+const 読み直す間隔 = 5 * 60 * 1000;
+const 待つ長さ = 5000;
+/** 帯の出入りは、指がこれだけ止まってから（次の帯） */
+const 指が止まる長さ = 5000;
+
+let 印 = null;
+let 読めた時刻 = 0;
+const 聞き手 = new Set();
+
+const 終わり = (x) => (x && typeof x === 'object' ? { まで: Number.isFinite(x.まで) ? x.まで : null } : null);
+
+/**
+ * 中継の答えを、使える形にする。中継の時刻が無ければ（古い中継・別のものの答え）null。形の違うところは捨てる
+ * @returns {{帯: {id: string, 文: string, 種: string, まで: number|null}|null, 止め: Record<string, {まで: number|null}|null>, お知らせ: {id: string, at: number, 題: string, 点: string[]}[], ずれ: number}|null}
+ */
+function 印を整える(中身, 端末の今) {
+  if (!中身 || !Number.isFinite(中身.今)) return null;
+  const { 帯, 止め, お知らせ } = 中身;
+  return {
+    帯:
+      帯 && typeof 帯.id === 'string' && typeof 帯.文 === 'string' && 帯.文
+        ? { id: 帯.id, 文: 帯.文, 種: 帯.種 === '困りごと' ? '困りごと' : 'お知らせ', まで: 終わり(帯).まで }
+        : null,
+    止め: { チャット: 終わり(止め && 止め.チャット), 写真: 終わり(止め && 止め.写真) },
+    お知らせ: (Array.isArray(お知らせ) ? お知らせ : [])
+      .filter(
+        (x) =>
+          x &&
+          typeof x.id === 'string' &&
+          Number.isFinite(x.at) &&
+          typeof x.題 === 'string' &&
+          Array.isArray(x.点)
+      )
+      .map(({ id, at, 題, 点 }) => ({ id, at, 題, 点: 点.filter((字) => typeof 字 === 'string') })),
+    ずれ: 中身.今 - 端末の今,
+  };
+}
+
+/** 中継の時計での今 */
+const 中継の今 = (今) => 今 + (印 ? 印.ずれ : 0);
+const まだか = (物, 今) => !!物 && (物.まで === null || 物.まで > 中継の今(今));
+
+/** 出してよい帯。無い・終わっているなら null */
+function 今の帯(今 = Date.now()) {
+  if (!印 || !まだか(印.帯, 今)) return null;
+  const { id, 文, 種 } = 印.帯;
+  return { id, 文, 種 };
+}
+
+/**
+ * 止めている AI か。止めていなければ null
+ * @param {'チャット'|'写真'} 何
+ */
+function 止めているか(何, 今 = Date.now()) {
+  const 止め = 印 && 印.止め[何];
+  return まだか(止め, 今) ? 止め : null;
+}
+
+const 何の名 = { チャット: 'AIチャット', 写真: '写真の読み取り' };
+
+/** 終わりの言い方。今 … 中継の時計での今 */
+function いつまで(まで, 今) {
+  if (まで === null) return '';
+  if (まで - 今 < 60000) return '（まもなく再開します）';
+  const 終 = new Date(まで);
+  const 何日後の0時 = (後) => {
+    const 日 = new Date(今);
+    return new Date(日.getFullYear(), 日.getMonth(), 日.getDate() + 後).getTime();
+  };
+  if (まで === 何日後の0時(1)) return '（今日いっぱい）';
+  const 日 =
+    まで < 何日後の0時(1)
+      ? '今日'
+      : まで < 何日後の0時(2)
+        ? '明日'
+        : `${終.getMonth() + 1}/${終.getDate()}の`;
+  return `（${日}${終.getHours()}:${String(終.getMinutes()).padStart(2, '0')}ごろまで）`;
+}
+
+/**
+ * 止めているときの案内。今 … 中継の時計での今
+ * @param {'チャット'|'写真'} 何
+ * @param {number|null} まで
+ */
+const 止めの文 = (何, まで, 今) => `${何の名[何]}は、いま止めています${いつまで(まで, 今)}。`;
+
+/** 止めていれば案内の文、止めていなければ null。AI の入口は、送る前にこれを見る */
+function 止めの案内(何, 今 = Date.now()) {
+  const 止め = 止めているか(何, 今);
+  return 止め ? 止めの文(何, 止め.まで, 中継の今(今)) : null;
+}
+
+/** 中継が「止めている」で断った誤りか（kyudo-chukei の src/unei.mjs の 止めの中身） */
+const 止めの誤りか = (誤り) => /運営の都合で止めています/.test(String((誤り && 誤り.message) || 誤り || ''));
+
+/** 印を読む。読めたら true。読めなければ今までの印のまま */
+async function 読む() {
+  const { 中継のURL, 中継がある } = require('./geminiChukei');
+  if (!中継がある()) return false;
+  const 止 = new AbortController();
+  const 時計 = setTimeout(() => 止.abort(), 待つ長さ);
+  try {
+    const 返り = await fetch(中継のURL + '/shirase', { cache: 'no-store', signal: 止.signal });
+    const 新しい = 返り.ok ? 印を整える(await 返り.json(), Date.now()) : null;
+    if (!新しい) return false;
+    印 = 新しい;
+    読めた時刻 = Date.now();
+    for (const f of 聞き手) f();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(時計);
+  }
+}
+
+/** 開いたとき・戻ったとき・開いているあいだ 10 分ごとに読む。返す手でやめる */
+function 見張りを始める() {
+  const 紙 = typeof document === 'undefined' ? null : document;
+  const 読み直す = () => {
+    if (!(紙 && 紙.hidden) && Date.now() - 読めた時刻 >= 読み直す間隔) 読む();
+  };
+  読み直す();
+  const 時計 = setInterval(読み直す, 読む間隔);
+  // node（検査）では、走り続ける時計があるとまとめて終われない
+  if (typeof 時計.unref === 'function') 時計.unref();
+  if (紙) 紙.addEventListener('visibilitychange', 読み直す);
+  return () => {
+    clearInterval(時計);
+    if (紙) 紙.removeEventListener('visibilitychange', 読み直す);
+  };
+}
+
+function 購読(f) {
+  聞き手.add(f);
+  return () => 聞き手.delete(f);
+}
+
+/** 画面で使う印（読み直すと描き直す）。まだ読めていなければ null */
+const use印 = () =>
+  require('react').useSyncExternalStore(
+    購読,
+    () => 印,
+    () => 印
+  );
+
+/**
+ * 次に画面に出す帯。帯が出る・消える・替わると画面が縦にずれるので、指が 5 秒止まってから替える
+ * （○× を続けて押している最中にずれると、隣のマスを押す）。はじめて開いたときは、まだ触れていないのですぐ出る。
+ * 使い方の案内は手順ごとに 1 回しか位置を測らないので、そのあいだは出さない（src/UpdateBar.js と同じ）
+ */
+function 次の帯({ 出ている, 今の帯: 候補, 閉じたid, 案内中, 触れていない時間 }) {
+  if (案内中 || (出ている && 出ている.id === 閉じたid)) return null;
+  const 出すもの = 候補 && 候補.id !== 閉じたid ? 候補 : null;
+  if ((出ている && 出ている.id) === (出すもの && 出すもの.id)) return 出ている;
+  return 触れていない時間 >= 指が止まる長さ ? 出すもの : 出ている;
+}
+
+module.exports = {
+  印を整える,
+  今の帯,
+  止めているか,
+  止めの文,
+  止めの案内,
+  止めの誤りか,
+  印が読めているか: () => !!印,
+  読む,
+  見張りを始める,
+  購読,
+  use印,
+  次の帯,
+};

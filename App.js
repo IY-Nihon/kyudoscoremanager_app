@@ -30,6 +30,7 @@ import { 招待の窓 } from './src/InviteModal';
 import { 入り直しの窓 } from './src/ReloginModal';
 import { URLから招待を取る } from './src/memberInvite';
 import { UpdateBar } from './src/UpdateBar';
+import { お知らせの帯 } from './src/ShiraseObi';
 import { URLから荷を取る } from './src/liveShare';
 import { 見張りを作る } from './src/backgroundSaver';
 import { アイコンの字体を読んでおく } from './src/iconFont';
@@ -479,6 +480,8 @@ export default function App() {
                 ままの端末が別の枝を見て「相手の○×が出ない」形になる。
                 ログインの前後どちらでも出す（気づけないのは同じく困る） */}
             <UpdateBar />
+            {/* 運営からの急ぎの知らせ（障害など。src/shirase.js）。ログインの前にも出す */}
+            <お知らせの帯 />
             {メールのリンク ? (
               <MailLinkScreen リンク={メールのリンク} 閉じる={メールのリンクを閉じる} />
             ) : activeGroupId &&
