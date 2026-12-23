@@ -798,6 +798,16 @@ const AIChatBot = () => {
          * ふだんは現役だけで、分析画面の「卒業生も表示」が ON なら卒業・退部した人と卒業生も入れる（A10。前は名簿の
          * 全員で、卒業・退部した人も順位に入っていた）。個人ログインは本人だけなので、そのまま
          */
+        // 名前を挙げた問いは、全員で並べてからその人の行だけにする（件数で先に切ると、その人が落ちる）
+        const 名前がある = (引数) => Array.isArray(引数.memberNames) && 引数.memberNames.length > 0;
+        const 名指しにする = (結果, 欄たち, 引数) =>
+          require('./chatAggregate').挙げた人だけにする(結果, 欄たち, members, 引数.memberNames);
+        const 名指しの欄 = (結果) =>
+          Object.fromEntries(
+            ['名前での絞り込み', '見つからない名前', '決められない名前', '条件に合わず出していない人']
+              .filter((欄) => 結果[欄])
+              .map((欄) => [欄, 結果[欄]])
+          );
         const 数える顔ぶれ = () => {
           if (個人) return members;
           const 店 = useScoreStore.getState();
@@ -1169,14 +1179,19 @@ const AIChatBot = () => {
                 { 性別: gender, 学年: grade }
               );
               const 最小射数 = Number.isFinite(minShots) ? minShots : 基準;
-              const 結果 = 全員の成績(数える顔ぶれ(), 題絞り.記録たち, {
-                期間,
-                並び: sortBy,
-                件数: limit,
-                最小射数,
-                性別: gender,
-                学年: grade,
-              });
+              const 名指し = 名指しにする(
+                全員の成績(数える顔ぶれ(), 題絞り.記録たち, {
+                  期間,
+                  並び: sortBy,
+                  件数: 名前がある(call.args) ? undefined : limit,
+                  最小射数,
+                  性別: gender,
+                  学年: grade,
+                }),
+                ['一覧'],
+                call.args
+              );
+              const 結果 = 名指し.結果;
 
               functionResponses.push({
                 functionResponse: {
@@ -1189,6 +1204,7 @@ const AIChatBot = () => {
                     順位の基準の射数: 最小射数,
                     団体全体: 結果.全体,
                     順位: 結果.一覧,
+                    ...名指しの欄(結果),
                     ...(結果.絞り込み ? { 絞り込み: 結果.絞り込み } : {}),
                     ...(結果.並び === '安定'
                       ? { 散らばりを出せず外した人数: 結果.散らばりを出せず外した人数 }
@@ -1198,6 +1214,7 @@ const AIChatBot = () => {
                       ? { 題での絞り込み: { 言葉: 題絞り.言葉, 当たった記録の件数: 題絞り.当たった件数 } }
                       : {}),
                     message:
+                      名指し.添え書き +
                       タグ絞り.添え書き +
                       (題絞り.絞った
                         ? 題絞り.当たった件数 === 0
@@ -1231,20 +1248,26 @@ const AIChatBot = () => {
               }
               if (byMonth) {
                 // 月ごと（「各月でカウントして」「3分の1以下だった月の数」）。月を回すのも数えるのもここで
-                const 月ごと = 出欠を月ごとに(members, sessions, {
-                  期間: 期間にする(dateFrom, dateTo),
-                  練習日,
-                  性別: gender,
-                  学年: grade,
-                  出席率の上限: Number.isFinite(maxRate) ? maxRate : undefined,
-                  件数: limit,
-                  今の一年生の期: useScoreStore.getState().currentFreshmanTerm,
-                });
+                const 名指し = 名指しにする(
+                  出欠を月ごとに(members, sessions, {
+                    期間: 期間にする(dateFrom, dateTo),
+                    練習日,
+                    性別: gender,
+                    学年: grade,
+                    出席率の上限: Number.isFinite(maxRate) ? maxRate : undefined,
+                    件数: 名前がある(call.args) ? undefined : limit,
+                    今の一年生の期: useScoreStore.getState().currentFreshmanTerm,
+                  }),
+                  ['一覧'],
+                  call.args
+                );
+                const 月ごと = 名指し.結果;
                 functionResponses.push({
                   functionResponse: {
                     name: call.name,
                     response: Object.assign({}, 月ごと, {
                       message:
+                        名指し.添え書き +
                         '月ごとに、その月の正規練習日について数えました（出欠画面と同じ数え方）。' +
                         (Number.isFinite(maxRate)
                           ? `出席率が ${maxRate}% 以下だった月を人ごとに数え、多い順に並べました（当てはまった月の数）。`
@@ -1255,22 +1278,28 @@ const AIChatBot = () => {
                 });
                 continue;
               }
-              const 結果 = 出欠の集計(members, sessions, {
-                期間: 期間にする(dateFrom, dateTo),
-                練習日,
-                並び: sortBy,
-                件数: limit,
-                性別: gender,
-                学年: grade,
-                出席率の上限: Number.isFinite(maxRate) ? maxRate : undefined,
-                出席率の下限: Number.isFinite(minRate) ? minRate : undefined,
-                今の一年生の期: useScoreStore.getState().currentFreshmanTerm,
-              });
+              const 名指し = 名指しにする(
+                出欠の集計(members, sessions, {
+                  期間: 期間にする(dateFrom, dateTo),
+                  練習日,
+                  並び: sortBy,
+                  件数: 名前がある(call.args) ? undefined : limit,
+                  性別: gender,
+                  学年: grade,
+                  出席率の上限: Number.isFinite(maxRate) ? maxRate : undefined,
+                  出席率の下限: Number.isFinite(minRate) ? minRate : undefined,
+                  今の一年生の期: useScoreStore.getState().currentFreshmanTerm,
+                }),
+                ['一覧', '一度も来ていない人'],
+                call.args
+              );
+              const 結果 = 名指し.結果;
               functionResponses.push({
                 functionResponse: {
                   name: call.name,
                   response: Object.assign({}, 結果, {
                     message:
+                      名指し.添え書き +
                       (結果.一度も来ていない人.length
                         ? `期間に一度も来ていない ${結果.一度も来ていない人.length} 人は順位に入れず「一度も来ていない人」に分けました。答えでも順位とは分けて伝えてください。`
                         : '') +
@@ -1299,16 +1328,22 @@ const AIChatBot = () => {
               });
             } else if (call.name === 'countSessionParticipation') {
               const { keyword, dateFrom, dateTo, limit } = call.args;
-              const 結果 = 参加回数を数える(members, sessions, {
-                言葉: keyword,
-                期間: 期間にする(dateFrom, dateTo),
-                件数: limit,
-              });
+              const 名指し = 名指しにする(
+                参加回数を数える(members, sessions, {
+                  言葉: keyword,
+                  期間: 期間にする(dateFrom, dateTo),
+                  件数: 名前がある(call.args) ? undefined : limit,
+                }),
+                ['一覧'],
+                call.args
+              );
+              const 結果 = 名指し.結果;
               functionResponses.push({
                 functionResponse: {
                   name: call.name,
                   response: Object.assign({}, 結果, {
                     message:
+                      名指し.添え書き +
                       '同じ記録に何度出ても1回と数えています。ゲストと、部員に結び付いていない人は数えていません。順位と回数はそのまま使ってください。',
                   }),
                 },
@@ -1363,14 +1398,19 @@ const AIChatBot = () => {
               // 2 つの期間の比べ（「最近的中率が落ちている人」）。差と並べ替えは chatStats の 二つの期間で比べる
               const 期間 = 比べる期間を決める(call.args);
               const タグ絞り = タグで絞った記録(call.args.tags);
-              const 結果 = 二つの期間で比べる(数える顔ぶれ(), タグ絞り.記録たち, {
-                ...期間,
-                並び: call.args.sortBy,
-                最小射数: call.args.minShots,
-                件数: call.args.limit,
-                性別: call.args.gender,
-                学年: call.args.grade,
-              });
+              const 名指し = 名指しにする(
+                二つの期間で比べる(数える顔ぶれ(), タグ絞り.記録たち, {
+                  ...期間,
+                  並び: call.args.sortBy,
+                  最小射数: call.args.minShots,
+                  件数: 名前がある(call.args) ? undefined : call.args.limit,
+                  性別: call.args.gender,
+                  学年: call.args.grade,
+                }),
+                ['一覧'],
+                call.args
+              );
+              const 結果 = 名指し.結果;
               functionResponses.push({
                 functionResponse: {
                   name: call.name,
@@ -1380,6 +1420,7 @@ const AIChatBot = () => {
                     タグ絞り.表示 ? { タグでの絞り込み: タグ絞り.表示 } : {},
                     {
                       message:
+                        名指し.添え書き +
                         タグ絞り.添え書き +
                         `差は 今の期間 − 前の期間 の的中率（ポイント）です。両方の期間で ${結果.最小射数} 射以上の人だけを比べました（足りない人は 射数が足りず比べなかった人数）。` +
                         'どの 2 つの期間を比べたかを日付で添えてください。差と順番は計算済みなので、そのまま使ってください。',
@@ -1390,16 +1431,21 @@ const AIChatBot = () => {
             } else if (call.name === 'compareShotRanges') {
               // 1 本の列の前の射と後の射の比べ（「最初の 4 射と後半の 4 射」）
               const タグ絞り = タグで絞った記録(call.args.tags);
-              const 結果 = 射の前後で比べる(数える顔ぶれ(), タグ絞り.記録たち, {
-                期間: 期間にする(call.args.dateFrom, call.args.dateTo),
-                前: { から: call.args.firstFrom, まで: call.args.firstTo },
-                後: { から: call.args.secondFrom, まで: call.args.secondTo },
-                並び: call.args.sortBy,
-                最小射数: call.args.minShots,
-                件数: call.args.limit,
-                性別: call.args.gender,
-                学年: call.args.grade,
-              });
+              const 名指し = 名指しにする(
+                射の前後で比べる(数える顔ぶれ(), タグ絞り.記録たち, {
+                  期間: 期間にする(call.args.dateFrom, call.args.dateTo),
+                  前: { から: call.args.firstFrom, まで: call.args.firstTo },
+                  後: { から: call.args.secondFrom, まで: call.args.secondTo },
+                  並び: call.args.sortBy,
+                  最小射数: call.args.minShots,
+                  件数: 名前がある(call.args) ? undefined : call.args.limit,
+                  性別: call.args.gender,
+                  学年: call.args.grade,
+                }),
+                ['一覧'],
+                call.args
+              );
+              const 結果 = 名指し.結果;
               functionResponses.push({
                 functionResponse: {
                   name: call.name,
@@ -1409,6 +1455,7 @@ const AIChatBot = () => {
                     タグ絞り.表示 ? { タグでの絞り込み: タグ絞り.表示 } : {},
                     {
                       message:
+                        名指し.添え書き +
                         タグ絞り.添え書き +
                         `各記録の列の ${結果.前の射の範囲} と ${結果.後の射の範囲} を比べました。差は 後 − 前 の的中率（ポイント）で、'差が小さい' の順は前と後がそろっている（安定している）順です。` +
                         `前・後それぞれ ${結果.最小射数} 射以上の人だけを比べました。差と順番はそのまま使ってください。`,
