@@ -35,6 +35,133 @@ test('リンクの誤りの文：期限切れ・使用済みは送り直しへ',
   assert.equal(登.リンクの誤りの文({ code: 'auth/network-request-failed' }).期限切れ, false);
 });
 
+test('リンクの誤りの文：1 日に送れるメールを使い切ったら「Google で作る」へ案内する（12/23 本人が選んだ文）', () => {
+  const 理由 = 登.リンクの誤りの文({ code: 'auth/quota-exceeded' });
+  assert.equal(
+    理由.文,
+    '今日はもうメールを送れません。「Google で作る」なら、いますぐ作れます。メールで作るときは、明日もう一度お試しください。'
+  );
+  assert.equal(理由.期限切れ, false);
+  assert.equal(理由.使い切り, true, 'Google で作るボタンのある画面へ戻す印が無い');
+});
+
+test('リンクの誤りの文：運営者へ知らせるのは、使い切りと、知らない断りだけ（電波・宛先・送りすぎ・期限切れは、使う人の側で直る）', () => {
+  const 知らせるか = (code) => !!登.リンクの誤りの文({ code }).知らせる;
+  assert.equal(知らせるか('auth/quota-exceeded'), true);
+  assert.equal(知らせるか('auth/internal-error'), true);
+  assert.equal(知らせるか(''), true);
+  for (const 符号 of [
+    'auth/network-request-failed',
+    'auth/invalid-email',
+    'auth/too-many-requests',
+    'auth/expired-action-code',
+    'auth/invalid-action-code',
+  ])
+    assert.equal(知らせるか(符号), false, 符号);
+});
+
+/** 匿名の口座の偽物。起きたことを順に控える */
+function 偽の認証(直し = {}) {
+  const 起きた = [];
+  const auth = { currentUser: null };
+  const FirebaseAuth = {
+    signInAnonymously: async () => {
+      起きた.push('匿名で入る');
+      auth.currentUser = { uid: 'anon-1', isAnonymous: true };
+      return { user: auth.currentUser };
+    },
+    deleteUser: async (人) => {
+      起きた.push(`口座を消す ${人.uid}`);
+      auth.currentUser = null;
+    },
+    signOut: async () => {
+      起きた.push('出る');
+      auth.currentUser = null;
+    },
+    ...直し,
+  };
+  const 送る = async (出どころ, 誤り) => {
+    起きた.push(`送る ${出どころ} ${誤り.code}（${auth.currentUser ? auth.currentUser.uid : 'ログインなし'}）`);
+    return true;
+  };
+  return { 起きた, auth, FirebaseAuth, 送る };
+}
+const 使い切った = { code: 'auth/quota-exceeded', message: 'Firebase: Exceeded daily quota for email sign-in.' };
+
+test('登録の不具合を知らせる：ログインの前なので、匿名で入って送り、その口座をすぐ消す', async () => {
+  const 偽 = 偽の認証();
+  await 登.登録の不具合を知らせる(偽, 使い切った);
+  assert.deepEqual(偽.起きた, ['匿名で入る', '送る 登録のメール auth/quota-exceeded（anon-1）', '口座を消す anon-1']);
+});
+
+test('登録の不具合を知らせる：もう誰かで入っているなら、そのまま送る（口座を作らず、消さない）', async () => {
+  const 偽 = 偽の認証();
+  偽.auth.currentUser = { uid: 'google-1', isAnonymous: false };
+  await 登.登録の不具合を知らせる(偽, 使い切った);
+  assert.deepEqual(偽.起きた, ['送る 登録のメール auth/quota-exceeded（google-1）']);
+});
+
+test('登録の不具合を知らせる：匿名で入れなくても送る手は呼ぶ（端末に貯まり、入れたときに出し直す）。投げない', async () => {
+  const 偽 = 偽の認証({
+    signInAnonymously: async () => {
+      throw Object.assign(new Error('admin-restricted-operation'), { code: 'auth/admin-restricted-operation' });
+    },
+  });
+  await 登.登録の不具合を知らせる(偽, 使い切った);
+  assert.deepEqual(偽.起きた, ['送る 登録のメール auth/quota-exceeded（ログインなし）']);
+});
+
+test('登録の不具合を知らせる：送っているあいだに Google で入った人がいたら、その人を消さず、出しもしない', async () => {
+  const 偽 = 偽の認証();
+  const もとの送る = 偽.送る;
+  偽.送る = async (...引数) => {
+    await もとの送る(...引数);
+    偽.auth.currentUser = { uid: 'google-1', isAnonymous: false };
+  };
+  await 登.登録の不具合を知らせる(偽, 使い切った);
+  assert.deepEqual(偽.起きた, ['匿名で入る', '送る 登録のメール auth/quota-exceeded（anon-1）']);
+  assert.equal(偽.auth.currentUser.uid, 'google-1');
+});
+
+test('登録の不具合を知らせる：口座を消せなければ出るだけ。送る手が転んでも口座は片付け、投げない', async () => {
+  const 消せない = 偽の認証({
+    deleteUser: async () => {
+      throw new Error('network-request-failed');
+    },
+  });
+  await 登.登録の不具合を知らせる(消せない, 使い切った);
+  assert.equal(消せない.起きた.at(-1), '出る');
+  const 転ぶ = 偽の認証();
+  転ぶ.送る = async () => {
+    throw new Error('送る仕組みが落ちた');
+  };
+  await 登.登録の不具合を知らせる(転ぶ, 使い切った);
+  assert.deepEqual(転ぶ.起きた, ['匿名で入る', '口座を消す anon-1']);
+});
+
+// 画面のほうは走らせずに読み比べる（googleRegister.test.js と同じ。通しの動きは e2e/touroku.spec.mjs）
+const 画面の字 = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '..', 'src/LoginScreen.js'), 'utf8');
+/** 名 の本体（次の「\n  const 」か「\n  /**」の手前まで） */
+function 本体(名) {
+  const 頭 = 画面の字.indexOf(`const ${名} = `);
+  assert.ok(頭 >= 0, `LoginScreen.js に ${名} が無い`);
+  const 尻 = ['\n  const ', '\n  /**', '\n  // '].map((字) => 画面の字.indexOf(字, 頭 + 1)).filter((n) => n > 0);
+  return 画面の字.slice(頭, Math.min(...尻));
+}
+
+test('登録のメールを送れなかったとき：はじめの送りも送り直しも、同じ手で案内と知らせをする', () => {
+  assert.match(本体('メールで作る'), /catch \(誤り\) \{\s*await メールを送れなかった\(誤り/);
+  assert.match(本体('リンクを送り直す'), /catch \(誤り\) \{\s*await メールを送れなかった\(誤り/);
+  const 手 = 本体('メールを送れなかった');
+  assert.ok(手.indexOf('理由.文') < 手.indexOf('登録の不具合を知らせる('), '案内より先に便りを送っている（待たせる）');
+  assert.match(手, /if \(理由\.知らせる\)/);
+});
+
+test('送り直せなかったら「メールを送りました」の窓に替えない（期限切れのリンクの窓から）', () => {
+  assert.match(本体('リンクを送り直す'), /return true;/);
+  assert.match(画面の字, /if \(!\(await リンクを送り直す\(登録のリンク\.メール, 団体名の入力, 種類の入力\)\)\) return;/);
+});
+
 test('Google で作ろうとしたらもう団体があった：団体ID と団体名を添えて、作らずに入ったと知らせる（12/13 本人「出す」）', () => {
   const { Googleでもう団体がある文 } = require('../src/touroku');
   assert.equal(
