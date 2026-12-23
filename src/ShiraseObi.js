@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, Text, StyleSheet } from './rn';
-import { 見張りを始める, use印, 今の帯, 次の帯 } from './shirase';
+import { 見張りを始める, use印, use止めの案内, 今の帯, 次の帯 } from './shirase';
 import { use案内中 } from './TutorialGuide';
 
 const 閉じた鍵 = 'shiraseTojita';
@@ -89,6 +89,21 @@ export function お知らせの帯() {
   );
 }
 
+/**
+ * AI の入口（チャット・写真・予定表）に出す「いま止めています」。押す前に分かるように、入口のそばに置く。
+ * 止めていなければ何も出さない
+ * @param {{ 何: 'チャット'|'写真'|'予定表', style?: any }} 物
+ */
+export function 止めの札({ 何, style }) {
+  const 案内 = use止めの案内(何);
+  if (!案内) return null;
+  return (
+    <View style={[S.札, style]} accessibilityRole="alert" testID="止めの札">
+      <Text style={S.札の字}>{案内}</Text>
+    </View>
+  );
+}
+
 const S = StyleSheet.create({
   帯: {
     flexDirection: 'row',
@@ -103,4 +118,6 @@ const S = StyleSheet.create({
   字: { flex: 1, color: 色.白, fontSize: 13, lineHeight: 19 },
   字_困りごと: { color: 色.墨_1F },
   閉じる: { color: 色.白, fontSize: 16, paddingHorizontal: 12, paddingVertical: 6 },
+  札: { backgroundColor: 色.黄の地, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  札の字: { color: 色.文字, fontSize: 13, lineHeight: 19 },
 });

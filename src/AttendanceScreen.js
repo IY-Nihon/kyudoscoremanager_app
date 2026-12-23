@@ -30,6 +30,9 @@ const { 日付の文字, その日の出欠, 練習日で数える, その年度
 const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
 const 待ち = require('./ocrMatsu');
+// 運営が写真・予定表の読み取りを止めているときの案内
+const 運営の印 = require('./shirase');
+const { 止めの札 } = require('./ShiraseObi');
 // Web-safe lazy imports to prevent null.default crash on web
 var _docPickerModule = null;
 var _fsModule = null;
@@ -277,6 +280,8 @@ const AttendanceScreen = () => {
       return 学.名簿の順に比べる(甲, 乙);
     });
   const handlePickPDF = async () => {
+    // 運営が止めているあいだは、ファイルも選ばせない（訳は、ボタンの上の 止めの札）
+    if (await 運営の印.止めを確かめる('予定表')) return;
     // アプリの改善のため、読ませたファイルと結果を、成功・失敗に関わらず取っておく（src/improvementLog.js）
     let 予定表の記録 = null;
     // この回の番号。キャンセルで進んだら、この回の答えと知らせは捨てる
@@ -356,6 +361,12 @@ const AttendanceScreen = () => {
       if (回 !== 予定表の回.current) return;
       if (!aiResponse.ok) {
         const errText = await aiResponse.text();
+        // 運営が止めていて中継に断られた。読み損ねでも不具合でもないので、残さず・知らせず、案内だけ出す
+        const 止めの案内 = await 運営の印.断りの案内('予定表', errText);
+        if (止めの案内) {
+          予定表の記録 = null;
+          throw new Error(止めの案内);
+        }
         // 生の英文は利用者に見せない。原因を追えるよう、便りにだけ残す
         try {
           require('./errorReporter').行動を残す(
@@ -605,6 +616,7 @@ const AttendanceScreen = () => {
                 予定表（PDF/画像）をAIが解析し、カレンダーへ自動的に登録します。
               </Text>
             </View>
+            <止めの札 何="予定表" style={{ marginTop: 10 }} />
             <TouchableOpacity
               style={[styles.aiActionBtn, 予定表を読んでいる ? { opacity: 0.4 } : null]}
               disabled={!!予定表を読んでいる}

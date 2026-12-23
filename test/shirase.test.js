@@ -160,6 +160,89 @@ test('止めの誤りか：中継の断りの文で見分ける。ふつうの�
     assert.equal(止めの誤りか(x), false);
 });
 
+test('止めを確かめる：止めていなければ読み直さない。止めているように見えたら読み直し、戻っていれば通す', async (t) => {
+  let 止め = { チャット: null, 写真: { まで: null } };
+  const { 印, 読んだ } = 場を作る(t, () => 印の体({ 止め }));
+  assert.equal(await 印.止めを確かめる('写真'), null, '印がまだ無い');
+  assert.equal(読んだ.length, 0);
+  await 印.読む();
+  assert.equal(await 印.止めを確かめる('チャット'), null);
+  assert.equal(読んだ.length, 1, '止めていないほうは、読み直さずに通す');
+  止め = { チャット: null, 写真: { まで: 真の今 + 時 } };
+  assert.equal(
+    await 印.止めを確かめる('写真'),
+    '写真の読み取りは、いま止めています（今日16:00ごろまで）。',
+    '読み直した終わりで知らせる'
+  );
+  assert.equal(読んだ.length, 2);
+  止め = { チャット: null, 写真: null };
+  assert.equal(await 印.止めを確かめる('写真'), null, '運営が戻していれば、10 分待たせずに通す');
+});
+
+test('断りの案内：止めの断りだけ。端末の印が古いので、読み直して終わりを添える', async (t) => {
+  let 答え = /** @type {() => any} */ (() => 印の体({ 止め: { チャット: { まで: 真の今 + 時 }, 写真: null } }));
+  const { 印, 読んだ } = 場を作る(t, () => 答え());
+  const 断り = new Error('[GoogleGenerativeAI Error]: … [503 ] 運営の都合で止めています（締め切り）');
+  assert.equal(await 印.断りの案内('チャット', new Error('[503 ] The model is overloaded.')), null);
+  assert.equal(読んだ.length, 0, 'ふつうの混雑では読まない');
+  assert.equal(
+    await 印.断りの案内('チャット', 断り),
+    'AIチャットは、いま止めています（今日16:00ごろまで）。'
+  );
+  assert.equal(読んだ.length, 1);
+  // 印を読めなくても、断られたことは分かっている
+  答え = () => new Response('', { status: 503 });
+  assert.equal(await 印.断りの案内('写真', 断り), '写真の読み取りは、いま止めています。');
+});
+
+test('予定表の読み取りは、写真といっしょに止まる。案内の名前だけ変える', async (t) => {
+  const { 印 } = 場を作る(t, () => 印の体({ 止め: { チャット: null, 写真: { まで: null } } }));
+  await 印.読む();
+  assert.equal(印.止めの案内('予定表'), '予定表の読み取りは、いま止めています。');
+  assert.equal(await 印.止めを確かめる('予定表'), '予定表の読み取りは、いま止めています。');
+  assert.equal(
+    await 印.断りの案内('予定表', '{"error":{"message":"運営の都合で止めています（締め切り）"}}'),
+    '予定表の読み取りは、いま止めています。'
+  );
+});
+
+test('AI の入口 3 つ：送る前に確かめ、断られたら、待ち直し・不具合の知らせ・改善のログより先に案内する', () => {
+  const 字たち = (名) => require('node:fs').readFileSync(require.resolve('../src/' + 名), 'utf8');
+  for (const [名, ...順] of [
+    [
+      'AIChatBot.js',
+      "止めを確かめる('チャット')",
+      "段階: '質問を送った'",
+      "断りの案内('チャット', error)",
+      'if (一時の誤りか && attempt < MAX_RETRY',
+      "不具合を送る('AIチャット', error)",
+    ],
+    [
+      'OCRRecordModal.js',
+      "止めを確かめる('写真')",
+      'const この回 = ++読みの回.current',
+      "断りの案内('写真', 誤り)",
+      "読み取りを取っておく({ 結果: '失敗'",
+    ],
+    [
+      'AttendanceScreen.js',
+      "止めを確かめる('予定表')",
+      'docPicker.getDocumentAsync(',
+      "断りの案内('予定表', errText)",
+      "'AI解析の失敗'",
+    ],
+  ]) {
+    const 字 = 字たち(名);
+    let 前 = -1;
+    for (const x of 順) {
+      const 所 = 字.indexOf(x);
+      assert.ok(所 >= 0, `${名} に ${x} が無い`);
+      assert.ok(所 > 前, `${名}：${x} の順`);
+      前 = 所;
+    }
+  }
+});
+
 test('読むのは、はじめ・戻ったとき（前から 5 分）・開いているあいだ 10 分ごと。裏にいるあいだは読まない', async (t) => {
   const 手 = new Map();
   const 紙 = {

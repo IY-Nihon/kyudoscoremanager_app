@@ -36,6 +36,9 @@ const { useNavigation } = require('@react-navigation/native');
 const 案内 = require('./TutorialGuide');
 // 鍵はアプリに無い。中継（Cloudflare Workers）へログインの証を付けて呼ぶ
 const 中継 = require('./geminiChukei');
+// 運営が AI を止めているときの案内
+const 運営の印 = require('./shirase');
+const { 止めの札 } = require('./ShiraseObi');
 // お試しモード（読み込んだときに決まり、途中で変わらない。src/otameshi.js）
 const お試し中 = require('./otameshi').お試し中();
 // 初めの案内で AI に届かなかったとき、送った文から部員を読む控えの道（src/chatMemberParse.js）
@@ -621,13 +624,19 @@ const AIChatBot = () => {
 
   const handleSend = async () => {
     if (!inputText.trim() || isLoading) return;
+    setIsLoading(true);
+    // 運営が止めているあいだは送らず、入力した文も残す（訳は入力欄の上の 止めの札）。
+    // 初めの案内の部員登録だけは、断られても送った文から読む道があるので、そのまま進む
+    if (!チュートリアル部員登録中 && (await 運営の印.止めを確かめる('チャット'))) {
+      setIsLoading(false);
+      return;
+    }
     const userMsg = inputText.trim();
     setInputText('');
 
     const newMessages = [...messages, { id: generateMsgId(), role: 'user', text: userMsg }];
     setMessages(newMessages);
     末尾の近く.current = true; // 自分で聞いたのだから、返事は追いかける
-    setIsLoading(true);
     道具の様子を置く('');
 
     let attempt = 0;
@@ -1977,6 +1986,14 @@ const AIChatBot = () => {
           }
         }
 
+        // 運営が止めていて中継に断られた。混雑でも不具合でもないので、待ち直さず、便りも送らない
+        const 止めの案内 = await 運営の印.断りの案内('チャット', error);
+        if (止めの案内) {
+          setMessages([...newMessages, { id: generateMsgId(), role: 'model', text: 止めの案内 }]);
+          改善のために({ 答え: 止めの案内, 結果: '止めていた' });
+          break;
+        }
+
         const is429 = error.message?.includes('429');
         const isPerDay = error.message?.includes('PerDayPerProject');
         const isPerMinute = is429 && !isPerDay;
@@ -2302,6 +2319,7 @@ const AIChatBot = () => {
               )}
             </ScrollView>
 
+            {チュートリアル部員登録中 ? null : <止めの札 何="チャット" style={styles.止めの札} />}
             <View style={styles.inputArea}>
               {/*
                 打ちかけの続きを、入力欄の中に薄く重ねて見せる。
