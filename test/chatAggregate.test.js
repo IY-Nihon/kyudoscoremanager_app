@@ -12,8 +12,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { 集計する, 名簿を数える, 挙げた人だけにする } = require('../src/chatAggregate');
 const { 計算する } = require('../src/chatCalc');
-const { 全員の成績, 射の前後で比べる, 射位ごとの成績 } = require('../src/chatStats');
-const { 道具の宣言 } = require('../src/chatTools');
+const { 全員の成績, 射の前後で比べる, 射位ごとの成績, 出欠を月ごとに } = require('../src/chatStats');
+const { 道具の宣言, 引数をそろえる } = require('../src/chatTools');
 
 const 人 = (name, o) => Object.assign({ id: name, name, grade: 1, gender: '男子' }, o);
 const 列 = (memberId, marks, o) => Object.assign({ id: 'a-' + memberId, name: memberId, memberId, marks }, o);
@@ -319,4 +319,58 @@ test('射位の道具も、敬称と字の違いで見つかる', () => {
       [名],
       呼び
     );
+});
+
+test('模型が並びの所に文字、数の所に字を渡しても、宣言した形にそろえる（黙って捨てない）', () => {
+  const 宣言 = 道具の宣言(4);
+  const そろえる = (引数) => 引数をそろえる(宣言, 'getAllMembersStats', 引数);
+  assert.deepEqual(そろえる({ memberNames: '佐藤花、田中一', limit: '3', gender: '男子', keyword: null }), {
+    memberNames: ['佐藤花', '田中一'],
+    limit: 3,
+    gender: '男子',
+  });
+  assert.deepEqual(そろえる({ memberNames: ['佐藤', null, ' '] }), { memberNames: ['佐藤'] });
+  assert.deepEqual(そろえる({ grade: '3年', dateFrom: '2026-10-01' }), {
+    grade: '3年',
+    dateFrom: '2026-10-01',
+  });
+  assert.deepEqual(引数をそろえる(宣言, 'getAttendanceStats', { byMonth: 'true' }), { byMonth: true });
+  assert.deepEqual(引数をそろえる(宣言, '知らない道具', { a: 'x' }), { a: 'x' });
+  assert.deepEqual(引数をそろえる(宣言, 'listMembers', undefined), {});
+  const 元 = { limit: '3' };
+  そろえる(元);
+  assert.deepEqual(元, { limit: '3' }, '会話の控えを書き換えない');
+});
+
+test('同姓同名の 2 人を 1 人に足さない（集計・射位・月ごとの出欠）', () => {
+  const 甲 = 人('p1', { name: '山田太郎', grade: 1 });
+  const 乙 = 人('p2', { name: '山田太郎', grade: 3 });
+  const 記 = [
+    記録('2026-09-05', [
+      列('p1', ['○', '○', '○', '○'], { name: '山田太郎' }),
+      列('p2', ['×', '×', '×', '×'], { name: '山田太郎' }),
+    ]),
+  ];
+  const 名と率 = (行たち, 名, 率) => 行たち.map((行) => [行[名], 行[率]]).sort();
+  const 期待 = [
+    ['山田太郎（1年）', 100],
+    ['山田太郎（3年）', 0],
+  ];
+  assert.deepEqual(名と率(集計する([甲, 乙], 記, { 切り口: ['人'] }).一覧, '人', '的中率'), 期待);
+  assert.deepEqual(
+    名と率(集計する([甲, 乙], 記, { 切り口: ['人'], 名前たち: ['山田太郎'] }).一覧, '人', '的中率'),
+    期待
+  );
+  assert.deepEqual(名と率(射位ごとの成績([甲, 乙], 記, {}).一覧, '名前', '全体の的中率'), 期待);
+  assert.equal(射位ごとの成績([甲, 乙], 記, { 名前たち: ['山田太郎'] }).一覧.length, 2);
+  // 人で分けない集計では、合わせた数字だと知らせる
+  assert.match(集計する([甲, 乙], 記, { 切り口: ['月'], 名前たち: ['山田太郎'] }).注意, /合わせた数字/);
+  const 月 = 出欠を月ごとに([甲, 乙], 記, {
+    期間: { 始め: new Date(2026, 8, 1).getTime(), 終わり: new Date(2026, 8, 30).getTime() },
+    今日: new Date(2026, 9, 1),
+    練習日: { '2026-09-05': true },
+  });
+  assert.equal(月.一覧.length, 2);
+  // 同じ名前の人がいなければ、名前は今までどおり
+  assert.equal(集計する([甲], 記, { 切り口: ['人'] }).一覧[0].人, '山田太郎');
 });
