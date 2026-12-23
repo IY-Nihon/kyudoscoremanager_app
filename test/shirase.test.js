@@ -180,7 +180,9 @@ test('止めを確かめる：止めていなければ読み直さない。止�
 });
 
 test('断りの案内：止めの断りだけ。端末の印が古いので、読み直して終わりを添える', async (t) => {
-  let 答え = /** @type {() => any} */ (() => 印の体({ 止め: { チャット: { まで: 真の今 + 時 }, 写真: null } }));
+  let 答え = /** @type {() => any} */ (
+    () => 印の体({ 止め: { チャット: { まで: 真の今 + 時 }, 写真: null } })
+  );
   const { 印, 読んだ } = 場を作る(t, () => 答え());
   const 断り = new Error('[GoogleGenerativeAI Error]: … [503 ] 運営の都合で止めています（締め切り）');
   assert.equal(await 印.断りの案内('チャット', new Error('[503 ] The model is overloaded.')), null);
