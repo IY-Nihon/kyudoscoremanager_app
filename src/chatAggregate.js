@@ -18,6 +18,7 @@ const 学 = require('./gakunen');
 const 区 = require('./kubun');
 const { 射位の名前 } = require('./a11yLabels');
 const { 射位を割り振る } = require('./teamGrouping');
+const { 名前で選ぶ } = require('./chatStats');
 
 /** 的中率（百分率・小数 1 桁）。射数が 0 なら null */
 const 率 = (的中, 射数) => (射数 > 0 ? Number(((的中 / 射数) * 100).toFixed(1)) : null);
@@ -62,7 +63,8 @@ function 射位の順(名) {
 const 詰める = (文) => String(文 || '').replace(/\s/g, '');
 
 /**
- * 名前の並びから部員を選ぶ。同じ名前→含む・含まれるの順で、1 人に決まったものだけ選ぶ
+ * 名前の並びから部員を選ぶ。探し方は一人の道具と同じ（chatStats の 名前で選ぶ：同じ名前→字の違い→含む・含まれる。
+ * 敬称は外す）。1 人に決まったものだけ選ぶ
  * @returns {{選んだ: Set<object>, 見つからない: string[], 迷った: Array<{名前:string, 候補:string[]}>}}
  */
 function 名前で何人も選ぶ(人たち, 名前たち) {
@@ -70,15 +72,8 @@ function 名前で何人も選ぶ(人たち, 名前たち) {
   const 見つからない = [];
   const 迷った = [];
   for (const 名前 of 名前たち) {
-    const 求める = 詰める(名前);
-    if (!求める) continue;
-    const 同じ = 人たち.filter((人) => 詰める(人.name) === 求める);
-    const 似た = 同じ.length
-      ? 同じ
-      : 人たち.filter((人) => {
-          const 名 = 詰める(人.name);
-          return 名.includes(求める) || (名.length >= 2 && 求める.includes(名));
-        });
+    if (!詰める(名前)) continue;
+    const { 候補: 似た } = 名前で選ぶ(人たち, 名前);
     if (似た.length === 1) 選んだ.add(似た[0]);
     else if (似た.length > 1) 迷った.push({ 名前, 候補: 似た.map((人) => 人.name) });
     else 見つからない.push(名前);
@@ -98,7 +93,14 @@ function 名前で何人も選ぶ(人たち, 名前たち) {
  */
 function 挙げた人だけにする(結果, 欄たち, 人たち, 名前たち) {
   if (!Array.isArray(名前たち) || !名前たち.length) return { 結果, 添え書き: '' };
-  const { 選んだ, 見つからない, 迷った } = 名前で何人も選ぶ(人たち, 名前たち);
+  const 選び = 名前で何人も選ぶ(人たち, 名前たち);
+  const { 選んだ, 見つからない } = 選び;
+  // 候補がみな同じ名前（同姓同名）なら、聞き返しても名前では決まらないので、全員の行を返す（行に学年が付いている）
+  const 同名 = (一つ) => new Set(一つ.候補.map(詰める)).size === 1;
+  const 同名の人 = 選び.迷った.filter(同名);
+  for (const { 候補 } of 同名の人)
+    for (const 人 of 人たち) if (詰める(人.name) === 詰める(候補[0])) 選んだ.add(人);
+  const 迷った = 選び.迷った.filter((一つ) => !同名(一つ));
   const 名 = new Set([...選んだ].map((人) => 詰める(人.name)));
   const 出た = new Set();
   const 残り = {};
@@ -118,6 +120,7 @@ function 挙げた人だけにする(結果, 欄たち, 人たち, 名前たち)
     },
     添え書き:
       '名前を挙げた人の行だけを返しています（順位は全員の中での順位、人数や全体の数字は全員のもの）。' +
+      (同名の人.length ? '同じ名前の人が何人かいます。学年を添えて、分けて答えてください。' : '') +
       (見つからない.length ? `${見つからない.join('・')} は名簿に見つかりません。` : '') +
       (迷った.length ? '決められない名前 は候補が何人もいるので、誰のことか聞いてください。' : '') +
       (出ない.length

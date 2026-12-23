@@ -193,4 +193,63 @@ test.describe('立ち順を Decision で読む', () => {
     await page.getByText('記録表に反映する', { exact: true }).click();
     await expect.poll(() => 並びを読む(page)).toEqual(['部員2', '|', '部員3', '部員4', '部員1', '|']);
   });
+
+  test('名前を動かして立が空になっても、立の番号は詰めて出る（12/24）', async ({ page }) => {
+    test.setTimeout(180_000);
+    await 入る(page, { 外: 0.02, 立たち: [['部員1'], ['部員2', '部員3', '部員4']] });
+    await 読む(page);
+    await expect(page.getByText('弐之立', { exact: true })).toBeVisible();
+    await page.locator('#kakunin-seki-0-0').getByText('部員1', { exact: true }).click();
+    await page.getByText('この名前を動かす', { exact: true }).click();
+    await page.getByLabel('ここに入れる').last().click();
+    await expect(page.getByText('壱之立', { exact: true })).toBeVisible();
+    await expect(page.getByText('弐之立', { exact: true })).toHaveCount(0);
+    await page.getByText('記録表に反映する', { exact: true }).click();
+    await expect.poll(() => 並びを読む(page)).toEqual(['部員2', '部員3', '部員4', '部員1', '|']);
+  });
+
+  // お知らせに載せる操作（長押しして動かす）。マウスと、指（作れる Chromium だけ）の両方
+  for (const 指 of [false, true])
+    test(`名前を長押しして、${指 ? '指' : 'マウス'}で別の立の終わりへ動かす（12/24）`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(指 && browserName !== 'chromium', '指の動きを作れない');
+      test.setTimeout(180_000);
+      await 入る(page, {
+        外: 0.02,
+        立たち: [
+          ['部員1', '部員2'],
+          ['部員3', '部員4'],
+        ],
+      });
+      await 読む(page);
+      const 元 = page.locator('#kakunin-seki-0-0').getByText('部員1', { exact: true });
+      await expect(元).toBeVisible();
+      await page.waitForTimeout(800);
+      const a = await 元.boundingBox();
+      const b = await page.locator('#kakunin-seki-1-1').boundingBox();
+      const 始 = { x: a.x + a.width / 2, y: a.y + a.height / 2 };
+      const 先 = { x: b.x + b.width - 3, y: b.y + b.height / 2 };
+      const 間 = [0.3, 0.6, 1].map((r) => ({ x: 始.x + (先.x - 始.x) * r, y: 始.y + (先.y - 始.y) * r }));
+      const 知らせ = page.getByText('入れたい所まで動かして離してください', { exact: true });
+      if (指) {
+        const cdp = await page.context().newCDPSession(page);
+        const 送る = (type, 点) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints: 点 ? [点] : [] });
+        await 送る('touchStart', 始);
+        await expect(知らせ).toBeVisible();
+        for (const 点 of 間) await 送る('touchMove', 点);
+        await 送る('touchEnd');
+      } else {
+        await page.mouse.move(始.x, 始.y);
+        await page.mouse.down();
+        await expect(知らせ).toBeVisible();
+        for (const 点 of 間) await page.mouse.move(点.x, 点.y);
+        await page.mouse.up();
+      }
+      await expect(知らせ).toHaveCount(0);
+      await page.getByText('記録表に反映する', { exact: true }).click();
+      await expect.poll(() => 並びを読む(page)).toEqual(['部員2', '|', '部員3', '部員4', '部員1', '|']);
+    });
 });

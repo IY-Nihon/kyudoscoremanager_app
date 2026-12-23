@@ -2592,10 +2592,14 @@ const OCRRecordModal = ({
                   if (activeSeats.length === 0) return null; // 有効な的が1つもなければこの立ち自体を描画しない
                   // 記録表に載る席だけで大前〜落を数える（名前の無い席は載らない。buildArchersArray と同じ）
                   const 載る席 = tachi.seats.filter(立ち順に載る席か);
+                  // 名前を動かして空になった立は出ないので、出ている立だけで番号を数える（「壱之立」の次が「参之立」になっていた。12/24）
+                  const 立の番 = tachiList
+                    .slice(0, tIdx)
+                    .filter((立) => 立.seats.some((席) => 席.status !== 'empty')).length;
 
                   return (
                     <View key={tIdx} style={styles.tachiBlock}>
-                      <Text style={styles.tachiLabel}>{SHOT_LABELS[tIdx] || `${tIdx + 1}立目`}</Text>
+                      <Text style={styles.tachiLabel}>{SHOT_LABELS[立の番] || `${立の番 + 1}立目`}</Text>
                       <View style={styles.seatRow}>
                         {tachi.seats.map((seat, sIdx) => {
                           if (seat.status === 'empty') return null; // 空欄の的はプレビュー画面にも何も入れない（表示しない）
