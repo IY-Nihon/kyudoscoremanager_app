@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { 集計する, 名簿を数える, 挙げた人だけにする } = require('../src/chatAggregate');
 const { 計算する } = require('../src/chatCalc');
-const { 全員の成績, 射の前後で比べる } = require('../src/chatStats');
+const { 全員の成績, 射の前後で比べる, 射位ごとの成績 } = require('../src/chatStats');
 const { 道具の宣言 } = require('../src/chatTools');
 
 const 人 = (name, o) => Object.assign({ id: name, name, grade: 1, gender: '男子' }, o);
@@ -276,4 +276,47 @@ test('人ごとに並べる道具は、どれも名前で絞れる（渡した�
     'compareShotRanges',
   ])
     assert.ok(道具たち.find((道具) => 道具.name === 名).parameters.properties.memberNames, 名);
+});
+
+test('名前の探し方：同姓同名は全員を返し、敬称と字の違いでも見つかる。名字だけで何人もいれば聞き返す', () => {
+  const 名簿 = [
+    人('a', { name: '山田太郎', grade: 1 }),
+    人('b', { name: '山田太郎', grade: 3 }),
+    人('c', { name: '佐藤花', grade: 2 }),
+    人('d', { name: '齋藤誠', grade: 2 }),
+    人('e', { name: '田中一', grade: 1 }),
+    人('f', { name: '田中二', grade: 2 }),
+  ];
+  const 全部 = { 一覧: 名簿.map((人, i) => ({ 名前: 人.name, 学年: 人.grade, 順位: i + 1 })) };
+  const 出す = (名前) => 挙げた人だけにする(全部, ['一覧'], 名簿, [名前]);
+  const 同名 = 出す('山田太郎');
+  assert.deepEqual(
+    同名.結果.一覧.map((行) => 行.学年),
+    [1, 3]
+  );
+  assert.equal(同名.結果.決められない名前, undefined);
+  assert.match(同名.添え書き, /学年を添えて/);
+  for (const 呼び of ['佐藤さん', '佐藤先輩', '佐藤花さん', '佐藤'])
+    assert.deepEqual(
+      出す(呼び).結果.一覧.map((行) => 行.名前),
+      ['佐藤花'],
+      呼び
+    );
+  assert.equal(出す('斎藤').結果.一覧[0].名前, '齋藤誠');
+  assert.equal(出す('田中さん').結果.決められない名前[0].候補.length, 2);
+  assert.deepEqual(出す('鈴木さん').結果.見つからない名前, ['鈴木さん']);
+});
+
+test('射位の道具も、敬称と字の違いで見つかる', () => {
+  const 名簿 = [人('佐藤花'), 人('齋藤誠')];
+  const 記 = [記録('2026-09-05', [列('佐藤花', ['○', '×']), 列('齋藤誠', ['○', '×'])])];
+  for (const [呼び, 名] of [
+    ['佐藤さん', '佐藤花'],
+    ['斎藤先輩', '齋藤誠'],
+  ])
+    assert.deepEqual(
+      射位ごとの成績(名簿, 記, { 名前たち: [呼び] }).一覧.map((行) => 行.名前),
+      [名],
+      呼び
+    );
 });
