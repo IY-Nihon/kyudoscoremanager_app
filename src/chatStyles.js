@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   userText: { color: 色.白 },
   modelText: { color: 色.文字 },
   /** 入力欄の上に出す「いま止めています」（src/ShiraseObi.js の 止めの札） */
-  止めの札: { marginHorizontal: 12, marginBottom: 8 },
+  止めの札: { marginHorizontal: 12, marginVertical: 8 },
   inputArea: {
     flexDirection: 'row',
     padding: 12,

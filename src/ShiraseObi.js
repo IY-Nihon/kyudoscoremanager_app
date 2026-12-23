@@ -97,9 +97,14 @@ export function お知らせの帯() {
 export function 止めの札({ 何, style }) {
   const 案内 = use止めの案内(何);
   if (!案内) return null;
+  // 幅が足りないときは、（今日18:00ごろまで）の前で折り返す。中で切れると読みにくい
+  const [文, まで] = 案内.split(/(?=（)/);
   return (
     <View style={[S.札, style]} accessibilityRole="alert" testID="止めの札">
-      <Text style={S.札の字}>{案内}</Text>
+      <Text style={S.札の字}>
+        {文}
+        {まで ? <Text style={S.札のまで}>{まで}</Text> : null}
+      </Text>
     </View>
   );
 }
@@ -120,4 +125,5 @@ const S = StyleSheet.create({
   閉じる: { color: 色.白, fontSize: 16, paddingHorizontal: 12, paddingVertical: 6 },
   札: { backgroundColor: 色.黄の地, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   札の字: { color: 色.文字, fontSize: 13, lineHeight: 19 },
+  札のまで: { whiteSpace: 'nowrap' },
 });
