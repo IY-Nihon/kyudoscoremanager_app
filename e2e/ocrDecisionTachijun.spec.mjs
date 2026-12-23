@@ -166,4 +166,31 @@ test.describe('立ち順を Decision で読む', () => {
     await page.getByText('記録表に反映する', { exact: true }).click();
     await expect.poll(() => 並びを読む(page)).toEqual(['部員1', '部員2', '|', '部員3', '部員4', '|']);
   });
+
+  test('名前を動かしかけて、写っているかもしれない部員を選び直すと、選んだ部員が入る（12/24）', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await 入る(page, { 外: 0.02, かも: '部員4', 立たち: [['部員1', '部員2'], ['部員3']] });
+    await 読む(page);
+    await page.locator('#kakunin-seki-0-0').getByText('部員1', { exact: true }).click();
+    await page.getByText('この名前を動かす', { exact: true }).click();
+    await expect(page.getByText('部員1を入れる所の ＋ を押してください', { exact: true })).toBeVisible();
+    await page.getByText('＋ 部員4', { exact: true }).click();
+    await expect(page.getByText('部員1を入れる所の ＋ を押してください', { exact: true })).toHaveCount(0);
+    await page.getByLabel('ここに入れる').last().click();
+    await page.getByText('記録表に反映する', { exact: true }).click();
+    await expect.poll(() => 並びを読む(page)).toEqual(['部員1', '部員2', '|', '部員3', '部員4', '|']);
+  });
+
+  test('名前を押して「この名前を動かす」→ ＋ で、別の立の終わりへ動く', async ({ page }) => {
+    test.setTimeout(180_000);
+    await 入る(page, { 外: 0.02 });
+    await 読む(page);
+    await page.locator('#kakunin-seki-0-0').getByText('部員1', { exact: true }).click();
+    await page.getByText('この名前を動かす', { exact: true }).click();
+    await page.getByLabel('ここに入れる').last().click();
+    await page.getByText('記録表に反映する', { exact: true }).click();
+    await expect.poll(() => 並びを読む(page)).toEqual(['部員2', '|', '部員3', '部員4', '部員1', '|']);
+  });
 });

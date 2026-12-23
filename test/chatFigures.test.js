@@ -460,3 +460,19 @@ test('図で省いたときは必ず断る：折れ線の古い点・矢所の�
   assert.strictEqual(表.行.length, 45);
   assert.strictEqual(表.注, undefined);
 });
+
+test('矢所の点は、記録の並びに関わらず古い順（図の「新しいほうから」が本当になる。12/24）', () => {
+  const 記録 = (date, x) => ({
+    date,
+    archers: [{ name: '山田', memberId: 'm山田', marks: ['○'], arrowLocations: [{ x, y: 0 }] }],
+  });
+  const 名簿 = [{ id: 'm山田', name: '山田' }];
+  for (const 並び of [
+    [記録('2026-12-03', 3), 記録('2026-12-01', 1), 記録('2026-12-02', 2)],
+    [記録('2026-12-01', 1), 記録('2026-12-02', 2), 記録('2026-12-03', 3)],
+  ])
+    assert.deepStrictEqual(
+      矢所の成績(名簿, 並び, '山田')._点たち.map((p) => p.x),
+      [1, 2, 3]
+    );
+});
