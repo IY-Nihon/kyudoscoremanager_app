@@ -146,6 +146,19 @@ test('組分けが 13 組以上のときは、図の中を縦にスクロール�
     await page.screenshot({ path: path.join(process.env.SHOT_DIR, `組分け-${情報.project.name}-1.png`) });
   if (情報.project.name === 'スマホ') {
     // 指でなぞると中が動き、大きい窓は開かない（図は押すと大きく出るので、取り違えないか）
+    // 開いた直後は窓が上がり、会話も最後まで送られる。箱が止まってから触る（12/24：動いている途中の位置を測り、画面の外に指を置いていた）
+    let 前のy = NaN;
+    await expect
+      .poll(
+        async () => {
+          const { y } = await 箱.boundingBox();
+          const 止まった = y === 前のy;
+          前のy = y;
+          return 止まった;
+        },
+        { intervals: [250] }
+      )
+      .toBe(true);
     const 枠 = await 箱.boundingBox();
     const cdp = await page.context().newCDPSession(page);
     const x = 枠.x + 枠.width / 2;
