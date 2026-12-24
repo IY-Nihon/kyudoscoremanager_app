@@ -441,23 +441,45 @@ function 全員の成績(人たち, 記録たち, 注文) {
  * 部員 ID → 道具の返事に出す名前。同姓同名の人だけ学年を添えて分ける（「山田太郎（1年）」）。
  * 名前で束ねる道具（集計・射位）が、同姓同名の 2 人を 1 人に足していた（2026-12-24）
  * @param {Array<any>} 人たち
+ * @param {Array<any>} [区分たち] 団体の区分の一覧（設定の divisions）
  * @returns {Map<string, string>}
  */
-function 見分ける名前(人たち) {
+function 見分ける名前(人たち, 区分たち) {
   const いる = (Array.isArray(人たち) ? 人たち : []).filter((人) => 人 && 人.id && 人.name);
-  const 同じ = new Map();
-  for (const 人 of いる) 同じ.set(詰める(人.name), [...(同じ.get(詰める(人.name)) || []), 人]);
-  const 使った = new Set();
-  return new Map(
-    いる.map((人) => {
-      if (同じ.get(詰める(人.name)).length < 2) return [String(人.id), 人.name];
-      const 添え = 学.現役か(人) ? 学.学年の名前(人) || '学年なし' : '卒業・退部';
-      let 名 = `${人.name}（${添え}）`;
-      for (let n = 2; 使った.has(名); n++) 名 = `${人.name}（${添え}・${n}人目）`;
-      使った.add(名);
-      return [String(人.id), 名];
-    })
-  );
+  const 分ける = (並び, 鍵) => {
+    const 組 = new Map();
+    for (const 人 of 並び) 組.set(鍵(人), [...(組.get(鍵(人)) || []), 人]);
+    return [...組.values()];
+  };
+  const 学年 = (人) => (学.現役か(人) ? 学.学年の名前(人) || '学年なし' : '卒業・退部');
+  const 区分 = (人) => 区.人の区分の名前(人, 区分たち || []);
+  const 性別 = (人) => (人.gender && 人.gender !== '未設定' ? 学.性別の名前(人.gender) : '');
+  const つなぐ = (人, 欄たち) =>
+    欄たち
+      .map((欄) => 欄(人))
+      .filter(Boolean)
+      .join('・');
+  const 名 = new Map();
+  for (const 同じ名前 of 分ける(いる, (人) => 詰める(人.name))) {
+    if (同じ名前.length < 2) {
+      名.set(String(同じ名前[0].id), 同じ名前[0].name);
+      continue;
+    }
+    for (const 組 of 分ける(同じ名前, 学年)) {
+      // 学年で分かれなければ区分、性別の順に足し、全員が分かれた所で止める（12/24 本人「区分や性別も添える」）
+      const 足し方 = [[学年], [学年, 区分], [学年, 性別], [学年, 区分, 性別]];
+      const 欄たち =
+        足し方.find((欄) => new Set(組.map((人) => つなぐ(人, 欄))).size === 組.length) || 足し方[3];
+      const 出た = new Map();
+      for (const 人 of 組) {
+        const 添え = つなぐ(人, 欄たち);
+        const 番 = (出た.get(添え) || 0) + 1;
+        出た.set(添え, 番);
+        名.set(String(人.id), `${人.name}（${添え}${番 > 1 ? `・${番}人目` : ''}）`);
+      }
+    }
+  }
+  return 名;
 }
 
 /** 期間を YYYY-MM-DD で見せる（始めも終わりも無ければ null） */
@@ -837,7 +859,7 @@ function 出欠の集計(人たち, 記録たち, 注文) {
  * @param {Array} 人たち
  * @param {Array} 記録たち
  * @param {{期間?: {始め?: number, 終わり?: number}, 練習日?: object, 今日?: string, 性別?: string, 学年?: any,
- *   出席率の上限?: number, 件数?: number, 今の一年生の期?: any}} [注文]
+ *   出席率の上限?: number, 件数?: number, 今の一年生の期?: any, 区分たち?: Array<any>}} [注文]
  */
 function 出欠を月ごとに(人たち, 記録たち, 注文) {
   const 設定 = 注文 || {};
@@ -885,7 +907,7 @@ function 出欠を月ごとに(人たち, 記録たち, 注文) {
   const 印の月 = [];
   let 数えた月の数 = 0;
   // 同姓同名の人は（学年まで同じでも）名前を分けて、1 人にまとめない（12/24）
-  const 名の表 = 見分ける名前(人たち);
+  const 名の表 = 見分ける名前(人たち, 設定.区分たち);
   const 分けた人たち = (Array.isArray(人たち) ? 人たち : []).map((人) =>
     人 && 名の表.has(String(人.id)) ? { ...人, name: 名の表.get(String(人.id)) } : 人
   );
@@ -1336,7 +1358,7 @@ function 射位ごとの成績(人たち, 記録たち, 注文) {
       ? new Set((Array.isArray(人たち) ? 人たち : []).filter((人) => 人 && 人.id).map((人) => String(人.id)))
       : null;
   // 部員 ID のある射は、今の名簿の名前で束ねる（2026-12-19。名簿で名前を直した人の、直す前の射が別の人として並んでいた）
-  const 今の名前 = 見分ける名前(人たち);
+  const 今の名前 = 見分ける名前(人たち, 設定.区分たち);
   const 名簿の名 = new Set((Array.isArray(人たち) ? 人たち : []).map((人) => 詰める(人 && 人.name)));
   // 渡した人たちに居ない部員 ID（卒業した人など）が、居る人と同じ名前のとき、合算しない（12/24）
   const 出す名前 = (引いた人, 書いた名) => {
