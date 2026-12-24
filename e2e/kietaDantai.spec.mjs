@@ -1,7 +1,7 @@
 /**
  * 開いているあいだに、入っている団体が消えたとき（2026-12-24）。ほかの端末で団体アカウントを削除した・運営が消した。
- * 雲に断られて「ログインし直してください」が出る場面で、団体がもう無ければ、入り直す先が無いのでログインの画面へ戻す
- * （前は、開き直すまで、どのパスワードでも入れない窓が出たままだった）。
+ * 入り直す先が無いので、何も触らなくても、すぐログインの画面へ戻す（団体の帳面を見張る。src/mailKakunin.js）。
+ * 前は、雲に断られて「ログインし直してください」が出て、開き直すまで、どのパスワードでも入れなかった。
  *
  *   npm run e2e:emu -- e2e/kietaDantai.spec.mjs
  */
@@ -38,32 +38,13 @@ async function 団体を消す(団体, 消す文書 = []) {
 }
 const 開く = async (page) => {
   await 案内を止める(page);
-  // 出欠の確認を飛ばして、保存の窓へ直に進む
-  await page.addInitScript(() => {
-    const 鍵 = 'archery-score-storage';
-    const 中 = JSON.parse(localStorage.getItem(鍵) || '{}') || {};
-    中.state = { ...中.state, 保存時に出欠を確認する: false };
-    中.version ??= 0;
-    localStorage.setItem(鍵, JSON.stringify(中));
-  });
   await page.goto('/');
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
 };
-/** 開いている画面の見張りがいつ断られるかは決まっていない。まだ戻っていなければ、1 件保存して断られさせる */
+/** 画面に触らずに待つ */
 const 戻ったか = async (page) => {
   const 窓 = page.getByTestId('アプリの窓');
-  const 戻った = await 窓.waitFor({ timeout: 5_000 }).then(
-    () => true,
-    () => false
-  );
-  if (!戻った) {
-    await page.getByText('人', { exact: true }).first().click();
-    await page.locator('[data-testid^="ます-"]').first().click();
-    await page.getByText('終了・保存', { exact: true }).click();
-    await page.getByPlaceholder('大会名・練習名（例: ○○大会）').fill('消えたあとの保存');
-    await page.getByText('保存', { exact: true }).last().click();
-  }
   await expect(窓).toContainText('団体が見つかりません', { timeout: 30_000 });
   await 窓.getByText('OK', { exact: true }).click();
   await expect(page.getByPlaceholder('例: 123456')).toBeVisible();

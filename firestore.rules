@@ -73,10 +73,18 @@ service cloud.firestore {
       return listedDomain(parts, 0) || listedDomain(parts, 1) || listedDomain(parts, 2);
     }
 
+    // 運営者が止めた団体か（帳面の stopped。2026-12-24）。口座を止めても、もう出ているログインの証は最長 1 時間使えるので、
+    // 開いたままの端末は、ここで断る。帳面はもともと持ち主・部員の決まりが読むので、読み取りの回数は増えない。
+    // 書くのも外すのも運営者だけ（端末は決まりを通るので、止めているあいだは帳面に何も書けない）
+    function stopped(data) {
+      return data.get('stopped', false) == true;
+    }
+
     // 団体の確認が済んでいるか（帳面の verified）。持ち主が確認を済ませると、アプリが帳面に書く。
-    // 部員はこれを見る（部員の口座は匿名でメールを持たない）
+    // 部員はこれを見る（部員の口座は匿名でメールを持たない）。運営者が止めた団体では、部員も通さない
     function groupVerified(groupId) {
-      return get(/databases/$(database)/documents/group_accounts/$(groupId)).data.get('verified', false) == true;
+      let data = get(/databases/$(database)/documents/group_accounts/$(groupId)).data;
+      return data.get('verified', false) == true && !stopped(data);
     }
 
     // 帳面がメールアドレスの切り替えの途中か（切り替え待ち pendingEmail・前のアドレス previousEmail がある）。
@@ -92,6 +100,7 @@ service cloud.firestore {
     // 団体を乗っ取れた（猶予のあいだは中身も読み書きできた。B1・2026-11-04）
     function sameOwnerAccount(data) {
       return callerEmail() != ''
+        && !stopped(data)
         && data.email == callerEmail()
         && (!switching(data)
             || request.auth.token.email_verified == true
@@ -298,6 +307,7 @@ service cloud.firestore {
         // 勝手に口座を作った人が団体を乗っ取れる（pendingEmail は誰でも読める）。
         // 前のアドレス（いまの email）と自分の口座の番号を残す。「元に戻す」に備える（下の句）
         || (callerEmail() != ''
+            && !stopped(resource.data)
             && request.auth.token.email_verified == true
             && !disposableEmail()
             && !disposableDomain()
@@ -315,6 +325,7 @@ service cloud.firestore {
         // 前のアドレスで勝手に口座を作った人は、口座の番号が違うので通らない
         //（戻したあとに確認済みになるかは確かめられなかったので、email_verified には頼らない）
         || (callerEmail() != ''
+            && !stopped(resource.data)
             && resource.data.get('ownerUid', '') == request.auth.uid
             && resource.data.get('previousEmail', '') == callerEmail()
             && request.resource.data.keys().hasOnly(['id', 'email', 'verified'])

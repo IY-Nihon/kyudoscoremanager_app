@@ -290,40 +290,38 @@ export default function App() {
     );
   }, [isHydrated, activeGroupId]);
 
-  // 入っている団体が消えていたら（持ち主が削除した・運営が消した）、ログイン画面に戻す（2026-11-03 本人）。
-  // 戻さないと、ログインし直しの窓（赤い帯とパスワード）が出続け、入り直す先も無い。
-  // 雲に問い合わせて「無い」と返ったときだけ。電波が無いときは何もしない。送れていない記録は setAuth(null) が控えへ移す。
-  // 見るのは、開いたとき・入ったときと、雲に断られたとき（開いているあいだに消えた。2026-12-24）。この端末で削除・ログアウト
-  // しているあいだ（出ている途中）は見ない（自分で消した団体を「見つかりません」と言わない）
+  // 入っている団体が消えた（持ち主が削除した・運営が消した。2026-11-03 本人）・運営がログインを止めた（2026-12-24）ら、
+  // ログイン画面に戻す。戻さないと、ログインし直しの窓（赤い帯とパスワード）が出続け、入り直す先も無い。
+  // 送れていない記録は setAuth(null) が控えへ移し、また入れたときに送る。この端末で削除・ログアウトしているあいだ
+  // （出ている途中）は見ない（自分で消した団体を「見つかりません」と言わない）。
+  // 見張りそのものが断られていた（App Check の印が無いあいだに開いた）ときのために、雲に断られたら付け直す
   const 雲に断られた = useScoreStore((e) => e.入り直しが要る || e.syncStatus === '同期エラー');
   useEffect(() => {
     if (!isHydrated || !authReady || !activeGroupId || 共有の来客) return undefined;
-    let 外した = false;
-    (async () => {
-      const 確 = require('./src/mailKakunin');
-      const 状 = useScoreStore.getState();
-      const 在る = await 確.団体はまだ在るか(
-        require('./src/db').雲の道具(),
-        状.publicGroupId || activeGroupId
-      );
-      if (外した || 在る !== false || useScoreStore.getState().出ている途中) return;
-      await FirebaseAuth.signOut(auth).catch(() => {});
-      useScoreStore.getState().setAuth(null, null, null, null);
-      // 少し待ってから出す（先に開いていた入り直しの窓が閉じるとき、戻るの履歴を 1 つ戻す。src/backToClose.js）。
-      // 2 行にして、自動で消える帯でなく、押して閉じる窓で出す（src/dialogRules.js の 窓で止めるか）
-      setTimeout(
-        () =>
-          出す(
-            '団体が見つかりません',
-            '団体が見つからなかったため、ログイン画面に戻りました。\n新しく使うときは、団体アカウントを作り直してください。',
-            [{ text: 'OK' }]
-          ),
-        800
-      );
-    })();
-    return () => {
-      外した = true;
-    };
+    let 戻した = false;
+    return require('./src/mailKakunin').団体の帳面を見張る(
+      require('./src/db').雲の道具(),
+      useScoreStore.getState().publicGroupId || activeGroupId,
+      async (わけ) => {
+        if (戻した || useScoreStore.getState().出ている途中) return;
+        戻した = true;
+        await FirebaseAuth.signOut(auth).catch(() => {});
+        useScoreStore.getState().setAuth(null, null, null, null);
+        const [題, 文] =
+          わけ === '止めている'
+            ? [
+                'ログインが止められました',
+                `${require('./src/groupLogin').止められている文}。\n送れていない記録があるときは、この端末に残っています。`,
+              ]
+            : [
+                '団体が見つかりません',
+                '団体が見つからなかったため、ログイン画面に戻りました。\n新しく使うときは、団体アカウントを作り直してください。',
+              ];
+        // 少し待ってから出す（先に開いていた入り直しの窓が閉じるとき、戻るの履歴を 1 つ戻す。src/backToClose.js）。
+        // 2 行にして、自動で消える帯でなく、押して閉じる窓で出す（src/dialogRules.js の 窓で止めるか）
+        setTimeout(() => 出す(題, 文, [{ text: 'OK' }]), 800);
+      }
+    );
   }, [isHydrated, authReady, activeGroupId, 共有の来客, 雲に断られた]);
 
   // 登録メールアドレスの確認（2026-11-03 本人：確認が済むまで団体は何もできない）。

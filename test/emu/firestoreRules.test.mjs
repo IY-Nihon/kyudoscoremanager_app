@@ -65,6 +65,68 @@ test('ふだんの手順は通る：持ち主の読み書き・部員の読み�
   assert.equal((await 読む(よその人, `groups/${団体}`)).通った, false);
 });
 
+test('運営者が止めた団体（stopped。12/24 本人）：開いたままの団体の端末も部員の端末も、その場で読み書きできない。印は自分では外せず、外れたら元どおり', async () => {
+  await 団体を用意する();
+  const 帳面 = `group_accounts/${団体}`;
+  let 番 = 10;
+  const 通るもの = {
+    '団体の文書を読む': () => 読む(持ち主, `groups/${団体}`),
+    '記録を読む': () => 読む(持ち主, `groups/${団体}/sessions/s1`),
+    '名簿を読む': () => 読む(持ち主, `groups/${団体}/members/m1`),
+    '記録を書く': () => 書く(持ち主, `groups/${団体}/sessions/s1`, { note: 'x' }, { merge: true }),
+    '内緒（団体名・同意）を読む': () => 読む(持ち主, `${帳面}/private/consent`),
+    '切り替えを頼む': () =>
+      書く(持ち主, 帳面, { pendingEmail: 'new@example.jp', pendingUid: 'owner-1' }, { merge: true }),
+    '部員が名簿を読む': () => 読む(部員, `groups/${団体}/members/m1`),
+    '部員が記録を作る': () => 作る(部員, `groups/${団体}/sessions/s${++番}`, { archers: [{ name: 'a' }] }),
+  };
+  for (const [名, する] of Object.entries(通るもの)) assert.ok((await する()).通った, `止める前：${名}`);
+
+  await 書く('owner', 帳面, { stopped: true }, { merge: true });
+  for (const [名, する] of Object.entries(通るもの))
+    assert.equal((await する()).通った, false, `止めたあとも通った：${名}`);
+  // 印を自分で外す・帳面ごと消す・団体を消すのも、止めているあいだはできない
+  assert.equal((await 欄を消す(持ち主, 帳面, ['stopped'])).通った, false, '印を自分で外せた');
+  assert.equal(
+    (await 書く(持ち主, 帳面, { id: 団体, email: 持ち主.email, verified: true })).通った,
+    false,
+    '印の無い形で書き直せた'
+  );
+  assert.equal((await 消す(持ち主, 帳面)).通った, false, '帳面を消せた');
+  assert.equal(
+    (await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った,
+    false,
+    '消す前の写しを書けた'
+  );
+
+  await 欄を消す('owner', 帳面, ['stopped']);
+  for (const [名, する] of Object.entries(通るもの)) assert.ok((await する()).通った, `戻したあと：${名}`);
+});
+
+test('運営者が止めた団体（stopped）：メールアドレスの切り替えの仕上げ・元に戻すでも、印は外せない', async () => {
+  // 切り替えの途中で止めた。新しいアドレスの確認を済ませても、仕上げられない
+  await 団体を用意する({ 帳面: { pendingEmail: 'new@example.jp', pendingUid: 'owner-1', stopped: true } });
+  const 仕上げ = () =>
+    書く({ uid: 'owner-1', email: 'new@example.jp', verified: true }, `group_accounts/${団体}`, {
+      id: 団体,
+      email: 'new@example.jp',
+      previousEmail: 持ち主.email,
+      ownerUid: 'owner-1',
+      verified: true,
+    });
+  assert.equal((await 仕上げ()).通った, false, '仕上げで印を外せた');
+  await 欄を消す('owner', `group_accounts/${団体}`, ['stopped']);
+  assert.ok((await 仕上げ()).通った, '戻したあとは仕上げられる');
+
+  // 切り替えたあとに止めた。「元に戻す」のリンクで前のアドレスに戻っても、帳面は戻せない
+  await 書く('owner', `group_accounts/${団体}`, { stopped: true }, { merge: true });
+  const 元に戻す = () =>
+    書く(持ち主, `group_accounts/${団体}`, { id: 団体, email: 持ち主.email, verified: true });
+  assert.equal((await 元に戻す()).通った, false, '元に戻すで印を外せた');
+  await 欄を消す('owner', `group_accounts/${団体}`, ['stopped']);
+  assert.ok((await 元に戻す()).通った, '戻したあとは元に戻せる');
+});
+
 test('B1 乗っ取り：切り替えの途中に、空いたアドレスで作った口座は持ち主になれない', async () => {
   // 確認のリンクを押して、認証のアドレスが新しいほうへ移った（帳面の email の口座が空いた）
   await 団体を用意する({ 帳面: { pendingEmail: 'new@example.jp', pendingUid: 'owner-1' } });
@@ -775,7 +837,9 @@ test('管理者の印は端末ごと（11/19 本人）：同じ団体のアカ�
     '別の端末で役を決められた'
   );
   // ログインの時刻の無い（前の形の）印は効かない
-  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`, { expiresAt: new Date(Date.now() + 3600000) });
+  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`, {
+    expiresAt: new Date(Date.now() + 3600000),
+  });
   assert.equal(
     (await 書く(持ち主, `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } })).通った,
     false,
