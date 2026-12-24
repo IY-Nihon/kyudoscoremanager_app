@@ -17,7 +17,15 @@
  * 読めない（名簿の人が 2 人未満）・失敗したときは null を返し、呼ぶ側が今の読み方（3.6）で読む。
  */
 
-const { マスの問い, 細かい問い, マスで置く, おおよその位置 } = require('./tachijunMasu');
+const {
+  おおよその位置,
+  おおよその問い,
+  段を見つける,
+  段の問い,
+  二か所を見つける,
+  細かい問い,
+  位置で置く,
+} = require('./tachijunIchi');
 
 const 模型 = 'gemini-decision-2';
 const 前 = '弓道の立ち順の写真。';
@@ -965,15 +973,19 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
   // 手書きの名前の左右どなりは、選ぶ形の問いでは外れやすい（12/21 本人「精度を上げる」。8e7a5773・d8c1ffe4）。
   // 候補は、左右どなりの答えの上位 3 人・今の 1 か所のとなり・並びの両端の人。手書きは並びの端に書き足されやすい
   const 場所の点 = {};
-  // 2 か所の人の位置（写真を区切ったマスと、そのまわりの 1％ 刻み。src/ocr/tachijunMasu.js）。
+  // 2 か所の人の位置（段ごとの 3％ 刻みと、そのまわりの 1％ 刻み。src/ocr/tachijunIchi.js）。
   // 聞けなかったときは null（下の場所の確かめの答えで置く）
   let 位置の答え = null;
   const 位置を聞く = async () => {
     try {
       const 誰たち = 二か所の人.map(番へ);
-      const 粗 = await 聞く(マスの問い(呼, 居, 誰たち));
-      const Q5 = 細かい問い(粗, 呼, 居, 誰たち);
-      return Object.keys(Q5).length ? { 粗, 細: await 聞く(Q5) } : null;
+      const 粗 = await 聞く(おおよその問い(呼, 居, 誰たち));
+      const 段たち = 段を見つける(粗, 居, 誰たち);
+      if (!段たち.length) return null;
+      const 段の答え = await 聞く(段の問い(段たち, 呼, 誰たち));
+      const 二か所 = Object.fromEntries(誰たち.map((i) => [i, 二か所を見つける(段の答え, 段たち, i)]));
+      const Q5 = 細かい問い(粗, 段たち, 二か所, 呼, 誰たち);
+      return Object.keys(Q5).length ? { 粗, 二か所, 細: await 聞く(Q5) } : null;
     } catch {
       return null;
     }
@@ -1024,8 +1036,8 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     const 別 = k + 二か所目;
     // 位置で 2 か所が決まれば、そこに置く（12/25）
     const 位置の = 位置の答え
-      ? マスで置く(
-          位置の答え.粗,
+      ? 位置で置く(
+          位置の答え.二か所[番へ(k)],
           位置の答え.細,
           番へ(k),
           鎖.map((t) => t.map((x) => (x >= 二か所目 ? x : 番へ(x))))

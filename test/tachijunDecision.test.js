@@ -126,7 +126,7 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
   const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
   // 板に右から 甲 乙 | 丙 丁 甲（丙の右に弐の札）。甲は 2 回引く
   const 並び = [0, 1, 2, 3];
-  // 位置を聞く頼み（マス）。はじめは失敗させ、場所の確かめの答えで置くことを見る
+  // 位置を聞く頼み（おおよそ・段・細かく）。はじめは失敗させ、場所の確かめの答えで置くことを見る
   let 位置が返る = false;
   // 位置で聞かれたときの板（％）：右から 壱の札 甲 乙 弐の札 甲 丙 丁
   const 板 = [
@@ -141,13 +141,8 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
   const 位置の答え = (q) => {
     const 一 = (c) => ({ choice: c, confidence: 0.97, probabilities: { [c]: 0.97 } });
     let m;
-    if ((m = q.match(/^M0_(\d+)_(\d+)$/)))
-      return {
-        noul:
-          Number(m[2]) === 3 && 板.some((b) => b.人 === 0 && Math.floor((b.x / 100) * 12) === Number(m[1]))
-            ? 0.95
-            : 0.02,
-      };
+    if ((m = q.match(/^o_0_0_(\d+)$/)))
+      return { noul: 板.some((b) => b.人 === 0 && Math.floor(b.x / 3) === Number(m[1])) ? 0.95 : 0.02 };
     if ((m = q.match(/^U_(\d)$/))) return { noul: Number(m[1]) <= 2 ? 0.99 : 0.01 };
     if ((m = q.match(/^Y_?\d+$/))) return 一('y15');
     if ((m = q.match(/^X(_?)(\d+)$/))) {
@@ -156,7 +151,7 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
     }
     if ((m = q.match(/^([kpc])(\d*)_0_(\d)$/))) {
       const 物 = 板.filter((z) => (m[1] === 'c' ? z.札 : z.人) === Number(m[2] || 0));
-      // まとまりは左のマスから見つかる
+      // 2 か所は左から見つかる
       return 一('x' + (100 + (m[1] === 'k' ? [57, 87][m[3]] : 物[0].x)));
     }
     return null;
@@ -165,7 +160,7 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
     const Q = JSON.parse(init.body).questions;
     if (Q.U_1 && !位置が返る) return { ok: false, status: 503 };
     const answers = {};
-    if (Q.U_1 || Object.keys(Q).some((q) => /^k_/.test(q))) {
+    if (Q.U_1 || Object.keys(Q).some((q) => /^[ko]_/.test(q))) {
       for (const q of Object.keys(Q)) answers[q] = 位置の答え(q);
       return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ answers }) };
     }
@@ -231,7 +226,7 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
       [0, 2, 3],
     ]
   );
-  assert.strictEqual(w.回数, 6);
+  assert.strictEqual(w.回数, 7);
   assert.strictEqual(w.立たち[1][0].色, true, '位置で置いた 2 か所目に色が無い');
   assert.strictEqual(w.立たち[0][0].色, false);
 });
