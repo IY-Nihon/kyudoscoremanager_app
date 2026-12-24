@@ -77,7 +77,8 @@ const AttendanceScreen = () => {
   // 移っている間に終わったら、どの画面にいても下の帯で知らせる（店の 予定表の帯。src/MainNavigator.js が描く）
   const [予定表を読んでいる, 予定表を読んでいるを置く] = React.useState(null); // 始めた時刻（ミリ秒）
   const [予定表の待った秒, 予定表の待った秒を置く] = React.useState(0);
-  // ほかのタブにいる間に読めなかったときの文。戻ったら枠に出す（窓は出さない）
+  // 読めなかったときの文。帯は自動で消えるので、枠にも赤い字で残す（12/24 本人「赤い字で残す」。
+  // 前はほかのタブにいたときだけで、画面を開いたまま目を離していると失敗に気づけなかった）
   const [予定表の誤り, 予定表の誤りを置く] = React.useState(null);
   // 読み取りの回。キャンセルで進め、前の回の答えは捨てる
   const 予定表の回 = React.useRef(0);
@@ -124,14 +125,41 @@ const AttendanceScreen = () => {
     予定表を読んでいるを置く(null);
     待ち.預けた読み取りを置く(false, '予定表');
   };
-  // 読み終えたときの知らせ。出欠の画面にいれば今までどおり窓で、ほかのタブにいれば帯と枠の文で
+  // 残した赤い字も、帯と同じ 15 分で消す（出しっぱなしにしない）
+  React.useEffect(() => {
+    if (!予定表の誤り) return undefined;
+    const 時計 = setTimeout(() => 予定表の誤りを置く(null), 待ち.帯を出しておく長さ);
+    return () => clearTimeout(時計);
+  }, [予定表の誤り]);
+  // 「読み取っています」・失敗の文・読めた日の一覧が画面の外なら、見える所まで送る（12/24 本人「自動で動かす」。横向きのスマホでは
+  // どれも下に隠れていた）。同じものでは 1 回だけ。全部見えていれば動かさない
+  const 予定表の枠 = React.useRef(null);
+  const 送った = React.useRef(null);
+  const 見せるもの = 予定表を読んでいる || 予定表の誤り || aiPreviewItems;
+  React.useEffect(() => {
+    if (!IS_WEB || !出欠にいる || tab !== 'days' || !見せるもの || 送った.current === 見せるもの)
+      return undefined;
+    const 時計 = setTimeout(() => {
+      const 巻 = 引く予定.ref.current;
+      const 箱 = 巻 && 巻.getScrollableNode ? 巻.getScrollableNode() : 巻;
+      const 節 = 予定表の枠.current;
+      if (!箱 || !節 || !節.getBoundingClientRect) return;
+      送った.current = 見せるもの;
+      const 上 = 節.getBoundingClientRect().top - 箱.getBoundingClientRect().top;
+      const 動かす = 予.見える所までの量(上, 節.offsetHeight, 箱.clientHeight);
+      // scrollTo は部品のもの（DOM の節の scrollTo も react-native-web が差し替えていて、top でなく y で受ける）
+      if (動かす) 巻.scrollTo({ y: 箱.scrollTop + 動かす, animated: true });
+    }, 100);
+    return () => clearTimeout(時計);
+  }, [出欠にいる, tab, 見せるもの, 引く予定.ref]);
+  // 読み終えたときの知らせ。読めなかったら枠に赤い字を残し、出欠の画面にいれば窓、ほかのタブにいれば帯でも知らせる
   const 予定表の結果を知らせる = (成功, 見出し, 文) => {
+    if (!成功) 予定表の誤りを置く(文);
     if (出欠にいるref.current) {
       if (!成功) Alert.alert(見出し, 文);
       待ち.預けた読み取りを置く(false, '予定表');
       return;
     }
-    if (!成功) 予定表の誤りを置く(文);
     setTab('days');
     useScoreStore.setState({ 予定表の帯: { 成功, モード: '予定表' } });
   };
@@ -616,7 +644,11 @@ const AttendanceScreen = () => {
             </TouchableOpacity>
           </View>
           {予定表を読んでいる ? (
-            <View testID="予定表の読み取り中" style={[styles.aiSection, { alignItems: 'center' }]}>
+            <View
+              ref={予定表の枠}
+              testID="予定表の読み取り中"
+              style={[styles.aiSection, { alignItems: 'center' }]}
+            >
               <Text style={[styles.aiTitle, { textAlign: 'center' }]}>予定表を読み取っています</Text>
               <ActivityIndicator size="large" color={色.青} style={{ marginVertical: 10 }} />
               {予定表の待った秒 > 0 ? (
@@ -645,6 +677,7 @@ const AttendanceScreen = () => {
           ) : null}
           {予定表の誤り && !予定表を読んでいる ? (
             <View
+              ref={予定表の枠}
               testID="予定表の読み取りの誤り"
               style={[styles.aiSection, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}
             >
@@ -654,6 +687,7 @@ const AttendanceScreen = () => {
           ) : null}
           {aiPreviewItems && (
             <View
+              ref={予定表を読んでいる || 予定表の誤り ? undefined : 予定表の枠}
               style={[
                 styles.aiSection,
                 { backgroundColor: 色.藍の地, borderLeftWidth: 4, borderLeftColor: 色.藍 },

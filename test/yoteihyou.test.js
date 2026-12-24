@@ -63,3 +63,11 @@ test('保存の誤り：付け外しと予定表で同じ文。権限で断ら�
   assert.match(通信.文, /電波の良い場所/);
   assert.strictEqual(練習日の保存の誤り(null).権限, false);
 });
+
+test('枠が見える所までめくる量：見えていれば 0・下なら下端・高い枠と上に外れた枠は上端（12/24）', () => {
+  const { 見える所までの量 } = require('../src/yoteihyou');
+  assert.strictEqual(見える所までの量(100, 200, 600), 0);
+  assert.strictEqual(見える所までの量(500, 200, 600), 112);
+  assert.strictEqual(見える所までの量(150, 250, 180), 138);
+  assert.strictEqual(見える所までの量(-50, 100, 600), -62);
+});
