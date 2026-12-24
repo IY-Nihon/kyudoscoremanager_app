@@ -26,6 +26,7 @@ export const 帳面の欄 = [
  * 団体の文書（groups/{団体}）。liveSecretRenew・liveSecretOut は、ライブの合言葉の作り直しに使う。
  * liveStopped … 運営者がこの団体のライブ記録を止めているあいだだけある（止めた時刻）。
  * liveCut … そのうち、いま続いているライブも終わらせるとき（true）
+ * notice … 運営者がこの団体だけに出しているお知らせ（src/shirase.js の 団体だけの帯）
  */
 export const 団体の欄 = [
   'groupName',
@@ -34,4 +35,5 @@ export const 団体の欄 = [
   'liveSecretOut',
   'liveStopped',
   'liveCut',
+  'notice',
 ];

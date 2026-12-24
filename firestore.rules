@@ -417,12 +417,14 @@ service cloud.firestore {
         || (resource != null && request.resource.data.personalId == resource.data.get('personalId', null));
     }
 
-    // 運営者がこの団体のライブ記録を止めている印（liveStopped。止めた時刻。2026-12-24 本人）。付けるのも外すのも運営者だけ。
-    // アプリが見て、ライブを始める・加わるのを止める（src/storeLive.js の ライブの止めを確かめる）。
-    // liveCut は、いま続いているライブも終わらせる印（2026-12-25 本人。同じく この団体の止めを見る）
-    function keepsLiveStopped() {
-      return request.resource.data.get('liveStopped', false) == resource.data.get('liveStopped', false)
-        && request.resource.data.get('liveCut', false) == resource.data.get('liveCut', false);
+    // 団体の文書のうち、付けるのも外すのも運営者だけの欄。
+    // liveStopped … この団体のライブ記録を止めている印（止めた時刻。2026-12-24 本人）。アプリが見て、ライブを始める・加わる
+    //   のを止める（src/storeLive.js の ライブの止めを確かめる）
+    // liveCut … 止めるとき、いま続いているライブも終わらせる印（2026-12-25 本人。同じく この団体の止めを見る）
+    // notice … この団体だけへのお知らせ（2026-12-25 本人。src/ShiraseObi.js が画面の上に出す）
+    function keepsOperatorMarks() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['liveStopped', 'liveCut', 'notice']);
     }
 
     // 運営者の印の置き場（unei/tome）。端末からは読めも書けもしない（上の registrationStopped だけが見る）
@@ -435,7 +437,7 @@ service cloud.firestore {
       // 団体名などは団体だけ。部員はライブの合言葉がまだ無いときに足すだけ（B5）。
       // 役に「設定」のある部員（運営など）は団体名だけ変えられる（2026-11-19）
       allow create: if isGroupOwner(groupId) || addsLiveSecretOnly(groupId);
-      allow update: if (isGroupOwner(groupId) && keepsLiveStopped()) || addsLiveSecretOnly(groupId)
+      allow update: if (isGroupOwner(groupId) && keepsOperatorMarks()) || addsLiveSecretOnly(groupId)
         || (memberCan(groupId, '設定')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupName']))
         || renewsLiveSecret(groupId);

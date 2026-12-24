@@ -6,6 +6,7 @@
  *
  * 見たいこと：
  *   ・画面の上の帯が、配信なしで出る・閉じられる・触っている最中には出ない
+ *   ・1 つの団体だけへの帯が、その団体の、開いたままの端末に出る。ログアウトしたら残らない（12/25）
  *   ・AI を止めているあいだ、押す前に分かる。戻したら、読み込み直さなくても使える。断られても待たされない
  *   ・ライブ記録（全部の団体・この団体だけ）と、新しい団体の登録を止めているあいだ、入口で分かる・始められない（12/24）
  *   ・「続いているライブも終わらせる」を付けて止めると、同じライブの全員が、記録を残したまま一度に抜ける（12/25）
@@ -85,12 +86,14 @@ async function 新しい団体で入る(page) {
   return 団体;
 }
 
-/** この団体だけの止め（団体の文書の印）を、運営者の資格で書き替える。欄 … 付ける印（無ければ外す） */
+/** 団体の文書の、運営者だけが書く欄を書き替える。欄 … 付けるもの（無いものは外す） */
 async function 団体の印を決める(団体, 欄 = {}) {
-  const r = await fetch(
-    `${文書の根}/groups/${団体}?updateMask.fieldPaths=liveStopped&updateMask.fieldPaths=liveCut`,
-    { method: 'PATCH', headers: 管理, body: JSON.stringify({ fields: 欄 }) }
-  );
+  const 決める欄 = ['liveStopped', 'liveCut', 'notice'].map((名) => `updateMask.fieldPaths=${名}`).join('&');
+  const r = await fetch(`${文書の根}/groups/${団体}?${決める欄}`, {
+    method: 'PATCH',
+    headers: 管理,
+    body: JSON.stringify({ fields: 欄 }),
+  });
   if (!r.ok) throw new Error(`団体の文書に印を付けられない（${r.status}）`);
 }
 const 止めた印 = () => ({ liveStopped: { timestampValue: new Date().toISOString() } });
@@ -140,6 +143,63 @@ test('帯：触っているあいだは出さず、指が止まってから出�
     await page.waitForTimeout(1000);
   }
   await expect(帯).toBeVisible({ timeout: 8000 });
+});
+
+test('この団体だけの帯：開いたままの端末に出て、全部の団体への帯と重ならない。閉じたら開き直しても出ない。ログアウトしたら残らない', async ({
+  page,
+}, 情報) => {
+  test.setTimeout(180_000);
+  await 印を決める(page, {
+    帯: { id: 'z', 文: '1月5日（火）の午前2時から、点検をします。', 種: 'お知らせ', まで: null },
+  });
+  const 団体 = await 新しい団体で入る(page);
+  const 出す = (id, text) =>
+    団体の印を決める(団体, {
+      notice: {
+        mapValue: {
+          fields: {
+            id: { stringValue: id },
+            text: { stringValue: text },
+            to: { stringValue: 'all' },
+            at: { integerValue: String(Date.now()) },
+            until: { nullValue: null },
+          },
+        },
+      },
+    });
+  const 帯 = page.getByTestId('団体だけの帯');
+  const 全部への帯 = page.getByTestId('お知らせの帯');
+  await expect(全部への帯).toBeVisible();
+  await expect(帯).toHaveCount(0);
+
+  const 文 = '記録の保存に失敗が続いています。電波のよい所で、アプリを開き直してください。';
+  await 出す('a', 文);
+  await expect(帯).toContainText('弓道部的中ノートの運営者から、この団体へ', { timeout: 20_000 });
+  await expect(帯).toContainText(文);
+  const [上, 下] = await Promise.all([全部への帯.boundingBox(), 帯.boundingBox()]);
+  expect(下.y, '2 本が重なっている').toBeGreaterThanOrEqual(上.y + 上.height);
+  await 撮る(page, '帯-団体だけ', 情報);
+
+  // 閉じるのは、押したほうだけ。開き直しても出ない
+  await 帯.getByLabel('お知らせを閉じる').click();
+  await expect(帯).toHaveCount(0);
+  await expect(全部への帯).toBeVisible();
+  await page.reload();
+  await expect(全部への帯).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('記録', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(3000);
+  await expect(帯).toHaveCount(0);
+
+  // 別の文なら、また出る。ログアウトした画面には、すぐに残らない
+  await 出す('b', '年度の切り替えは、3月のうちに済ませてください。');
+  await expect(帯).toContainText('年度の切り替え', { timeout: 20_000 });
+  await page.getByText('設定', { exact: true }).first().click();
+  await page.getByText('ログアウト', { exact: true }).first().click();
+  // 窓の題とボタンが同じ字なので、最後（窓のボタン）を押す
+  await page.getByText('ログアウト', { exact: true }).last().click();
+  await expect(page.getByPlaceholder('例: 123456')).toBeVisible({ timeout: 30_000 });
+  expect(await 帯.count(), '次に入る人に、前の団体への文が見えている').toBe(0);
+  await expect(全部への帯).toBeVisible();
 });
 
 test('AI を止めているあいだ：3 つの入口で分かり、送らない。戻したら使える。断られたら待たせずに案内する', async ({

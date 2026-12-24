@@ -400,7 +400,7 @@ test('お試しでは読まない', async (t) => {
 test('帯の出入り：指が 5 秒止まってから。はじめて開いたとき（まだ触れていない）はすぐ', () => {
   const { 次の帯 } = require('../src/shirase');
   const 新 = { id: 'a', 文: 'x', 種: 'お知らせ' };
-  const もと = { 出ている: null, 今の帯: 新, 閉じたid: '', 案内中: false, 触れていない時間: Infinity };
+  const もと = { 出ている: null, 今の帯: 新, 閉じた: [], 案内中: false, 触れていない時間: Infinity };
   assert.equal(次の帯(もと), 新);
   assert.equal(次の帯({ ...もと, 触れていない時間: 4999 }), null);
   assert.equal(次の帯({ ...もと, 触れていない時間: 5000 }), 新);
@@ -417,11 +417,11 @@ test('帯の出入り：指が 5 秒止まってから。はじめて開いた�
 test('帯の出入り：使い方の案内のあいだは出さない。閉じた帯は出さない。替わった（id が違う）ら出す', () => {
   const { 次の帯 } = require('../src/shirase');
   const 新 = { id: 'a', 文: 'x', 種: 'お知らせ' };
-  const もと = { 出ている: null, 今の帯: 新, 閉じたid: '', 案内中: false, 触れていない時間: Infinity };
+  const もと = { 出ている: null, 今の帯: 新, 閉じた: [], 案内中: false, 触れていない時間: Infinity };
   assert.equal(次の帯({ ...もと, 案内中: true }), null);
   assert.equal(次の帯({ ...もと, 出ている: 新, 案内中: true, 触れていない時間: 0 }), null);
-  assert.equal(次の帯({ ...もと, 閉じたid: 'a' }), null);
+  assert.equal(次の帯({ ...もと, 閉じた: ['z', 'a'] }), null);
   // 押して閉じたときは、指が止まるのを待たない
-  assert.equal(次の帯({ ...もと, 出ている: 新, 閉じたid: 'a', 触れていない時間: 0 }), null);
-  assert.equal(次の帯({ ...もと, 閉じたid: 'z' }), 新);
+  assert.equal(次の帯({ ...もと, 出ている: 新, 閉じた: ['a'], 触れていない時間: 0 }), null);
+  assert.equal(次の帯({ ...もと, 閉じた: ['z'] }), 新);
 });

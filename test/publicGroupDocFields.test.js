@@ -160,8 +160,11 @@ test('帳面を見る・片付ける道具が、いまの欄をぜんぶ知っ�
     const 欄 = 決まり文.slice(i, i + 1200).match(/hasOnly\(\[([^\]]*)\]\)/)[1];
     return [...欄.matchAll(/'([^']+)'/g)].map((m) => m[1]);
   });
-  // liveStopped・liveCut も運営者だけが書く（決まりの keepsLiveStopped）
-  assert.deepStrictEqual([...団体の欄].sort(), [...new Set(書ける), 'liveStopped', 'liveCut'].sort());
+  // 運営者だけが書く欄（決まりの keepsOperatorMarks）
+  const 運営者の = [
+    ...決まり文.match(/function keepsOperatorMarks[^}]*hasAny\(\[([^\]]*)\]\)/)[1].matchAll(/'([^']+)'/g),
+  ];
+  assert.deepStrictEqual([...団体の欄].sort(), [...new Set(書ける), ...運営者の.map((m) => m[1])].sort());
   for (const f of ['scripts/check-group-account-rules.mjs', 'scripts/tidy-group-docs.mjs'])
     assert.match(読む(f), /from '\.\/group-doc-fields\.mjs'/, `${f} が、欄の一覧を自分で持っている`);
 });
