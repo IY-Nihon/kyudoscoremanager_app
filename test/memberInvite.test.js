@@ -276,6 +276,46 @@ test('部員として入る：前から使っていた匿名の口座（入り�
   assert.strictEqual(認証.currentUser, 前から);
 });
 
+test('入り直しの窓：別の人の個人IDは断り、その人に書き換わった証と匿名の口座を消して出る。同じ人なら入れる', async () => {
+  const { 同じ部員で入り直す } = require('../src/groupLogin');
+  const { 雲 } = 用意();
+  雲.置く('group_accounts', 団体, { id: 団体, email: 'owner@example.com', verified: true });
+  const 認証 = { currentUser: { uid: 'anon-old', isAnonymous: true } };
+  const 消した = [];
+  const 道具 = {
+    Firestore: 雲.api,
+    FirebaseAuth: {
+      signInAnonymously: async () => ({ user: 認証.currentUser }),
+      deleteUser: async (人) => {
+        消した.push(人.uid);
+        認証.currentUser = null;
+      },
+      signOut: async () => {
+        認証.currentUser = null;
+      },
+    },
+    db: {},
+    auth: 認証,
+    // 本物の中継と同じに、入れるときに、いまの口座の所属の証を書き換える
+    中継: {
+      中継がある: () => true,
+      中継へfetch: async (...引数) => {
+        雲.置く('member_claims', 認証.currentUser.uid, { groupId: 団体, memberId: 'm1' });
+        return 偽のkojin('H7K3NX').中継へfetch(...引数);
+      },
+    },
+  };
+  assert.deepStrictEqual(await 同じ部員で入り直す(道具, 団体, 'H7K3NX', 'm1'), {
+    memberId: 'm1',
+    名前: '山田 太郎',
+  });
+  assert.deepStrictEqual([消した, 雲.中身('member_claims')], [[], ['anon-old']], '同じ人を出した');
+  // m2 の人が使っていた端末に、m1 の人の個人IDを入れた
+  await assert.rejects(同じ部員で入り直す(道具, 団体, 'H7K3NX', 'm2'), /別の人の個人ID/);
+  assert.deepStrictEqual(雲.中身('member_claims'), [], '前の人の口座が、別の人のものとして残った');
+  assert.deepStrictEqual([消した, 認証.currentUser], [['anon-old'], null]);
+});
+
 test('団体から出る：部員は証と匿名の口座を消して出る。電波が無くて返らなくても待ちきらずに出る', async () => {
   const { 団体から出る } = require('../src/groupLogin');
   const 起きた = [];
