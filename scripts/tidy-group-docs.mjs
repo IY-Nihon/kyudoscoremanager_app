@@ -6,10 +6,11 @@
  *   node scripts/tidy-group-docs.mjs prod 直す  （本番・直す）
  *
  * ■ そろえる形
- *   group_accounts/{id}           id・email だけ（ログインに要る2つ。誰でも読める）
+ *   group_accounts/{id}           ログインと登録メールアドレスの切り替えに要る欄だけ（誰でも読める）
  *   group_accounts/{id}/private/consent
  *                                 name・createdAt・同意の版・同意した日時（・同意の取り方）
- *   groups/{id}                   groupName・liveSecret だけ
+ *   groups/{id}                   団体名と、ライブの合言葉の欄だけ
+ *   どちらも、欄の名前は scripts/group-doc-fields.mjs。ここに無い欄は下の 2・4 で消える
  *
  * ■ 直すもの
  *   1. groups/{id} に groupName が無い → private/consent の name を写す。
@@ -20,7 +21,7 @@
  *   2. groups/{id} の昔の項目（email・orgId・orgName・createdAt）を消す。
  *      アプリは読んでいない。createdAt は private に無ければ写してから消す
  *   3. private/consent に name が無い → groups/{id}.groupName を写す（管理画面で団体を見分けるため）
- *   4. group_accounts/{id} に id・email 以外がある → 消す。同意の記録は private に
+ *   4. group_accounts/{id} に上のほかの欄がある → 消す。同意の記録は private に
  *      同意の版 が無いときだけ写す（private の方が新しい決まりで書かれた正本）
  *
  * 所有者の権限で動くので、決まりを通らずに読み書きできる。
@@ -29,13 +30,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { 帳面の欄, 団体の欄 } from './group-doc-fields.mjs';
 
 const 対象 = ['stg', 'prod'].includes(process.argv[2]) ? process.argv[2] : 'stg';
 const 企画 = 対象 === 'stg' ? 'kyudoscoremanager-stg' : 'kyudoscoremanager';
 const 直す = process.argv.includes('直す');
 
-const 公開してよい = ['id', 'email'];
-const 団体に置いてよい = ['groupName', 'liveSecret'];
 const 同意の項目 = ['同意の版', '同意した日時', '同意の取り方'];
 
 const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
@@ -124,13 +124,13 @@ for (const 帳 of await 一覧('group_accounts')) {
     });
   }
   // 2. groups/{id} の昔の項目
-  const 昔の項目 = Object.keys(団体の中身).filter((k) => !団体に置いてよい.includes(k));
+  const 昔の項目 = Object.keys(団体の中身).filter((k) => !団体の欄.includes(k));
   // 3. private の name・createdAt を補う
   const 私に足す = {};
   if (!名の値(私の中身.name) && 団体名) 私に足す.name = { stringValue: 団体名 };
   if (!私の中身.createdAt && 団体の中身.createdAt) 私に足す.createdAt = 団体の中身.createdAt;
   // 4. 公開の帳面の余分
-  const 公開の余分 = Object.keys(公開).filter((k) => !公開してよい.includes(k));
+  const 公開の余分 = Object.keys(公開).filter((k) => !帳面の欄.includes(k));
   if (!私の中身.同意の版) for (const k of 同意の項目) if (公開[k] && !私の中身[k]) 私に足す[k] = 公開[k];
 
   if (Object.keys(私に足す).length) {

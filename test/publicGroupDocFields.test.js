@@ -143,3 +143,24 @@ test('rollback.rules も同じ項目に絞れている', () => {
   );
   assert.deepStrictEqual(戻し.update, 本.update, '同上（update 側）');
 });
+
+test('帳面を見る・片付ける道具が、いまの欄をぜんぶ知っている（知らない欄は、余計と言って消してしまう）', async () => {
+  const { 帳面の欄, 団体の欄 } = await import('../scripts/group-doc-fields.mjs');
+  const 決まり文 = 読む('firestore.rules');
+  // stopped は運営者が書く（アプリは書けないので、決まりの hasOnly には無い）
+  assert.deepStrictEqual([...帳面の欄].sort(), [...決まりが許す項目(決まり文).update, 'stopped'].sort());
+  // 団体の文書に端末が書ける欄（決まりの hasOnly に出てくるもの）
+  const 書ける = [
+    'function addsLiveSecretOnly',
+    'function renewsLiveSecret',
+    'match /groups/{groupId} {',
+  ].flatMap((頭) => {
+    const i = 決まり文.indexOf(頭);
+    assert.ok(i >= 0, `firestore.rules に ${頭} が無い`);
+    const 欄 = 決まり文.slice(i, i + 1200).match(/hasOnly\(\[([^\]]*)\]\)/)[1];
+    return [...欄.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  });
+  assert.deepStrictEqual([...団体の欄].sort(), [...new Set(書ける)].sort());
+  for (const f of ['scripts/check-group-account-rules.mjs', 'scripts/tidy-group-docs.mjs'])
+    assert.match(読む(f), /from '\.\/group-doc-fields\.mjs'/, `${f} が、欄の一覧を自分で持っている`);
+});
