@@ -811,7 +811,13 @@ const AIChatBot = () => {
         // 名前を挙げた問いは、全員で並べてからその人の行だけにする（件数で先に切ると、その人が落ちる）
         const 名前がある = (引数) => Array.isArray(引数.memberNames) && 引数.memberNames.length > 0;
         const 名指しにする = (結果, 欄たち, 引数) =>
-          require('./chatAggregate').挙げた人だけにする(結果, 欄たち, members, 引数.memberNames);
+          require('./chatAggregate').挙げた人だけにする(
+            結果,
+            欄たち,
+            members,
+            引数.memberNames,
+            useScoreStore.getState().divisions || []
+          );
         const 名指しの欄 = (結果) =>
           Object.fromEntries(
             ['名前での絞り込み', '見つからない名前', '決められない名前', '条件に合わず出していない人']
@@ -1268,6 +1274,7 @@ const AIChatBot = () => {
                     学年: grade,
                     出席率の上限: Number.isFinite(maxRate) ? maxRate : undefined,
                     件数: 名前がある(call.args) ? undefined : limit,
+                    区分たち: useScoreStore.getState().divisions || [],
                     今の一年生の期: useScoreStore.getState().currentFreshmanTerm,
                   }),
                   ['一覧'],
@@ -1280,7 +1287,11 @@ const AIChatBot = () => {
                     response: Object.assign({}, 月ごと, {
                       message:
                         名指し.添え書き +
-                        '月ごとに、その月の正規練習日について数えました（出欠画面と同じ数え方）。' +
+                        (月ごと.数え方 === '練習日'
+                          ? '月ごとに、その月の正規練習日について数えました（出欠画面と同じ数え方）。'
+                          : 月ごと.記録の出欠で数えた月
+                            ? `月ごとに、その月の正規練習日について数えました。${月ごと.記録の出欠で数えた月.join('・')} は練習日が登録されていないので、記録に付いた出欠の印で数えました。`
+                            : '正規練習日が登録されていないので、月ごとに、記録に付いた出欠の印で数えました。') +
                         (Number.isFinite(maxRate)
                           ? `出席率が ${maxRate}% 以下だった月を人ごとに数え、多い順に並べました（当てはまった月の数）。`
                           : '') +
@@ -1377,6 +1388,7 @@ const AIChatBot = () => {
                   最小射数: minShots,
                   人で絞る,
                   射位: position,
+                  区分たち: useScoreStore.getState().divisions || [],
                 }
               );
               functionResponses.push({
