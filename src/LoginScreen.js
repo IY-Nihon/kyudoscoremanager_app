@@ -359,20 +359,23 @@ const LoginScreen = () => {
     // 帳面のメールは、決まり（callerEmail）が比べる認証のメールと同じ字にする。
     // 認証はメールを小文字で持つので、打った字のまま書くと大文字が混じったときに断られる
     const 帳面のメール = (auth && auth.currentUser && auth.currentUser.email) || メールを整える(メール);
+    // 公開の帳面には、ログインに要る2つと確認済みの印だけ置く（作れるのは確認が済んだ人だけ）。
+    // 消した団体の控え（30 日）や中身が残る番号は、決まりが断る（firestore.rules の create）。
+    // 帳面からは見えないので、断られたら番号を振り直して 3 回まで試す。
+    // ここではまだ何も作っていないので、書けなくても口座は残す（リンクは 1 回しか使えない。もう一度押せば続きから作れる）
     try {
-      // 公開の帳面には、ログインに要る2つと確認済みの印だけ置く（作れるのは確認が済んだ人だけ）。
-      // 消した団体の控え（30 日）や中身が残る番号は、決まりが断る（firestore.rules の create）。
-      // 帳面からは見えないので、断られたら番号を振り直して 3 回まで試す
-      try {
-        await Firestore.setDoc(帳面, { id: 団体ID, email: 帳面のメール, verified: true });
-      } catch (断られた) {
-        if (!String((断られた && 断られた.code) || '').includes('permission-denied')) throw 断られた;
-        if (試した回 < 2) return 団体を作る(メール, 試した回 + 1);
-        // どの番号でも断られるのは、運営者が登録を止めたばかりのとき（端末の印は 10 分まで古い）。読み直して、わけを言う
-        await 運営の印.読む();
-        const 文 = 運営の印.止めの案内('登録');
-        throw 文 ? new Error(文) : 断られた;
-      }
+      await Firestore.setDoc(帳面, { id: 団体ID, email: 帳面のメール, verified: true });
+    } catch (断られた) {
+      if (!String((断られた && 断られた.code) || '').includes('permission-denied')) throw 断られた;
+      if (試した回 < 2) return 団体を作る(メール, 試した回 + 1);
+      // どの番号でも断られるのは、運営者が登録を止めたばかりのとき（端末の印は 10 分まで古い）。読み直すと、札にわけが出る
+      //（止めてから中継に伝わるまでの 1 分は、まだ分からない）
+      await 運営の印.読む();
+      throw new Error('いまは団体を作れませんでした。少し待ってから、もう一度お試しください。', {
+        cause: 断られた,
+      });
+    }
+    try {
       // 同意の記録は private（誰でも読める場所に置かない）
       await Firestore.setDoc(
         Firestore.doc(db, 'group_accounts', 団体ID, 'private', 'consent'),
@@ -710,7 +713,7 @@ const LoginScreen = () => {
         /* 元のタブが進まないだけ */
       }
     } catch (誤り) {
-      Alert.alert('登録失敗', 誤りの文(誤り));
+      リンクの知らせを置く(誤りの文(誤り));
     } finally {
       処理中を置く(false);
     }

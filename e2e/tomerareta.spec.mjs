@@ -14,6 +14,7 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   個人で入る,
+  窓の履歴が消えるまで待つ,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 検査の団体を作る, 管理, 文書の根 } from './emu-dantai.mjs';
@@ -52,6 +53,7 @@ async function すぐ戻ったか(page) {
   await 窓.getByText('OK', { exact: true }).click();
   await expect(page.getByPlaceholder('例: 123456')).toBeVisible();
   await expect(page.getByText('ログインし直してください')).toHaveCount(0);
+  await 窓の履歴が消えるまで待つ(page);
 }
 const 開く = async (page) => {
   await 案内を止める(page);

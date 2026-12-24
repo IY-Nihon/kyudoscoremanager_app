@@ -22,6 +22,7 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
   団体で入る,
+  窓の履歴が消えるまで待つ,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { リンクを作る, 共有の荷を組む, 共有の種を作る } from '../src/liveShare.js';
@@ -388,10 +389,7 @@ test('お知らせ：配信なしのお知らせが窓に混ざり、チェッ�
   await page.getByText('次のお知らせが来るまで表示しない', { exact: true }).click();
   await page.getByText('閉じる', { exact: true }).click();
   await expect(題).toHaveCount(0);
-  // 窓は、閉じるときに積んだ履歴を自分で戻す（src/backToClose.js）。戻り終わる前に読み込み直すと、読み込みがやめになる
-  await expect
-    .poll(() => page.evaluate(() => !(window.history.state && window.history.state.__窓)))
-    .toBe(true);
+  await 窓の履歴が消えるまで待つ(page);
 
   // 直しただけでは出ない
   場.印 = { お知らせ: [{ ...一つ目, 題: '年末年始のお問い合わせについて（追記）' }] };
