@@ -126,7 +126,16 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
   const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
   // 板に右から 甲 乙 | 丙 丁 甲（丙の右に弐の札）。甲は 2 回引く
   const 並び = [0, 1, 2, 3];
-  const 送る = async (_道, init) => {
+  // 名前の枠を聞く頼み。枠が無い（失敗した）ときは、場所の確かめの答えで置く
+  let 枠 = null;
+  const 送る = async (道, init) => {
+    if (/generateContent/.test(道))
+      return 枠
+        ? {
+            ok: true,
+            json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(枠) }] } }] }),
+          }
+        : { ok: false, status: 503 };
     const Q = JSON.parse(init.body).questions;
     const answers = {};
     const 選 = (c) => ({ choice: c, confidence: 0.97, probabilities: { [c]: 0.97 } });
@@ -179,8 +188,29 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
   assert.strictEqual(r.立たち[1][2].色, true, '2 か所目に色が無い');
   assert.strictEqual(r.立たち[0][0].色, false, '1 か所目にも色が付いた');
   assert.strictEqual(r.理由['2か所目'], 1);
-  // 2 か所の人がいる写真だけ、場所を確かめる頼みが 1 回増える
-  assert.strictEqual(r.回数, 4);
+  // 2 か所の人がいる写真だけ、場所を確かめる頼みと枠の頼みが 1 回ずつ増える
+  assert.strictEqual(r.回数, 5);
+  // 枠が返れば、枠の場所に置く（12/25）：右から 甲 乙 | 甲 丙 丁
+  const 箱 = (text, x, kind = 'name') => ({ text, member: null, kind, box_2d: [100, x, 200, x + 40] });
+  枠 = [
+    箱('壱', 900, 'card'),
+    箱('甲', 850),
+    箱('乙', 800),
+    箱('弐', 700, 'card'),
+    箱('甲', 650),
+    箱('丙', 600),
+    箱('丁', 550),
+  ];
+  const w = await 立ち順を読む2('写真', 名簿, { 送る });
+  assert.deepStrictEqual(
+    w.立たち.map((立) => 立.map((席) => 席.名簿の番)),
+    [
+      [0, 1],
+      [0, 2, 3],
+    ]
+  );
+  assert.strictEqual(w.立たち[1][0].色, true, '枠で置いた 2 か所目に色が無い');
+  assert.strictEqual(w.立たち[0][0].色, false);
 });
 
 test('立ち順を読む2：預かりが無い（409）なら写真を付けて送り直す', async () => {
