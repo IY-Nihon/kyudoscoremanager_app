@@ -595,6 +595,15 @@ test('部員として入る：中継（/kojin）が確かめて証を書く。�
   await 断られる({ 在籍: '退部', 種類: 'custom', 呼び方: 'club' }, '退会' + 後ろ);
   await 断られる({ 在籍: '退部' }, '退部' + 後ろ);
   assert.deepStrictEqual(消した, ['anon-2', 'anon-3', 'anon-4', 'anon-5', 'anon-6', 'anon-7', 'anon-8']);
+  // 運営者が、その団体か人のログインを止めている（12/24）：わけと連絡先を言って、匿名の口座を消す
+  認証.currentUser = null;
+  中継の答え = 返事(200, { 結果: '止めている' });
+  await assert.rejects(部員として入る(道具, 団体, 'K7MP3X'), (誤り) => {
+    assert.strictEqual(誤り.message, require('../src/groupLogin').止められている文);
+    assert.match(誤り.message, /^このログインは止められています。.*@.*団体ID/);
+    return true;
+  });
+  assert.strictEqual(消した.at(-1), 'anon-9');
   // 試しすぎ・届かない・App Check
   中継の答え = 返事(429, { error: 'x' });
   await assert.rejects(部員として入る(道具, 団体, 'K7MP3X'), /試した回数が多すぎます/);

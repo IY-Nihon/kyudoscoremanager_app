@@ -30,7 +30,7 @@ const {
 } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
-const { 団体で入る, 部員として入る, 部員のログインの版 } = require('./groupLogin');
+const { 団体で入る, 部員として入る, 部員のログインの版, 止められている文 } = require('./groupLogin');
 const { 入り直しの窓を数える } = require('./backToClose');
 
 const 道具を取る = () => require('./db').雲の道具();
@@ -44,6 +44,7 @@ const 訳 = (誤り) => {
   if (/wrong-password|invalid-credential|invalid-login/.test(符号)) return 'パスワードが正しくありません';
   if (/too-many-requests/.test(符号)) return '試した回数が上限に達しました。しばらくたってからお試しください';
   if (/network/.test(符号)) return '通信できませんでした。電波の良い場所でお試しください';
+  if (/user-disabled/.test(符号)) return 止められている文;
   return String((誤り && 誤り.message) || '入れませんでした');
 };
 

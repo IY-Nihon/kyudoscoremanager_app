@@ -32,6 +32,7 @@ const {
   切り替えを頼む,
   部員として入る,
   部員のログインの版,
+  止められている文,
 } = require('./groupLogin');
 const { 何度か送る } = require('./memberInvite');
 const FirebaseAuth = require('./kumo').FirebaseAuth;
@@ -125,6 +126,9 @@ const 誤りの文 = (誤り) => {
   }
   if (符号 === 'auth/user-not-found') {
     return '入力内容を確認してください';
+  }
+  if (符号 === 'auth/user-disabled') {
+    return 止められている文;
   }
   // Google の窓（A28）。LINE などのアプリの中のブラウザは、ログインの窓を開けない・控えを持てないことがある
   if (
