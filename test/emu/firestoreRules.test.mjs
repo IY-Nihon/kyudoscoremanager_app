@@ -627,13 +627,14 @@ test('運営者の印（unei/tome）は、端末からは読めも書けもし�
   }
 });
 
-test('運営者がライブ記録を止めた団体（groups の liveStopped。12/24 本人）：ふだんの手順は通り、印は団体の持ち主も部員も外せない', async () => {
+test('運営者がライブ記録を止めた団体（groups の liveStopped・liveCut。12/24・12/25 本人）：ふだんの手順は通り、印は団体の持ち主も部員も外せない', async () => {
   await 団体を用意する();
   const 道 = `groups/${団体}`;
   await 書く('owner', `${道}/config/roles`, { 割り当て: { m1: 'unei' } });
   // 自分で付けることもできない（付けても困るのは自分だけだが、運営者の印と見分けが付かなくなる）
-  const 印 = { liveStopped: new Date() };
-  assert.equal((await 書く(持ち主, 道, 印, { merge: true })).通った, false);
+  const 印 = { liveStopped: new Date(), liveCut: true };
+  for (const 名 of Object.keys(印))
+    assert.equal((await 書く(持ち主, 道, { [名]: 印[名] }, { merge: true })).通った, false, 名);
   await 書く('owner', 道, 印, { merge: true });
 
   for (const 人 of [持ち主, 部員])
@@ -647,8 +648,10 @@ test('運営者がライブ記録を止めた団体（groups の liveStopped。1
       (await 書く(人, 道, { liveSecret: 'h'.repeat(32), liveSecretRenew: false }, { merge: true })).通った,
       '合言葉を作り直せる'
     );
-    assert.equal((await 欄を消す(人, 道, ['liveStopped'])).通った, false, '印を外せた');
-    assert.equal((await 書く(人, 道, { liveStopped: false }, { merge: true })).通った, false, '印を倒せた');
+    for (const 名 of Object.keys(印)) {
+      assert.equal((await 欄を消す(人, 道, [名])).通った, false, `${名} を外せた`);
+      assert.equal((await 書く(人, 道, { [名]: false }, { merge: true })).通った, false, `${名} を倒せた`);
+    }
     assert.equal((await 書く(人, 道, { groupName: '弓道部' })).通った, false, '印の無い形で書き直せた');
   }
 });

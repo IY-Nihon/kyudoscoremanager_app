@@ -8,6 +8,7 @@
  *   ・画面の上の帯が、配信なしで出る・閉じられる・触っている最中には出ない
  *   ・AI を止めているあいだ、押す前に分かる。戻したら、読み込み直さなくても使える。断られても待たされない
  *   ・ライブ記録（全部の団体・この団体だけ）と、新しい団体の登録を止めているあいだ、入口で分かる・始められない（12/24）
+ *   ・「続いているライブも終わらせる」を付けて止めると、同じライブの全員が、記録を残したまま一度に抜ける（12/25）
  *   ・配信なしのお知らせが、いつもの窓に混ざる
  *   ・どの画面を開いたかの回数が、団体と数だけで中継に届く
  *
@@ -22,6 +23,7 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
   団体で入る,
+  確かに打つ,
   窓の履歴が消えるまで待つ,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
@@ -70,15 +72,28 @@ const 裏にする = (page, 裏か) =>
     document.dispatchEvent(new Event('visibilitychange'));
   }, 裏か);
 
-async function 新しい団体で入る(page) {
-  const 団体 = await 検査の団体を作る('shirase');
+async function 開いて入る(page, 団体) {
   await 案内を止める(page);
   await page.goto('/');
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 検証のパスワード());
+}
+async function 新しい団体で入る(page) {
+  const 団体 = await 検査の団体を作る('shirase');
+  await 開いて入る(page, 団体);
   return 団体;
 }
+
+/** この団体だけの止め（団体の文書の印）を、運営者の資格で書き替える。欄 … 付ける印（無ければ外す） */
+async function 団体の印を決める(団体, 欄 = {}) {
+  const r = await fetch(
+    `${文書の根}/groups/${団体}?updateMask.fieldPaths=liveStopped&updateMask.fieldPaths=liveCut`,
+    { method: 'PATCH', headers: 管理, body: JSON.stringify({ fields: 欄 }) }
+  );
+  if (!r.ok) throw new Error(`団体の文書に印を付けられない（${r.status}）`);
+}
+const 止めた印 = () => ({ liveStopped: { timestampValue: new Date().toISOString() } });
 
 test('帯：ログインの前にも出る。閉じたら開き直しても出ない。別の知らせなら出る', async ({ page }, 情報) => {
   const 場 = await 印を決める(page, {
@@ -243,38 +258,136 @@ test('ライブ記録を止めているあいだ：始める前に分かり、�
   await expect(page.getByText('ライブ中', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
 });
 
+test('ライブ記録を止めたのが、開いたあとでも：ライブの窓を開くと、印を読み直して分かる', async ({ page }) => {
+  const 場 = await 印を決める(page);
+  await 新しい団体で入る(page);
+  場.印 = { 止め: { ライブ: { まで: null } } };
+  const 札 = page.getByTestId('止めの札').filter({ hasText: 'ライブ記録は、いま止めています。' });
+  await page.getByText('ライブ', { exact: true }).first().click();
+  await expect(page.getByText('ライブ記録を開始', { exact: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(札, '1 分たっていないので、読み直さない').toHaveCount(0);
+  await page.getByText('キャンセル', { exact: true }).last().click();
+  await expect(page.getByText('ライブ記録を開始', { exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    const いま = Date.now.bind(Date);
+    Date.now = () => いま() + 61_000;
+  });
+  await page.getByText('ライブ', { exact: true }).first().click();
+  await expect(札).toBeVisible();
+});
+
 test('この団体だけライブ記録を止めた：開いたままの端末でも、数秒で効く。外したら、すぐ使える', async ({
   page,
 }, 情報) => {
   test.setTimeout(180_000);
   await 印を決める(page);
   const 団体 = await 新しい団体で入る(page);
-  const 印を付ける = async (止める) => {
-    const r = await fetch(`${文書の根}/groups/${団体}?updateMask.fieldPaths=liveStopped`, {
-      method: 'PATCH',
-      headers: 管理,
-      body: JSON.stringify({
-        fields: 止める ? { liveStopped: { timestampValue: new Date().toISOString() } } : {},
-      }),
-    });
-    if (!r.ok) throw new Error(`団体の文書に印を付けられない（${r.status}）`);
-  };
   const 札 = page
     .getByTestId('止めの札')
     .filter({ hasText: 'この団体のライブ記録は、いま止められています。' });
   await ライブの窓を開く(page, 'ライブ記録を開始');
   await page.getByLabel('セッション名').fill('昼練');
   await expect(札).toHaveCount(0);
-  await 印を付ける(true);
+  await 団体の印を決める(団体, 止めた印());
   await expect(札.last()).toBeVisible({ timeout: 20_000 });
   await 撮る(page, '止め-この団体のライブ', 情報);
   await page.getByText('決定', { exact: true }).click();
   await expect(page.getByText('いまは始められません。', { exact: true })).toBeVisible();
 
-  await 印を付ける(false);
+  await 団体の印を決める(団体);
   await expect(札).toHaveCount(0, { timeout: 20_000 });
   await page.getByText('決定', { exact: true }).click();
   await expect(page.getByText('ライブ中', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+});
+
+/** 2 台で同じライブに入り、1 人を立てて、はじめのマスに ○ を入れたところ */
+async function 二台で続ける(browser, 情報, 印 = {}) {
+  const 団体 = await 検査の団体を作る('kiru');
+  const ライブ名 = 'kiru' + Date.now().toString(36);
+  const 開く = async () => {
+    const 窓 = await browser.newContext({ ...情報.project.use, storageState: { cookies: [], origins: [] } });
+    const page = await 窓.newPage();
+    const 場 = await 印を決める(page, 印);
+    await 開いて入る(page, 団体);
+    return { page, 場 };
+  };
+  const 主 = await 開く();
+  await 主.page.locator('[aria-label="射手を追加"]').first().click();
+  await ライブの窓を開く(主.page, 'ライブ記録を開始');
+  await 確かに打つ(主.page.getByLabel('セッション名'), ライブ名);
+  await 主.page.getByText('決定', { exact: true }).click();
+  await expect(主.page.getByText('ライブを開始', { exact: true })).toBeHidden({ timeout: 60_000 });
+  const 部員 = await 開く();
+  await ライブの窓を開く(部員.page, 'ライブ記録に参加');
+  await 部員.page.getByText(ライブ名, { exact: true }).first().click({ timeout: 40_000 });
+  await 部員.page.getByText('決定', { exact: true }).click();
+  await 部員.page.getByText('記録用', { exact: true }).click();
+  const ます = (page) => page.locator('[data-testid^="ます-"][data-testid$="-0"]').first();
+  await expect(ます(部員.page)).toBeVisible({ timeout: 30_000 });
+  await ます(主.page).click();
+  await expect(ます(部員.page)).toHaveText('○', { timeout: 30_000 });
+  return { 団体, ライブ名, 主, 部員, ます };
+}
+const 終わった文 =
+  'ライブ記録が止められたため、このライブは終わりました。ここまでの記録は、記録していたどの端末にも残っています。保存は1台だけでしてください。2台で保存すると、同じ記録が2つできます。';
+/** ライブから抜けたという窓が出て、閉じると、○ の入った記録表が残っている */
+async function 残して抜けたのを見る(page, ます) {
+  const 窓 = page.getByTestId('アプリの窓');
+  await expect(窓).toContainText('ライブが終わりました', { timeout: 30_000 });
+  await expect(窓).toContainText(終わった文);
+  return async () => {
+    await 窓.getByText('OK', { exact: true }).click();
+    await expect(page.getByText('ライブ中', { exact: false })).toHaveCount(0);
+    await expect(ます(page)).toHaveText('○');
+  };
+}
+
+test('この団体の、続いているライブも終わらせて止めた：2 台とも記録を残して抜け、1 台で保存できる。一覧にも残らない', async ({
+  browser,
+}, 情報) => {
+  test.setTimeout(300_000);
+  const { 団体, ライブ名, 主, 部員, ます } = await 二台で続ける(browser, 情報);
+  // はじめは、続いているライブを切らない止め。5 秒たっても、2 台とも続いている
+  await 団体の印を決める(団体, 止めた印());
+  await 主.page.waitForTimeout(5000);
+  for (const { page } of [主, 部員])
+    await expect(page.getByText('ライブ中', { exact: false }).first()).toBeVisible();
+  await 団体の印を決める(団体, { ...止めた印(), liveCut: { booleanValue: true } });
+  const 閉じる = await Promise.all([主, 部員].map(({ page }) => 残して抜けたのを見る(page, ます)));
+  await 撮る(主.page, '止め-続いているライブが終わった', 情報);
+  for (const f of 閉じる) await f();
+
+  // 1 台で保存できる
+  await 部員.page.getByLabel('終了して保存').click();
+  const 次へ = 部員.page.getByText(/次へ|保存へ進む/).first();
+  if (await 次へ.isVisible({ timeout: 3_000 }).catch(() => false)) await 次へ.click();
+  await expect(部員.page.getByText('練習記録の保存', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await 確かに打つ(部員.page.getByPlaceholder('大会名・練習名（例: ○○大会）'), ライブ名);
+  await 部員.page.getByText('保存', { exact: true }).first().click();
+  await expect(ます(部員.page)).toHaveCount(0, { timeout: 20_000 });
+
+  // 戻したあと、参加の一覧に、終わったライブは出ない。同じ名前で始め直せる
+  await 団体の印を決める(団体);
+  await ライブの窓を開く(主.page, 'ライブ記録に参加');
+  await 主.page.waitForTimeout(3000);
+  await expect(主.page.getByText(ライブ名, { exact: true })).toHaveCount(0);
+  await 主.page.getByText('キャンセル', { exact: true }).last().click();
+  await ライブの窓を開く(主.page, 'ライブ記録を開始');
+  await 確かに打つ(主.page.getByLabel('セッション名'), ライブ名);
+  await 主.page.getByText('決定', { exact: true }).click();
+  await expect(主.page.getByText('ライブ中', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('全部の団体の、続いているライブも終わらせて止めた：開き直した 1 台が気づくと、開いたままのもう 1 台も同じときに抜ける', async ({
+  browser,
+}, 情報) => {
+  test.setTimeout(300_000);
+  const { 主, 部員, ます } = await 二台で続ける(browser, 情報);
+  部員.場.印 = { 止め: { ライブ: { まで: null, 切る: true } } }; // もう 1 台は、まだ知らないまま
+  await 部員.page.reload();
+  const 閉じる = await Promise.all([主, 部員].map(({ page }) => 残して抜けたのを見る(page, ます)));
+  for (const f of 閉じる) await f();
 });
 
 test('もらったリンクのライブ：止めているあいだは入れず、匿名の口座も作らない', async ({ page }, 情報) => {

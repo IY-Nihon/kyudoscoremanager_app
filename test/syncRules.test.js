@@ -589,6 +589,19 @@ test('参加できるライブ：期限の切れたものは一覧から外し�
   assert.deepStrictEqual(古い, ['切れた']);
 });
 
+test('参加できるライブ：保存されて終わったもの（finished）と、止められて終わったもの（stopped）は出さない。14 日たったら片付ける', () => {
+  const 今 = Date.now();
+  const 日 = 24 * 60 * 60 * 1000;
+  for (const status of ['finished', 'stopped']) {
+    const 節点 = {
+      きのう: { state: { status, updated_at: 今 - 日 } },
+      先月: { state: { status, updated_at: 今 - 15 * 日 } },
+      続き: { state: { status: 'active', updated_at: 今 } },
+    };
+    assert.deepStrictEqual(参加できるライブ(節点, 今), { 出す: ['続き'], 古い: ['先月'] }, status);
+  }
+});
+
 test('参加できるライブ：期限が無いものはこれまでどおり', () => {
   // 期限なしで配ったもの、期限を足す前に配ったもの、共有していないもの
   const 今 = 1000000;

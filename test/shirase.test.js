@@ -77,6 +77,27 @@ test('印を整える：形の違うところだけ捨てる', () => {
       ずれ: 0,
     }
   );
+  const 切る = (値) => 印を整える(印の体({ 止め: { ライブ: { まで: 5, 切る: 値 } } }), 真の今).止め.ライブ;
+  assert.deepEqual(切る(true), { まで: 5, 切る: true });
+  for (const 値 of [false, 1, 'true']) assert.deepEqual(切る(値), { まで: 5 });
+});
+
+test('続くライブも切るか：止めているあいだで、終わらせると決めているときだけ', async (t) => {
+  let 止め = {};
+  const { 印 } = 場を作る(t, () => 印の体({ 今: Date.now(), 止め }));
+  assert.equal(印.続くライブも切るか(), false, 'まだ読めていない');
+  for (const [値, 答え] of [
+    [null, false],
+    [{ まで: null }, false],
+    [{ まで: null, 切る: true }, true],
+    [{ まで: 真の今 + 時, 切る: true }, true],
+  ]) {
+    止め = { ライブ: 値 };
+    await 印.読む();
+    assert.equal(印.続くライブも切るか(), 答え, JSON.stringify(値));
+  }
+  t.mock.timers.tick(時);
+  assert.equal(印.続くライブも切るか(), false, '終わりを過ぎた');
 });
 
 test('読む：印を覚え、購読している所へ知らせる', async (t) => {
@@ -302,6 +323,48 @@ test('読むのは、はじめ・戻ったとき（前から 5 分）・開い�
   assert.equal(手.size, 0);
   await 進める(60 * 分);
   assert.equal(読んだ.length, 4);
+});
+
+test('ライブのあいだ：3 分ごとに読み、読めるたびに呼ぶ。裏にいるあいだは読まない。抜けたらやめる', async (t) => {
+  const 紙 = { hidden: false };
+  globalThis.document = /** @type {any} */ (紙);
+  t.after(() => delete globalThis.document);
+  let 良い = true;
+  const { 印, 読んだ } = 場を作る(t, () => (良い ? 印の体({}) : new Response('', { status: 503 })));
+  let 呼ばれた = 0;
+  const やめる = 印.ライブのあいだ見る(() => 呼ばれた++);
+  const 進める = async (長さ) => {
+    t.mock.timers.tick(長さ);
+    await new Promise((r) => setImmediate(r));
+  };
+  await 進める(3 * 分 - 1);
+  assert.deepEqual([読んだ.length, 呼ばれた], [0, 0]);
+  await 進める(1);
+  assert.deepEqual([読んだ.length, 呼ばれた], [1, 1]);
+  紙.hidden = true;
+  await 進める(3 * 分);
+  assert.equal(読んだ.length, 1, '裏');
+  紙.hidden = false;
+  良い = false;
+  await 進める(3 * 分);
+  assert.deepEqual([読んだ.length, 呼ばれた], [2, 1], '読めなければ呼ばない');
+  やめる();
+  良い = true;
+  await 進める(30 * 分);
+  await 印.読む();
+  assert.deepEqual([読んだ.length, 呼ばれた], [3, 1]);
+});
+
+test('入口を開いたとき：印が 1 分より古ければ読み直す', async (t) => {
+  const { 印, 読んだ } = 場を作る(t, () => 印の体({}));
+  await 印.古ければ読む();
+  assert.equal(読んだ.length, 1, 'まだ読めていない');
+  t.mock.timers.tick(分 - 1);
+  await 印.古ければ読む();
+  assert.equal(読んだ.length, 1);
+  t.mock.timers.tick(1);
+  await 印.古ければ読む();
+  assert.equal(読んだ.length, 2);
 });
 
 test('お知らせたち：まだ読めていなければ null。読めたら中継の並び。端末の写しは、壊れていても落ちない', async (t) => {

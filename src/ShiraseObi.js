@@ -13,7 +13,15 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, Text, StyleSheet } from './rn';
-import { 見張りを始める, use印, use止めの案内, ライブの止めの案内, 今の帯, 次の帯 } from './shirase';
+import {
+  見張りを始める,
+  古ければ読む,
+  use印,
+  use止めの案内,
+  ライブの止めの案内,
+  今の帯,
+  次の帯,
+} from './shirase';
 import { use案内中 } from './TutorialGuide';
 
 const 閉じた鍵 = 'shiraseTojita';
@@ -96,6 +104,10 @@ export function お知らせの帯() {
  *   団体だけ … この団体のライブ記録だけが止められているか（店の 団体のライブ停止）
  */
 export function 止めの札({ 何, 団体だけ = false, style }) {
+  // AI は中継が、登録は決まりが断る。ライブだけは、ここで分からないと始められてしまう
+  useEffect(() => {
+    if (何 === 'ライブ') 古ければ読む();
+  }, [何]);
   const 全部の = use止めの案内(何);
   const 案内 = 団体だけ ? ライブの止めの案内(true) : 全部の;
   if (!案内) return null;

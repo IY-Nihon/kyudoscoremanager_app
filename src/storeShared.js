@@ -675,6 +675,7 @@ const trashedAtMillis = 同期規則.trashedAtMillis;
 const normalizeTag = 同期規則.normalizeTag;
 const cleanUpTagsArray = 同期規則.cleanUpTagsArray;
 const 参加できるライブ = 同期規則.参加できるライブ;
+const 終わったライブか = 同期規則.終わったライブか;
 const cleanUpSessions = 同期規則.cleanUpSessions;
 const 記録の射手を整える = 同期規則.記録の射手を整える;
 // 雲の記録の日時（日時型）を、手元の形（ミリ秒）にする。雲から受け取る口ではすべて通す
@@ -1058,9 +1059,11 @@ function 在席を終える(書く) {
   場.在席の片付け = null;
   if (書く) 書く({ ライブの接続台数: 0 });
 }
+/** 運営者が止めていないかの見張りをやめる係（src/storeLive.js の 止めを見張る） */
+場.止めの見張り = null;
 /**
- * ライブから離れる（終わった・節点が消えた・期限が切れた・入れなくなった・自分で止めた）。
- * 盤面の見張りを外し、在席と写しを片付け、「ライブ中」の印を倒す。手元の盤面は消さない。
+ * ライブから離れる（終わった・節点が消えた・期限が切れた・入れなくなった・自分で止めた・運営者が止めた）。
+ * 盤面と止めの見張りを外し、在席と写しを片付け、「ライブ中」の印を倒す。手元の盤面は消さない。
  * @param {{ 枝?: string|null, 足す?: object }} [選び] 枝は見張っていた枝（省くと今の枝）。足すは一緒に書く項目
  */
 function ライブから離れる(書く, 状態, { 枝 = ライブの枝(), 足す = {} } = {}) {
@@ -1069,6 +1072,8 @@ function ライブから離れる(書く, 状態, { 枝 = ライブの枝(), 足
     RTDB.off(RTDB.ref(Firebaseの器.rtdb, `live_sessions/${枝}/${名前}/state`));
   在席を終える(書く);
   写しを見るのをやめる();
+  if (場.止めの見張り) 場.止めの見張り();
+  場.止めの見張り = null;
   書く({
     isLiveActive: false,
     ライブの続き: null,
@@ -1566,6 +1571,7 @@ module.exports = {
   道しるべの場所,
   移ったら付いていく,
   写しの場所,
+  写しへも流す,
   写しの書き手に登録する,
   写しを消す,
   道しるべたちを拾う,
@@ -1610,6 +1616,7 @@ module.exports = {
   trashedAtMillis,
   normalizeTag,
   cleanUpTagsArray,
+  終わったライブか,
   参加できるライブ,
   cleanUpSessions,
   記録の射手を整える,

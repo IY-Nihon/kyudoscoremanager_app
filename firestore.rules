@@ -418,9 +418,11 @@ service cloud.firestore {
     }
 
     // 運営者がこの団体のライブ記録を止めている印（liveStopped。止めた時刻。2026-12-24 本人）。付けるのも外すのも運営者だけ。
-    // アプリが見て、ライブを始める・加わるのを止める（src/storeLive.js の ライブの止めを確かめる）
+    // アプリが見て、ライブを始める・加わるのを止める（src/storeLive.js の ライブの止めを確かめる）。
+    // liveCut は、いま続いているライブも終わらせる印（2026-12-25 本人。同じく この団体の止めを見る）
     function keepsLiveStopped() {
-      return request.resource.data.get('liveStopped', false) == resource.data.get('liveStopped', false);
+      return request.resource.data.get('liveStopped', false) == resource.data.get('liveStopped', false)
+        && request.resource.data.get('liveCut', false) == resource.data.get('liveCut', false);
     }
 
     // 運営者の印の置き場（unei/tome）。端末からは読めも書けもしない（上の registrationStopped だけが見る）
