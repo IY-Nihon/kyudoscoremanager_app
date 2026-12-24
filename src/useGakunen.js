@@ -15,9 +15,18 @@ function use団体の決まり() {
   const customGraduate = useScoreStore((状態) => 状態.customGraduate);
   const customWording = useScoreStore((状態) => 状態.customWording);
   const yearStartMonth = useScoreStore((状態) => 状態.yearStartMonth);
+  // 学年の並びは中身（字）で比べる。設定が雲から届くたびに新しい配列になり、中身が同じでも決まりを作り直していたので、
+  // 進級の窓が初めの状態に戻り、「上げない」と選んだ人が黙って消えていた（12/24）
+  const 学年の字 = JSON.stringify(customGrades || []);
   return React.useMemo(
-    () => 学.決まりを作る(種類, { customGrades, customGraduate, customWording, yearStartMonth }),
-    [種類, customGrades, customGraduate, customWording, yearStartMonth]
+    () =>
+      学.決まりを作る(種類, {
+        customGrades: JSON.parse(学年の字),
+        customGraduate,
+        customWording,
+        yearStartMonth,
+      }),
+    [種類, 学年の字, customGraduate, customWording, yearStartMonth]
   );
 }
 

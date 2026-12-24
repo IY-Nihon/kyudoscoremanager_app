@@ -1789,6 +1789,9 @@ if (typeof globalThis !== 'undefined') {
     場.検査の進級待ちの年 = 年 || new Date().getFullYear();
     useScoreStore.setState({ 進級待ちの年: 場.検査の進級待ちの年, 進級の窓を閉じた: false });
   };
+  // 部の設定が雲から届いたときと同じ形（中身は同じで、学年の並びだけ新しい配列）にする口。雲には何も書かない
+  globalThis.__同じ設定が届く = () =>
+    useScoreStore.setState((前) => ({ customGrades: [...(前.customGrades || [])] }));
   // 検査（e2e/updateBar.spec.mjs）から入り直しの窓を出す口。本物の権限の誤り（古い版が新しい決まりに断られる）を作らずに、
   // 入り直しの窓だけが開いているときに新しい版へすぐ入れ替わるかを見る（2026-12-11）。窓を出すだけで、雲には何も書かない
   globalThis.__入り直しの窓を出す = () =>

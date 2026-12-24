@@ -717,8 +717,11 @@ const OCRRecordModal = ({
   // 窓は上から出るので、スマホでは開いたままだと見えなかった（閉じたあとの帯の［見る］で開いたときも同じ）
   React.useEffect(() => {
     if (!visible || step !== 'pick' || !errorMsg) return undefined;
-    const 時計 = setTimeout(() => 選ぶ画面の流し.current?.scrollToEnd?.({ animated: false }), 50);
-    return () => clearTimeout(時計);
+    // 1 回だけだと、iPhone の横向きでは中身の高さが決まる前に送り終わり、文が画面の外のままだった（12/24）
+    const 時計たち = [50, 300, 800].map((ms) =>
+      setTimeout(() => 選ぶ画面の流し.current?.scrollToEnd?.({ animated: false }), ms)
+    );
+    return () => 時計たち.forEach(clearTimeout);
   }, [visible, step, errorMsg]);
 
   // 読み取り中に待った秒を数える（待つ間の画面に出す）

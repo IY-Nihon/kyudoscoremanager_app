@@ -131,3 +131,23 @@ test('メンバー：学年は札で選び、いる人を直すときだけ在�
   await page.getByRole('button', { name: '閉じる' }).click();
   await expect(学年).toHaveCount(0);
 });
+
+test('進級の窓：選んでいる間に部の設定が届いても、選んだ人と開いた組は消えない（12/24）', async ({
+  page,
+}) => {
+  await 開く(page);
+  const 窓 = page.getByTestId('進級の窓');
+  await expect(async () => {
+    await page.evaluate(() => globalThis.__進級の窓を開く(2027));
+    await expect(窓).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await 窓.getByRole('button', { name: / 卒業$/ }).click();
+  await 窓.getByRole('button', { name: /^3年 → 4年（2人）/ }).click();
+  await expect(窓.getByRole('button', { name: / 4年へ$/ })).toHaveCount(2);
+  // 前は中身が同じでも窓が初めの状態に戻り、「4年のまま」が黙って「卒業」に戻っていた
+  await page.evaluate(() => globalThis.__同じ設定が届く());
+  await page.waitForTimeout(500);
+  await expect(窓.getByRole('button', { name: / 4年のまま$/ })).toHaveCount(1);
+  await expect(窓.getByText('1人そのまま', { exact: true })).toBeVisible();
+  await expect(窓.getByRole('button', { name: / 4年へ$/ })).toHaveCount(2);
+});
