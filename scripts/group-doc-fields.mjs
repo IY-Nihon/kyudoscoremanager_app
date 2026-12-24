@@ -22,5 +22,8 @@ export const 帳面の欄 = [
   'stopped',
 ];
 
-/** 団体の文書（groups/{団体}）。liveSecretRenew・liveSecretOut は、ライブの合言葉の作り直しに使う */
-export const 団体の欄 = ['groupName', 'liveSecret', 'liveSecretRenew', 'liveSecretOut'];
+/**
+ * 団体の文書（groups/{団体}）。liveSecretRenew・liveSecretOut は、ライブの合言葉の作り直しに使う。
+ * liveStopped … 運営者がこの団体のライブ記録を止めているあいだだけある（止めた時刻）
+ */
+export const 団体の欄 = ['groupName', 'liveSecret', 'liveSecretRenew', 'liveSecretOut', 'liveStopped'];

@@ -7,6 +7,7 @@
  * 見たいこと：
  *   ・画面の上の帯が、配信なしで出る・閉じられる・触っている最中には出ない
  *   ・AI を止めているあいだ、押す前に分かる。戻したら、読み込み直さなくても使える。断られても待たされない
+ *   ・ライブ記録（全部の団体・この団体だけ）と、新しい団体の登録を止めているあいだ、入口で分かる・始められない（12/24）
  *   ・配信なしのお知らせが、いつもの窓に混ざる
  *   ・どの画面を開いたかの回数が、団体と数だけで中継に届く
  *
@@ -23,7 +24,8 @@ import {
   団体で入る,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
-import { 検査の団体を作る } from './emu-dantai.mjs';
+import { リンクを作る, 共有の荷を組む, 共有の種を作る } from '../src/liveShare.js';
+import { 検査の団体を作る, 管理, 文書の根 } from './emu-dantai.mjs';
 
 test.skip(process.env.FB_EMULATOR !== '1', '団体を作るので、手元のエミュレーターだけで流す');
 
@@ -198,6 +200,162 @@ test('AI を止めているあいだ：3 つの入口で分かり、送らない
   expect(頼んだ, '断られたのに送り直した').toBe(1);
   await expect(page.getByText('混み合っています', { exact: false })).toHaveCount(0);
   expect(便り, '止めているだけなのに、不具合として知らせた').toEqual([]);
+});
+
+/** 記録画面の「ライブ」から、始める窓・入る窓を開く */
+async function ライブの窓を開く(page, 押すもの) {
+  await page.getByText('ライブ', { exact: true }).first().click();
+  await page.getByText(押すもの, { exact: true }).click();
+}
+
+test('ライブ記録を止めているあいだ：始める前に分かり、始められない。記録表は使える。戻したら、そのまま始められる', async ({
+  page,
+}, 情報) => {
+  test.setTimeout(180_000);
+  const まで = new Date();
+  まで.setHours(24, 0, 0, 0);
+  const 場 = await 印を決める(page, {
+    止め: { チャット: null, 写真: null, ライブ: { まで: まで.getTime() } },
+  });
+  await 新しい団体で入る(page);
+  // 前の窓が閉じきるまでは、札が 2 枚ある（窓は薄くなってから消える）
+  const 札 = page
+    .getByTestId('止めの札')
+    .filter({ hasText: 'ライブ記録は、いま止めています（今日いっぱい）。記録表はふつうに使えます。' })
+    .last();
+  await page.getByText('ライブ', { exact: true }).first().click();
+  await expect(札).toBeVisible();
+  await 撮る(page, '止め-ライブの入口', 情報);
+  await page.getByText('ライブ記録を開始', { exact: true }).click();
+  await page.getByLabel('セッション名').fill('朝練');
+  await page.getByText('決定', { exact: true }).click();
+  await expect(page.getByText('いまは始められません。', { exact: true })).toBeVisible();
+  await expect(札).toBeVisible();
+  // 知らせは数秒で消えるので、待たずに数える
+  expect(await page.getByText('ライブを開始しています...').count(), '始めないのに「開始しています」').toBe(0);
+  await 撮る(page, '止め-ライブを始める', 情報);
+
+  // 運営が戻した。開いたままの窓で、もう 1 度押す
+  場.印 = {};
+  await page.getByText('決定', { exact: true }).click();
+  await expect(page.getByLabel('セッション名')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByText('ライブ中', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('この団体だけライブ記録を止めた：開いたままの端末でも、数秒で効く。外したら、すぐ使える', async ({
+  page,
+}, 情報) => {
+  test.setTimeout(180_000);
+  await 印を決める(page);
+  const 団体 = await 新しい団体で入る(page);
+  const 印を付ける = async (止める) => {
+    const r = await fetch(`${文書の根}/groups/${団体}?updateMask.fieldPaths=liveStopped`, {
+      method: 'PATCH',
+      headers: 管理,
+      body: JSON.stringify({
+        fields: 止める ? { liveStopped: { timestampValue: new Date().toISOString() } } : {},
+      }),
+    });
+    if (!r.ok) throw new Error(`団体の文書に印を付けられない（${r.status}）`);
+  };
+  const 札 = page
+    .getByTestId('止めの札')
+    .filter({ hasText: 'この団体のライブ記録は、いま止められています。' });
+  await ライブの窓を開く(page, 'ライブ記録を開始');
+  await page.getByLabel('セッション名').fill('昼練');
+  await expect(札).toHaveCount(0);
+  await 印を付ける(true);
+  await expect(札.last()).toBeVisible({ timeout: 20_000 });
+  await 撮る(page, '止め-この団体のライブ', 情報);
+  await page.getByText('決定', { exact: true }).click();
+  await expect(page.getByText('いまは始められません。', { exact: true })).toBeVisible();
+
+  await 印を付ける(false);
+  await expect(札).toHaveCount(0, { timeout: 20_000 });
+  await page.getByText('決定', { exact: true }).click();
+  await expect(page.getByText('ライブ中', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('もらったリンクのライブ：止めているあいだは入れず、匿名の口座も作らない', async ({ page }, 情報) => {
+  await 印を決める(page, { 止め: { ライブ: { まで: null } } });
+  const 作った口座 = [];
+  page.on('request', (頼み) => {
+    if (頼み.url().includes('accounts:signUp')) 作った口座.push(頼み.url());
+  });
+  await 案内を止める(page);
+  await page.goto(
+    リンクを作る(
+      '',
+      共有の荷を組む({ 種: 共有の種を作る(), 名前: '朝練', 役: 'view', 鍵が要るか: false, 期限: null })
+    )
+  );
+  await expect(page.getByText('ライブに参加します', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('止めの札')).toBeVisible({ timeout: 30_000 });
+  await page.getByText('参加する', { exact: true }).click();
+  await expect(page.getByText('いまは参加できません。', { exact: true })).toBeVisible();
+  await 撮る(page, '止め-リンクのライブ', 情報);
+  expect(作った口座).toEqual([]);
+});
+
+test('新しい団体の登録を止めているあいだ：登録の画面で分かり、メールを送らない。リンクから開いても作らない。戻したら送れる', async ({
+  page,
+}, 情報) => {
+  test.setTimeout(180_000);
+  const 場 = await 印を決める(page, { 止め: { 登録: { まで: null } } });
+  const 送った = [];
+  await page.route('**/accounts:sendOobCode**', (経路) => {
+    送った.push(経路.request().url());
+    return 経路.fulfill({ status: 200, contentType: 'application/json', body: '{"email":"a@example.com"}' });
+  });
+  const リンクで入った = [];
+  page.on('request', (頼み) => {
+    if (頼み.url().includes('signInWithEmailLink')) リンクで入った.push(頼み.url());
+  });
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await expect(page.getByTestId('止めの札')).toHaveCount(0); // ログインの画面には出さない
+  await page.getByText('団体アカウントを新規作成する', { exact: true }).click();
+  const 文 = '新しい団体の登録は、いま止めています。もうある団体には、ふつうにログインできます。';
+  await expect(page.getByTestId('止めの札')).toHaveText(文, { timeout: 30_000 });
+  await 撮る(page, '止め-登録', 情報);
+  await page.getByPlaceholder('例: ○○弓道部').fill('見本弓道部');
+  await page.getByPlaceholder('example@mail.com').fill('tomeru@example.com');
+  for (const 字 of ['に同意します', '部員の氏名を登録する前に']) {
+    const 所 = page.getByText(字, { exact: false }).first();
+    await 所.scrollIntoViewIfNeeded();
+    const 枠 = await 所.boundingBox();
+    await page.mouse.click(Math.round(枠.x - 14), Math.round(枠.y + 枠.height / 2));
+  }
+  await page.getByText('確認のメールを送る', { exact: true }).click();
+  await expect(page.getByTestId('アプリの窓').or(page.getByTestId('アプリの帯'))).toContainText(文);
+  expect(送った).toEqual([]);
+
+  // メールを送ったあとに止まった人。リンクは 1 回しか使えないので、使わずに断る
+  const 印 = new URLSearchParams({
+    touroku: '1',
+    d: '見本弓道部',
+    s: '大学',
+    e: 'tomeru@example.com',
+    mode: 'signIn',
+    oobCode: 'mada-tsukatte-inai',
+    apiKey: 'k',
+    lang: 'ja',
+  });
+  await page.goto('/?' + 印.toString());
+  const 窓 = page.getByTestId('パスワードを決めて作る窓');
+  await 窓.getByPlaceholder('6文字以上').fill('Tomeru-2026');
+  await expect(窓.getByTestId('止めの札')).toHaveText(文);
+  await 窓.getByText('団体を作る', { exact: true }).click();
+  await expect(窓.getByText('いまは作れません。', { exact: false })).toBeVisible();
+  await 撮る(page, '止め-登録のリンク', 情報);
+  expect(リンクで入った).toEqual([]);
+
+  // 戻したら、同じ窓から続けられる（このリンクは偽物なので、入ろうとして「使えません」になる）
+  場.印 = {};
+  await 窓.getByText('団体を作る', { exact: true }).click();
+  await expect(窓.getByText('このリンクは使えません', { exact: true })).toBeVisible({ timeout: 30_000 });
+  expect(リンクで入った.length).toBe(1);
 });
 
 test('お知らせ：配信なしのお知らせが窓に混ざり、チェックを入れて閉じると、次に新しいものが来るまで出ない', async ({

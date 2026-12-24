@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View, Text, StyleSheet } from './rn';
-import { 見張りを始める, use印, use止めの案内, 今の帯, 次の帯 } from './shirase';
+import { 見張りを始める, use印, use止めの案内, ライブの止めの案内, 今の帯, 次の帯 } from './shirase';
 import { use案内中 } from './TutorialGuide';
 
 const 閉じた鍵 = 'shiraseTojita';
@@ -90,20 +90,23 @@ export function お知らせの帯() {
 }
 
 /**
- * AI の入口（チャット・写真・予定表）に出す「いま止めています」。押す前に分かるように、入口のそばに置く。
- * 止めていなければ何も出さない
- * @param {{ 何: 'チャット'|'写真'|'予定表', style?: any }} 物
+ * 入口（AI のチャット・写真・予定表、ライブ記録、団体の登録）に出す「いま止めています」。押す前に分かるように、
+ * 入口のそばに置く。止めていなければ何も出さない
+ * @param {{ 何: import('./shirase').止めの名, 団体だけ?: boolean, style?: any }} 物
+ *   団体だけ … この団体のライブ記録だけが止められているか（店の 団体のライブ停止）
  */
-export function 止めの札({ 何, style }) {
-  const 案内 = use止めの案内(何);
+export function 止めの札({ 何, 団体だけ = false, style }) {
+  const 全部の = use止めの案内(何);
+  const 案内 = 団体だけ ? ライブの止めの案内(true) : 全部の;
   if (!案内) return null;
   // 幅が足りないときは、（今日18:00ごろまで）の前で折り返す。中で切れると読みにくい
-  const [文, まで] = 案内.split(/(?=（)/);
+  const [文, まで, あと] = 案内.split(/(（[^）]*）。)/);
   return (
     <View style={[S.札, style]} accessibilityRole="alert" testID="止めの札">
       <Text style={S.札の字}>
         {文}
         {まで ? <Text style={S.札のまで}>{まで}</Text> : null}
+        {あと}
       </Text>
     </View>
   );

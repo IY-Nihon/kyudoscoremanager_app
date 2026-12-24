@@ -80,6 +80,16 @@ service cloud.firestore {
       return data.get('stopped', false) == true;
     }
 
+    // 運営者が新しい団体の登録を止めているか（unei/tome の touroku … 止めの終わりの時刻。2026-12-24 本人）。アプリも入口で
+    // 案内するが、前の版のアプリと、仕掛けを使った大量の登録は、ここでしか止められない。文書や欄が無い・時刻でない・
+    // 過ぎているなら、止めていない
+    function registrationStopped() {
+      let p = /databases/$(database)/documents/unei/tome;
+      return exists(p)
+        && get(p).data.get('touroku', null) is timestamp
+        && get(p).data.touroku > request.time;
+    }
+
     // 団体の確認が済んでいるか（帳面の verified）。持ち主が確認を済ませると、アプリが帳面に書く。
     // 部員はこれを見る（部員の口座は匿名でメールを持たない）。運営者が止めた団体では、部員も通さない
     function groupVerified(groupId) {
@@ -266,6 +276,7 @@ service cloud.firestore {
 
       // 作れるのは、確認の済んだメールで入っている人だけ（偽のアドレスでは作れない）
       allow create: if verifiedEmail()
+        && !registrationStopped()
         && !disposableEmail()
         && !disposableDomain()
         // 消した団体の控え（30 日）や中身が残っている番号では作れない（B2）。作れると、控えを書き換えたり
@@ -406,12 +417,23 @@ service cloud.firestore {
         || (resource != null && request.resource.data.personalId == resource.data.get('personalId', null));
     }
 
+    // 運営者がこの団体のライブ記録を止めている印（liveStopped。止めた時刻。2026-12-24 本人）。付けるのも外すのも運営者だけ。
+    // アプリが見て、ライブを始める・加わるのを止める（src/storeLive.js の ライブの止めを確かめる）
+    function keepsLiveStopped() {
+      return request.resource.data.get('liveStopped', false) == resource.data.get('liveStopped', false);
+    }
+
+    // 運営者の印の置き場（unei/tome）。端末からは読めも書けもしない（上の registrationStopped だけが見る）
+    match /unei/{doc} {
+      allow read, write: if false;
+    }
+
     match /groups/{groupId} {
       allow get: if canAccess(groupId);
       // 団体名などは団体だけ。部員はライブの合言葉がまだ無いときに足すだけ（B5）。
       // 役に「設定」のある部員（運営など）は団体名だけ変えられる（2026-11-19）
       allow create: if isGroupOwner(groupId) || addsLiveSecretOnly(groupId);
-      allow update: if isGroupOwner(groupId) || addsLiveSecretOnly(groupId)
+      allow update: if (isGroupOwner(groupId) && keepsLiveStopped()) || addsLiveSecretOnly(groupId)
         || (memberCan(groupId, '設定')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupName']))
         || renewsLiveSecret(groupId);

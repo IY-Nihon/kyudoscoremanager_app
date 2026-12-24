@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import {
   書く,
   作る,
@@ -581,6 +582,75 @@ test('卒業・退部にした部員は、団体も記録も読めない。在�
   await 書く('owner', 名簿, { id: 'm1', name: '山田 太郎', enrollment: '退部' });
   assert.ok((await 読む(部員, `member_claims/${部員.uid}`)).通った, '退部した人が自分の証を読めない');
   assert.ok((await 消す(部員, `member_claims/${部員.uid}`)).通った, '退部した人が自分の証を消せない');
+});
+
+for (const [名, ファイル] of [
+  ['', null],
+  ['切り戻し用の決まりでも、', 'rules/rollback.rules'],
+])
+  test(`${名}運営者が新しい団体の登録を止めているあいだ（unei/tome。12/24 本人）は、だれも団体を作れない。終わりを過ぎたら作れる`, async (t) => {
+    if (ファイル) {
+      await 決まりを置く(readFileSync(new URL(`../../${ファイル}`, import.meta.url), 'utf8'));
+      t.after(() => 決まりを置く());
+    }
+    await 片付ける();
+    const 新しい人 = { uid: 'new-1', email: 'club@example.jp', verified: true };
+    let 番号 = 300000;
+    const 作ってみる = async () => {
+      const id = String(++番号);
+      return (await 作る(新しい人, `group_accounts/${id}`, { id, email: 新しい人.email, verified: true }))
+        .通った;
+    };
+    assert.ok(await 作ってみる(), '印が無ければ作れる');
+    const 決める = (touroku) => 書く('owner', 'unei/tome', { touroku });
+    await 決める(new Date(Date.now() + 60 * 1000));
+    assert.equal(await 作ってみる(), false, '止めているのに作れた');
+    // 終わりを決めない停止は、いちばん先の日時で書く
+    await 決める(new Date('9999-12-31T23:59:59Z'));
+    assert.equal(await 作ってみる(), false, '消すまで止めているのに作れた');
+    // 終わりを過ぎた・外した・形が違う（運営者が書き間違えた）ときは、作れる
+    for (const 値 of [new Date(Date.now() - 1000), null, 'きょう', 5]) {
+      await 決める(値);
+      assert.ok(await 作ってみる(), String(値));
+    }
+    await 欄を消す('owner', 'unei/tome', ['touroku']);
+    assert.ok(await 作ってみる(), '欄が無い');
+  });
+
+test('運営者の印（unei/tome）は、端末からは読めも書けもしない', async () => {
+  await 団体を用意する();
+  await 書く('owner', 'unei/tome', { touroku: new Date('9999-12-31T23:59:59Z') });
+  for (const 人 of [null, 部員, 持ち主]) {
+    assert.equal((await 読む(人, 'unei/tome')).通った, false);
+    assert.equal((await 書く(人, 'unei/tome', { touroku: null })).通った, false);
+    assert.equal((await 消す(人, 'unei/tome')).通った, false);
+  }
+});
+
+test('運営者がライブ記録を止めた団体（groups の liveStopped。12/24 本人）：ふだんの手順は通り、印は団体の持ち主も部員も外せない', async () => {
+  await 団体を用意する();
+  const 道 = `groups/${団体}`;
+  await 書く('owner', `${道}/config/roles`, { 割り当て: { m1: 'unei' } });
+  // 自分で付けることもできない（付けても困るのは自分だけだが、運営者の印と見分けが付かなくなる）
+  const 印 = { liveStopped: new Date() };
+  assert.equal((await 書く(持ち主, 道, 印, { merge: true })).通った, false);
+  await 書く('owner', 道, 印, { merge: true });
+
+  for (const 人 of [持ち主, 部員])
+    assert.ok((await 読む(人, 道)).中身.fields.liveStopped.timestampValue, '団体の端末から、印を読める');
+  for (const 人 of [持ち主, 部員]) {
+    assert.ok(
+      (await 書く(人, 道, { groupName: '新しい名前' }, { merge: true })).通った,
+      '団体名を変えられる'
+    );
+    assert.ok(
+      (await 書く(人, 道, { liveSecret: 'h'.repeat(32), liveSecretRenew: false }, { merge: true })).通った,
+      '合言葉を作り直せる'
+    );
+    assert.equal((await 欄を消す(人, 道, ['liveStopped'])).通った, false, '印を外せた');
+    assert.equal((await 書く(人, 道, { liveStopped: false }, { merge: true })).通った, false, '印を倒せた');
+    assert.equal((await 書く(人, 道, { groupName: '弓道部' })).通った, false, '印の無い形で書き直せた');
+  }
 });
 
 test('ライブの合言葉の作り直し（11/26 本人）：メンバーを管理できる部員と持ち主だけ。合言葉と待ちの印のほかは変えられない', async () => {

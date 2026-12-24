@@ -37,6 +37,9 @@ const {
 const { 何度か送る } = require('./memberInvite');
 const FirebaseAuth = require('./kumo').FirebaseAuth;
 const { お試しの入口 } = require('./OtameshiGamen');
+// 運営者が新しい団体の登録を止めているときの札と案内（2026-12-24）
+const 運営の印 = require('./shirase');
+const { 止めの札 } = require('./ShiraseObi');
 const Firestore = require('./kumo').Firestore;
 const Icons = require('./ionicons-only');
 const { GoogleLogo } = require('./GoogleLogo');
@@ -333,6 +336,15 @@ const LoginScreen = () => {
     return () => window.removeEventListener('storage', 見る);
   }, [リンクを送った宛先]);
   /**
+   * 運営者が新しい団体の登録を止めていれば、わけを知らせて true。メールを送る・リンクを使う・パスワードを決める前に見る。
+   * 決まり（firestore.rules）も作るのを断るので、前の版のアプリからも作れない
+   */
+  const 登録を断る = async (知らせる = (文) => Alert.alert('登録できません', 文)) => {
+    const 文 = await 運営の印.止めを確かめる('登録');
+    if (文) 知らせる(文);
+    return !!文;
+  };
+  /**
    * 認証が済んだあと、団体の帳面を作る。
    *
    * メールとパスワードで作る道と、Google で作る道の両方から呼ぶ。
@@ -354,9 +366,12 @@ const LoginScreen = () => {
       try {
         await Firestore.setDoc(帳面, { id: 団体ID, email: 帳面のメール, verified: true });
       } catch (断られた) {
-        if (String((断られた && 断られた.code) || '').includes('permission-denied') && 試した回 < 2)
-          return 団体を作る(メール, 試した回 + 1);
-        throw 断られた;
+        if (!String((断られた && 断られた.code) || '').includes('permission-denied')) throw 断られた;
+        if (試した回 < 2) return 団体を作る(メール, 試した回 + 1);
+        // どの番号でも断られるのは、運営者が登録を止めたばかりのとき（端末の印は 10 分まで古い）。読み直して、わけを言う
+        await 運営の印.読む();
+        const 文 = 運営の印.止めの案内('登録');
+        throw 文 ? new Error(文) : 断られた;
       }
       // 同意の記録は private（誰でも読める場所に置かない）
       await Firestore.setDoc(
@@ -461,6 +476,12 @@ const LoginScreen = () => {
         パスワードを決め直すを置く(入る);
         return;
       }
+      // 口座は消さずに出る。登録メールアドレスを切り替えたばかりの団体の持ち主も、ここへ来うる
+      //（帳面のアドレスは次のログインまで前のままなので、上で見つからない）
+      if (await 登録を断る()) {
+        await FirebaseAuth.signOut(auth).catch(() => {});
+        return;
+      }
       Googleのメールを置く(メール);
     } catch (誤り) {
       // 利用者が窓を閉じただけのときは、失敗として騒がない
@@ -514,6 +535,7 @@ const LoginScreen = () => {
     }
     処理中を置く(true);
     try {
+      if (await 登録を断る()) return;
       // Google で入った人にも、団体ログインのパスワードを持たせる。持てないまま団体を作ると、
       // 団体IDとパスワードでは誰も入れない団体ができる。作らずにこの画面に残す
       try {
@@ -595,6 +617,7 @@ const LoginScreen = () => {
       }
       処理中を置く(true);
       try {
+        if (await 登録を断る()) return;
         const 宛先 = メールを整える(メールの入力);
         // 使い捨てのアドレスでは作れない（決まりも止める。雲の一覧も見る）
         if (await 使い捨てか確かめる({ Firestore, db }, 宛先)) {
@@ -616,6 +639,7 @@ const LoginScreen = () => {
     if (登.送り直しまで(Date.now(), 送った時刻()) > 0) return false;
     処理中を置く(true);
     try {
+      if (await 登録を断る(リンクの知らせを置く)) return false;
       await リンクを送る(宛先, 団体名, 種類);
       リンクの知らせを置く('送り直しました。新しいメールのリンクを押してください。');
       return true;
@@ -637,6 +661,8 @@ const LoginScreen = () => {
     処理中を置く(true);
     リンクの知らせを置く('');
     try {
+      // リンクは 1 回しか使えないので、使う前に。わけは窓の札に出ている
+      if (await 登録を断る(() => リンクの知らせを置く('いまは作れません。再開したあとに、もう一度お試しください。'))) return;
       // 前に押して、リンクで入ったところで止まった（下の問い合わせが通らなかった）なら、入り直さない（リンクは 1 回しか使えない）
       const もう入っている =
         auth.currentUser && String(auth.currentUser.email || '').toLowerCase() === String(登録.メール || '').toLowerCase();
@@ -744,6 +770,7 @@ const LoginScreen = () => {
                 <Text style={styles.確認の文}>
                   {`${(登録のリンク && 登録のリンク.メール) || ''} の団体「${団体名の入力}」を作ります。次から、団体IDとこのパスワードでログインします。`}
                 </Text>
+                <止めの札 何="登録" style={{ marginBottom: 12 }} />
                 <伏せ字の欄
                   accessibilityLabel="パスワード"
                   style={styles.決め直しの欄}
@@ -1105,6 +1132,7 @@ const LoginScreen = () => {
                   )}
                   {画面の種類 === 'register' && (
                     <>
+                      <止めの札 何="登録" style={{ marginBottom: 16 }} />
                       <入力の段
                         名="団体名"
                         絵="ribbon"
