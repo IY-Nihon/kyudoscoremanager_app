@@ -292,7 +292,10 @@ export default function App() {
 
   // 入っている団体が消えていたら（持ち主が削除した・運営が消した）、ログイン画面に戻す（2026-11-03 本人）。
   // 戻さないと、ログインし直しの窓（赤い帯とパスワード）が出続け、入り直す先も無い。
-  // 雲に問い合わせて「無い」と返ったときだけ。電波が無いときは何もしない。送れていない記録は setAuth(null) が控えへ移す
+  // 雲に問い合わせて「無い」と返ったときだけ。電波が無いときは何もしない。送れていない記録は setAuth(null) が控えへ移す。
+  // 見るのは、開いたとき・入ったときと、雲に断られたとき（開いているあいだに消えた。2026-12-24）。この端末で削除・ログアウト
+  // しているあいだ（出ている途中）は見ない（自分で消した団体を「見つかりません」と言わない）
+  const 雲に断られた = useScoreStore((e) => e.入り直しが要る || e.syncStatus === '同期エラー');
   useEffect(() => {
     if (!isHydrated || !authReady || !activeGroupId || 共有の来客) return undefined;
     let 外した = false;
@@ -303,7 +306,7 @@ export default function App() {
         require('./src/db').雲の道具(),
         状.publicGroupId || activeGroupId
       );
-      if (外した || 在る !== false) return;
+      if (外した || 在る !== false || useScoreStore.getState().出ている途中) return;
       await FirebaseAuth.signOut(auth).catch(() => {});
       useScoreStore.getState().setAuth(null, null, null, null);
       // 少し待ってから出す（先に開いていた入り直しの窓が閉じるとき、戻るの履歴を 1 つ戻す。src/backToClose.js）。
@@ -321,7 +324,7 @@ export default function App() {
     return () => {
       外した = true;
     };
-  }, [isHydrated, authReady, activeGroupId, 共有の来客]);
+  }, [isHydrated, authReady, activeGroupId, 共有の来客, 雲に断られた]);
 
   // 登録メールアドレスの確認（2026-11-03 本人：確認が済むまで団体は何もできない）。
   // 持ち主はログインのメールが確認済みか、部員は団体の帳面の verified を見る。止めるのは決まりで、ここは画面を替えるだけ
