@@ -99,14 +99,18 @@ function 名前で何人も選ぶ(人たち, 名前たち) {
 function 挙げた人だけにする(結果, 欄たち, 人たち, 名前たち) {
   if (!Array.isArray(名前たち) || !名前たち.length) return { 結果, 添え書き: '' };
   const { 選んだ, 見つからない, 迷った, 同名 } = 名前で何人も選ぶ(人たち, 名前たち);
-  const 名 = new Set([...選んだ].map((人) => 詰める(人.name)));
+  // 道具によっては、同姓同名の人を「山田太郎（1年）」と分けて返す（chatStats の 見分ける名前）
+  const 名の表 = 見分ける名前(人たち);
+  const 名 = new Set([...選んだ].flatMap((人) => [詰める(人.name), 詰める(名の表.get(String(人.id)))]));
   const 出た = new Set();
   const 残り = {};
   for (const 欄 of 欄たち) {
     残り[欄] = (Array.isArray(結果[欄]) ? 結果[欄] : []).filter((行) => 名.has(詰める(行.名前)));
     残り[欄].forEach((行) => 出た.add(詰める(行.名前)));
   }
-  const 出ない = [...選んだ].map((人) => 人.name).filter((名前) => !出た.has(詰める(名前)));
+  const 出ない = [...選んだ]
+    .filter((人) => !出た.has(詰める(人.name)) && !出た.has(詰める(名の表.get(String(人.id)))))
+    .map((人) => 人.name);
   return {
     結果: {
       ...結果,
