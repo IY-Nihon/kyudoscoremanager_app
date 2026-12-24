@@ -126,18 +126,49 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
   const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
   // 板に右から 甲 乙 | 丙 丁 甲（丙の右に弐の札）。甲は 2 回引く
   const 並び = [0, 1, 2, 3];
-  // 名前の枠を聞く頼み。枠が無い（失敗した）ときは、場所の確かめの答えで置く
-  let 枠 = null;
-  const 送る = async (道, init) => {
-    if (/generateContent/.test(道))
-      return 枠
-        ? {
-            ok: true,
-            json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(枠) }] } }] }),
-          }
-        : { ok: false, status: 503 };
+  // 位置を聞く頼み（マス）。はじめは失敗させ、場所の確かめの答えで置くことを見る
+  let 位置が返る = false;
+  // 位置で聞かれたときの板（％）：右から 壱の札 甲 乙 弐の札 甲 丙 丁
+  const 板 = [
+    { 札: 1, x: 92 },
+    { 人: 0, x: 87 },
+    { 人: 1, x: 82 },
+    { 札: 2, x: 62 },
+    { 人: 0, x: 57 },
+    { 人: 2, x: 52 },
+    { 人: 3, x: 47 },
+  ];
+  const 位置の答え = (q) => {
+    const 一 = (c) => ({ choice: c, confidence: 0.97, probabilities: { [c]: 0.97 } });
+    let m;
+    if ((m = q.match(/^M0_(\d+)_(\d+)$/)))
+      return {
+        noul:
+          Number(m[2]) === 3 && 板.some((b) => b.人 === 0 && Math.floor((b.x / 100) * 12) === Number(m[1]))
+            ? 0.95
+            : 0.02,
+      };
+    if ((m = q.match(/^U_(\d)$/))) return { noul: Number(m[1]) <= 2 ? 0.99 : 0.01 };
+    if ((m = q.match(/^Y_?\d+$/))) return 一('y15');
+    if ((m = q.match(/^X(_?)(\d+)$/))) {
+      const b = 板.find((z) => (m[1] ? z.札 : z.人) === Number(m[2]));
+      return b ? 一('x' + (10 + Math.floor(b.x / 5))) : { probabilities: {} };
+    }
+    if ((m = q.match(/^([kpc])(\d*)_0_(\d)$/))) {
+      const 物 = 板.filter((z) => (m[1] === 'c' ? z.札 : z.人) === Number(m[2] || 0));
+      // まとまりは左のマスから見つかる
+      return 一('x' + (100 + (m[1] === 'k' ? [57, 87][m[3]] : 物[0].x)));
+    }
+    return null;
+  };
+  const 送る = async (_道, init) => {
     const Q = JSON.parse(init.body).questions;
+    if (Q.U_1 && !位置が返る) return { ok: false, status: 503 };
     const answers = {};
+    if (Q.U_1 || Object.keys(Q).some((q) => /^k_/.test(q))) {
+      for (const q of Object.keys(Q)) answers[q] = 位置の答え(q);
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ answers }) };
+    }
     const 選 = (c) => ({ choice: c, confidence: 0.97, probabilities: { [c]: 0.97 } });
     for (const 鍵 of Object.keys(Q)) {
       const k = Number(鍵.replace(/^[a-zA-Z]+/, ''));
@@ -188,19 +219,10 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
   assert.strictEqual(r.立たち[1][2].色, true, '2 か所目に色が無い');
   assert.strictEqual(r.立たち[0][0].色, false, '1 か所目にも色が付いた');
   assert.strictEqual(r.理由['2か所目'], 1);
-  // 2 か所の人がいる写真だけ、場所を確かめる頼みと枠の頼みが 1 回ずつ増える
+  // 2 か所の人がいる写真だけ、場所を確かめる頼みと位置の頼みが増える
   assert.strictEqual(r.回数, 5);
-  // 枠が返れば、枠の場所に置く（12/25）：右から 甲 乙 | 甲 丙 丁
-  const 箱 = (text, x, kind = 'name') => ({ text, member: null, kind, box_2d: [100, x, 200, x + 40] });
-  枠 = [
-    箱('壱', 900, 'card'),
-    箱('甲', 850),
-    箱('乙', 800),
-    箱('弐', 700, 'card'),
-    箱('甲', 650),
-    箱('丙', 600),
-    箱('丁', 550),
-  ];
+  // 位置が返れば、その場所に置く（12/25）：右から 甲 乙 | 甲 丙 丁
+  位置が返る = true;
   const w = await 立ち順を読む2('写真', 名簿, { 送る });
   assert.deepStrictEqual(
     w.立たち.map((立) => 立.map((席) => 席.名簿の番)),
@@ -209,7 +231,8 @@ test('立ち順を読む2：同じ名前が 2 か所にある人は、2 か所�
       [0, 2, 3],
     ]
   );
-  assert.strictEqual(w.立たち[1][0].色, true, '枠で置いた 2 か所目に色が無い');
+  assert.strictEqual(w.回数, 6);
+  assert.strictEqual(w.立たち[1][0].色, true, '位置で置いた 2 か所目に色が無い');
   assert.strictEqual(w.立たち[0][0].色, false);
 });
 
