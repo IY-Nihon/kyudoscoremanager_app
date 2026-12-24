@@ -315,4 +315,33 @@ test.describe('予定表もほかのタブに移っても読み続ける', () =>
     await page.getByTestId('読み取りの届いた帯-見る').click();
     await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています');
   });
+
+  test('出欠の画面を開いたまま読めなかったときも、赤い字が画面に残る（12/24 本人「赤い字で残す」）', async ({ page }) => {
+    test.setTimeout(120_000);
+    const 中継 = await 中継を止めておく(page, 503);
+    await 予定表を読み始める(page);
+    中継.開ける();
+    await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています', { timeout: 30_000 });
+    // 帯が消えたあとも残る。次に読み始めると消える
+    await page.waitForTimeout(8000);
+    await expect(page.getByTestId('予定表の読み取りの誤り')).toBeInViewport();
+    const 選ぶ = page.waitForEvent('filechooser');
+    await page.getByText('ファイルを選択', { exact: true }).click();
+    await (await 選ぶ).setFiles('docs/ocr-samples/hitotsu.png');
+    await expect.poll(() => 中継.呼ばれた(), { timeout: 20_000 }).toBe(2);
+    await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています', { timeout: 30_000 });
+    // 混雑（503）はアプリが送り直さないので、1 回の読み取りで 1 回
+    expect(中継.呼ばれた()).toBe(2);
+  });
+
+  test('横向きのスマホでも、読み取り中と結果が見える所まで送られる（12/24 本人「自動で動かす」）', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 844, height: 390 });
+    const 中継 = await 中継を止めておく(page, 200, 予定表の返事);
+    await 予定表を読み始める(page);
+    await expect(page.getByText('予定表を読み取っています', { exact: true })).toBeInViewport({ ratio: 1 });
+    中継.開ける();
+    await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    await expect(page.getByText('2026-12-20', { exact: true })).toBeInViewport({ ratio: 1 });
+  });
 });
