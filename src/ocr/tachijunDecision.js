@@ -23,6 +23,7 @@ const {
   段を見つける,
   段の問い,
   二か所を見つける,
+  逆向きを切る,
   細かい問い,
   位置で置く,
 } = require('./tachijunIchi');
@@ -985,7 +986,7 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
       const 段の答え = await 聞く(段の問い(段たち, 呼, 誰たち));
       const 二か所 = Object.fromEntries(誰たち.map((i) => [i, 二か所を見つける(段の答え, 段たち, i)]));
       const Q5 = 細かい問い(粗, 段たち, 二か所, 呼, 誰たち);
-      return Object.keys(Q5).length ? { 粗, 二か所, 細: await 聞く(Q5) } : null;
+      return Object.keys(Q5).length ? { 粗, 段たち, 二か所, 細: await 聞く(Q5) } : null;
     } catch {
       return null;
     }
@@ -1040,7 +1041,11 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
           位置の答え.二か所[番へ(k)],
           位置の答え.細,
           番へ(k),
-          鎖.map((t) => t.map((x) => (x >= 二か所目 ? x : 番へ(x))))
+          逆向きを切る(
+            鎖.map((t) => t.map((x) => (x >= 二か所目 ? x : 番へ(x)))),
+            位置の答え.粗,
+            位置の答え.段たち
+          )
         )
       : null;
     if (位置の) {
@@ -1062,9 +1067,16 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
           答え['n' + x] = 選(次人 === undefined ? 'zowari' : 'p' + 本(次人));
           // 立の札はこの名前の右にあるので、次の人の「右どなりは札」という答えは使わない
           if (札 && 次人 !== undefined) 答え['f' + 次人] = 選('hito');
+          // 同じ札を右どなりと答えたほかの人からは外す（札の取り合いの答えは、2 か所のどちらかを区別していない）
+          if (札)
+            for (const y of [...居.map(K), k, 別]) {
+              const f = y !== x && 答え['f' + y] && 答え['f' + y].probabilities;
+              if (!f || !f['b' + 札]) continue;
+              答え['f' + y] = { probabilities: { ...f, hito: (f.hito || 0) + f['b' + 札], ['b' + 札]: 0 } };
+            }
         }
-      // 立の番号がはっきり違うとき（0.5 以上）だけ、番号の順に入れ替える。差が無ければ、同じ段なら右から、
-      // 段が違えば元の並びの順のまま      // （四の札だけの写真で、どの人も 4 前後と答え、わずかな差で立の前後が逆になった）
+      // 切れた並びの順：同じ段なら右から。段が違えば、立の番号がはっきり違うとき（0.5 以上）だけ番号の順、
+      // 差が無ければ元の並びの順のまま（札の無い写真では「何番目の立か」の答えはあてにならない）
       const 番 = (t) =>
         Object.entries((答え['t' + t[0]] && 答え['t' + t[0]].probabilities) || {}).reduce(
           (a, [c, p]) => a + Number(c.slice(1)) * p,
@@ -1073,13 +1085,14 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
       // 並びの頭（2 回引く人なら、その次の人）のおおよその位置
       const 頭の所 = (t) => {
         const x = t.find((y) => !仮.includes(y) && y < 二か所目);
-        return x === undefined ? null : おおよその位置(位置の答え.粗, 番へ(x));
+        if (x === undefined) return null;
+        const 所 = おおよその位置(位置の答え.粗, 番へ(x));
+        return 所 && { ...所, 段: 位置の答え.段たち.findIndex((d) => d.人たち.includes(番へ(x))) };
       };
       const 先に来る = (t, u) => {
-        const 差 = 番(u) - 番(t);
-        if (Math.abs(差) >= 0.5) return 差 > 0;
         const [a, b] = [頭の所(t), 頭の所(u)];
-        return !!a && !!b && Math.abs(a.y - b.y) < 8 && a.x > b.x + 5;
+        if (a && b && a.段 === b.段) return a.x > b.x;
+        return 番(u) - 番(t) >= 0.5;
       };
       const 順 = [];
       for (const t of 鎖) {
