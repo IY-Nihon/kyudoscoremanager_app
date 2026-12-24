@@ -77,9 +77,20 @@ function カード({ 図, 大きく }) {
 }
 
 // ── 記録表（記録 1 件） ──
+/**
+ * 記録表・マス目の名前の幅。大きく出した窓では、いちばん長い名前に合わせて広げ、入らない分は折り返す
+ * （前は大きく出しても「試作 さ…」と切れ、誰の行か分からなかった。12/24）
+ */
+function 名の列の幅(行たち, 大きく) {
+  if (!大きく) return 62;
+  const 長さ = Math.max(...行たち.map((行) => Array.from(String(行.名 || '')).length));
+  return Math.max(62, Math.min(100, 長さ * 14 + 6));
+}
+
 function 記録表({ 図, 大きく }) {
   if (!Array.isArray(図.行) || !図.行.length) return null;
   const 立 = 図.立の射数 || 4;
+  const 名の幅 = 名の列の幅(図.行, 大きく);
   const 升 = 大きく ? 22 : 15;
   const 字 = 大きく ? 14 : 12;
   const 射の数 = Math.max(...図.行.map((行) => (行.印たち || []).length));
@@ -88,7 +99,7 @@ function 記録表({ 図, 大きく }) {
     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
       <View>
         <View style={styles.記録表の行}>
-          <Text style={[styles.記録表の名, { fontSize: 11, color: 色.灰 }]} />
+          <Text style={[styles.記録表の名, { width: 名の幅, fontSize: 11, color: 色.灰 }]} />
           {/* 計は名前のすぐ右（射が多い記録は右へ流すので、後ろに置くとスマホで見えなかった） */}
           <Text style={[styles.記録表の計, { fontSize: 11, color: 色.灰, fontWeight: 'normal' }]}>計</Text>
           {Array.from({ length: 立の数 }, (_, i) => (
@@ -106,7 +117,10 @@ function 記録表({ 図, 大きく }) {
           const 射 = 印たち.filter((印) => 印 === '○' || 印 === '×').length;
           return (
             <View key={r} style={[styles.記録表の行, r % 2 === 1 && { backgroundColor: 色.地 }]}>
-              <Text style={[styles.記録表の名, { fontSize: 字 }]} numberOfLines={1}>
+              <Text
+                style={[styles.記録表の名, { width: 名の幅, fontSize: 字 }]}
+                numberOfLines={大きく ? undefined : 1}
+              >
                 {行.名}
               </Text>
               <Text style={[styles.記録表の計, { fontSize: 字 }]}>{射 ? `${中}/${射}` : '—'}</Text>
@@ -149,15 +163,20 @@ function 記録表({ 図, 大きく }) {
 
 // ── マス目（出欠の月ごと） ──
 function マス目({ 図, 大きく }) {
+  const [幅, 測る] = use幅();
   if (!Array.isArray(図.列) || !図.列.length || !Array.isArray(図.行) || !図.行.length) return null;
-  const 升 = 大きく ? 40 : 30;
+  const 名の幅 = 名の列の幅(図.行, 大きく);
+  // 大きく出した窓は、月が全部入る幅まで升を縮める（30 を割るときだけ横に流す）
+  const 入る升 = 幅 > 0 ? Math.floor((幅 - 名の幅) / 図.列.length) - 2 : 40;
+  const 升 = 大きく ? Math.max(30, Math.min(40, 入る升)) : 30;
+  const 流す = 幅 > 0 && 名の幅 + (升 + 2) * 図.列.length > 幅 + 2;
   const 字 = 大きく ? 12 : 11;
   return (
-    <View>
+    <View onLayout={測る}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View>
           <View style={styles.マス目の行}>
-            <Text style={styles.マス目の名} />
+            <Text style={[styles.マス目の名, { width: 名の幅 }]} />
             {図.列.map((名, i) => (
               <Text
                 key={i}
@@ -169,7 +188,10 @@ function マス目({ 図, 大きく }) {
           </View>
           {図.行.map((行, r) => (
             <View key={r} style={styles.マス目の行}>
-              <Text style={[styles.マス目の名, { fontSize: 大きく ? 14 : 12.5 }]} numberOfLines={1}>
+              <Text
+                style={[styles.マス目の名, { width: 名の幅, fontSize: 大きく ? 14 : 12.5 }]}
+                numberOfLines={大きく ? undefined : 1}
+              >
                 {行.名}
               </Text>
               {(行.値たち || []).map((値, i) => {
@@ -198,7 +220,9 @@ function マス目({ 図, 大きく }) {
           ))}
         </View>
       </ScrollView>
-      <Text style={styles.添え書き}>色が濃いほど出席率が高い（数字は %）</Text>
+      <Text style={styles.添え書き}>
+        {`色が濃いほど出席率が高い（数字は %）${流す ? '。横にスクロールできます' : ''}`}
+      </Text>
     </View>
   );
 }
