@@ -374,3 +374,75 @@ test('立ち順を読む2：隣どうしの 2 人が同じ立の札を右どな�
     );
   }
 });
+
+/** 正しい並び（番の配列）を知っている板。となりどうしかの問い（w）と、どちらが右か（h）には正しく答える */
+const 並びを知る板 = (正, 上書き, 追加の答え = {}) => {
+  const 偽 = 偽の板();
+  const 記 = { 追加: 0 };
+  const 送る = async (道, init) => {
+    const Q = JSON.parse(init.body).questions;
+    const j = await (await 偽.送る(道, init)).json();
+    for (const q of Object.keys(Q)) {
+      const w = q.match(/^w(\d+)_(\d+)$/);
+      const h = q.match(/^h(\d+)_(\d+)$/);
+      const 位 = (k) => 正.indexOf(Number(k) - 10);
+      if (w) {
+        記.追加++;
+        j.answers[q] = { noul: 位(w[1]) >= 0 && 位(w[2]) === 位(w[1]) + 1 ? 0.95 : 0.05 };
+      } else if (h) {
+        const 右 = 位(h[1]) < 位(h[2]) ? h[1] : h[2];
+        j.answers[q] = { choice: 'p' + 右, confidence: 0.93, probabilities: { ['p' + 右]: 0.93 } };
+      }
+      if (上書き[q]) j.answers[q] = 上書き[q];
+      if (追加の答え[q]) j.answers[q] = 追加の答え[q];
+    }
+    return { ok: true, json: async () => j };
+  };
+  return { 送る, 記 };
+};
+const 選 = (c, p) => ({ choice: c, confidence: p, probabilities: { [c]: p } });
+const 五人 = ['甲 一', '乙 二', '丙 三', '丁 四', '戊 五'].map((name) => ({ name }));
+const 並び = (r) => r.立たち.flat().map((席) => 席.名簿の番);
+
+// 写っているのに「写っていない」と答えた乙（甲と丙の間）。甲と丙の間に人はいないかの問いは 0.01
+const 抜け = {
+  u11: { noul: 0.03 },
+  z11: { probabilities: { hikite: 0.71, nai: 0.26, ran: 0.03 } },
+  n10: { choice: 'p12', confidence: 0.4, probabilities: { p12: 0.4, p13: 0.3, zowari: 0.3 } },
+  m12: { choice: 'p10', confidence: 0.4, probabilities: { p10: 0.4, p13: 0.3, zhajime: 0.3 } },
+  y10_12: { noul: 0.01 },
+};
+test('立ち順を読む2：並びのまんなかで抜けた人を、間に入れる。色を付けて見てもらう（12/25 d8c1ffe4）', async () => {
+  const 板 = 並びを知る板([0, 1, 2, 3], 抜け);
+  const r = await 立ち順を読む2('x', 五人, { 送る: 板.送る });
+  assert.deepStrictEqual(並び(r), [0, 1, 2, 3]);
+  assert.strictEqual(r.立たち.flat()[1].色, true);
+  assert.ok(!r.抜けかもの番.includes(1));
+});
+
+test('立ち順を読む2：間の人がはっきりしなければ入れない（写っているかもしれない部員に出す）', async () => {
+  const 板 = 並びを知る板([0, 1, 2, 3], 抜け, { w10_11: { noul: 0.4 }, w11_12: { noul: 0.4 } });
+  const r = await 立ち順を読む2('x', 五人, { 送る: 板.送る });
+  assert.deepStrictEqual(並び(r), [0, 2, 3]);
+  assert.ok(r.抜けかもの番.includes(1));
+});
+
+// 正しくは 甲・丙・乙・丁 なのに、甲・乙・丙・丁 とつないだ（乙の確かめは 0.05）
+const 逆 = {
+  n11: { choice: 'p12', confidence: 0.25, probabilities: { p12: 0.27, p13: 0.25, p10: 0.24, zowari: 0.24 } },
+  c12: { noul: 0.05 },
+  f12: 選('hito', 0.95),
+};
+test('立ち順を読む2：隣どうしで入れ替わった 2 人を、正しい順に直す（12/25 8e7a5773）', async () => {
+  const 板 = 並びを知る板([0, 2, 1, 3], 逆);
+  const r = await 立ち順を読む2('x', 五人, { 送る: 板.送る });
+  assert.ok(板.記.追加 > 0, '追加の問いが出ていない');
+  assert.deepStrictEqual(並び(r), [0, 2, 1, 3]);
+});
+
+test('立ち順を読む2：確かめが低くても、並びが正しければ入れ替えない', async () => {
+  const 板 = 並びを知る板([0, 1, 2, 3], 逆);
+  const r = await 立ち順を読む2('x', 五人, { 送る: 板.送る });
+  assert.ok(板.記.追加 > 0, '追加の問いが出ていない');
+  assert.deepStrictEqual(並び(r), [0, 1, 2, 3]);
+});
