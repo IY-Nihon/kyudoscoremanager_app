@@ -164,6 +164,61 @@ test('ログインの前の登録のメールは、団体なしで送る', (t) =
   assert.deepEqual(送った, [['https://chukei.example/kaisu', { 団体: '', 数: { 登録のメール: 1 } }]]);
 });
 
+// ── 利用者から運営者へ届いた物 ──
+
+test('届いたことは、すぐに、あったことだけを送る。団体も付けず、画面の回数とも混ぜない', (t) => {
+  const { 回, 送った } = 場を作る(t);
+  回.画面を数える('設定');
+  回.届いたと伝える('お問い合わせ');
+  assert.deepEqual(送った, [['https://chukei.example/kaisu', { 数: { お問い合わせ: 1 } }]]);
+  回.数えを送る();
+  assert.deepEqual(送った[1][1].数, { 設定: 1 });
+});
+
+test('共有のリンクで見に来た人からも伝える（不具合の便りは、その人からも届く）', (t) => {
+  const { 回, 送った } = 場を作る(t, { 来客: true });
+  回.届いたと伝える('不具合の報告');
+  assert.equal(送った.length, 1);
+});
+
+test('伝えられないときは、黙ってやめる（送ったあとに呼ぶので、投げると送り直しになる）', (t) => {
+  for (const 足す of [{ webでない: true }, { 印: false }]) {
+    const { 回, 送った } = 場を作る(t, 足す);
+    回.届いたと伝える('お問い合わせ');
+    assert.deepEqual(送った, []);
+  }
+  const { 回, 送った } = 場を作る(t);
+  const お試し = t.mock.method(require('../src/otameshi'), 'お試し中', () => true);
+  回.届いたと伝える('お問い合わせ');
+  assert.deepEqual(送った, []);
+  お試し.mock.restore();
+  t.mock.method(globalThis.navigator, 'sendBeacon', () => {
+    throw new TypeError('x');
+  });
+  回.届いたと伝える('お問い合わせ');
+});
+
+test('伝えるのは、4 つとも雲に書けたあと', () => {
+  const 読む = (道) =>
+    require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 道), 'utf8');
+  for (const [道, 書けた, 名] of [
+    ['SettingsInquiry.js', 'await 一括.commit();', 'お問い合わせ'],
+    [
+      'errorReporter.js',
+      'await 決まり.間に合わなければ諦める(一括.commit(), 送るのを待つ時間);',
+      '不具合の報告',
+    ],
+    ['LoginScreen.js', "'[Login] 団体の種類を置けませんでした'", '団体の登録'],
+    ['useScoreStore.js', 'await 消去.団体を消す(', '団体の削除'],
+  ]) {
+    const 字 = 読む(道);
+    const 呼ぶ所 = 字.indexOf(`届いたと伝える('${名}')`);
+    assert.ok(呼ぶ所 > 0, 道);
+    const 間 = 呼ぶ所 - 字.indexOf(書けた);
+    assert.ok(間 > 0 && 間 < 700, `${道}：書けた所のすぐあと（${間}）`);
+  }
+});
+
 test('数える名前は、下のタブの名前と同じ（食い違うと、中継が黙って捨てる）', () => {
   const 読む = (道) =>
     require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 道), 'utf8');
@@ -183,6 +238,10 @@ test('ポリシー：数える項目・預ける先・消すまでの日数・�
   assert.match(条(4), /### 8\. 利用状況に関する情報/);
   assert.match(条(4), /画面の種類ごとに表示された回数（日及び団体ごとに集計したもの）/);
   assert.match(条(4), /表示した者を識別する情報は含みません/);
+  assert.match(
+    条(4),
+    /お問い合わせ、不具合の報告並びに団体アカウントの登録及び削除があった回数（日ごとに集計したもの）/
+  );
   assert.match(条(14), /\| Cloudflare, Inc\. \| Cloudflare Workers 及び Cloudflare D1 \| .*第4条8/);
   assert.match(条(18), /^7\. 第4条8の情報は、取得の日から31日を経過した後に消去します。$/m);
   assert.match(字.split('## 制定及び改定の履歴')[1], /第4条に、画面の種類ごとの表示の回数/);

@@ -1057,6 +1057,7 @@ const useScoreStore = zustand.create()(
               { db: Firebaseの器.db, a: Firestore, auth: Firebaseの器.auth, o: FirebaseAuth },
               { 団体ID, email: 宛先, 合言葉, 進み, 本人確認のあと: 見張りを止める }
             );
+            require('./kaisu').届いたと伝える('団体の削除');
             return { ok: true, 件数: 結果.件数 };
           } catch (誤り) {
             見張りを戻す();

@@ -154,6 +154,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
         device: String(使っている.端末 || '').slice(0, 300),
       });
       await 一括.commit();
+      require('./kaisu').届いたと伝える('お問い合わせ');
       Alert.alert('完了', 'お問い合わせを送信しました');
       空にして閉じる();
     } catch (err) {
