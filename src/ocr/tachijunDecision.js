@@ -28,6 +28,8 @@ const {
   逆向きを切る,
   細かい問い,
   位置で置く,
+  となりの問い: 近い人の問い,
+  段の並び,
 } = require('./tachijunIchi');
 
 const 模型 = 'gemini-decision-2';
@@ -810,12 +812,13 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
               p[b] = 0;
             }
         // まだ決まらず、取り合う 2 人が並びで隣どうしなら、後ろ（札のすぐ左）の人のもの。前の人は札の右にいる
-        //（12/25：a9e1df24 の「弐」の札の右の人と左の人が、2 人とも右どなりを札と答えた）
+        //（12/25：a9e1df24 の「弐」の札の右の人と左の人が、2 人とも右どなりを札と答えた。
+        // どちらの札かの問いは同じ写真でも 0.56 と 0.58 で入れ替わったので、0.8 に届かない答えは見ない）
         const 残 = 札人[b].filter((k) => 確(答え, 'f' + k, b) >= 0.5);
         const 並 = 鎖.flat();
         if (残.length === 2) {
           const [x, y] = 残.sort((k, l) => 並.indexOf(k) - 並.indexOf(l));
-          if (並.indexOf(y) - 並.indexOf(x) === 1 && (!a || a.choice !== 'p' + x)) {
+          if (並.indexOf(y) - 並.indexOf(x) === 1) {
             const p = 答え['f' + x].probabilities;
             p.hito = (p.hito || 0) + p[b];
             p[b] = 0;
@@ -1012,6 +1015,104 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     鎖 = 並べる(つなぐ(居.map(K), 答え), 答え);
     足し = 回 < 2 ? 拾う(新答) : [];
   }
+  // 並びのまんなかの抜けと、隣どうしの入れ替わりを、となりどうしかの問いで直す（12/25 本人「完璧にして」。d8c1ffe4・8e7a5773）。
+  // 正しい写真の隣どうし 297 組で測ると、間違って入れ替える組・いない人を入れる組は 0（いない人の答えは全部 0.5 未満、
+  // 本当の隣どうしが 0.1 未満になった組も 0）。聞けなければ今までの並びのまま
+  const 直した人 = new Set();
+  if (!足した) {
+    const 二 = (x) => はい(答え, 'd' + x) >= 0.5;
+    const となりの問い = (x, y) => ({
+      type: 'noul',
+      instructions:
+        前 +
+        `「${呼[番へ(x)]}」の名札のすぐ左どなりにある名札は、「${呼[番へ(y)]}」の名札である（間に立の番号の札や空きがあってもよいが、ほかの人の名札は無い）。`,
+    });
+    const Q3 = {};
+    const 間たち = [];
+    const 組たち = [];
+    const 候補 = 番たち
+      .filter((i) => !居.includes(i) && 欄の度(i) < 0.5 && P(答え, 'z' + K(i), 'hikite') >= 0.3)
+      .map(K);
+    const 違う = (k) => a2['c' + k] && はい(a2, 'c' + k) < 0.5;
+    for (const t of 鎖)
+      for (let n = 1; n < t.length; n++) {
+        const [x, y] = [t[n - 1], t[n]];
+        if (二(x) || 二(y)) continue;
+        if (a2[`y${x}_${y}`] && はい(a2, `y${x}_${y}`) < 0.1) {
+          if (!候補.length) continue;
+          間たち.push([x, y]);
+          for (const e of 候補) {
+            Q3[`w${x}_${e}`] = となりの問い(x, e);
+            Q3[`w${e}_${y}`] = となりの問い(e, y);
+          }
+        } else if (違う(x) || 違う(y)) {
+          const [p, q] = [t[n - 2], t[n + 1]];
+          組たち.push([p, x, y, q]);
+          for (const [a, b] of [
+            [p, x],
+            [x, y],
+            [y, q],
+            [p, y],
+            [y, x],
+            [x, q],
+          ])
+            if (a !== undefined && b !== undefined) Q3[`w${a}_${b}`] = となりの問い(a, b);
+          const [小, 大] = [x, y].sort((a, b) => a - b);
+          Q3[`h${x}_${y}`] = {
+            type: 'choice',
+            instructions:
+              前 +
+              `「${呼[番へ(小)]}」の名札と「${呼[番へ(大)]}」の名札は、となりどうしに並んでいます。右側にあるのはどちらですか。`,
+            criteria: { ['p' + 小]: 呼[番へ(小)], ['p' + 大]: 呼[番へ(大)] },
+          };
+        }
+      }
+    let a3 = null;
+    if (Object.keys(Q3).length)
+      try {
+        a3 = await 聞く(Q3);
+      } catch {
+        // 今までの並びのまま
+      }
+    if (a3) {
+      for (const [x, y] of 間たち) {
+        const 点 = 候補
+          .filter((e) => !居.includes(番へ(e)))
+          .map((e) => [e, Math.max(はい(a3, `w${x}_${e}`), はい(a3, `w${e}_${y}`))])
+          .sort((a, b) => b[1] - a[1]);
+        if (!点.length || 点[0][1] < 0.8 || (点[1] && 点[1][1] >= 0.5)) continue;
+        const [e] = 点[0];
+        居 = [...居, 番へ(e)];
+        鎖 = 鎖.map((t) => t.flatMap((k) => (k === y && t.includes(x) ? [e, y] : [k])));
+        // 立は、左右の人と同じにする（右どなりは人・立は右の人の答え）
+        答え['f' + e] = { probabilities: { hito: 1 } };
+        答え['t' + e] = 答え['t' + x];
+        直した人.add(e);
+      }
+      const 和 = (組) =>
+        組
+          .filter(([a, b]) => a !== undefined && b !== undefined)
+          .reduce((v, [a, b]) => v + Math.log(はい(a3, `w${a}_${b}`) + 0.02), 0);
+      for (const [p, x, y, q] of 組たち) {
+        if (直した人.has(x) || 直した人.has(y)) continue;
+        if (P(a3, `h${x}_${y}`, 'p' + y) < 0.8) continue;
+        const 今の = 和([
+          [p, x],
+          [x, y],
+          [y, q],
+        ]);
+        const 逆の = 和([
+          [p, y],
+          [y, x],
+          [x, q],
+        ]);
+        if (逆の <= 今の) continue;
+        鎖 = 鎖.map((t) => t.map((k) => (k === x ? y : k === y ? x : k)));
+        直した人.add(x);
+        直した人.add(y);
+      }
+    }
+  }
   // 2 か所の人の場所を、候補ごとに「はい・いいえ」で確かめる（4 回目の頼み。2 か所の人がいる写真だけ）。
   // 手書きの名前の左右どなりは、選ぶ形の問いでは外れやすい（12/21 本人「精度を上げる」。8e7a5773・d8c1ffe4）。
   // 候補は、左右どなりの答えの上位 3 人・今の 1 か所のとなり・並びの両端の人。手書きは並びの端に書き足されやすい
@@ -1025,10 +1126,12 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
       const 粗 = await 聞く(おおよその問い(呼, 居, 誰たち));
       const 段たち = 段を見つける(粗, 居, 誰たち);
       if (!段たち.length) return null;
-      const 段の答え = await 聞く(段の問い(段たち, 呼, 誰たち));
+      const 段の答え = await 聞く({ ...段の問い(段たち, 呼, 誰たち), ...近い人の問い(粗, 段たち, 呼) });
       const 二か所 = Object.fromEntries(誰たち.map((i) => [i, 二か所を見つける(段の答え, 段たち, i)]));
       const Q5 = 細かい問い(粗, 段たち, 二か所, 呼, 誰たち);
-      return Object.keys(Q5).length ? { 粗, 段たち, 二か所, 細: await 聞く(Q5) } : null;
+      return Object.keys(Q5).length
+        ? { 粗, 段たち, 二か所, 細: await 聞く(Q5), 並び: 段の並び(粗, 段たち, 段の答え, 二か所) }
+        : null;
     } catch {
       return null;
     }
@@ -1070,6 +1173,36 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     for (const [q, a] of Object.entries(a4)) {
       const m = q.match(/^v([LR])(\d+)_(\d+)$/);
       if (m) (場所の点[m[2]] = 場所の点[m[2]] || []).push({ 向: m[1], 人: Number(m[3]), 点: はい(a4, q) });
+    }
+  }
+  // 位置の答えがそろった写真は、ほかの人の並びも位置で決め直す（段の中は右から左。段の順は、立の番号がはっきり違えば番号の順、
+  // 差が無ければ今の並びで先に出る順）。2 か所の人は、下で位置の所に置く
+  if (位置の答え) {
+    const { 粗, 段たち, 二か所, 細 } = 位置の答え;
+    const ほか = 居.filter((i) => !二か所の人.includes(K(i)));
+    const 前の列 = 鎖.flat().filter((k) => !二か所の人.includes(k));
+    const 立の番 = (t) =>
+      Object.entries((答え['t' + K(t[0])] && 答え['t' + K(t[0])].probabilities) || {}).reduce(
+        (a, [c, p]) => a + Number(c.slice(1)) * p,
+        0
+      );
+    const 先頭 = (t) => Math.min(...t.map((i) => 前の列.indexOf(K(i))));
+    const 新 = 位置の答え.並び
+      .map((t) => [...t])
+      .sort((a, b) => {
+        const 差 = 立の番(a) - 立の番(b);
+        return Math.abs(差) >= 0.5 ? 差 : 先頭(a) - 先頭(b);
+      });
+    const 置ける = 二か所の人.every((k) =>
+      位置で置く(二か所[番へ(k)], 細, 番へ(k), 逆向きを切る(新, 粗, 段たち))
+    );
+    if (置ける && ほか.every((i) => 新.some((t) => t.includes(i)))) {
+      鎖 = 新.map((t) => t.map(K));
+      const 後の列 = 鎖.flat();
+      for (const k of 後の列) {
+        const [m, n] = [前の列.indexOf(k), 後の列.indexOf(k)];
+        if (前の列[m - 1] !== 後の列[n - 1] || 前の列[m + 1] !== 後の列[n + 1]) 直した人.add(k);
+      }
     }
   }
   // 2 か所の人を、2 か所それぞれの場所に置く。足すほうは 別名（k + 二か所目）で並びに入れ、答え（左右・立・右どなりの物）も別名で持つ。
@@ -1164,6 +1297,8 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
       置けた二か所.add(k);
       continue;
     }
+    // 位置で並べ直したあとで置けなかった（ふつうは起きない）ときも、名前は落とさない
+    if (!鎖.some((t) => t.includes(k))) 鎖 = [...鎖, [k]];
     // 確かめの答えで、点の高い 2 か所（0.5 以上）が見つかれば、そこに置く
     {
       const 新 = 鎖.map((t) => t.filter((x) => x !== k)).filter((t) => t.length);
@@ -1326,6 +1461,8 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         はい(a2, 'x' + K(i)) >= (終.食い違い.has(i) ? 0.5 : 0.95)
       )
         抜けかも.delete(i);
+    // 並びを直した人は、確かめの答えが直す前の並びのものなので、色を残して見てもらう
+    for (const k of 直した人) 終.色.add(k);
   }
   for (const i of 弱い人) if (!居.includes(i)) 抜けかも.add(i);
   // 知らせの数は、画面に名前を出す人の数（知らせがあるのに画面に何も出ない、を無くす）
