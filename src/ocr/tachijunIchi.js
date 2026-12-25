@@ -50,15 +50,37 @@ function おおよその位置(答え, i) {
   return x === null || y === null ? null : { x, y };
 }
 
-/** 1 回目の問い。誰たち＝2 回引く人の名簿の番（聞かない）、居＝立ち順の中の人の名簿の番 */
-function おおよその問い(呼, 居, 誰たち) {
+/** 人（名簿の番）ごとの、おおよその横と縦の位置の問い */
+function 人の位置の問い(呼, 人たち) {
   const Q = {};
-  for (const i of 居) {
-    if (誰たち.includes(i)) continue;
+  for (const i of 人たち) {
     const 頭 = 前 + `「${呼[i]}」の名前の中心は、`;
     Q[`X${i}`] = { type: 'choice', instructions: 頭 + 横を聞く, criteria: 横の選択 };
     Q[`Y${i}`] = { type: 'choice', instructions: 頭 + 縦を聞く, criteria: 縦の選択 };
   }
+  return Q;
+}
+
+/**
+ * 「欠席・遅刻などの欄の人」か迷う人を、縦の位置で分ける。立ち順の人（確かな人）の段と 8％ より近ければ立ち順（0）、
+ * 離れていれば欄（1）。位置の分からない人は入れない
+ * @returns {[number, 0|1][]} [名簿の番, 欄か]
+ */
+function 欄の人を分ける(答え, 確かな人, 迷う人) {
+  const 段たち = 段を見つける(答え, 確かな人, []);
+  if (!段たち.length) return [];
+  return 迷う人.flatMap((i) => {
+    const p = おおよその位置(答え, i);
+    return p ? [[i, Math.min(...段たち.map((d) => Math.abs(d.y - p.y))) < 8 ? 0 : 1]] : [];
+  });
+}
+
+/** 1 回目の問い。誰たち＝2 回引く人の名簿の番（聞かない）、居＝立ち順の中の人の名簿の番 */
+function おおよその問い(呼, 居, 誰たち) {
+  const Q = 人の位置の問い(
+    呼,
+    居.filter((i) => !誰たち.includes(i))
+  );
   for (let n = 1; n <= 6; n++) {
     const 名 = `${n} 番目の立の番号の札や見出し${札の呼び名(n)}`;
     Q[`U_${n}`] = { type: 'noul', instructions: 前 + `${名}が、写真に写っている。` };
@@ -319,6 +341,8 @@ module.exports = {
   平均,
   おおよその位置,
   おおよその問い,
+  人の位置の問い,
+  欄の人を分ける,
   段を見つける,
   段の問い,
   二か所を見つける,
