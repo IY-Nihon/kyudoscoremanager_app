@@ -67,6 +67,21 @@ const 同じメールの団体を引く = (宛先) =>
       ),
     { 回数: 6, 間: 2000, 入った直後: true }
   );
+/**
+ * この口座で登録メールアドレスの切り替えを頼んだまま、まだ仕上がっていない団体を引く（2026-12-25）。
+ * 確認のリンクを押してから団体に一度入るまでは、認証は新しいアドレス・帳面は前のアドレスなので、アドレスで引いても見つからない。
+ * 見つからないまま作る画面へ進むと、「やめる」で団体の口座が消え、「作成」で団体のパスワードが替わって団体がもう 1 つできた。
+ * 決まり（firestore.rules の group_accounts の list）は、頼んだ口座（pendingUid）が自分の帳面だけ通す
+ */
+const 切り替え途中の団体を引く = (番号) =>
+  何度か送る(() =>
+    Firestore.getDocsFromServer(
+      Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('pendingUid', '==', 番号))
+    )
+  );
+// もう団体があるときの知らせ（メールのリンク・Google のどちらで作ろうとしたときも同じ文）
+const もう団体がある文 = (宛先, 団体ID) =>
+  `このメールアドレス（${宛先}）の団体はもうあります${団体ID ? `（団体ID ${団体ID}）` : ''}。団体IDとパスワードでログインしてください。パスワードを忘れたときは、ログインの画面の「パスワードを忘れた」から決め直せます。`;
 // 団体名（groups/{団体}.groupName）を読む。知らせの文に添えるだけなので、読めない・遅いときは空にする（待たせない）
 const 団体名を読む = async (団体) => {
   try {
@@ -335,6 +350,15 @@ const LoginScreen = () => {
    * 団体IDの採番・公開の帳面・同意の記録・案内の出し方を1か所にまとめ、
    * 片方だけ直して食い違うことがないようにする。
    */
+  // いま作ろうとして新しくできた認証の口座の番号。やめた・作れなかったときに消してよいのは、この口座だけ。
+  // 前からある口座は、ほかの団体の口座や、登録しかけの人の口座かもしれないので消さずに出るだけにする（2026-12-25）
+  const 新しくできた口座 = React.useRef(null);
+  const 新しい口座か = () =>
+    !!(auth && auth.currentUser) && 新しくできた口座.current === auth.currentUser.uid;
+  const 新しくできたか控える = (結果) => {
+    const 添え = FirebaseAuth.getAdditionalUserInfo(結果);
+    if (添え && 添え.isNewUser) 新しくできた口座.current = 結果.user.uid;
+  };
   const 団体を作る = async (メール, 試した回 = 0) => {
     const 団体ID = Math.floor(1e5 + 9e5 * Math.random()).toString();
     const 帳面 = Firestore.doc(db, 'group_accounts', 団体ID);
@@ -361,9 +385,9 @@ const LoginScreen = () => {
         Object.assign({ name: 団体名の入力, createdAt: new Date() }, require('./legalDocs').同意の記録())
       );
     } catch (書けなかった) {
-      // 認証の利用者だけが残ると、同じアドレスで作り直せなくなる
+      // 認証の利用者だけを残さない。消すのは、いま新しくできた口座だけ
       try {
-        if (auth && auth.currentUser) await FirebaseAuth.deleteUser(auth.currentUser);
+        if (新しい口座か()) await FirebaseAuth.deleteUser(auth.currentUser);
       } catch {
         /* 消せなくても、元の失敗をそのまま伝える */
       }
@@ -415,6 +439,7 @@ const LoginScreen = () => {
     処理中を置く(true);
     try {
       const 結果 = await FirebaseAuth.signInWithPopup(auth, new FirebaseAuth.GoogleAuthProvider());
+      新しくできたか控える(結果);
       const メール = 結果?.user?.email;
       if (!メール) throw new Error('Google からメールアドレスを受け取れませんでした');
       if (await 使い捨てか確かめる({ Firestore, db }, メール)) {
@@ -428,15 +453,29 @@ const LoginScreen = () => {
       // 入った直後はほかの窓の古い証で断られることがあるので、少し待って聞き直す（何度か送る の 入った直後）
       const パスワードがある = (結果.user.providerData || []).some((p) => p && p.providerId === 'password');
       const 既に = await 同じメールの団体を引く(メール).catch(() => null);
+      // 前からある口座なら、アドレスを切り替えたばかりの団体の口座でないかも見る
+      const 途中 =
+        既に && 既に.empty && !新しい口座か()
+          ? await 切り替え途中の団体を引く(結果.user.uid).catch(() => null)
+          : undefined;
       // 確かめられなかったら作らない（メールのリンクで作るのと同じ。11/2 本人「Google で作るときも止める」）。Google は
       // 同じメールの口座に入る（A27）ので、無いものとして進むと、もう団体があるアドレスのパスワードを黙って変え、同じメールの
       // 団体をもう 1 つ作り、窓の「やめる」ではその口座ごと消しうった（12/13 の点検。前は断られたら見ずに進んでいた）。消さずに出る
-      if (!既に) {
+      if (!既に || 途中 === null) {
         await FirebaseAuth.signOut(auth).catch(() => {});
         Alert.alert(
           '登録失敗',
           '団体がもうあるかを確かめられませんでした。電波の良い場所で、もう一度お試しください。'
         );
+        return;
+      }
+      if (途中 && !途中.empty) {
+        // 団体IDとパスワードで入ると、帳面のアドレスも新しいほうに直る（src/groupLogin.js の 団体として入る）
+        const 番号 = 途中.docs[0].id;
+        await FirebaseAuth.signOut(auth).catch(() => {});
+        団体IDの入力を置く(番号);
+        画面の種類を置く('login_group');
+        Alert.alert('もう団体があります', もう団体がある文(メール, 番号));
         return;
       }
       if (!既に.empty) {
@@ -467,10 +506,11 @@ const LoginScreen = () => {
       処理中を置く(false);
     }
   });
-  // Google を選んだあとにやめたら、団体の無い認証の利用者を残さない
+  // Google を選んだあとにやめたら、いま新しくできた認証の利用者は残さない。前からある口座は消さずに出る
   const Googleをやめる = async () => {
     try {
-      if (auth && auth.currentUser) await FirebaseAuth.deleteUser(auth.currentUser);
+      if (新しい口座か()) await FirebaseAuth.deleteUser(auth.currentUser);
+      else await FirebaseAuth.signOut(auth);
     } catch {
       await FirebaseAuth.signOut(auth).catch(() => {});
     }
@@ -612,7 +652,8 @@ const LoginScreen = () => {
       const もう入っている =
         auth.currentUser && String(auth.currentUser.email || '').toLowerCase() === String(登録.メール || '').toLowerCase();
       try {
-        if (!もう入っている) await FirebaseAuth.signInWithEmailLink(auth, 登録.メール, 登録.住所);
+        if (!もう入っている)
+          新しくできたか控える(await FirebaseAuth.signInWithEmailLink(auth, 登録.メール, 登録.住所));
       } catch (入れない) {
         const 理由 = 登.リンクの誤りの文(入れない);
         リンクの知らせを置く(理由.文);
@@ -624,21 +665,24 @@ const LoginScreen = () => {
       const 宛先 = (auth.currentUser && auth.currentUser.email) || 登録.メール;
       // リンクで入った直後は、同じブラウザで開いている元の窓の古い証で断られることがある。少し待って聞き直す
       const 既に = await 同じメールの団体を引く(宛先).catch(() => null);
+      // 前からある口座なら、アドレスを切り替えたばかりの団体の口座でないかも見る（Google で作るのと同じ）
+      const 途中 =
+        既に && 既に.empty && !新しい口座か()
+          ? await 切り替え途中の団体を引く(auth.currentUser.uid).catch(() => null)
+          : undefined;
       // 確かめられなかったら作らない（無いものとして進むと、もう団体があるアドレスのパスワードを黙って変えてしまう）。
       // リンクで入ったままにしておき、もう一度押せば続きから確かめる
-      if (!既に) {
+      if (!既に || 途中 === null) {
         リンクの知らせを置く('団体がもうあるかを確かめられませんでした。電波の良い場所で、もう一度「団体を作る」を押してください。');
         return;
       }
-      if (!既に.empty) {
-        const 既にのID = 既に.docs[0] && 既に.docs[0].id;
+      const ある団体 = 既に.docs[0] || (途中 && 途中.docs[0]);
+      if (ある団体) {
+        const 既にのID = ある団体.id;
         await FirebaseAuth.signOut(auth).catch(() => {});
         登録のリンクを置く(null);
         新しいパスワードを置く('');
-        Alert.alert(
-          'もう団体があります',
-          `このメールアドレス（${宛先}）の団体はもうあります${既にのID ? `（団体ID ${既にのID}）` : ''}。団体IDとパスワードでログインしてください。パスワードを忘れたときは、ログインの画面の「パスワードを忘れた」から決め直せます。`
-        );
+        Alert.alert('もう団体があります', もう団体がある文(宛先, 既にのID));
         if (既にのID) 団体IDの入力を置く(既にのID);
         画面の種類を置く('login_group');
         return;
