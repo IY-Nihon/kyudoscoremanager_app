@@ -353,20 +353,24 @@ test('立ち順を読む2：「名簿にない名前」が境目なら、その�
 
 test('立ち順を読む2：隣どうしの 2 人が同じ立の札を右どなりと答えたら、札のすぐ左（後ろ）の人から次の立にする（12/25 a9e1df24）', async () => {
   const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四'].map((name) => ({ name }));
-  const 偽 = 偽の板();
-  const 送る = async (道, init) => {
-    const j = await (await 偽.送る(道, init)).json();
-    // 札の右にいる乙も、札を右どなりと答える。どちらの札かの確かめは決め切れない
-    if (j.answers.f11) j.answers.f11 = { probabilities: { b2: 0.96, hito: 0.04 } };
-    if (j.answers.sb2) j.answers.sb2 = { choice: 'p12', confidence: 0.7, probabilities: { p12: 0.7 } };
-    return { ok: true, json: async () => j };
-  };
-  const r = await 立ち順を読む2('x', 名簿, { 送る });
-  assert.deepStrictEqual(
-    r.立たち.map((立) => 立.map((席) => 席.名簿の番)),
-    [
-      [0, 1],
-      [2, 3],
-    ]
-  );
+  for (const 選 of ['p12', 'p11']) {
+    const 偽 = 偽の板();
+    const 送る = async (道, init) => {
+      const j = await (await 偽.送る(道, init)).json();
+      // 札の右にいる乙も、札を右どなりと答える。どちらの札かの確かめは決め切れない
+      if (j.answers.f11) j.answers.f11 = { probabilities: { b2: 0.98, hito: 0.02 } };
+      if (j.answers.f12) j.answers.f12 = { probabilities: { b2: 0.96, hito: 0.04 } };
+      if (j.answers.t11) j.answers.t11 = { probabilities: { t1: 0.3, t2: 0.7 } };
+      if (j.answers.sb2) j.answers.sb2 = { choice: 選, confidence: 0.56, probabilities: { [選]: 0.56 } };
+      return { ok: true, json: async () => j };
+    };
+    const r = await 立ち順を読む2('x', 名簿, { 送る });
+    assert.deepStrictEqual(
+      r.立たち.map((立) => 立.map((席) => 席.名簿の番)),
+      [
+        [0, 1],
+        [2, 3],
+      ]
+    );
+  }
 });

@@ -810,12 +810,13 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
               p[b] = 0;
             }
         // まだ決まらず、取り合う 2 人が並びで隣どうしなら、後ろ（札のすぐ左）の人のもの。前の人は札の右にいる
-        //（12/25：a9e1df24 の「弐」の札の右の人と左の人が、2 人とも右どなりを札と答えた）
+        //（12/25：a9e1df24 の「弐」の札の右の人と左の人が、2 人とも右どなりを札と答えた。
+        // どちらの札かの問いは同じ写真でも 0.56 と 0.58 で入れ替わったので、0.8 に届かない答えは見ない）
         const 残 = 札人[b].filter((k) => 確(答え, 'f' + k, b) >= 0.5);
         const 並 = 鎖.flat();
         if (残.length === 2) {
           const [x, y] = 残.sort((k, l) => 並.indexOf(k) - 並.indexOf(l));
-          if (並.indexOf(y) - 並.indexOf(x) === 1 && (!a || a.choice !== 'p' + x)) {
+          if (並.indexOf(y) - 並.indexOf(x) === 1) {
             const p = 答え['f' + x].probabilities;
             p.hito = (p.hito || 0) + p[b];
             p[b] = 0;
