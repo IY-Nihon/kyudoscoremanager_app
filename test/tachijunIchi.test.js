@@ -11,6 +11,9 @@ const {
   位置で置く,
   となりの問い,
   段の並び,
+  所を見つける,
+  段を決める問い,
+  段を決める,
 } = require('../src/ocr/tachijunIchi');
 
 const 呼 = ['甲', '乙', '丙', '丁', '戊', '己'];
@@ -225,4 +228,28 @@ test('段の並び：間に 2 回引く人がはさまる組は、となりど�
   const 答 = { r_0_1: { noul: 0.02 }, r_1_2: { noul: 0.6 }, r_2_1: { noul: 0.7 }, r_0_2: { noul: 0.05 } };
   const 二か所 = { 9: [{ 段: 0, x: 62 }] };
   assert.deepStrictEqual(段の並び(粗, 段たち, 答, 二か所), [[0, 1, 2]]);
+});
+
+test('段を決める：同じ横の位置で 2 つの段に「ある」と答えて 3 か所に見えたら、どちらの段かを聞いて 2 か所にする（12/25 8e7a5773）', () => {
+  const 段たち = [
+    { y: 35, 人たち: [0, 1] },
+    { y: 62, 人たち: [2, 3] },
+  ];
+  const 答え = {};
+  for (const q of Object.keys(段の問い(段たち, 呼, [5]))) 答え[q] = { noul: 0.02 };
+  // 本当は 上の段の 90％ と 下の段の 42〜48％。上の段の 42〜48％ にも「ある」と答えた
+  for (const q of ['o_5_0_30', 'o_5_0_14', 'o_5_0_15', 'o_5_1_14', 'o_5_1_15']) 答え[q] = { noul: 0.9 };
+  const 所 = 所を見つける(答え, 段たち, 5);
+  assert.strictEqual(所.length, 3);
+  assert.strictEqual(二か所を見つける(答え, 段たち, 5), null);
+  const Q = 段を決める問い(所, 段たち, 呼, 5);
+  assert.deepStrictEqual(Object.keys(Q), ['q_5_0']);
+  const 決 = (p) => 段を決める(所, { q_5_0: { probabilities: p } }, 5);
+  assert.deepStrictEqual(
+    決({ d1: 0.95, d0: 0.05 }).map((z) => z.段),
+    [0, 1]
+  );
+  assert.strictEqual(決({ d1: 0.55, d0: 0.45 }), null, '迷いの答えで決めている');
+  // ちょうど 2 か所のときは聞かない（同じ横の位置で上下の段に 2 回引く人はいる）
+  assert.deepStrictEqual(段を決める問い(所.slice(1), 段たち, 呼, 5), {});
 });

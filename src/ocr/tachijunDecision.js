@@ -24,7 +24,9 @@ const {
   欄の人を分ける,
   段を見つける,
   段の問い,
-  二か所を見つける,
+  所を見つける,
+  段を決める問い,
+  段を決める,
   逆向きを切る,
   細かい問い,
   位置で置く,
@@ -1127,7 +1129,13 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
       const 段たち = 段を見つける(粗, 居, 誰たち);
       if (!段たち.length) return null;
       const 段の答え = await 聞く({ ...段の問い(段たち, 呼, 誰たち), ...近い人の問い(粗, 段たち, 呼) });
-      const 二か所 = Object.fromEntries(誰たち.map((i) => [i, 二か所を見つける(段の答え, 段たち, i)]));
+      const 所 = Object.fromEntries(誰たち.map((i) => [i, 所を見つける(段の答え, 段たち, i)]));
+      // 同じ横の位置で 2 つの段に「ある」と答えたときだけ、どちらの段かを聞く
+      const Q段 = Object.assign({}, ...誰たち.map((i) => 段を決める問い(所[i], 段たち, 呼, i)));
+      const 段の決め = Object.keys(Q段).length ? await 聞く(Q段) : {};
+      const 二か所 = Object.fromEntries(
+        誰たち.map((i) => [i, 所[i].length === 2 ? 所[i] : 段を決める(所[i], 段の決め, i)])
+      );
       const Q5 = 細かい問い(粗, 段たち, 二か所, 呼, 誰たち);
       return Object.keys(Q5).length
         ? { 粗, 段たち, 二か所, 細: await 聞く(Q5), 並び: 段の並び(粗, 段たち, 段の答え, 二か所) }
