@@ -511,6 +511,75 @@ test('自分の団体のライブなら、共有リンクで入っても保存�
   assert.equal(部.store.getState().保存を止めるか(), false, '自分の団体なのに保存が止まっている');
 });
 
+/** 自分の団体に入ったまま、よその団体のライブに入る（種：編集 か 閲覧） */
+async function よそのライブに入る(種, 持ち) {
+  const { 主, 荷 } = await 共有までやる(合言葉, 持ち);
+  const 他 = 端末(主.ライブ, []);
+  他.store.setState({ activeGroupId: '999999', ライブの合言葉: null });
+  assert.equal(await 他.store.getState().共有リンクで入る(荷[種 + 'の荷'], 合言葉), '入った');
+  await 待つ(20);
+  assert.equal(他.store.getState().archers.length, 1, '相手の記録表が届いていない');
+  return { 主, 荷, 他 };
+}
+
+for (const 種 of ['編集', '閲覧']) {
+  test(`よその団体のライブ（${種}のリンク）が保存されて終わったら、印も相手の記録表も残らない（2026-12-25）`, async () => {
+    const { 主, 荷, 他 } = await よそのライブに入る(種);
+    const 枝 = 共.枝を導く(共.共有の荷を解く(荷[種 + 'の荷']).種, 合言葉);
+    const 道 = `${種 === '編集' ? 'live_sessions' : 'live_view'}/${枝}/${ライブ名}/state`;
+    // 偽のデータベースは、1 台が見張りを外すとほかの端末の見張りも外れる。保存の代わりに、終わった印を置く
+    主.ライブ.置く(道, { ...主.ライブ.値(道), status: 'finished' });
+    await 待つ(50);
+    const 後 = 他.store.getState();
+    assert.equal(後.isLiveActive, false);
+    assert.equal(後.よその団体のライブ, false, '自分の記録の「終了・保存」が断られ続ける');
+    assert.equal(後.写しを見ているか, false);
+    assert.deepStrictEqual(後.archers, [], '相手の団体の記録表が残っている');
+    // 自分の団体の記録は、ふつうに保存できる
+    他.store.setState({ archers: [射手({ id: 'b1', name: '自分の部員' })] });
+    await 他.store.getState().saveSession('自分の記録');
+    await 待つ(20);
+    assert.equal(他.store.getState().sessions.length, 1, '自分の団体の記録を保存できない');
+  });
+
+  test(`よその団体のライブ（${種}のリンク）の途中では、相手の記録表を端末に残さない（2026-12-25）`, async () => {
+    const { 他 } = await よそのライブに入る(種);
+    const 残す = 他.store.persist.getOptions().partialize(他.store.getState());
+    assert.deepStrictEqual(残す.archers, []);
+  });
+}
+
+test('よその団体のライブから自分で抜けても、相手の記録表は残らない。自分の団体のライブなら残せる', async () => {
+  const { 主, 他 } = await よそのライブに入る('編集');
+  他.store.getState().stopLiveSync(true);
+  assert.deepStrictEqual(他.store.getState().archers, []);
+  主.store.getState().stopLiveSync(true);
+  assert.equal(主.store.getState().archers.length, 1, '自分の団体の記録表まで消した');
+});
+
+test('よその団体のライブが配り直されて移っても、よその団体のまま（2026-12-25）', async () => {
+  const { 主, 荷, 他 } = await よそのライブに入る('編集');
+  const 前の枝 = 共.枝を導く(共.共有の荷を解く(荷.編集の荷).種, 合言葉);
+  const 新しい枝 = 共.枝を導く(共.共有の種を作る(), 合言葉);
+  const 盤面 = 主.ライブ.値(`live_sessions/${前の枝}/${ライブ名}/state`);
+  主.ライブ.置く(`live_sessions/${新しい枝}/${ライブ名}/state`, 盤面);
+  主.ライブ.置く(`live_sessions/${前の枝}/${ライブ名}/state`, { ...盤面, 移った先: 新しい枝 });
+  await 待つ(30);
+  assert.equal(他.store.getState().いまのライブの枝, 新しい枝, '移っていない');
+  assert.equal(他.store.getState().よその団体のライブ, true, '自分の団体のライブに見えている');
+  assert.equal(他.store.getState().ライブの続き.よそ, true);
+});
+
+test('よその団体のライブの期限が切れたら、相手の記録表は残らない（2026-12-25）', async () => {
+  const { 主, 荷, 他 } = await よそのライブに入る('編集', 一時間);
+  const 道 = `live_sessions/${共.枝を導く(共.共有の荷を解く(荷.編集の荷).種, 合言葉)}/${ライブ名}/state`;
+  主.ライブ.置く(道, { ...主.ライブ.値(道), 期限: Date.now() - 1000 });
+  await 待つ(50);
+  assert.equal(他.store.getState().isLiveActive, false);
+  assert.equal(他.store.getState().よその団体のライブ, false);
+  assert.deepStrictEqual(他.store.getState().archers, []);
+});
+
 test('ふつうに始めたライブは、よそ扱いにならない', async () => {
   const 主 = 端末(null, [射手()]);
   await 主.store.getState().startLiveSync(ライブ名);
