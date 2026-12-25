@@ -107,10 +107,10 @@ test('決まりの最初の 4 つの役（presetParts）が src/yaku.js と同�
   );
 });
 
-test('団体の帳面の一覧：管理者か、自分のメールの団体だけ', () => {
+test('団体の帳面の一覧：管理者か、自分のメールの団体か、自分が切り替えを頼んだ団体だけ', () => {
   assert.match(
     決まり,
-    /allow list: if isAdmin\(\)\n\s+\|\| \(callerEmail\(\) != '' && resource\.data\.email == callerEmail\(\)\);/
+    /allow list: if isAdmin\(\)\n\s+\|\| \(callerEmail\(\) != '' && resource\.data\.email == callerEmail\(\)\)\n(?:\s+\/\/.*\n)*\s+\|\| \(signedIn\(\) && resource\.data\.pendingUid == request\.auth\.uid\);/
   );
 });
 

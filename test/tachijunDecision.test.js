@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { 立ち順を読む, 呼び名を作る, 分ける } = require('../src/ocr/tachijunDecision');
+const { 立ち順を読む, 立ち順を読む2, 呼び名を作る, 分ける } = require('../src/ocr/tachijunDecision');
 
 test('呼び名：名字が同じ人は名前の 1 字を添え、字の形が違えば「とも書く」を添える', () => {
   const 呼 = 呼び名を作る([
@@ -327,4 +327,46 @@ test('立ち順を読む2：写るがほぼ無く、確かめでも強く否定�
     [0, 1],
     [2, 3],
   ]);
+});
+
+test('立ち順を読む2：「名簿にない名前」が境目なら、その問いだけ聞き直して決める（12/25 f3509497）', async () => {
+  const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四'].map((name) => ({ name }));
+  for (const [二度目, 読む] of [
+    [0.07, true],
+    [0.96, false],
+  ]) {
+    const 偽 = 偽の板();
+    偽.外 = 0.59;
+    let 聞き直し = 0;
+    const 送る = async (道, init) => {
+      if (Object.keys(JSON.parse(init.body).questions).join() === 'soto') {
+        聞き直し++;
+        偽.外 = 二度目;
+      }
+      return 偽.送る(道, init);
+    };
+    const r = await 立ち順を読む2('x', 名簿, { 送る });
+    assert.strictEqual(!!r, 読む);
+    assert.strictEqual(聞き直し, 1);
+  }
+});
+
+test('立ち順を読む2：隣どうしの 2 人が同じ立の札を右どなりと答えたら、札のすぐ左（後ろ）の人から次の立にする（12/25 a9e1df24）', async () => {
+  const 名簿 = ['甲 一', '乙 二', '丙 三', '丁 四'].map((name) => ({ name }));
+  const 偽 = 偽の板();
+  const 送る = async (道, init) => {
+    const j = await (await 偽.送る(道, init)).json();
+    // 札の右にいる乙も、札を右どなりと答える。どちらの札かの確かめは決め切れない
+    if (j.answers.f11) j.answers.f11 = { probabilities: { b2: 0.96, hito: 0.04 } };
+    if (j.answers.sb2) j.answers.sb2 = { choice: 'p12', confidence: 0.7, probabilities: { p12: 0.7 } };
+    return { ok: true, json: async () => j };
+  };
+  const r = await 立ち順を読む2('x', 名簿, { 送る });
+  assert.deepStrictEqual(
+    r.立たち.map((立) => 立.map((席) => 席.名簿の番)),
+    [
+      [0, 1],
+      [2, 3],
+    ]
+  );
 });

@@ -1410,3 +1410,78 @@ test('ライブ：閉じて開き直してもライブへ戻り、終わって�
   await 主.close();
   await 参.close();
 });
+
+/**
+ * よその団体のライブに、もらったリンクで入ったあと（2026-12-25）。
+ * 前は、ライブが終わっても「よその団体」の印と相手の記録表が残り、自分の記録の「終了・保存」が断られ続けたり、
+ * 相手の記録を自分の団体の記録として保存できたりした
+ */
+test('ライブ：よその団体のライブが終わったら、相手の記録表は残らず、自分の記録を保存できる', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const ライブ名 = ライブ名を作る('yoso');
+  const 鍵 = 'ひみつ123';
+  const 主 = await browser.newContext();
+  const A = await 主.newPage();
+  await 入る(A);
+  await 射手を立てる(A, 2);
+  await ライブを始める(A, ライブ名);
+  await A.getByText(new RegExp('ライブ中')).click();
+  const 合言葉欄 = A.getByPlaceholder(/文字以上/);
+  await 確かに打つ(合言葉欄, 鍵);
+  await A.getByText('リンクを作る', { exact: true }).click();
+  await expect(A.getByText('編集用', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const URLたち = await A.evaluate(() =>
+    [...document.querySelectorAll('*')]
+      .map((x) => (x.childElementCount === 0 ? x.textContent || '' : ''))
+      .filter((x) => x.includes('#共有='))
+  );
+  expect(URLたち.length).toBe(2);
+  const 枝たち = URLたち.map((URL) => 枝を導く(共有の荷を解く(URLから荷を取る(URL)).種, 鍵));
+  作った共有の枝.push(...枝たち);
+
+  // ほかの団体（100007）に入ったまま、記録するリンクと見るだけのリンクを 1 台ずつで開く
+  const 台たち = [];
+  for (const URL of URLたち) {
+    const 箱 = await browser.newContext({ storageState: 'e2e/.auth/100007.json' });
+    const 頁 = await 箱.newPage();
+    await 案内を止める(頁);
+    await 自動ロックを入れる(頁);
+    await 頁.goto(URL.replace(/^https?:\/\/[^/]+/, ''));
+    await 画面が出るまで待つ(頁);
+    const 欄 = 頁.getByPlaceholder('合言葉');
+    await expect(欄, '共有リンクの窓が出ない').toBeVisible({ timeout: 60_000 });
+    await 確かに打つ(欄, 鍵);
+    await 頁.getByText('参加する', { exact: true }).click();
+    await expect(頁.getByText(new RegExp('ライブ中'))).toBeVisible({ timeout: 60_000 });
+    expect((await 盤面を待つ(頁)).length, '相手の記録表が届いていない').toBe(2);
+    台たち.push({ 箱, 頁 });
+  }
+
+  // 主催の側で保存されて終わった
+  for (const [道, 枝] of [
+    ['live_sessions', 枝たち[0]],
+    ['live_view', 枝たち[1]],
+  ])
+    expect(
+      await 管理で置く(`/${道}/${枝}/${ライブ名}`, { state: { status: 'finished', timestamp: Date.now() } })
+    ).toBeNull();
+
+  for (const { 箱, 頁 } of 台たち) {
+    await expect(頁.getByText(new RegExp('ライブ中'))).toHaveCount(0, { timeout: 30_000 });
+    await expect
+      .poll(async () => (await 一射目たち(頁)).length, { message: '相手の記録表が残っている' })
+      .toBe(0);
+    const 知らせ = 頁.getByText('OK', { exact: true });
+    if (await 知らせ.isVisible()) await 知らせ.click();
+    // 自分の団体の記録を付けて「終了・保存」を押すと、断られずに保存の窓へ進む（保存はしない）
+    await 射手を立てる(頁, 1);
+    await 頁.getByText('終了・保存', { exact: true }).click();
+    await 頁.waitForTimeout(1200);
+    await expect(頁.getByText('共有されたライブは、主催者の側で保存されます')).toHaveCount(0);
+    await expect(頁.getByText(/出欠|記録を保存|タイトル/).first(), '保存の窓が出ない').toBeVisible();
+    await 箱.close();
+  }
+  await 主.close();
+});

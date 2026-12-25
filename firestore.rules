@@ -272,7 +272,10 @@ service cloud.firestore {
       // 問い合わせが email == 自分のメール で絞っていないと断られる（ほかの人の団体は引けない）。
       // 引けるのは誰でも get できる 2 つ（id・email）だけなので、メールの確認済みは求めない（isGroupOwner と同じ）
       allow list: if isAdmin()
-        || (callerEmail() != '' && resource.data.email == callerEmail());
+        || (callerEmail() != '' && resource.data.email == callerEmail())
+        // 自分がアドレスの切り替えを頼んだ団体（pendingUid が自分）。確認のリンクを押してから団体に一度入るまでは帳面の
+        // アドレスが前のままで、上の問い合わせでは見つからない（src/LoginScreen.js の 切り替え途中の団体を引く。2026-12-25）
+        || (signedIn() && resource.data.pendingUid == request.auth.uid);
 
       // 作れるのは、確認の済んだメールで入っている人だけ（偽のアドレスでは作れない）
       allow create: if verifiedEmail()

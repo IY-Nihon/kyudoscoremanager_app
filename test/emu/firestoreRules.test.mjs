@@ -1528,3 +1528,20 @@ test('お問い合わせ：ほかの欄も型と長さを絞る（写真 6 枚�
     assert.equal((await 送る(足す)).通った, false, `${名} のお問い合わせが通った`);
   }
 });
+
+test('切り替え途中の団体は、頼んだ口座だけが番号（pendingUid）で引ける（12/25。src/LoginScreen.js の 切り替え途中の団体を引く）', async () => {
+  await 団体を用意する({ 帳面: { pendingEmail: 'new@example.jp', pendingUid: 'owner-1' } });
+  // 確認のリンクを押したあとの口座：認証は新しいアドレス、帳面は前のアドレス
+  const 切り替えた人 = { uid: 'owner-1', email: 'new@example.jp', verified: true };
+  assert.ok(
+    (await 絞って引く(切り替えた人, '', 'group_accounts', 'pendingUid', 'owner-1')).通った,
+    '頼んだ口座が自分の団体を引けない'
+  );
+  const ほか = { uid: 'other-9', email: 'other@example.jp', verified: true };
+  assert.equal(
+    (await 絞って引く(ほか, '', 'group_accounts', 'pendingUid', 'owner-1')).通った,
+    false,
+    'ほかの人の切り替え途中の団体を引けた'
+  );
+  assert.equal((await 絞って引く(null, '', 'group_accounts', 'pendingUid', 'owner-1')).通った, false);
+});
