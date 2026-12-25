@@ -30,7 +30,7 @@ const {
 } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
-const { 団体で入る, 部員として入る, 部員のログインの版 } = require('./groupLogin');
+const { 団体で入る, 同じ部員で入り直す, 部員のログインの版, 止められている文 } = require('./groupLogin');
 const { 入り直しの窓を数える } = require('./backToClose');
 
 const 道具を取る = () => require('./db').雲の道具();
@@ -44,6 +44,7 @@ const 訳 = (誤り) => {
   if (/wrong-password|invalid-credential|invalid-login/.test(符号)) return 'パスワードが正しくありません';
   if (/too-many-requests/.test(符号)) return '試した回数が上限に達しました。しばらくたってからお試しください';
   if (/network/.test(符号)) return '通信できませんでした。電波の良い場所でお試しください';
+  if (/user-disabled/.test(符号)) return 止められている文;
   return String((誤り && 誤り.message) || '入れませんでした');
 };
 
@@ -110,15 +111,7 @@ const 入り直しの窓 = () => {
       const 店 = useScoreStore.getState();
       if (部員) {
         // 整えてから 6 字で見る。4 桁（12/3 から使えない）は 部員として入る が分かる言葉で断る
-        const { memberId, 名前 } = await 部員として入る(道具, 団体の鍵, 整える(入力));
-        // この端末で使っていた人と別の人の個人IDは断る（ここで入れ替えると、端末の記録の書き手や AI の会話が
-        // 前の人のまま混ざる。別の人で使うときはログアウトから。2026-12-03 本人）
-        if (店.myMemberId && memberId && String(memberId) !== String(店.myMemberId)) {
-          await 道具.FirebaseAuth.signOut(道具.auth).catch(() => {});
-          throw new Error(
-            'この端末で使っているメンバーとは別の人の個人IDです。別の人で使うときは、「あとで」を押して設定からログアウトしてください'
-          );
-        }
+        const { memberId, 名前 } = await 同じ部員で入り直す(道具, 団体の鍵, 整える(入力), 店.myMemberId);
         店.setAuth(団体の鍵, 'member', memberId, null, 見える団体ID, null, 名前);
         店.setMemberAuthVersion(部員のログインの版);
       } else {

@@ -178,4 +178,13 @@ function 待ちきったか(誤り, 始めた, 今 = Date.now()) {
   return Number.isFinite(始めた) && 今 - 始めた >= 待ちきった長さ;
 }
 
-module.exports = { 中継のURL, 中継がある, ログインの証, SDKの設定, 中継へfetch, 添える見出し, 待ちきったか };
+module.exports = {
+  中継のURL,
+  中継がある,
+  入っている団体,
+  ログインの証,
+  SDKの設定,
+  中継へfetch,
+  添える見出し,
+  待ちきったか,
+};

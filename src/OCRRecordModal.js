@@ -30,6 +30,9 @@ const { styles } = require('./ocrStyles');
 const { 名前を割り当てる窓 } = require('./OCRNamePicker');
 // 鍵はアプリに無い。中継（Cloudflare Workers）へログインの証を付けて呼ぶ
 const 中継 = require('./geminiChukei');
+// 運営が写真の読み取りを止めているときの案内
+const 運営の印 = require('./shirase');
+const { 止めの札 } = require('./ShiraseObi');
 const { generateUUID } = require('./uuid');
 const { formatMemberName } = require('./formatMemberName');
 const { getShadowStyle } = require('./shadowStyle');
@@ -867,6 +870,8 @@ const OCRRecordModal = ({
   // ─────────────────────────────────────────
   const analyzeImages = async () => {
     if (images.length === 0) return;
+    // 運営が止めているあいだは送らない（訳は、上の 止めの札）
+    if (await 運営の印.止めを確かめる('写真')) return;
     撮り直し中.current = false;
     // この回の印。閉じたら（読みの回が進んだら）結果は画面に出さず、ログだけ送る
     const この回 = ++読みの回.current;
@@ -1548,9 +1553,12 @@ const OCRRecordModal = ({
     } catch (誤り) {
       console.error('[OCRRecordModal] Gemini analyze error:', 誤り);
       const msg = String(誤り?.message || 誤り);
-      読み取りを取っておく({ 結果: '失敗', 誤り: msg.slice(0, 300), ...閉じた印() });
+      // 運営が止めていて中継に断られたのは、読み損ねではないので残さない
+      const 止めの案内 = await 運営の印.断りの案内('写真', 誤り);
+      if (!止めの案内) 読み取りを取っておく({ 結果: '失敗', 誤り: msg.slice(0, 300), ...閉じた印() });
       // 長く待ったあとの通信の切れは、電波ではなく AI の遅さの文にする（src/ocrMatsu.js）
-      const 文 = 待ち.読み取りの誤りの文(msg, Date.now() - (かかった時間.current.始め || Date.now()));
+      const 文 =
+        止めの案内 || 待ち.読み取りの誤りの文(msg, Date.now() - (かかった時間.current.始め || Date.now()));
       // 閉じたあとに届いた失敗は、閉じたあとも読み続けている回なら預けて知らせる（ほかは前のとおり出さない）
       if (捨てた()) return 裏で受ける({ 種類: 'pick', 誤り文: 文 });
       setErrorMsg(文);
@@ -2261,6 +2269,7 @@ const OCRRecordModal = ({
 
           {step === 'pick' && (
             <ScrollView ref={選ぶ画面の流し} style={styles.body} contentContainerStyle={{ padding: 16 }}>
+              <止めの札 何="写真" style={{ marginBottom: 12 }} />
               <View style={styles.modeRow}>
                 <TouchableOpacity
                   style={[styles.modeBtn, mode === 'lineup' && styles.modeBtnActive]}

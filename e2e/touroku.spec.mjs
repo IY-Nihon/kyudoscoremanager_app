@@ -1,10 +1,75 @@
 /**
- * メールのリンクで団体を登録する（src/touroku.js。12/10）の、期限切れ・使用済みのリンク。
- * 雲には何も作らない（リンクは偽物・送り直しは送れた形の返事だけ返す）
+ * メールのリンクで団体を登録する（src/touroku.js。12/10）の、期限切れ・使用済みのリンクと、1 日に送れるメールを
+ * 使い切った日の案内（12/23）。団体は作らない（リンクは偽物・送るところは、送れた形か断りの形の返事だけ返す）。
+ * 使い切った日の 2 件だけは、不具合の便りを 1 件ずつ雲に残す（便りが本当に届くことを見るため）
  */
 import { test, expect } from '@playwright/test';
 import { 案内を止める, 画面が出るまで待つ } from './helpers.mjs';
 import { configFor } from '../scripts/fb-rest.mjs';
+
+/** 1 日に送れるメールを使い切ったときの、Firebase の断りの形（無料のプランは 1 日 5 通） */
+const 使い切りの断り = {
+  status: 400,
+  contentType: 'application/json',
+  body: JSON.stringify({ error: { code: 400, message: 'QUOTA_EXCEEDED : Exceeded daily quota for email sign-in.' } }),
+};
+const 使い切った日の文 =
+  '今日はもうメールを送れません。「Google で作る」なら、いますぐ作れます。メールで作るときは、明日もう一度お試しください。';
+
+/** 登録の画面で団体名・メールを入れ、同意して「確認のメールを送る」を押す */
+async function 登録の欄を入れて送る(page, 宛先, 団体名) {
+  await page.getByText('団体アカウントを新規作成する', { exact: true }).click();
+  await page.getByPlaceholder('例: ○○弓道部').fill(団体名);
+  await page.getByPlaceholder('example@mail.com').fill(宛先);
+  for (const 文 of ['に同意します', '部員の氏名を登録する前に']) {
+    const 字 = page.getByText(文, { exact: false }).first();
+    await 字.scrollIntoViewIfNeeded();
+    const 枠 = await 字.boundingBox();
+    await page.mouse.click(Math.round(枠.x - 14), Math.round(枠.y + 枠.height / 2));
+  }
+  await page.getByText('確認のメールを送る', { exact: true }).click();
+}
+
+/** 使い切った日の案内が出て、運営者への便りが送られ、そのための匿名の口座が消えるまで */
+async function 使い切った日の案内を確かめる(page, 押す) {
+  const 便り = page.waitForRequest(
+    (頼み) => 頼み.url().includes('/Write/channel') && /errorReports[\s\S]*quota-exceeded/.test(頼み.postData() || ''),
+    { timeout: 60_000 }
+  );
+  const 片付け = page.waitForResponse((返事) => 返事.url().includes('accounts:delete') && 返事.ok(), { timeout: 60_000 });
+  await 押す();
+  await expect(page.getByText(使い切った日の文, { exact: true })).toBeVisible({ timeout: 60_000 });
+  await Promise.all([便り, 片付け]);
+  await page.getByText('OK', { exact: true }).click();
+  await expect(page.getByTestId('登録のリンクを送った窓')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Google で団体アカウントを作る' })).toBeEnabled();
+}
+
+test('1 日に送れるメールを使い切った日：「Google で作る」へ案内し、運営者へ便りを送る', async ({ page }) => {
+  test.setTimeout(180_000);
+  await 案内を止める(page);
+  await page.route('**/accounts:sendOobCode**', (経路) => 経路.fulfill(使い切りの断り));
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 使い切った日の案内を確かめる(page, () => 登録の欄を入れて送る(page, 'tsukaikiri@example.com', '使い切った日の部'));
+  // 入れた字は残る（Google で作るときに団体名を打ち直さずに済む）
+  await expect(page.getByPlaceholder('例: ○○弓道部')).toHaveValue('使い切った日の部');
+});
+
+test('期限切れのリンクから送り直したら使い切っていた：「メールを送りました」には替えず、登録の画面へ戻して案内する', async ({ page }) => {
+  test.setTimeout(180_000);
+  await 案内を止める(page);
+  await page.route('**/accounts:sendOobCode**', (経路) => 経路.fulfill(使い切りの断り));
+  const 印 = new URLSearchParams({ touroku: '1', d: '期限切れの部', s: '大学', e: 'kigire@example.com', mode: 'signIn', oobCode: 'tsukawarenai-code', apiKey: configFor('stg').apiKey || 'k', lang: 'ja' });
+  await page.goto('/?' + 印.toString());
+  await 画面が出るまで待つ(page);
+  const 窓 = page.getByTestId('パスワードを決めて作る窓');
+  await 窓.getByPlaceholder('6文字以上').fill('Kigire-2026');
+  await 窓.getByText('団体を作る', { exact: true }).click();
+  await expect(窓.getByText('このリンクは使えません', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await 使い切った日の案内を確かめる(page, () => 窓.getByText('メールを送り直す', { exact: true }).click());
+  await expect(page.getByPlaceholder('例: ○○弓道部')).toHaveValue('期限切れの部');
+});
 
 test('期限切れのリンクを開くと「このリンクは使えません」と出て、その場で送り直せる', async ({ page }) => {
   test.setTimeout(180_000);
@@ -69,16 +134,7 @@ async function 登録のメールを送る(page, 宛先, 団体名) {
     if (体.requestType === 'EMAIL_SIGNIN') 戻り先 = 体.continueUrl;
     return 経路.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email: 宛先 }) });
   });
-  await page.getByText('団体アカウントを新規作成する', { exact: true }).click();
-  await page.getByPlaceholder('例: ○○弓道部').fill(団体名);
-  await page.getByPlaceholder('example@mail.com').fill(宛先);
-  for (const 文 of ['に同意します', '部員の氏名を登録する前に']) {
-    const 字 = page.getByText(文, { exact: false }).first();
-    await 字.scrollIntoViewIfNeeded();
-    const 枠 = await 字.boundingBox();
-    await page.mouse.click(Math.round(枠.x - 14), Math.round(枠.y + 枠.height / 2));
-  }
-  await page.getByText('確認のメールを送る', { exact: true }).click();
+  await 登録の欄を入れて送る(page, 宛先, 団体名);
   await expect(page.getByTestId('登録のリンクを送った窓')).toBeVisible({ timeout: 60_000 });
   await page.unroute('**/accounts:sendOobCode**');
   expect(戻り先).toContain('touroku=1');

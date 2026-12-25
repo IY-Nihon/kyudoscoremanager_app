@@ -143,19 +143,26 @@ module.exports = {
 };
 
 /**
- * 団体の帳面（group_accounts）がまだ在るか（2026-11-03 本人：団体が消えていたらログイン画面に戻す）。
- * 雲に問い合わせて「無い」と返ったときだけ false。電波が無い・断られたなど分からないときは null（何もしない）。
- * 端末の控えから答えない（控えに無いだけで消えたと見なさない）
+ * 団体の帳面（group_accounts）を見張る。団体が消えた（2026-11-03 本人：ログイン画面に戻す）か、
+ * 運営者がログインを止めた（stopped。2026-12-24）ら、知らせる('無い'|'止めている')。
+ * 見張るので、開いているあいだに起きてもすぐ分かる（帳面が変わらないあいだ、読み取りは開いたときの 1 回だけ）。
+ * 雲の答えだけで決める。電波が無いとき・端末の控えの答え（控えに無いだけで消えたと見なさない）では、何もしない
+ * @returns {() => void} 見張りを止める手
  */
-async function 団体はまだ在るか(道具, 団体ID) {
+function 団体の帳面を見張る(道具, 団体ID, 知らせる) {
   const { Firestore, db } = 道具;
-  if (!団体ID || typeof Firestore.getDocFromServer !== 'function') return null;
-  try {
-    const 帳面 = await Firestore.getDocFromServer(Firestore.doc(db, 'group_accounts', 団体ID));
-    return 帳面.exists();
-  } catch {
-    return null;
-  }
+  if (!団体ID || typeof Firestore.onSnapshot !== 'function') return () => {};
+  return Firestore.onSnapshot(
+    Firestore.doc(db, 'group_accounts', 団体ID),
+    // 控えの答えと雲の答えが同じ中身でも、雲が答えたことを知らせてもらう
+    { includeMetadataChanges: true },
+    (帳面) => {
+      if (帳面.metadata && 帳面.metadata.fromCache) return;
+      if (!帳面.exists()) 知らせる('無い');
+      else if ((帳面.data() || {}).stopped === true) 知らせる('止めている');
+    },
+    () => {}
+  );
 }
 
-module.exports.団体はまだ在るか = 団体はまだ在るか;
+module.exports.団体の帳面を見張る = 団体の帳面を見張る;

@@ -459,10 +459,13 @@ const RecordScreen = () => {
     ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Warning);
   };
   // ライブに入る。ポップアップから呼ぶので、画面の上のほうに置く
-  const ライブに入る = (名, 見るだけ) => {
-    知らせる(見るだけ ? '閲覧用で参加しています...' : '記録用で参加しています...');
+  const ライブに入る = async (名, 見るだけ) => {
     ライブ名の窓を出す(false);
-    useScoreStore.getState().joinLiveSync(名, 見るだけ);
+    if ((await useScoreStore.getState().ライブに加わる(名, 見るだけ)) === '止めている') {
+      知らせる('ライブ記録は、いま止めています');
+      return;
+    }
+    知らせる(見るだけ ? '閲覧用で参加しています...' : '記録用で参加しています...');
     ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Success);
   };
   // 閲覧用で入っているあいだは、鍵ボタンなども触れないようにする。

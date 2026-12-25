@@ -1108,6 +1108,12 @@ function ライブの最終更新(state) {
 }
 
 /**
+ * 終わったライブか。finished … 保存されて終わった（src/storeSessions.js の saveSession が残す）・
+ * stopped … 運営者がライブ記録を止めて終わった（src/storeLive.js の 続くライブを終える）
+ */
+const 終わったライブか = (state) => !!state && (state.status === 'finished' || state.status === 'stopped');
+
+/**
  * ライブ節点の一覧を、参加一覧に出す形へ整える。
  *
  *   { 出す: ['朝練', ...], 古い: ['先月の練習', ...] }
@@ -1131,8 +1137,8 @@ function 参加できるライブ(節点, いま = Date.now()) {
     const 中身 = 節点[名];
     // state が無いものは、そもそも一覧に出さない（従来どおり）
     if (!中身 || !中身.state) return;
-    // 保存されて終わった印（src/storeSessions.js の saveSession が残す）は出さない。古くなったら片付ける
-    if (中身.state.status === 'finished') {
+    // 終わったものは出さない。古くなったら片付ける
+    if (終わったライブか(中身.state)) {
       const 終えた = ライブの最終更新(中身.state);
       if (終えた !== null && いま - 終えた > LIVE_STALE_MS) 古い.push(名);
       return;
@@ -1310,6 +1316,7 @@ module.exports = {
   自分の記録か,
   見える記録数,
   盤面を射数にそろえる,
+  終わったライブか,
   参加できるライブ,
   ライブの最終更新,
   ライブ名に使えない字,
