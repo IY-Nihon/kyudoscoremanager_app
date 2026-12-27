@@ -200,12 +200,14 @@
 | Google LLC | Firebase Hosting | ウェブ版の配信 |
 | Google LLC | Firebase App Check（reCAPTCHA） | 本サービスへのアクセスが正規のアプリケーションからのものであるかの判定 |
 | Google LLC | Gemini API | 生成AI機能における回答及び読取結果の生成 |
+| Google LLC | Gmail 及び Google Apps Script | 団体の登録の手続に用いる電子メールの送信（宛先のメールアドレス及び団体名） |
 | Cloudflare, Inc. | Cloudflare Workers | 生成AI機能における Gemini API への送信の中継 |
 | Cloudflare, Inc. | Cloudflare Workers | 部員としてのログインの際の、団体ID及び個人IDの照合 |
 | Cloudflare, Inc. | Cloudflare Workers 及び Cloudflare D1 | 管理者の合言葉の照合（合言葉から作成した値及び誤って入力された回数の保存） |
 | Cloudflare, Inc. | Cloudflare Workers | 部員の端末に、当該部員の記録のみを選んで渡すこと |
 | Cloudflare, Inc. | Cloudflare D1 及び Workers KV | 生成AI機能の利用に伴う情報の保存（第12条第8項） |
 | Cloudflare, Inc. | Cloudflare Workers 及び Cloudflare D1 | お問い合わせ及び不具合への対応その他本サービスの運営のための、団体データ、部員情報、お問い合わせ内容及び第12条第8項により保存する情報の表示並びに対応の状況及び閲覧の記録の保存 |
+| Cloudflare, Inc. | Cloudflare Workers | 団体の登録の手続に用いる電子メールの送信の中継（宛先のメールアドレス及び団体名） |
 | Cloudflare, Inc. | Cloudflare Workers 及び Cloudflare D1 | 画面の種類ごとに表示された回数その他の第4条8の情報の集計及び保存 |
 | GitHub, Inc. | GitHub Actions | 毎日のバックアップの作成及び暗号化したバックアップの保管 |
 | Apple Inc. | App Store | iOS 版アプリケーションの配信（※） |
@@ -331,3 +333,4 @@
 - 2026年12月7日　第23条に、紹介ページにおける Cloudflare Web Analytics の使用を定めた
 - 2026年12月26日　第14条の委託先に、お問い合わせ及び不具合への対応その他本サービスの運営のための情報の表示及び記録の保存を加えた
 - 2026年●月●日　第4条に、画面の種類ごとの表示の回数その他の利用状況に関する情報を加え、第14条及び第18条に、その集計の委託先及び消去の時期を加えた
+- 2026年●月●日　第14条の委託先に、団体の登録の手続に用いる電子メールの送信及びその中継を加えた
