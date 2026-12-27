@@ -12,7 +12,7 @@
     "//": "手元の E2E（npm run e2e:emu）と決まりの検査で使う。港は src/db.js（EXPO_PUBLIC_EMULATOR_HOST）・scripts/emu-*.mjs と同じ",
     "auth": { "port": 9099 },
     "firestore": { "port": 8080 },
-    "database": { "port": 9000 },
+    "database": { "port": 9010 },
     "ui": { "enabled": false },
     "singleProjectMode": true
   },

@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 
 const 港 = Number(process.env.EMU_CHUKEI_PORT || 8788);
 const Firestoreの宛先 = `http://127.0.0.1:${process.env.EMU_FIRESTORE_PORT || 8080}`;
-const RTDBの宛先 = `http://127.0.0.1:${process.env.EMU_DATABASE_PORT || 9000}`;
+const RTDBの宛先 = `http://127.0.0.1:${process.env.EMU_DATABASE_PORT || 9010}`;
 const 中継の場所 = path.resolve(process.env.CHUKEI_DIR || '../chukei');
 const { 部員を確かめる } = await import(pathToFileURL(path.join(中継の場所, 'src', 'kojin.mjs')).href);
 const { 管理者を確かめる } = await import(pathToFileURL(path.join(中継の場所, 'src', 'kanri.mjs')).href);

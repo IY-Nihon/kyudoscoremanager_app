@@ -68,7 +68,7 @@ if (!環境.EXPO_PUBLIC_FIRESTORE_LONG_POLLING) 環境.EXPO_PUBLIC_FIRESTORE_LON
 const エミュレーター向け = process.argv.includes('--emu');
 if (エミュレーター向け) {
   環境.EXPO_PUBLIC_EMULATOR_HOST = '127.0.0.1';
-  環境.EXPO_PUBLIC_FIREBASE_DATABASE_URL = 'http://127.0.0.1:9000/?ns=kyudoscoremanager-stg-default-rtdb';
+  環境.EXPO_PUBLIC_FIREBASE_DATABASE_URL = 'http://127.0.0.1:9010/?ns=kyudoscoremanager-stg-default-rtdb';
   環境.EXPO_PUBLIC_GEMINI_CHUKEI_URL = 'http://127.0.0.1:8788';
   環境.EXPO_PUBLIC_FIRESTORE_LONG_POLLING = '1';
   環境.EXPO_PUBLIC_RECAPTCHA_SITE_KEY = '';
