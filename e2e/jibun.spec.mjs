@@ -106,7 +106,7 @@ test('部員（自分）：ほかの端末の保存が開いたまま自分の�
   await 出欠の確認を切る(page);
   await page.goto('/');
   // 個人で入る（下ごしらえの auth.setup と同じ手順）
-  const 番号欄 = page.getByPlaceholder('例: 123456', { exact: true });
+  const 番号欄 = page.getByPlaceholder(/123456/);
   await 番号欄.waitFor({ state: 'visible', timeout: 60_000 });
   await page.getByText('個人', { exact: true }).click();
   await 番号欄.click();

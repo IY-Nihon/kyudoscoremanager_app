@@ -346,7 +346,7 @@ test('自動で更新：字を入力している最中は、読み込み直さ�
     window.__押す前の印 = 1;
   });
   // ログイン前の画面の入力欄に、字を打っている最中にする
-  const 欄 = page.getByPlaceholder('例: 123456');
+  const 欄 = page.getByPlaceholder(/123456/);
   await 欄.click();
   await 欄.pressSequentially('1234', { delay: 20 });
   await 離れる(page);

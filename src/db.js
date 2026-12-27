@@ -67,7 +67,7 @@ if (process.env.EXPO_PUBLIC_EMULATOR_HOST) {
   try {
     FirebaseAuth.connectAuthEmulator(auth, `http://${宛}:9099`, { disableWarnings: true });
     Firestore.connectFirestoreEmulator(firestore, 宛, 8080);
-    if (rtdb) RTDB.connectDatabaseEmulator(rtdb, 宛, 9000);
+    if (rtdb) RTDB.connectDatabaseEmulator(rtdb, 宛, 9010);
   } catch (誤り) {
     console.warn('[Firebase] エミュレーターにつなげませんでした:', 誤り);
   }

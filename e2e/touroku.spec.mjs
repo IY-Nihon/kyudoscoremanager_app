@@ -178,7 +178,7 @@ test('別のブラウザでリンクを開いて作る・同じアドレスで�
     // 作ったブラウザで、運用ガイドの OK のあとそのまま入る（メールのアプリから開いて作った人のふつうの流れ）
     await 一.頁.getByText('OK', { exact: true }).click();
     // ログイン画面が出ていないと 団体で入る は黙って素通りするので、先に確かめる
-    await expect(一.頁.getByPlaceholder('例: 123456')).toHaveValue(団体ID);
+    await expect(一.頁.getByPlaceholder(/123456/)).toHaveValue(団体ID);
     await 団体で入る(一.頁, 団体ID, 合言葉);
     await 登録のリンクの知らせが出ない(一.頁);
     await 一.箱.close();
@@ -207,7 +207,7 @@ test('別のブラウザでリンクを開いて作る・同じアドレスで�
     await expect(三.頁.getByText('もう団体があります', { exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(三.頁.getByText(`団体ID ${団体ID}`, { exact: false })).toBeVisible();
     await 三.頁.getByText('OK', { exact: true }).click();
-    await expect(三.頁.getByPlaceholder('例: 123456')).toHaveValue(団体ID);
+    await expect(三.頁.getByPlaceholder(/123456/)).toHaveValue(団体ID);
     // 前のパスワードのまま入れる
     await 団体で入る(三.頁, 団体ID, 合言葉);
     await 登録のリンクの知らせが出ない(三.頁);

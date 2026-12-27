@@ -45,7 +45,7 @@ test('確認・再設定・アドレスの変更のリンクを開くと、こ�
     await expect(頁.getByText('確認はもう済んでいます', { exact: false })).toBeVisible();
     // 「アプリを開く」でいつもの入口へ（住所から印が消える）
     await 頁.getByText('アプリを開く', { exact: true }).click();
-    await expect(page.getByPlaceholder('例: 123456')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByPlaceholder(/123456/)).toBeVisible({ timeout: 30_000 });
     expect(page.url()).not.toContain('oobCode');
 
     // パスワードの再設定：欄 1 つ。短いと断る

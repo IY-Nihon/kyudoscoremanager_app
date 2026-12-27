@@ -79,13 +79,13 @@ test('団体のパスワードを変えると、前のパスワードでは入�
   await 窓.getByText('閉じる', { exact: true }).click();
   await expect(窓).toHaveCount(0);
   // 変えた端末はそのまま使える（ログイン画面に戻らない）
-  await expect(page.getByPlaceholder('例: 123456')).toHaveCount(0);
+  await expect(page.getByPlaceholder(/123456/)).toHaveCount(0);
 
   // 新しい端末：前のパスワードでは入れない
   const 別 = await browser.newContext({ ...情報.project.use, storageState: { cookies: [], origins: [] } });
   const 別の頁 = await 別.newPage();
   await 開く(別の頁);
-  const 番号欄 = 別の頁.getByPlaceholder('例: 123456');
+  const 番号欄 = 別の頁.getByPlaceholder(/123456/);
   await 番号欄.fill(団体);
   await 別の頁.locator('input[type="password"]').first().fill(前);
   await 別の頁.getByText('ログイン', { exact: true }).click();

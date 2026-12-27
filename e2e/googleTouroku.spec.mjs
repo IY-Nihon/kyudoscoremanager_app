@@ -40,10 +40,12 @@ const 団体を引く = async (メール) =>
 
 const 合言葉 = 'Kirikae-2026';
 let 通し番 = 0;
+/** 並べて流しても同じアドレスにならない印 */
+const 新しい印 = () => `${Date.now()}-${++通し番}-${Math.floor(Math.random() * 1e6)}`;
 
 /** 切り替えの確認のリンクを押し終えて、まだ入っていない団体。認証は新しいアドレス、帳面は前のアドレス */
 async function 切り替えたばかりの団体() {
-  const 印 = `${Date.now()}-${++通し番}-${Math.floor(Math.random() * 1e4)}`;
+  const 印 = 新しい印();
   const 前 = `mae-${印}@example.com`;
   const 新 = `atarashii-${印}@example.com`;
   const 番号 = String(Math.floor(1e5 + 9e5 * Math.random()));
@@ -76,6 +78,8 @@ async function Googleを選ぶ(page, メール) {
   const 窓を待つ = page.waitForEvent('popup');
   await page.getByText('Google で作る', { exact: true }).click();
   const 窓 = await 窓を待つ;
+  // 偽の窓を読み終わる前に押すと、アドレスの欄が開かない・開いてもすぐ消える（混んだときに 12/28 の全件で落ちた）
+  await 窓.waitForLoadState('load');
   await 窓.locator('#add-account-button').click();
   await 窓.locator('#email-input').fill(メール);
   await 窓.locator('#sign-in').click();
@@ -104,7 +108,7 @@ test('アドレスを切り替えたばかりの団体の Google を選んでも
 
 test('団体の無い前からある口座は、「やめる」で消さず、作ることもできる', async ({ page }) => {
   // メールで登録しかけて止まった人（口座はあるが団体が無い）
-  const メール = `tochuu-${Date.now()}@example.com`;
+  const メール = `tochuu-${新しい印()}@example.com`;
   const uid = await 口座を作る(メール, 合言葉);
   await Googleを選ぶ(page, メール);
   await やめる(page).click({ timeout: 40_000 });
@@ -113,7 +117,7 @@ test('団体の無い前からある口座は、「やめる」で消さず、�
 });
 
 test('新しくできた口座は、「やめる」で消す', async ({ page }) => {
-  const メール = `hajimete-${Date.now()}@example.com`;
+  const メール = `hajimete-${新しい印()}@example.com`;
   await Googleを選ぶ(page, メール);
   await expect(やめる(page)).toBeVisible({ timeout: 40_000 });
   expect(await 口座を引く(メール)).not.toBeNull();

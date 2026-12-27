@@ -528,7 +528,7 @@ const 入る前の台本 = {
   x14: {
     見せる: async (t) => {
       await t.押す(t.字('個人'), { 後: 800 });
-      await t.押す(t.page.getByPlaceholder('例: 123456', { exact: true }), { 後: 200 });
+      await t.押す(t.page.getByPlaceholder(/123456/), { 後: 200 });
       await t.page.keyboard.type('100007', { delay: 120 });
       // 個人ID は 6 字（4 桁は 12/3 で終わった。前は 1071 を打っていた。12/6 に撮り直す）
       await t.押す(t.page.getByPlaceholder('例: K7MP3X', { exact: true }), { 後: 200 });

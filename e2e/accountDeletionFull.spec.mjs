@@ -105,7 +105,7 @@ test('団体アカウントを作って、設定から削除すると、その�
   // 元のタブ（「メールを送りました」）も、団体ができたのを知って入口へ進む
   await expect(page.getByText('団体ができました', { exact: true }), '元のタブが進まない').toBeVisible({ timeout: 30_000 });
   await page.getByText('OK', { exact: true }).click();
-  await expect(page.getByPlaceholder('例: 123456')).toHaveValue(団体ID, { timeout: 30_000 });
+  await expect(page.getByPlaceholder(/123456/)).toHaveValue(団体ID, { timeout: 30_000 });
   await page.getByPlaceholder('••••••••').first().fill(合言葉);
   await page.getByText('ログイン', { exact: true }).click();
   await expect(
@@ -149,7 +149,7 @@ test('団体アカウントを作って、設定から削除すると、その�
   });
   印('削除できた');
   // ── 入口へ戻り、その団体IDでは入れない ──
-  await expect(page.getByPlaceholder('例: 123456')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder(/123456/)).toBeVisible({ timeout: 30_000 });
   // 「削除しました」は OK の窓ではなく、画面下の帯（トースト）で出て自動で消える。帯は Modal の中に
   // あり、react-native-web の Modal は窓の外に焦点が移ると中へ戻す。帯が出ている間は入力欄を
   // 押しても焦点が取れず、字が打てない（Chromium で確かめた。iPhone では fill() の値も消えて落ちていた。
@@ -166,14 +166,14 @@ test('団体アカウントを作って、設定から削除すると、その�
     }
     throw new Error('入力欄に打った字が残らない');
   };
-  const ID欄 = page.getByPlaceholder('例: 123456');
+  const ID欄 = page.getByPlaceholder(/123456/);
   await 確かに打つ(ID欄, 団体ID);
   await 確かに打つ(page.locator('input[type="password"]').first(), 合言葉);
   // 打ち終わったあとの描き直しで消えていないか、押す直前にもう一度確かめる
   if ((await ID欄.inputValue()) !== 団体ID) await 確かに打つ(ID欄, 団体ID);
   await page.getByText('ログイン', { exact: true }).click();
   // 団体IDから入れるか調べるのに雲へ聞く（getDoc）。iPhone では応答が遅れる回があるので長めに待つ
-  await expect(page.getByText('団体IDまたはパスワードが正しくありません', { exact: false })).toBeVisible({
+  await expect(page.getByText('団体ID・メールアドレスかパスワードが正しくありません', { exact: false })).toBeVisible({
     timeout: 120_000,
   });
 });

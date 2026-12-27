@@ -35,7 +35,7 @@ async function 入る(page) {
   // 読み込み中の画面でも「出た」になるので、ログイン欄が出るか、
   // もう入っているかが決まるまで待つ（飛ばすとログイン画面のまま進む）
   await 入り口が決まるまで待つ(page);
-  const 番号欄 = page.getByPlaceholder('例: 123456');
+  const 番号欄 = page.getByPlaceholder(/123456/);
   if (await 番号欄.isVisible().catch(() => false)) {
     await 番号欄.click();
     await 番号欄.pressSequentially(団体, { delay: 20 });

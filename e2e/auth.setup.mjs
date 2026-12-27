@@ -33,7 +33,7 @@ setup('団体100002に個人で入っておく', async ({ page }) => {
   const 団体 = '100002';
   const 個人ID = 'KYD2E2';
   await page.goto('/');
-  const 番号欄 = page.getByPlaceholder('例: 123456', { exact: true });
+  const 番号欄 = page.getByPlaceholder(/123456/);
   await 番号欄.waitFor({ state: 'visible', timeout: 60_000 });
   await page.getByText('個人', { exact: true }).click();
   await 番号欄.click();
@@ -65,7 +65,7 @@ for (const 団体 of 団体たち) {
   setup(`団体${団体}に入っておく`, async ({ page }) => {
     setup.setTimeout(120_000);
     await page.goto('/');
-    const 番号欄 = page.getByPlaceholder('例: 123456');
+    const 番号欄 = page.getByPlaceholder(/123456/);
     await 番号欄.waitFor({ state: 'visible', timeout: 60_000 });
     await 番号欄.click();
     await 番号欄.pressSequentially(団体, { delay: 20 });

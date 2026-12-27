@@ -162,6 +162,6 @@ test('管理者の合言葉：初めて作り、入り、変える', async ({ pa
   await page.getByText('ログアウト', { exact: true }).first().click();
   // 窓の題とボタンが同じ字なので、最後（窓のボタン）を押す
   await page.getByText('ログアウト', { exact: true }).last().click();
-  await expect(page.getByPlaceholder('例: 123456')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder(/123456/)).toBeVisible({ timeout: 30_000 });
   await expect.poll(印の数, { timeout: 20_000, message: 'ログアウトしても印が残る' }).toBe(0);
 });

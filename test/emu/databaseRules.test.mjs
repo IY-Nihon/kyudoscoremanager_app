@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { 証, 企画 } from './emu.mjs';
 
-const 宛先 = process.env.FIREBASE_DATABASE_EMULATOR_HOST || '127.0.0.1:9000';
+const 宛先 = process.env.FIREBASE_DATABASE_EMULATOR_HOST || '127.0.0.1:9010';
 const 根 = `http://${宛先}`;
 const 倉庫 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 

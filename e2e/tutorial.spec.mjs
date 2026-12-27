@@ -174,7 +174,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForTimeout(3000);
 
   // すでに入っていれば、そのまま。入っていなければ団体でログインする
-  const 団体ID欄 = page.getByPlaceholder('例: 123456');
+  const 団体ID欄 = page.getByPlaceholder(/123456/);
   if (await 団体ID欄.isVisible().catch(() => false)) {
     // Safari(WebKit) では fill() だけだと React 側に伝わらないことがある。
     // 触ってから一文字ずつ打ち、入ったことを確かめてから送る

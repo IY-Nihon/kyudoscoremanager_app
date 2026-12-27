@@ -27,7 +27,7 @@ test.skip(
 );
 
 /** エミュレーターの Realtime Database（管理の資格。決まりを通らない） */
-const RTDB = 'http://127.0.0.1:9000';
+const RTDB = 'http://127.0.0.1:9010';
 const ns = 'kyudoscoremanager-stg-default-rtdb';
 const 道に = (道) => 道.split('/').map(encodeURIComponent).join('/');
 const ライブを読む = async (道) =>

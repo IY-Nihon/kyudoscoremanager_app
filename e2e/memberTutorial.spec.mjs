@@ -31,8 +31,7 @@ test('個人ログインでも、案内の履歴と分析の見本が出る', as
   await page.goto('/');
   await page.waitForTimeout(3000);
 
-  // 「例: 1234」は「例: 123456」に前方一致してしまうので、完全一致で選ぶ
-  const 番号欄 = page.getByPlaceholder('例: 123456', { exact: true });
+  const 番号欄 = page.getByPlaceholder(/123456/);
   if (await 番号欄.isVisible().catch(() => false)) {
     await page.getByText('個人', { exact: true }).click();
     await page.waitForTimeout(500);
