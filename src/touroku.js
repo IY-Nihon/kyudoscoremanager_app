@@ -85,7 +85,11 @@ function リンクの誤りの文(誤り) {
   if (誤り && 誤り.見せる文) return { 期限切れ: false, 文: 誤り.見せる文 };
   const 符号 = String((誤り && 誤り.code) || '');
   if (/invalid-action-code|expired-action-code/.test(符号))
-    return { 期限切れ: true, 文: 'このリンクは使えません。期限が切れたか、もう使われたリンクです。メールを送り直してください。' };
+    // 送り直すと、Firebase は前のリンクを使えなくする（2026-12-28 に検証環境で確かめた）。古いメールを開いた人が送り直しを繰り返さないように
+    return {
+      期限切れ: true,
+      文: '期限が切れたか、もう使われたリンクです。何度か送ったときは、いちばん新しいメールのリンクだけが使えます。',
+    };
   if (符号.includes('network-request-failed')) return { 期限切れ: false, 文: '電波の良い場所でもう一度お試しください。' };
   if (符号.includes('invalid-email'))
     return { 期限切れ: true, 文: 'メールアドレスがリンクと合いません。もう一度、登録の画面からメールを送ってください。' };
