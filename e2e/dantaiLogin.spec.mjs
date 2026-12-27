@@ -50,18 +50,20 @@ async function 断られる(page, 文) {
   await expect(page.getByText(文)).toHaveCount(0, { timeout: 20_000 });
 }
 
+// 100003 は使わない。listingConsent.spec.mjs が雲の「聞いた回数」を数えている間に入ると、こちらの画面にも札が出て
+// 数が 1 つ増え、あちらが落ちる（2026-12-28 に GitHub の全件で 2 回）
 for (const [名, 打つ字] of [
-  ['ふつうに', 'stg-c@example.com'],
-  ['大文字まじり', 'Stg-C@Example.com'],
-  ['全角・前後の空白', '　ｓｔｇ-ｃ＠example.com '],
+  ['ふつうに', 'stg-h@example.com'],
+  ['大文字まじり', 'Stg-H@Example.com'],
+  ['全角・前後の空白', '　ｓｔｇ-ｈ＠example.com '],
 ]) {
   test(`登録メールアドレスで入れる（${名}）。設定に団体IDが出る`, async ({ page }) => {
     await 開く(page);
     await 打って押す(page, 打つ字, 検証のパスワード());
-    await 入った(page, '100003');
+    await 入った(page, '100008');
     await 同意の窓なら同意する(page);
     await page.getByRole('tab', { name: '設定', exact: true }).click();
-    await expect(page.getByText(/^100003 \/ /)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/^100008 \/ /)).toBeVisible({ timeout: 20_000 });
   });
 }
 
@@ -69,9 +71,9 @@ test('入れないときの文は、団体ID・メールアドレス・パスワ
   test.setTimeout(150_000);
   await 開く(page);
   for (const [打つ字, 合言葉] of [
-    ['100003', 'chigau-pw'],
+    ['100008', 'chigau-pw'],
     ['999999', 'chigau-pw'],
-    ['stg-c@example.com', 'chigau-pw'],
+    ['stg-h@example.com', 'chigau-pw'],
     ['dare-mo-inai@example.com', 'chigau-pw'],
   ]) {
     await 打って押す(page, 打つ字, 合言葉);
@@ -110,15 +112,15 @@ test('欄は英字のキーボードで、自動の大文字と直しを切る�
   expect(測り.見本の幅, `見本の字が切れる ${JSON.stringify(測り)}`).toBeLessThanOrEqual(測り.欄の幅);
   expect(測り.目の右, `目の印が枠の外 ${JSON.stringify(測り)}`).toBeLessThanOrEqual(測り.枠の右);
 
-  await 確かに打つ(欄, 'stg-c@example.com');
+  await 確かに打つ(欄, 'stg-h@example.com');
   await page.getByText('個人', { exact: true }).click();
   const 個人の団体欄 = page.getByLabel('団体ID', { exact: true });
   await expect(個人の団体欄).toHaveValue('');
   await expect(個人の団体欄).toHaveAttribute('inputmode', 'numeric');
   // 団体IDなら、今までどおり行き来しても残る
-  await 確かに打つ(個人の団体欄, '100003');
+  await 確かに打つ(個人の団体欄, '100008');
   await page.getByText('団体', { exact: true }).click();
-  await expect(欄).toHaveValue('100003');
+  await expect(欄).toHaveValue('100008');
 });
 
 test('「パスワードを忘れた」はメールアドレスでも送れる。団体が無いアドレスでも同じ文', async ({ page }) => {
@@ -137,7 +139,7 @@ test('「パスワードを忘れた」はメールアドレスでも送れる�
       body: JSON.stringify(ある ? { email } : { error: { code: 400, message: 'EMAIL_NOT_FOUND' } }),
     });
   });
-  for (const 打つ字 of ['Stg-C@example.com', 'dare-mo-inai@example.com']) {
+  for (const 打つ字 of ['Stg-H@example.com', 'dare-mo-inai@example.com']) {
     await page.getByText('パスワードを忘れた', { exact: true }).click();
     // 送るボタンだけにする（「ログイン」も並んでいて紛らわしかった）
     await expect(page.getByText('ログイン', { exact: true })).toHaveCount(0);
@@ -145,7 +147,7 @@ test('「パスワードを忘れた」はメールアドレスでも送れる�
     await page.getByText('パスワード再設定メールを送信', { exact: true }).click();
     await 断られる(page, /このアドレスの団体があれば、パスワード再設定用のリンクを送りました/);
   }
-  expect(宛先たち).toEqual(['stg-c@example.com', 'dare-mo-inai@example.com']);
+  expect(宛先たち).toEqual(['stg-h@example.com', 'dare-mo-inai@example.com']);
   // 閉じれば「ログイン」が戻る。「メールアドレスを忘れた」でも同じ
   await expect(page.getByText('ログイン', { exact: true })).toBeVisible();
   await page.getByText('メールアドレスを忘れた', { exact: true }).click();
