@@ -109,7 +109,7 @@ test('帯：ログインの前にも出る。閉じたら開き直しても出�
   await page.getByLabel('お知らせを閉じる').click();
   await expect(帯).toHaveCount(0);
   await page.reload();
-  await expect(page.getByPlaceholder('例: 123456')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder(/123456/)).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(2500);
   await expect(帯).toHaveCount(0);
 
@@ -130,7 +130,7 @@ test('帯：ログインの前にも出る。閉じたら開き直しても出�
 test('帯：触っているあいだは出さず、指が止まってから出す', async ({ page }) => {
   const 場 = await 印を決める(page, null);
   await page.goto('/');
-  await expect(page.getByPlaceholder('例: 123456')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder(/123456/)).toBeVisible({ timeout: 30_000 });
   場.印 = { 帯: { id: 'a', 文: '障害が起きています。', 種: '困りごと', まで: null } };
   const 帯 = page.getByTestId('お知らせの帯');
   const 読んだ = page.waitForResponse((返り) => 返り.url().endsWith('/shirase') && 返り.ok());
@@ -197,7 +197,7 @@ test('この団体だけの帯：開いたままの端末に出て、全部の�
   await page.getByText('ログアウト', { exact: true }).first().click();
   // 窓の題とボタンが同じ字なので、最後（窓のボタン）を押す
   await page.getByText('ログアウト', { exact: true }).last().click();
-  await expect(page.getByPlaceholder('例: 123456')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByPlaceholder(/123456/)).toBeVisible({ timeout: 30_000 });
   expect(await 帯.count(), '次に入る人に、前の団体への文が見えている').toBe(0);
   await expect(全部への帯).toBeVisible();
 });

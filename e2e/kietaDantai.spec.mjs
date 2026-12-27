@@ -47,7 +47,7 @@ const 戻ったか = async (page) => {
   const 窓 = page.getByTestId('アプリの窓');
   await expect(窓).toContainText('団体が見つかりません', { timeout: 30_000 });
   await 窓.getByText('OK', { exact: true }).click();
-  await expect(page.getByPlaceholder('例: 123456')).toBeVisible();
+  await expect(page.getByPlaceholder(/123456/)).toBeVisible();
   await expect(page.getByText('ログインし直してください')).toHaveCount(0);
 };
 
