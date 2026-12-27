@@ -611,3 +611,28 @@ test('中継から記録を取れなくても、送れていない記録は雲�
     戻す();
   }
 });
+
+test('取り込みの途中（中継が答えたあと、取り込みが終わる前）にほかの端末が保存したら、見張りを付けたときに取り直す', async () => {
+  const 中継 = 偽の中継(() => ({ 記録: [], 外す: [], 続き: null, 境目: { 記録: 時(10), ごみ箱: 0 } }));
+  const 戻す = 中継を差し替える(中継);
+  try {
+    const { store, 雲 } = 部員の店();
+    const 元 = 中継.中継へfetch;
+    中継.中継へfetch = async (...引数) => {
+      const 答え = await 元(...引数);
+      if (中継.呼んだ.length > 1) return 答え;
+      await 待つ(5);
+      await 雲.api.setDoc(雲.api.doc(null, 印の道, 'sessions'), { at: 雲.api.serverTimestamp() });
+      await 待つ(5);
+      return 答え;
+    };
+    await store.getState().fetchAndOverwriteFromCloud();
+    assert.strictEqual(中継.呼んだ.length, 1);
+    await store.getState().listenToSessions();
+    await 待つ(1700);
+    assert.strictEqual(中継.呼んだ.length, 2, '取り込みの途中の保存を、もう取ったものと取り違えた');
+    store.getState().stopListeningToSessions();
+  } finally {
+    戻す();
+  }
+});
