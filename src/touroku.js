@@ -98,6 +98,13 @@ function リンクの誤りの文(誤り) {
   return { 期限切れ: false, 文: '登録を続けられませんでした。時間を置いてもう一度お試しください。' };
 }
 
+/** 登録のメールを送れなかったときの文。Firebase は、点が続くアドレス・@ のすぐ前が点のアドレス（昔の携帯に多い）を受け付けない */
+function 送れなかった文(誤り) {
+  if (String((誤り && 誤り.code) || '').includes('invalid-email'))
+    return 'このメールアドレスには登録のメールを送れません。入れまちがいがないか確かめてください。点が続くアドレスと、@ のすぐ前が点のアドレスは使えないので、別のメールアドレスをお使いください。';
+  return リンクの誤りの文(誤り).文;
+}
+
 /* ── メールのリンクを押した先（src/MailLinkScreen.js・App.js）── */
 const 扱う種類 = ['verifyEmail', 'resetPassword', 'verifyAndChangeEmail', 'recoverEmail', 'signIn'];
 
@@ -156,5 +163,6 @@ module.exports = {
   印を外した住所,
   送り直しまで,
   リンクの誤りの文,
+  送れなかった文,
   Googleでもう団体がある文,
 };
