@@ -73,7 +73,7 @@ for (const 種類 of ['高校', '大学', '一般']) {
     await page.getByTestId('お試しを終える').click();
     await expect(page.getByText('お試しを終えますか？')).toBeVisible();
     await page.getByText('終える', { exact: true }).click();
-    await expect(page.getByPlaceholder('例: 123456', { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByPlaceholder(/123456/)).toBeVisible({ timeout: 60_000 });
     expect(読み込み, '始めると終えるで 1 回ずつ読み込み直す').toBe(2);
     expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
     const 残り = await page.evaluate(() => {

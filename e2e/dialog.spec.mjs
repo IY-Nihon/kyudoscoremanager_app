@@ -76,7 +76,7 @@ async function 入る(page) {
   // 読み込み中の画面でも「出た」になるので、ログイン欄が出るか、
   // もう入っているかが決まるまで待つ（飛ばすとログイン画面のまま進む）
   await 入り口が決まるまで待つ(page);
-  const 番号欄 = page.getByPlaceholder('例: 123456');
+  const 番号欄 = page.getByPlaceholder(/123456/);
   if (await 番号欄.isVisible().catch(() => false)) {
     await 番号欄.click();
     await 番号欄.pressSequentially(団体, { delay: 20 });
@@ -151,7 +151,7 @@ test.describe('確認とお知らせ', () => {
     await 画面が出るまで待つ(page);
 
     await page.getByText('ログイン', { exact: true }).click();
-    await expect(page.getByTestId('入力の誤り-団体ID')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('入力の誤り-団体IDまたは登録メールアドレス')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('アプリの帯')).toHaveCount(0);
 
     // 帯はボタンが1つ以下のとき。押させずに自動で消える
@@ -180,11 +180,11 @@ test.describe('確認とお知らせ', () => {
     await expect(帯).toBeVisible({ timeout: 10_000 });
     await 帯が出きるのを待つ(page);
 
-    const 欄 = page.getByPlaceholder('例: 123456');
+    const 欄 = page.getByPlaceholder(/123456/);
     expect(await 確かに打つ(欄, '123'), '帯が出ている間に、団体IDの欄へ字が打てない').toBe(true);
     // 打てたのは帯が出ている間のこと（帯が先に消えていたら、この検査は何も見ていない）
     await expect(帯, '打っている間に帯が消えた（検査が成り立たない）').toBeVisible();
-    expect(await 焦点の欄の印(page)).toBe('例: 123456');
+    expect(await 焦点の欄の印(page)).toBe('123456 / a@mail.com');
   });
 
   test('長い知らせは流さず、窓で止めて読ませる', async ({ page }) => {

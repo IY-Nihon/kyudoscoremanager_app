@@ -25,7 +25,7 @@ async function 入る(page) {
   await page.goto('/');
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
-  const 番号欄 = page.getByPlaceholder('例: 123456');
+  const 番号欄 = page.getByPlaceholder(/123456/);
   if (await 番号欄.isVisible().catch(() => false)) {
     await 番号欄.click();
     await 番号欄.pressSequentially(団体, { delay: 20 });

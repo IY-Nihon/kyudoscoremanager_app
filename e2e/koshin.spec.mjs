@@ -175,7 +175,7 @@ async function 端末を作る(browser, 名) {
 }
 
 async function 個人で入る(page, 個人ID) {
-  const 番号欄 = page.getByPlaceholder('例: 123456', { exact: true });
+  const 番号欄 = page.getByPlaceholder(/123456/);
   await 番号欄.waitFor({ state: 'visible', timeout: 60_000 });
   await page.getByText('個人', { exact: true }).click();
   await 番号欄.click();

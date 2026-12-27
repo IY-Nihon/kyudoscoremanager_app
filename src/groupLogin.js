@@ -1,11 +1,12 @@
 /**
  * 団体アカウントのログインと、登録メールアドレスの切り替え。
  *
- * ログインは団体IDとパスワードで行う。Firebase の認証はメールアドレスでしか入れないので、
- * 公開の帳面（group_accounts/{団体ID}）から email を引いてから入る。
+ * ログインは、団体IDか登録メールアドレスと、パスワードで行う（メールアドレスは 2026-12-28 から欄の名前にも出した）。
+ * Firebase の認証はメールアドレスでしか入れないので、団体IDのときは公開の帳面（group_accounts/{団体ID}）から
+ * email を引いてから入る（団体で入る）。メールアドレスのときは先に入り、自分の団体を引く（メールで団体に入る）。
  *
  * ■ 登録メールアドレスの切り替え（ログイン画面の「メールアドレスを忘れた」）
- * 利用者は団体IDとパスワードで入り、メールアドレスは打たない。画面では「登録メールアドレス」と呼ぶ
+ * 画面では「登録メールアドレス」と呼ぶ
  * 前は updateEmail で即座に替えていた。本番は Firebase の「メール列挙の保護」が有効で、
  * この状態では確かめていないアドレスへの即時の変更が断られる。だから必ず失敗していた
  * （2026-09-24 に本番の設定と Google の文書で確かめた）。いまは次の順にする。
@@ -32,7 +33,7 @@
 // 何度か送る … 雲の返事が戻らない・通信の誤りのときだけ、上限つきで 3 回まで読み直す（招待の窓と同じ）。
 // 入った直後に自分のメールの団体を引くときは、決まりの断りも聞き直す（入った直後。src/memberInvite.js）
 const { 何度か送る } = require('./memberInvite');
-const { メールを整える } = require('./totonoeru');
+const { IDを整える, メールか, メールを整える } = require('./totonoeru');
 
 /** パスワード違い・口座が無いときの符号。切り替え待ち・前のアドレスで入り直してよいもの */
 const 入り直してよい符号 = [
@@ -41,6 +42,16 @@ const 入り直してよい符号 = [
   'auth/user-not-found',
   'auth/wrong-password',
 ];
+
+/**
+ * 団体ログインで入れなかったときの文（2026-12-28 本人「うん」）。団体ID（メールアドレス）が無いのか、パスワードが違うのかは
+ * 分からないようにする（前は、無い団体ID とパスワード違いで文が違った）
+ */
+const 入れない文 = '団体ID・メールアドレスかパスワードが正しくありません';
+
+/** 団体ログインの誤りが「入れない」ならその文、ほか（電波・回数の上限など）なら null */
+const 入れない訳 = (誤り) =>
+  入り直してよい符号.includes(誤り && 誤り.code) || (誤り && 誤り.message) === 入れない文 ? 入れない文 : null;
 
 /**
  * 切り替えたあと、前のアドレスを帳面に残す日数。古いアドレスに届く「元に戻す」のリンクが
@@ -75,6 +86,38 @@ const ミリ秒に = (値) =>
         ? 値.getTime()
         : Number(値) || 0;
 
+/** 切り替えの帳面を書く。書けないまま進むと、決まりが団体の持ち主と認めず、どの画面も読めない。出てから知らせる */
+async function 切り替えの帳面を書く({ Firestore, FirebaseAuth, auth }, 帳面の場所, 値) {
+  try {
+    await Firestore.setDoc(帳面の場所, 値);
+  } catch (書けない) {
+    await FirebaseAuth.signOut(auth).catch(() => {});
+    throw new Error(
+      'メールアドレスの切り替えを仕上げられませんでした。時間を置いてもう一度ログインしてください',
+      { cause: 書けない }
+    );
+  }
+}
+
+/** 確認のリンクが開かれて、認証のアドレスが新しいものに替わっていた団体の帳面を、新しいアドレスに追いつかせる */
+async function 切り替えを仕上げる(道具, 団体ID, 中身, 口座の番号) {
+  const { Firestore, db } = 道具;
+  await 切り替えの帳面を書く(道具, Firestore.doc(db, 'group_accounts', 団体ID), {
+    id: 中身.id || 団体ID,
+    email: 中身.pendingEmail,
+    previousEmail: 中身.email,
+    ownerUid: 口座の番号,
+    // 新しいアドレスは確認のリンクを押して替わった（決まりも確認済みしか通さない）。部員が入れるよう印を残す
+    verified: true,
+  });
+  // 切り替えた日時は非公開の側に。前のアドレスを片付ける目安（書けなくても次のログインで補う）
+  await Firestore.setDoc(
+    Firestore.doc(db, 'group_accounts', 団体ID, 'private', 'consent'),
+    { emailSwitchedAt: new Date() },
+    { merge: true }
+  ).catch(() => {});
+}
+
 /**
  * 団体IDとパスワードで入る。
  *
@@ -85,27 +128,14 @@ const ミリ秒に = (値) =>
  */
 async function 団体で入る(道具, 団体ID, 合言葉) {
   const { Firestore, FirebaseAuth, db, auth } = 道具;
-  if (!IDの形か(団体ID)) throw new Error('団体IDまたはパスワードが正しくありません');
+  if (!IDの形か(団体ID)) throw new Error(入れない文);
   const 帳面の場所 = Firestore.doc(db, 'group_accounts', 団体ID);
   const 帳面 = await 何度か送る(() => Firestore.getDoc(帳面の場所));
-  if (!帳面.exists()) throw new Error('団体IDまたはパスワードが正しくありません');
+  if (!帳面.exists()) throw new Error(入れない文);
   const 中身 = 帳面.data() || {};
   // 団体の中身の置き場（groups/{団体の鍵}）。公開の番号と同じはずだが、帳面の id を正とする
   const 団体の鍵 = 中身.id || 団体ID;
   const 非公開の場所 = Firestore.doc(db, 'group_accounts', 団体ID, 'private', 'consent');
-
-  // 書けないまま進むと、決まりが団体の持ち主と認めず、どの画面も読めない。出てから知らせる
-  const 帳面を書く = async (値) => {
-    try {
-      await Firestore.setDoc(帳面の場所, 値);
-    } catch (書けない) {
-      await FirebaseAuth.signOut(auth).catch(() => {});
-      throw new Error(
-        'メールアドレスの切り替えを仕上げられませんでした。時間を置いてもう一度ログインしてください',
-        { cause: 書けない }
-      );
-    }
-  };
 
   const 入った = await 入ってみる(FirebaseAuth, auth, 中身.email, 合言葉);
   if (入った) {
@@ -118,16 +148,7 @@ async function 団体で入る(道具, 団体ID, 合言葉) {
   if (中身.pendingEmail) {
     const 新しいので = await 入ってみる(FirebaseAuth, auth, 中身.pendingEmail, 合言葉);
     if (新しいので) {
-      await 帳面を書く({
-        id: 団体の鍵,
-        email: 中身.pendingEmail,
-        previousEmail: 中身.email,
-        ownerUid: 新しいので.user.uid,
-        // 新しいアドレスは確認のリンクを押して替わった（決まりも確認済みしか通さない）。部員が入れるよう印を残す
-        verified: true,
-      });
-      // 切り替えた日時は非公開の側に。前のアドレスを片付ける目安（書けなくても次のログインで補う）
-      await Firestore.setDoc(非公開の場所, { emailSwitchedAt: new Date() }, { merge: true }).catch(() => {});
+      await 切り替えを仕上げる(道具, 団体ID, 中身, 新しいので.user.uid);
       return { id: 団体の鍵, メール: 中身.pendingEmail };
     }
   }
@@ -140,13 +161,13 @@ async function 団体で入る(道具, 団体ID, 合言葉) {
       // 持ち主が次に入り直して印を書き直すまで入れない（決まりの groupVerified）
       const 戻し = { id: 団体の鍵, email: 中身.previousEmail };
       if (前ので.user && 前ので.user.emailVerified === true) 戻し.verified = true;
-      await 帳面を書く(戻し);
+      await 切り替えの帳面を書く(道具, 帳面の場所, 戻し);
       return { id: 団体の鍵, メール: 中身.previousEmail };
     }
   }
 
   // どれでも入れないのはパスワード違い
-  throw Object.assign(new Error('団体IDまたはパスワードが正しくありません'), {
+  throw Object.assign(new Error(入れない文), {
     code: 'auth/invalid-credential',
   });
 }
@@ -171,10 +192,31 @@ async function 前のアドレスを片付ける(道具, 帳面の場所, 非公
   });
 }
 
+/** 自分の団体を引く（欄 で絞る。決まりは、自分のメール・自分の口座の番号で絞った問い合わせだけ通す） */
+const 自分の団体を引く = ({ Firestore, db }, 欄, 値) =>
+  何度か送る(
+    () =>
+      Firestore.getDocsFromServer(
+        Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where(欄, '==', 値))
+      ),
+    // 入った直後は、同じブラウザのほかの窓の古い証で断られることがある。少し待って聞き直す（何度か送る の 入った直後）。
+    // 切り替えの途中を引く（pendingUid）のは、メールで引けたあと＝証が通ったあとなので待たない
+    欄 === 'email' ? { 回数: 6, 間: 2000, 入った直後: true } : undefined
+  );
+
 /**
- * 団体ID の欄にメールアドレスが入っていたとき（ブラウザのパスワードの保存が、団体を作るときに控えたメールを
- * 団体ID の欄に入れることがある。A32）。そのメールとパスワードで入り、自分のメールの団体を引いて入る
- * （決まりは、自分のメールの団体だけ一覧で引ける）。
+ * この口座で登録メールアドレスの切り替えを頼んだまま、まだ仕上がっていない団体を引く（2026-12-25）。
+ * 確認のリンクを押してから団体に一度入るまでは、認証は新しいアドレス・帳面は前のアドレスなので、アドレスで引いても見つからない。
+ * 見つからないまま団体を作る画面へ進むと、「やめる」で団体の口座が消え、「作成」で団体のパスワードが替わって団体がもう 1 つできた。
+ * 決まり（firestore.rules の group_accounts の list）は、頼んだ口座（pendingUid）が自分の帳面だけ通す
+ */
+const 切り替え途中の団体を引く = (道具, 口座の番号) => 自分の団体を引く(道具, 'pendingUid', 口座の番号);
+
+/**
+ * 登録メールアドレスとパスワードで団体に入る（団体ID の欄に @ があるとき。2026-12-28 本人「うん」。前は、ブラウザの
+ * パスワードの保存が団体ID の欄にメールを入れたとき（A32）のためだけの道だった）。
+ * そのメールとパスワードで入り、自分のメールの団体を引く。見つからなければ、アドレスを変えている途中の団体を引き、
+ * 団体IDで入ったときと同じに帳面を仕上げる。同じアドレスの団体がいくつもあれば、勝手に選ばず団体IDで入ってもらう
  * @returns {Promise<{id: string, 公開の団体ID: string, メール: string}>}
  */
 async function メールで団体に入る(道具, メール, 合言葉) {
@@ -182,34 +224,75 @@ async function メールで団体に入る(道具, メール, 合言葉) {
   const 宛先 = メールを整える(メール);
   await FirebaseAuth.signInWithEmailAndPassword(auth, 宛先, 合言葉);
   const 認証のメール = (auth.currentUser && auth.currentUser.email) || 宛先;
-  // 入った直後は、同じブラウザのほかの窓の古い証で断られることがある。少し待って聞き直す（何度か送る の 入った直後）。
   // 雲に聞く（getDocsFromServer）。getDocs は雲に届かないと端末の控えから空を返し、電波が無いだけなのに
   // 「団体が見つかりません」と出していた（12/13 の点検）。引けなかったら、見つからないときと同じく入ったまま残さない
-  let 返り;
+  let 帳面たち;
+  let 途中 = null;
   try {
-    返り = await 何度か送る(
-      () =>
-        Firestore.getDocsFromServer(
-          Firestore.query(
-            Firestore.collection(db, 'group_accounts'),
-            Firestore.where('email', '==', 認証のメール)
-          )
-        ),
-      { 回数: 6, 間: 2000, 入った直後: true }
-    );
+    帳面たち = (await 自分の団体を引く(道具, 'email', 認証のメール)).docs || [];
+    if (!帳面たち.length && auth.currentUser && auth.currentUser.uid) {
+      const 返り = await 切り替え途中の団体を引く(道具, auth.currentUser.uid).catch((誤り) => {
+        // 決まりがまだ前の版（pendingUid で引けない）なら、無いものとして団体IDで入ってもらう
+        if (String((誤り && 誤り.code) || '').includes('permission-denied')) return { docs: [] };
+        throw 誤り;
+      });
+      途中 = (返り.docs || []).find((一つ) => (一つ.data() || {}).pendingEmail === 認証のメール) || null;
+    }
   } catch (誤り) {
     await FirebaseAuth.signOut(auth).catch(() => {});
     throw 誤り;
   }
-  const 帳面 = 返り && 返り.docs && 返り.docs[0];
-  if (!帳面) {
+  if (途中) {
+    const 中身 = 途中.data() || {};
+    await 切り替えを仕上げる(道具, 途中.id, 中身, auth.currentUser.uid);
+    return { id: 中身.id || 途中.id, 公開の団体ID: 途中.id, メール: 認証のメール };
+  }
+  if (帳面たち.length !== 1) {
     await FirebaseAuth.signOut(auth).catch(() => {});
     throw new Error(
-      'このメールアドレスの団体が見つかりません。団体ID（6 桁の数字）とパスワードでお入りください'
+      帳面たち.length
+        ? `このメールアドレスの団体は ${帳面たち.length} つあります（団体ID ${帳面たち.map((一つ) => 一つ.id).join('・')}）。入りたい団体の団体IDとパスワードでお入りください`
+        : 'このメールアドレスの団体が見つかりません。団体ID（6 桁の数字）とパスワードでお入りください'
     );
   }
+  const 帳面 = 帳面たち[0];
   const 中身 = 帳面.data() || {};
+  // 前のアドレスの片付けは待たない（団体IDで入ったときと同じ）
+  前のアドレスを片付ける(
+    道具,
+    Firestore.doc(db, 'group_accounts', 帳面.id),
+    Firestore.doc(db, 'group_accounts', 帳面.id, 'private', 'consent'),
+    中身
+  ).catch(() => {});
   return { id: 中身.id || 帳面.id, 公開の団体ID: 帳面.id, メール: 中身.email || 認証のメール };
+}
+
+/**
+ * パスワードの決め直しのメールを送る。入力 は団体IDか登録メールアドレス（2026-12-28 本人「うん」）。
+ * メールアドレスのときは、そのアドレスに団体（口座）があるかどうかが分からないように、いつも同じ文を返す。
+ * @returns {Promise<string>} 画面に出す文
+ */
+async function 決め直しを送る(道具, 入力) {
+  const { Firestore, FirebaseAuth, db, auth } = 道具;
+  if (メールか(入力)) {
+    try {
+      await FirebaseAuth.sendPasswordResetEmail(auth, メールを整える(入力));
+    } catch (誤り) {
+      if ((誤り && 誤り.code) !== 'auth/user-not-found') throw 誤り;
+    }
+    return 'このアドレスの団体があれば、パスワード再設定用のリンクを送りました。届かないときは、アドレスが合っているかと、迷惑メールのフォルダーをご確認ください。';
+  }
+  const 帳面 = await Firestore.getDoc(Firestore.doc(db, 'group_accounts', IDを整える(入力)));
+  if (!帳面.exists()) throw new Error('入力内容を確認してください');
+  const { email: 登録のメール, pendingEmail: 切り替え待ち } = 帳面.data();
+  await FirebaseAuth.sendPasswordResetEmail(auth, 登録のメール);
+  // 切り替えの確認リンクを押したあと、次に入るまでは、認証のアドレスはもう新しいほう（A31。
+  // 前は古いアドレスにだけ送って何も届かなかった）。新しいほうにも送る（口座が無ければ届かないだけ）
+  if (切り替え待ち && 切り替え待ち !== 登録のメール)
+    await FirebaseAuth.sendPasswordResetEmail(auth, 切り替え待ち).catch(() => {});
+  return 切り替え待ち
+    ? '登録メールアドレス（切り替えを頼んだ新しいアドレスにも）に、パスワード再設定用のリンクを送信しました。'
+    : '登録メールアドレスにパスワード再設定用のリンクを送信しました。';
 }
 
 /**
@@ -228,7 +311,7 @@ async function 切り替えを頼む(道具, 団体ID, 合言葉, 新しいメ�
   if (!IDの形か(団体ID)) throw new Error('団体IDまたはパスワードが正しくありません');
   const 帳面の場所 = Firestore.doc(db, 'group_accounts', 団体ID);
   const 帳面 = await 何度か送る(() => Firestore.getDoc(帳面の場所));
-  if (!帳面.exists()) throw new Error('入力内容を確認してください');
+  if (!帳面.exists()) throw new Error('団体IDまたはパスワードが正しくありません');
   const { email } = 帳面.data() || {};
   if (宛先.toLowerCase() === String(email || '').toLowerCase()) {
     throw new Error('今のメールアドレスと同じです');
@@ -430,6 +513,10 @@ module.exports = {
   IDの形か,
   団体で入る,
   メールで団体に入る,
+  切り替え途中の団体を引く,
+  決め直しを送る,
+  入れない文,
+  入れない訳,
   切り替えを頼む,
   部員として入る,
   四桁は終わりの文,

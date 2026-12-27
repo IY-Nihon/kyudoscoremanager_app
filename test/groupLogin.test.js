@@ -43,7 +43,11 @@ function 用意({ 帳面, 口座, 非公開 = null, 番号 = {}, 書けない = 
     signInWithEmailAndPassword: (auth, メール, 合言葉) => {
       した.push(['入る', メール]);
       if (口座[メール] !== 合言葉) throw Object.assign(new Error('no'), { code: 'auth/invalid-credential' });
-      認証.今 = { email: メール, uid: 番号[メール] || 'uid-' + メール, emailVerified: 確認済み.includes(メール) };
+      認証.今 = {
+        email: メール,
+        uid: 番号[メール] || 'uid-' + メール,
+        emailVerified: 確認済み.includes(メール),
+      };
       return { user: 認証.今 };
     },
     verifyBeforeUpdateEmail: (user, 宛先) => {
@@ -130,7 +134,13 @@ test('「元に戻す」が押されていれば、前のアドレスで入り�
 
 test('「元に戻す」で戻った前のアドレスが確認済みなら、確認済みの印も残す（落とすと部員が入れない）', async () => {
   const { 道具, 表 } = 用意({
-    帳面: { id: '100001', email: 'b@example.com', previousEmail: 'a@example.com', ownerUid: 'u1', verified: true },
+    帳面: {
+      id: '100001',
+      email: 'b@example.com',
+      previousEmail: 'a@example.com',
+      ownerUid: 'u1',
+      verified: true,
+    },
     口座: { 'a@example.com': 'pw' },
     番号: { 'a@example.com': 'u1' },
     確認済み: ['a@example.com'],
@@ -202,7 +212,7 @@ test('帳面を追いつかせられなければ、出てから知らせる（�
 
 test('無い団体IDは入れない', async () => {
   const { 道具 } = 用意({ 帳面: { id: '100001', email: 'a@example.com' }, 口座: {} });
-  await assert.rejects(団体で入る(道具, '999999', 'pw'), /団体IDまたはパスワード/);
+  await assert.rejects(団体で入る(道具, '999999', 'pw'), /団体ID・メールアドレスかパスワード/);
 });
 
 // ── 切り替えを頼む ──────────────────────────────────────
@@ -322,6 +332,7 @@ test('メールで団体に入る：団体ID の欄にメールアドレスが�
   let 出た = 0;
   const 道具 = (団体あり) => ({
     Firestore: {
+      doc: (_db, ...道) => ({ 道: 道.join('/') }),
       collection: (_db, 道) => ({ 道 }),
       where: (欄, 比べ, 値) => ({ 欄, 値 }),
       query: (集まり, 絞り) => ({ 集まり, 絞り }),
@@ -389,4 +400,146 @@ test('メールで団体に入る：団体を引けなかったら（電波な�
     return true;
   });
   assert.strictEqual(出た, 1, '引けないのに入ったまま');
+});
+
+// ── 団体ログインを登録メールアドレスでも（2026-12-28 本人「うん」） ──
+/**
+ * 用意 の偽の雲に、自分の団体を引く問い合わせを足す。帳面たち は 団体ID → 帳面。口座の今のアドレスは 認証のメール で決める。
+ * 決まり（group_accounts の list）と同じに、自分のメール・自分の番号（pendingUid）で絞った問い合わせだけ通す
+ */
+function メールの用意({ 帳面たち, 口座, 番号 = {}, 途中を断る = null }) {
+  const 元 = 用意({ 帳面: {}, 口座, 番号, 確認済み: Object.keys(口座) });
+  元.表.delete('group_accounts/100001');
+  for (const [id, 中] of Object.entries(帳面たち)) 元.表.set(`group_accounts/${id}`, { id, ...中 });
+  const { Firestore, FirebaseAuth, auth } = 元.道具;
+  const 入る = FirebaseAuth.signInWithEmailAndPassword;
+  FirebaseAuth.signInWithEmailAndPassword = async (a, メール, 合言葉) => {
+    const 返り = 入る(a, メール, 合言葉);
+    auth.currentUser = 返り.user;
+    return 返り;
+  };
+  Object.assign(Firestore, {
+    collection: (_db, 道) => ({ 道 }),
+    where: (欄, _比べ, 値) => ({ 欄, 値 }),
+    query: (_集まり, 絞り) => 絞り,
+    getDocsFromServer: async ({ 欄, 値 }) => {
+      assert.strictEqual(
+        値,
+        欄 === 'email' ? auth.currentUser.email : auth.currentUser.uid,
+        '自分の物で絞っていない'
+      );
+      if (欄 === 'pendingUid' && 途中を断る) throw Object.assign(new Error('x'), { code: 途中を断る });
+      return {
+        docs: [...元.表]
+          .filter(([道, 中]) => /^group_accounts\/[^/]+$/.test(道) && 中[欄] === 値)
+          .map(([道, 中]) => ({ id: 道.split('/')[1], data: () => 中 })),
+      };
+    },
+  });
+  return 元;
+}
+
+test('メールで団体に入る：アドレスを変えている途中は、新しいアドレスで入り、団体IDで入ったときと同じに帳面を仕上げる', async () => {
+  const { メールで団体に入る } = require('../src/groupLogin');
+  const 帳面 = { email: 'old@x.jp', pendingEmail: 'new@x.jp', pendingUid: 'u1', verified: true };
+  const 作る = () =>
+    メールの用意({ 帳面たち: { 100001: 帳面 }, 口座: { 'new@x.jp': 'pw' }, 番号: { 'new@x.jp': 'u1' } });
+  const メールで = 作る();
+  assert.deepStrictEqual(await メールで団体に入る(メールで.道具, ' Ｎew＠x.jp', 'pw'), {
+    id: '100001',
+    公開の団体ID: '100001',
+    メール: 'new@x.jp',
+  });
+  const IDで = 作る();
+  await 団体で入る(IDで.道具, '100001', 'pw');
+  assert.deepStrictEqual(帳面の中身(メールで.表), {
+    id: '100001',
+    email: 'new@x.jp',
+    previousEmail: 'old@x.jp',
+    ownerUid: 'u1',
+    verified: true,
+  });
+  assert.deepStrictEqual(帳面の中身(メールで.表), 帳面の中身(IDで.表));
+  assert.ok(メールで.表.get('group_accounts/100001/private/consent').emailSwitchedAt instanceof Date);
+});
+
+test('メールで団体に入る：途中の団体が無い・決まりが古くて引けないときは「見つかりません」。電波の誤りはそのまま投げる', async () => {
+  const { メールで団体に入る } = require('../src/groupLogin');
+  for (const [途中を断る, 文] of [
+    [null, /団体が見つかりません/],
+    ['permission-denied', /団体が見つかりません/],
+    ['internal', /^x$/],
+  ]) {
+    const 元 = メールの用意({ 帳面たち: {}, 口座: { 'a@x.jp': 'pw' }, 途中を断る });
+    await assert.rejects(メールで団体に入る(元.道具, 'a@x.jp', 'pw'), { message: 文 });
+    assert.deepStrictEqual(元.した.at(-1), ['出る'], '入ったまま残した');
+  }
+});
+
+test('メールで団体に入る：同じアドレスの団体が 2 つあれば、勝手に選ばず、団体IDを知らせて出る', async () => {
+  const { メールで団体に入る } = require('../src/groupLogin');
+  const 元 = メールの用意({
+    帳面たち: { 100001: { email: 'a@x.jp' }, 100002: { email: 'a@x.jp' } },
+    口座: { 'a@x.jp': 'pw' },
+  });
+  await assert.rejects(メールで団体に入る(元.道具, 'a@x.jp', 'pw'), /2 つ.*100001・100002.*団体ID/);
+  assert.deepStrictEqual(元.した.at(-1), ['出る']);
+});
+
+test('メールで団体に入る：切り替えて 30 日が過ぎていたら、団体IDで入ったときと同じに前のアドレスを片付ける', async () => {
+  const { メールで団体に入る } = require('../src/groupLogin');
+  const 元 = メールの用意({
+    帳面たち: { 100001: { email: 'a@x.jp', previousEmail: 'old@x.jp', ownerUid: 'u1' } },
+    口座: { 'a@x.jp': 'pw' },
+  });
+  元.表.set('group_accounts/100001/private/consent', {
+    emailSwitchedAt: new Date(Date.now() - (前のアドレスを残す日数 + 1) * 86400000),
+  });
+  await メールで団体に入る(元.道具, 'a@x.jp', 'pw');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepStrictEqual(帳面の中身(元.表), { id: '100001', email: 'a@x.jp' });
+});
+
+test('ログインできないときの文は、団体IDが無い・パスワード違い・口座が無いで同じ（どちらが違うか分からない）', async () => {
+  const { 入れない文, 入れない訳 } = require('../src/groupLogin');
+  assert.strictEqual(入れない文, '団体ID・メールアドレスかパスワードが正しくありません');
+  const 元 = 用意({ 帳面: { id: '100001', email: 'a@x.jp' }, 口座: { 'a@x.jp': 'pw' } });
+  const 文 = async (約束) =>
+    入れない訳(
+      await 約束.then(
+        () => assert.fail('入れた'),
+        (誤り) => 誤り
+      )
+    );
+  assert.strictEqual(await 文(団体で入る(元.道具, '999999', 'pw')), 入れない文);
+  assert.strictEqual(await 文(団体で入る(元.道具, '1/2', 'pw')), 入れない文);
+  assert.strictEqual(await 文(団体で入る(元.道具, '100001', 'ちがう')), 入れない文);
+  for (const code of ['auth/user-not-found', 'auth/wrong-password', 'auth/invalid-credential'])
+    assert.strictEqual(入れない訳({ code }), 入れない文);
+  assert.strictEqual(入れない訳({ code: 'auth/network-request-failed' }), null, 'ほかの誤りまで同じ文にした');
+});
+
+test('パスワードの決め直し：メールアドレスでも送れる。団体や口座が無くても、有るときと同じ文を返す', async () => {
+  const { 決め直しを送る } = require('../src/groupLogin');
+  const 道具 = (ある) => {
+    const 元 = 用意({ 帳面: { id: '100001', email: 'a@x.jp', pendingEmail: 'new@x.jp' }, 口座: {} });
+    元.道具.FirebaseAuth.sendPasswordResetEmail = async (_auth, 宛先) => {
+      元.した.push(['決め直し', 宛先]);
+      if (!ある) throw Object.assign(new Error('no'), { code: 'auth/user-not-found' });
+    };
+    return 元;
+  };
+  const 有る = 道具(true);
+  const 文 = await 決め直しを送る(有る.道具, ' Ａ@X.jp ');
+  assert.match(文, /団体があれば/);
+  assert.deepStrictEqual(有る.した, [['決め直し', 'a@x.jp']]);
+  assert.strictEqual(await 決め直しを送る(道具(false).道具, 'a@x.jp'), 文);
+  // 団体ID のときは今までどおり：切り替えを頼んだ新しいアドレスにも送る。無い団体ID は断る
+  const 番号で = 道具(true);
+  assert.match(await 決め直しを送る(番号で.道具, '１００００１'), /新しいアドレスにも/);
+  assert.deepStrictEqual(番号で.した, [
+    ['決め直し', 'a@x.jp'],
+    ['決め直し', 'new@x.jp'],
+  ]);
+  await assert.rejects(決め直しを送る(道具(true).道具, '999999'), /入力内容を確認/);
 });

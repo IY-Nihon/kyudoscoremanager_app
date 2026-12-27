@@ -29,6 +29,9 @@ const { auth, db } = require('./db');
 const {
   団体で入る,
   メールで団体に入る,
+  切り替え途中の団体を引く: 途中の団体を引く,
+  決め直しを送る,
+  入れない訳,
   切り替えを頼む,
   部員として入る,
   部員のログインの版,
@@ -47,7 +50,7 @@ const 法 = require('./legalDocs');
 // 下の断りを出す（Google の決まり。src/setupAppCheck.js）
 const { AppCheckを使うか } = require('./setupAppCheck');
 const KyudoBackgroundAnimation = require('./KyudoBackgroundAnimation').default;
-const { IDを整える, メールを整える } = require('./totonoeru');
+const { IDを整える, メールを整える, メールか } = require('./totonoeru');
 // 入れてもらったIDを整える。LINE やメモ帳から貼ると空白（見えないものも）が、予測変換では全角の
 // 数字が混じることがある。そのまま照合すると「合っているのに入れない」になり、
 // 見た目では気づけない。使うたびに整えるのではなく、ここを通す。
@@ -67,18 +70,21 @@ const 同じメールの団体を引く = (宛先) =>
       ),
     { 回数: 6, 間: 2000, 入った直後: true }
   );
+// 登録メールアドレスの切り替えを頼んだまま、まだ仕上がっていない団体（src/groupLogin.js）
+const 切り替え途中の団体を引く = (番号) => 途中の団体を引く({ Firestore, db }, 番号);
 /**
- * この口座で登録メールアドレスの切り替えを頼んだまま、まだ仕上がっていない団体を引く（2026-12-25）。
- * 確認のリンクを押してから団体に一度入るまでは、認証は新しいアドレス・帳面は前のアドレスなので、アドレスで引いても見つからない。
- * 見つからないまま作る画面へ進むと、「やめる」で団体の口座が消え、「作成」で団体のパスワードが替わって団体がもう 1 つできた。
- * 決まり（firestore.rules の group_accounts の list）は、頼んだ口座（pendingUid）が自分の帳面だけ通す
+ * 団体ログインと「パスワードを忘れた」の欄。団体IDでも登録メールアドレスでもよい（2026-12-28 本人「うん」）。
+ * 前は「団体ID」で数字のキーボードだったので、メールでも入れることが分からず、スマホでは打てなかった
  */
-const 切り替え途中の団体を引く = (番号) =>
-  何度か送る(() =>
-    Firestore.getDocsFromServer(
-      Firestore.query(Firestore.collection(db, 'group_accounts'), Firestore.where('pendingUid', '==', 番号))
-    )
-  );
+const 団体IDかメールの欄 = {
+  名: '団体IDまたは登録メールアドレス',
+  placeholder: '123456 / a@mail.com',
+  autoComplete: 'username',
+  keyboardType: 'email-address',
+  autoCapitalize: 'none',
+  autoCorrect: false,
+};
+const 団体IDかメールが空の文 = '団体IDかメールアドレスを入力してください';
 // もう団体があるときの知らせ（メールのリンク・Google のどちらで作ろうとしたときも同じ文）
 const もう団体がある文 = (宛先, 団体ID) =>
   `このメールアドレス（${宛先}）の団体はもうあります${団体ID ? `（団体ID ${団体ID}）` : ''}。団体IDとパスワードでログインしてください。パスワードを忘れたときは、ログインの画面の「パスワードを忘れた」から決め直せます。`;
@@ -114,7 +120,7 @@ const 誤りの文 = (誤り) => {
     符号 === 'auth/invalid-credential' ||
     符号 === 'auth/invalid-login-credentials'
   ) {
-    return 'IDまたはパスワードが正しくありません';
+    return '団体IDまたはパスワードが正しくありません';
   }
   if (符号 === 'auth/too-many-requests') {
     return 'ログイン試行回数が上限に達しました。しばらくたってから再試行してください';
@@ -255,7 +261,12 @@ const LoginScreen = () => {
   const [忘れた窓, 忘れた窓を置く] = React.useState('none');
   // 入力漏れは欄の下に出す（入力の段 の 誤り。2026-11-26 U5）。窓や画面を替えたら消す
   const [欄の誤り, 欄の誤りを置く] = React.useState({});
-  React.useEffect(() => 欄の誤りを置く({}), [画面の種類, 忘れた窓]);
+  React.useEffect(() => {
+    欄の誤りを置く({});
+    // 個人ログインと「メールアドレスを忘れた」の欄は団体IDだけ。団体ログインで打ったメールアドレスは持ち込まない
+    if (画面の種類 === 'login_member' || 忘れた窓 === 'email')
+      団体IDの入力を置く((前) => (メールか(前) ? '' : 前));
+  }, [画面の種類, 忘れた窓]);
   const 誤りを消す = (鍵) => () =>
     欄の誤りを置く((前) => {
       if (!前[鍵]) return 前;
@@ -757,7 +768,7 @@ const LoginScreen = () => {
             {リンクが切れた ? null : (
               <>
                 <Text style={styles.確認の文}>
-                  {`${(登録のリンク && 登録のリンク.メール) || ''} の団体「${団体名の入力}」を作ります。次から、団体IDとこのパスワードでログインします。`}
+                  {`${(登録のリンク && 登録のリンク.メール) || ''} の団体「${団体名の入力}」を作ります。次から、団体ID（または登録メールアドレス）とこのパスワードでログインします。`}
                 </Text>
                 <伏せ字の欄
                   accessibilityLabel="パスワード"
@@ -1004,7 +1015,7 @@ const LoginScreen = () => {
                           );
                           Alert.alert(
                             '確認のメールを送りました',
-                            `${宛先} に確認のメールを送りました。メールの中のリンクを開くと、登録メールアドレスが切り替わります。\n\n切り替わるまでは、今のメールアドレスのままです。切り替えたあとも、団体IDとパスワードでいつもどおりログインできます。\n\nメールが見当たらないときは、迷惑メールのフォルダーもご確認ください。`
+                            `${宛先} に確認のメールを送りました。メールの中のリンクを開くと、登録メールアドレスが切り替わります。\n\n切り替わるまでは、今のメールアドレスのままです。切り替えたあとは、新しいメールアドレスでログインします（団体IDとパスワードは、今までどおり使えます）。\n\nメールが見当たらないときは、迷惑メールのフォルダーもご確認ください。`
                           );
                           忘れた窓を置く('none');
                         } catch (誤り) {
@@ -1024,38 +1035,21 @@ const LoginScreen = () => {
               {忘れた窓 === 'password' && (
                 <>
                   <入力の段
-                    名="団体ID"
+                    {...団体IDかメールの欄}
                     誤り={欄の誤り.団体ID}
                     誤りを消す={誤りを消す('団体ID')}
-                    autoComplete="username"
-                    placeholder="例: 123456"
                     value={団体IDの入力}
                     onChangeText={団体IDの入力を置く}
-                    keyboardType="number-pad"
                   />
                   <Pressable
                     style={送るボタンの形(処理中)}
                     onPress={一度だけ(async () => {
-                      if (!空の欄を知らせる([['団体ID', 団体IDの入力, '団体IDを入力してください']])) {
+                      if (!空の欄を知らせる([['団体ID', 団体IDの入力, 団体IDかメールが空の文]])) {
                         処理中を置く(true);
                         try {
-                          const 団体ID = 整えたID(団体IDの入力);
-                          const 帳面の場所 = Firestore.doc(db, 'group_accounts', 団体ID);
-                          const 帳面 = await Firestore.getDoc(帳面の場所);
-                          if (!帳面.exists()) {
-                            throw new Error('入力内容を確認してください');
-                          }
-                          const { email: 登録のメール, pendingEmail: 切り替え待ち } = 帳面.data();
-                          await FirebaseAuth.sendPasswordResetEmail(auth, 登録のメール);
-                          // 切り替えの確認リンクを押したあと、次に入るまでは、認証のアドレスはもう新しいほう（A31。
-                          // 前は古いアドレスにだけ送って何も届かなかった）。新しいほうにも送る（口座が無ければ届かないだけ）
-                          if (切り替え待ち && 切り替え待ち !== 登録のメール)
-                            await FirebaseAuth.sendPasswordResetEmail(auth, 切り替え待ち).catch(() => {});
                           Alert.alert(
                             '完了',
-                            切り替え待ち
-                              ? '登録メールアドレス（切り替えを頼んだ新しいアドレスにも）に、パスワード再設定用のリンクを送信しました。'
-                              : '登録メールアドレスにパスワード再設定用のリンクを送信しました。'
+                            await 決め直しを送る({ Firestore, FirebaseAuth, db, auth }, 団体IDの入力)
                           );
                           忘れた窓を置く('none');
                         } catch (誤り) {
@@ -1074,7 +1068,17 @@ const LoginScreen = () => {
               )}
               {忘れた窓 === 'none' && (
                 <>
-                  {(画面の種類 === 'login_group' || 画面の種類 === 'login_member') && (
+                  {画面の種類 === 'login_group' && (
+                    <入力の段
+                      {...団体IDかメールの欄}
+                      絵="business"
+                      誤り={欄の誤り.団体ID}
+                      誤りを消す={誤りを消す('団体ID')}
+                      value={団体IDの入力}
+                      onChangeText={団体IDの入力を置く}
+                    />
+                  )}
+                  {画面の種類 === 'login_member' && (
                     <入力の段
                       名="団体ID"
                       絵="business"
@@ -1225,15 +1229,14 @@ const LoginScreen = () => {
                     ? 一度だけ(async () => {
                         if (
                           !空の欄を知らせる([
-                            ['団体ID', 団体IDの入力, '団体IDを入力してください'],
+                            ['団体ID', 団体IDの入力, 団体IDかメールが空の文],
                             ['パスワード', 合言葉の入力, 'パスワードを入力してください'],
                           ])
                         ) {
                           処理中を置く(true);
                           try {
                             const 道具 = { Firestore, FirebaseAuth, db, auth };
-                            if (String(団体IDの入力).includes('@')) {
-                              // ブラウザのパスワードの保存が、団体ID の欄にメールアドレスを入れた（A32）
+                            if (メールか(団体IDの入力)) {
                               const 入る = await メールで団体に入る(道具, 団体IDの入力, 合言葉の入力);
                               setAuth(入る.id, 'group', null, 入る.メール, 入る.公開の団体ID);
                               return;
@@ -1247,7 +1250,7 @@ const LoginScreen = () => {
                             );
                             setAuth(id, 'group', null, メール, 整えたID(団体IDの入力));
                           } catch (誤り) {
-                            Alert.alert('ログイン失敗', 誤りの文(誤り));
+                            Alert.alert('ログイン失敗', 入れない訳(誤り) || 誤りの文(誤り));
                           } finally {
                             処理中を置く(false);
                           }
@@ -1346,8 +1349,8 @@ const LoginScreen = () => {
                     onPress={() =>
                       Alert.alert(
                         '通知',
-                        // 設定のいちばん上でも見られる（前は「登録直後の画面にのみ」と書いていた。使い方の一覧と同じ説明に。11/20 の別の AI の点検）
-                        '団体IDは、入っている端末があれば、設定のいちばん上の「団体ID / 団体名」で見られます。\n\nどの端末も入れないときは、登録メールアドレスを添えて運営者へご連絡ください。お調べしてお伝えします。\n\nkyudoteamscorenote.dev@gmail.com'
+                        // 使い方の一覧（src/usageList.js）と同じ説明に
+                        '団体IDが分からなくても、登録メールアドレスとパスワードでログインできます。団体IDは、ログインしたあと、設定のいちばん上の「団体ID / 団体名」で見られます。\n\nそれでも入れないときは、登録メールアドレスを添えて運営者へご連絡ください。お調べしてお伝えします。\n\nkyudoteamscorenote.dev@gmail.com'
                       )
                     }
                   >
@@ -1548,7 +1551,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   inputIcon: { marginRight: 8 },
-  input: { flex: 1, height: 48, fontSize: 16, color: 色.白 },
+  // minWidth … 無いと、幅の狭いスマホ（320）で欄が縮まず、パスワードの目の印が枠の外に出る
+  input: { flex: 1, minWidth: 0, height: 48, fontSize: 16, color: 色.白 },
   // 確認の箱（夜の地）の中の入力欄。この画面の配色から選ぶ（test/loginTheme.test.js）
   決め直しの欄: {
     height: 48,

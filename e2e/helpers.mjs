@@ -186,7 +186,7 @@ export async function 確かに打つ(欄, 文字, 回数 = 5) {
  * 収まらないとログイン画面のまま先へ進んで、まったく別の顔で落ちる。
  */
 export async function 団体で入る(page, 団体, 合言葉) {
-  const 番号欄 = page.getByPlaceholder('例: 123456');
+  const 番号欄 = page.getByPlaceholder(/123456/);
   if (!(await 番号欄.isVisible().catch(() => false))) return;
   await 確かに打つ(番号欄, 団体);
   const 合言葉欄 = page.locator('input[type="password"]').first();
@@ -215,7 +215,7 @@ export async function 団体で入る(page, 団体, 合言葉) {
  * 断られたら窓の文を、入れたら null を返す（入れたときは、控え（localStorage）に団体ID が書かれるまで待つ）
  */
 export async function 個人で入る(page, 団体, 個人ID) {
-  const 番号欄 = page.getByPlaceholder('例: 123456', { exact: true });
+  const 番号欄 = page.getByPlaceholder(/123456/);
   await 番号欄.waitFor({ state: 'visible', timeout: 60_000 });
   await page.getByText('個人', { exact: true }).click();
   await 番号欄.click();
@@ -325,7 +325,7 @@ export function 入り口が決まるまで待つ(page, 上限 = 60000) {
   return こうなるまで待つ(
     async () => ({
       ログイン欄: await page
-        .getByPlaceholder('例: 123456')
+        .getByPlaceholder(/123456/)
         .isVisible()
         .catch(() => false),
       // 「入っている」は localStorage ではなく**画面**で見る。
