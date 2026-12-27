@@ -17,9 +17,7 @@ const {
 } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const 登 = require('./touroku');
-const { 使い捨てか確かめる } = require('./suteMail');
-const 使い捨ての断り =
-  '使い捨てのメールアドレスでは団体を作れません。ふだん使っているメールアドレス（学校・部・個人のもの）でお試しください。';
+const { 使い捨てか確かめる, 使い捨ての断り } = require('./suteMail');
 
 const { useストアの一部 } = require('./storeSlice');
 const 学 = require('./gakunen');
@@ -598,7 +596,9 @@ const LoginScreen = () => {
   /** 登録のリンクを送る（宛先と、運ぶ団体名・種類）。送った時刻を控える */
   const リンクを送る = async (宛先, 団体名, 種類) => {
     const 元 = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-    await FirebaseAuth.sendSignInLinkToEmail(auth, 宛先, 登.リンクの設定(元, { 団体名, 種類, メール: 宛先 }));
+    const { 中継から登録のメールを送る } = require('./tourokuMail');
+    if (!(await 中継から登録のメールを送る({ メール: 宛先, 団体名, 種類 })))
+      await FirebaseAuth.sendSignInLinkToEmail(auth, 宛先, 登.リンクの設定(元, { 団体名, 種類, メール: 宛先 }));
     try {
       window.localStorage.setItem(登.送った時刻の鍵, String(Date.now()));
     } catch {

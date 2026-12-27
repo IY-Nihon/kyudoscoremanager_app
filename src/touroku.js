@@ -81,6 +81,8 @@ function 送り直しまで(今, 送った時刻) {
 
 /** リンクで入れなかった理由を、見せてよい日本語にする */
 function リンクの誤りの文(誤り) {
+  // 中継が送らないと決めたもの（src/tourokuMail.js）
+  if (誤り && 誤り.見せる文) return { 期限切れ: false, 文: 誤り.見せる文 };
   const 符号 = String((誤り && 誤り.code) || '');
   if (/invalid-action-code|expired-action-code/.test(符号))
     return { 期限切れ: true, 文: 'このリンクは使えません。期限が切れたか、もう使われたリンクです。メールを送り直してください。' };
