@@ -112,6 +112,7 @@ test('団体：開いたままの端末も、すぐログインの画面へ戻�
     const OK = page.getByText('OK', { exact: true });
     if (await OK.isVisible()) await OK.click();
     await expect(知らせ(page)).toHaveCount(0, { timeout: 20_000 });
+    await 窓の履歴が消えるまで待つ(page);
   }
 
   await 団体を止める(団体, false);

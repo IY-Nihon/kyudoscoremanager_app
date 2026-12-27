@@ -244,6 +244,7 @@ test('AI を止めているあいだ：3 つの入口で分かり、送らない
   await expect(page.getByText('立ち順表を読み取っています', { exact: true })).toHaveCount(0);
   expect(頼んだ, '止めているのに写真を送った').toBe(0);
   await page.getByTestId('ocr-tojiru').click();
+  await 窓の履歴が消えるまで待つ(page);
 
   // 予定表
   await page.getByText('出欠', { exact: true }).first().click();
@@ -303,7 +304,7 @@ test('ライブ記録を止めているあいだ：始める前に分かり、�
   await expect(札).toBeVisible();
   await 撮る(page, '止め-ライブの入口', 情報);
   await page.getByText('ライブ記録を開始', { exact: true }).click();
-  await page.getByLabel('セッション名').fill('朝練');
+  await 確かに打つ(page.getByLabel('セッション名'), '朝練');
   await page.getByText('決定', { exact: true }).click();
   await expect(page.getByText('いまは始められません。', { exact: true })).toBeVisible();
   await expect(札).toBeVisible();
@@ -347,7 +348,7 @@ test('この団体だけライブ記録を止めた：開いたままの端末�
     .getByTestId('止めの札')
     .filter({ hasText: 'この団体のライブ記録は、いま止められています。' });
   await ライブの窓を開く(page, 'ライブ記録を開始');
-  await page.getByLabel('セッション名').fill('昼練');
+  await 確かに打つ(page.getByLabel('セッション名'), '昼練');
   await expect(札).toHaveCount(0);
   await 団体の印を決める(団体, 止めた印());
   await expect(札.last()).toBeVisible({ timeout: 20_000 });
