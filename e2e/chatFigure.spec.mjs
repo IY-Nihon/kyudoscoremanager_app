@@ -369,3 +369,45 @@ for (const 図 of 図たち) {
     await 大きさを変えて測る(page, 情報.project.name, 図.形);
   });
 }
+
+test('大きい図（記録表 60 人 × 80 射）も、改善の記録に切られずに残る', async ({ page }) => {
+  test.setTimeout(120_000);
+  // 前は図を 16,000 字で切っていて、大きい図は途中までしか残らなかった（2026-12-28 本人「全部残す」）
+  await 改善の保存を偽にする(page);
+  const 送ったもの = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && /\/hozon$/.test(r.url())) 送ったもの.push(r.postData() || '');
+  });
+  // 手元の控えの記録 1 件を大きくする（雲へは送らない。いちばん新しい記録は雲から取り直されるので避ける）
+  await page.addInitScript(() => {
+    const 鍵 = 'archery-score-storage';
+    const 中 = JSON.parse(localStorage.getItem(鍵) || '{}');
+    const 時刻 = (v) =>
+      typeof v === 'number' ? v : v && v.seconds != null ? v.seconds * 1000 : Date.parse(v) || 0;
+    const 並び = [...(中.state?.sessions || [])].sort(
+      (甲, 乙) => 時刻(甲.lastModified) - 時刻(乙.lastModified)
+    );
+    if (並び.length < 2) return;
+    並び[0].archers = Array.from({ length: 60 }, (_, 番) => ({
+      id: `ookii-${番}`,
+      name: `射手${番}`,
+      marks: Array.from({ length: 80 }, (__, 射) => ((番 + 射) % 2 ? '○' : '×')),
+    }));
+    localStorage.setItem(鍵, JSON.stringify(中));
+    sessionStorage.setItem('大きい記録', 並び[0].id);
+  });
+  await AIを開く(page);
+  const sessionId = await page.evaluate(() => sessionStorage.getItem('大きい記録'));
+  expect(sessionId, '手元の控えに記録が 2 件以上ない').toBeTruthy();
+  await 偽の模型(page, { name: 'getSessionsByDate', args: { sessionId } }, '記録表');
+  await page.getByPlaceholder('メッセージを入力...').fill('図にして');
+  await page.getByTestId('AIに送る').click();
+  await expect(page.getByText('図にしました。')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('AIの図'), '図が出ない').toHaveCount(1);
+  await expect.poll(() => 送ったもの.filter((文) => 文.includes('記録表')).length).toBeGreaterThan(0);
+  const 図 = 送ったもの.map((文) => JSON.parse(文).中身.図).find(Array.isArray)[0];
+  expect(図.形).toBe('記録表');
+  expect(図.中身.切った, '図が途中で切られた').toBeUndefined();
+  expect(JSON.stringify(図.中身).length).toBeGreaterThan(16000);
+  expect(図.中身.行.map((行) => 行.印たち.length)).toEqual(Array(60).fill(80));
+});

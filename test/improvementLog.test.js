@@ -108,7 +108,7 @@ test('id は毎回ちがう UUID', () => {
   assert.match(一つ, /^[0-9a-f-]{36}$/);
 });
 
-test('小さくする：道具の返事や図は上限の字数で切り、切ったことと元の字数を残す', () => {
+test('小さくする：道具の返事は上限の字数で切り、切ったことと元の字数を残す', () => {
   assert.deepStrictEqual(記録.小さくする({ a: 1 }, 100), { a: 1 });
   const 大きい = { 一覧: Array.from({ length: 500 }, (_, 番) => ({ 名前: `部員${番}`, 率: 0.5 })) };
   const 切った = 記録.小さくする(大きい, 1000);
@@ -118,7 +118,7 @@ test('小さくする：道具の返事や図は上限の字数で切り、切�
   assert.strictEqual(記録.小さくする(undefined), null);
 });
 
-test('収める：中継の上限（256KB）を越える 1 件は、大きいもの（道具の返事・図）から省いて送る', async () => {
+test('収める：中継の上限（256KB）を越える 1 件は、大きいもの（道具の返事）から省いて送る', async () => {
   送った.length = 0;
   失敗させる = null;
   // 日本語は 1 字 3 バイト。8 万字 × 3 = 24 万バイトを越える
@@ -135,4 +135,94 @@ test('収める：中継の上限（256KB）を越える 1 件は、大きいも
   assert.ok(Buffer.byteLength(送った[0].init.body) < 256 * 1024);
   // 小さいものはそのまま
   assert.deepStrictEqual(記録.収める({ 質問: 'a' }), { 質問: 'a' });
+});
+
+// ── AI チャットの図（2026-12-28 本人「全部残すようにして」） ──
+const { 図を作る } = require('../src/chatFigures');
+/** アプリが出せるいちばん大きい図（図を作る に、上限を越える数を渡して作る） */
+const 大きい図 = {
+  矢所: () =>
+    図を作る(
+      'getArrowLocationStats',
+      {
+        _点たち: Array.from({ length: 230 }, (_, 番) => ({
+          x: 12.345678901234 + 番 / 7,
+          y: -23.456789012345 + 番 / 11,
+          印: 番 % 3 ? '○' : '×',
+          targetType: 'kasumi36',
+        })),
+      },
+      '矢所',
+      '矢所の図'
+    ),
+  折れ線: () => {
+    const 内訳 = Array.from({ length: 70 }, (_, 番) => ({
+      日: new Date(Date.UTC(2026, 3, 1 + 番)).toISOString().slice(0, 10),
+      射数: 100 + 番,
+      的中率: 33.3 + (番 % 50),
+    }));
+    const 一覧 = Array.from({ length: 8 }, (_, 番) => ({ 人: `長い名前の部員${番}`, 内訳 }));
+    return 図を作る('aggregateStats', { 切り口: ['人', '日'], 一覧 }, '折れ線');
+  },
+  記録表: () =>
+    図を作る(
+      'getSessionsByDate',
+      {
+        sessions: [{ date: '2026-12-20', title: '大会', totalArrows: 4800, hitRate: '50.0%' }],
+        _記録表: {
+          立の射数: 4,
+          行: Array.from({ length: 60 }, (_, 番) => ({
+            名: `長い名前の部員${番}`,
+            印たち: Array.from({ length: 80 }, (__, 射) => ((番 + 射) % 2 ? '○' : '×')),
+          })),
+        },
+      },
+      '記録表'
+    ),
+};
+
+test('図は切らずに全部送る：矢所 200 点・折れ線 6 本 × 60 点・記録表 60 人 × 80 射（1 つの答えに 5 つ）', async () => {
+  const 矢所 = 大きい図.矢所();
+  const 折れ線 = 大きい図.折れ線();
+  const 記録表 = 大きい図.記録表();
+  assert.strictEqual(矢所.点たち.length, 200);
+  assert.deepStrictEqual(
+    折れ線.系列.map((系列) => 系列.点.length),
+    Array(6).fill(60)
+  );
+  assert.deepStrictEqual([記録表.行.length, 記録表.行[0].印たち.length], [60, 80]);
+  const 図たち = [矢所, 折れ線, 記録表, 記録表, 記録表];
+  送った.length = 0;
+  失敗させる = null;
+  await 記録.改善のために取っておく('チャット', {
+    質問: '図にして',
+    答え: '図にしました',
+    図: 記録.図の控え(図たち, ['getArrowLocationStats']),
+  });
+  assert.ok(Buffer.byteLength(送った[0].init.body) < 記録.文字の上限);
+  const 届いた = JSON.parse(送った[0].init.body).中身.図;
+  assert.deepStrictEqual(
+    届いた.map((一つ) => 一つ.中身),
+    JSON.parse(JSON.stringify(図たち))
+  );
+  assert.deepStrictEqual(
+    [届いた[0].元の道具, 届いた[0].形, 届いた[1].元の道具],
+    ['getArrowLocationStats', '矢所', null]
+  );
+});
+
+test('上限を越えたら道具の返事・引数を先に省き、図は残す。図だけで越えたときは図を省いて答えを残す', () => {
+  const 図 = 記録.図の控え([大きい図.矢所(), 大きい図.記録表()]);
+  const 大きな字 = 'あ'.repeat(90000);
+  const 収めた = 記録.収める({ 答え: 'a', 図, 道具の返事: [大きな字], 道具の引数: [大きな字] });
+  assert.deepStrictEqual(収めた, {
+    答え: 'a',
+    図,
+    道具の返事: '（大きすぎて省いた）',
+    道具の引数: '（大きすぎて省いた）',
+  });
+  assert.deepStrictEqual(記録.収める({ 答え: 'a', 図: 記録.図の控え([{ 形: '表', 題: 大きな字 }]) }), {
+    答え: 'a',
+    図: '（大きすぎて省いた）',
+  });
 });
