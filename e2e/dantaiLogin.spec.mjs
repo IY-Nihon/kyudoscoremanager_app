@@ -139,11 +139,20 @@ test('「パスワードを忘れた」はメールアドレスでも送れる�
   });
   for (const 打つ字 of ['Stg-C@example.com', 'dare-mo-inai@example.com']) {
     await page.getByText('パスワードを忘れた', { exact: true }).click();
+    // 送るボタンだけにする（「ログイン」も並んでいて紛らわしかった）
+    await expect(page.getByText('ログイン', { exact: true })).toHaveCount(0);
     await 確かに打つ(団体の欄(page), 打つ字);
     await page.getByText('パスワード再設定メールを送信', { exact: true }).click();
     await 断られる(page, /このアドレスの団体があれば、パスワード再設定用のリンクを送りました/);
   }
   expect(宛先たち).toEqual(['stg-c@example.com', 'dare-mo-inai@example.com']);
+  // 閉じれば「ログイン」が戻る。「メールアドレスを忘れた」でも同じ
+  await expect(page.getByText('ログイン', { exact: true })).toBeVisible();
+  await page.getByText('メールアドレスを忘れた', { exact: true }).click();
+  await expect(page.getByText('確認のメールを送る', { exact: true })).toBeVisible();
+  await expect(page.getByText('ログイン', { exact: true })).toHaveCount(0);
+  await page.getByText('キャンセル', { exact: true }).click();
+  await expect(page.getByText('ログイン', { exact: true })).toBeVisible();
 });
 
 test.describe('口座と団体の様子ごと（手元のエミュレーターだけ）', () => {

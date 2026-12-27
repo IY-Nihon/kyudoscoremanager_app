@@ -1222,88 +1222,91 @@ const LoginScreen = () => {
                   </Pressable>
                 </View>
               )}
-              <Pressable
-                style={送るボタンの形(処理中)}
-                onPress={
-                  画面の種類 === 'login_group'
-                    ? 一度だけ(async () => {
-                        if (
-                          !空の欄を知らせる([
-                            ['団体ID', 団体IDの入力, 団体IDかメールが空の文],
-                            ['パスワード', 合言葉の入力, 'パスワードを入力してください'],
-                          ])
-                        ) {
-                          処理中を置く(true);
-                          try {
-                            const 道具 = { Firestore, FirebaseAuth, db, auth };
-                            if (メールか(団体IDの入力)) {
-                              const 入る = await メールで団体に入る(道具, 団体IDの入力, 合言葉の入力);
-                              setAuth(入る.id, 'group', null, 入る.メール, 入る.公開の団体ID);
-                              return;
-                            }
-                            // メールアドレスの切り替えが済んでいれば、新しいアドレスで入り直す
-                            //（src/groupLogin.js の 団体で入る）
-                            const { id, メール } = await 団体で入る(
-                              道具,
-                              整えたID(団体IDの入力),
-                              合言葉の入力
-                            );
-                            setAuth(id, 'group', null, メール, 整えたID(団体IDの入力));
-                          } catch (誤り) {
-                            Alert.alert('ログイン失敗', 入れない訳(誤り) || 誤りの文(誤り));
-                          } finally {
-                            処理中を置く(false);
-                          }
-                        }
-                      })
-                    : 画面の種類 === 'login_member'
+              {/* 「パスワードを忘れた」「メールアドレスを忘れた」では出さない（送るボタンと並んで紛らわしかった。2026-12-28 本人「うん」） */}
+              {忘れた窓 === 'none' && (
+                <Pressable
+                  style={送るボタンの形(処理中)}
+                  onPress={
+                    画面の種類 === 'login_group'
                       ? 一度だけ(async () => {
                           if (
                             !空の欄を知らせる([
-                              ['団体ID', 団体IDの入力, '団体IDを入力してください'],
-                              ['個人ID', 個人IDの入力, '個人IDを入力してください'],
+                              ['団体ID', 団体IDの入力, 団体IDかメールが空の文],
+                              ['パスワード', 合言葉の入力, 'パスワードを入力してください'],
                             ])
                           ) {
                             処理中を置く(true);
                             try {
-                              const 団体ID = 整えたID(団体IDの入力);
-                              const 帳面の場所 = Firestore.doc(db, 'group_accounts', 団体ID);
-                              // 雲の返事が戻らない・通信の誤りのときだけ、上限つきで読み直す（招待の窓と同じ）
-                              const 帳面 = await 何度か送る(() => Firestore.getDoc(帳面の場所));
-                              if (!帳面.exists()) {
-                                throw new Error('団体IDまたは個人IDが正しくありません');
+                              const 道具 = { Firestore, FirebaseAuth, db, auth };
+                              if (メールか(団体IDの入力)) {
+                                const 入る = await メールで団体に入る(道具, 団体IDの入力, 合言葉の入力);
+                                setAuth(入る.id, 'group', null, 入る.メール, 入る.公開の団体ID);
+                                return;
                               }
-                              const { id: 団体の鍵 } = 帳面.data();
-                              // 匿名で入り、個人IDで逆引きして所属の証を書く（招待リンクと同じ道。
-                              // src/groupLogin.js の 部員として入る）
-                              const { memberId, 名前 } = await 部員として入る(
-                                { Firestore, FirebaseAuth, db, auth },
-                                団体の鍵 || 団体ID,
-                                整えたID(個人IDの入力)
+                              // メールアドレスの切り替えが済んでいれば、新しいアドレスで入り直す
+                              //（src/groupLogin.js の 団体で入る）
+                              const { id, メール } = await 団体で入る(
+                                道具,
+                                整えたID(団体IDの入力),
+                                合言葉の入力
                               );
-                              setAuth(団体の鍵 || 団体ID, 'member', memberId, null, 団体ID, null, 名前);
-                              setMemberAuthVersion(部員のログインの版);
+                              setAuth(id, 'group', null, メール, 整えたID(団体IDの入力));
                             } catch (誤り) {
-                              Alert.alert('ログイン失敗', 誤りの文(誤り));
+                              Alert.alert('ログイン失敗', 入れない訳(誤り) || 誤りの文(誤り));
                             } finally {
                               処理中を置く(false);
                             }
                           }
                         })
-                      : Googleのメール
-                        ? Googleで作る
-                        : メールで作る
-                }
-                disabled={処理中}
-              >
-                {処理中 ? (
-                  <ActivityIndicator color={色.白} />
-                ) : (
-                  <Text style={styles.submitBtnText}>
-                    {画面の種類 === 'register' ? (Googleのメール ? 'アカウント作成' : '確認のメールを送る') : 'ログイン'}
-                  </Text>
-                )}
-              </Pressable>
+                      : 画面の種類 === 'login_member'
+                        ? 一度だけ(async () => {
+                            if (
+                              !空の欄を知らせる([
+                                ['団体ID', 団体IDの入力, '団体IDを入力してください'],
+                                ['個人ID', 個人IDの入力, '個人IDを入力してください'],
+                              ])
+                            ) {
+                              処理中を置く(true);
+                              try {
+                                const 団体ID = 整えたID(団体IDの入力);
+                                const 帳面の場所 = Firestore.doc(db, 'group_accounts', 団体ID);
+                                // 雲の返事が戻らない・通信の誤りのときだけ、上限つきで読み直す（招待の窓と同じ）
+                                const 帳面 = await 何度か送る(() => Firestore.getDoc(帳面の場所));
+                                if (!帳面.exists()) {
+                                  throw new Error('団体IDまたは個人IDが正しくありません');
+                                }
+                                const { id: 団体の鍵 } = 帳面.data();
+                                // 匿名で入り、個人IDで逆引きして所属の証を書く（招待リンクと同じ道。
+                                // src/groupLogin.js の 部員として入る）
+                                const { memberId, 名前 } = await 部員として入る(
+                                  { Firestore, FirebaseAuth, db, auth },
+                                  団体の鍵 || 団体ID,
+                                  整えたID(個人IDの入力)
+                                );
+                                setAuth(団体の鍵 || 団体ID, 'member', memberId, null, 団体ID, null, 名前);
+                                setMemberAuthVersion(部員のログインの版);
+                              } catch (誤り) {
+                                Alert.alert('ログイン失敗', 誤りの文(誤り));
+                              } finally {
+                                処理中を置く(false);
+                              }
+                            }
+                          })
+                        : Googleのメール
+                          ? Googleで作る
+                          : メールで作る
+                  }
+                  disabled={処理中}
+                >
+                  {処理中 ? (
+                    <ActivityIndicator color={色.白} />
+                  ) : (
+                    <Text style={styles.submitBtnText}>
+                      {画面の種類 === 'register' ? (Googleのメール ? 'アカウント作成' : '確認のメールを送る') : 'ログイン'}
+                    </Text>
+                  )}
+                </Pressable>
+              )}
               {/* Google で作る道。作るときだけ使う。 */
               /* 作ったあとは今までどおり、団体IDとパスワードで全員が入る */}
               {画面の種類 === 'register' && Googleのメール && (
