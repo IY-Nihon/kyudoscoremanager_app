@@ -118,6 +118,17 @@ test('全部の団体を止めているあいだは、一覧からも、もら�
   assert.equal(部員.店().liveSessionName, ライブ名);
 });
 
+// 1 拍でも待つと、参加一覧の窓が先に閉じて見張りが外れ、手元に届いていた盤面を取り直す。
+// 電波が遅いと、「ライブ中」と出たのに記録表が空のまましばらく待たされた（2026-12-28）
+test('止めていなければ、一覧で選んだその場で加わる（待たない）', async () => {
+  const 主 = 端末();
+  assert.equal(await 主.店().startLiveSync(ライブ名), '開始した');
+  const 部員 = 端末({ 同じ: 主 });
+  const 加わる = 部員.店().ライブに加わる(ライブ名, false);
+  assert.equal(部員.店().isLiveActive, true);
+  assert.equal(await 加わる, '加わった');
+});
+
 test('止めても、いま続いているライブは切れない。○×は届き、リンクも配れて、開き直した端末も続きに戻れる', async () => {
   const 主 = 端末();
   assert.equal(await 主.店().startLiveSync(ライブ名), '開始した');
