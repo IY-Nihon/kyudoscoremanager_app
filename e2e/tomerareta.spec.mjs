@@ -28,7 +28,8 @@ const 知らせ = (page) => page.getByTestId('アプリの帯').or(page.getByTes
 
 /** その団体の登録メールアドレス */
 const メールを引く = async (団体) =>
-  (await (await fetch(`${文書の根}/group_accounts/${団体}`, { headers: 管理 })).json()).fields.email.stringValue;
+  (await (await fetch(`${文書の根}/group_accounts/${団体}`, { headers: 管理 })).json()).fields.email
+    .stringValue;
 /** その団体の口座を止める・戻す */
 async function 口座を止める(団体, 止める = true) {
   const 口座 = 'https://identitytoolkit.googleapis.com/v1/projects/kyudoscoremanager-stg/accounts';
