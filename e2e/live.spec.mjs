@@ -1448,6 +1448,12 @@ test('ライブ：よその団体のライブが終わったら、相手の記�
     const 頁 = await 箱.newPage();
     await 案内を止める(頁);
     await 自動ロックを入れる(頁);
+    // 通信が遅いと、団体のログインが戻る前に「参加する」を押せる。そのとき匿名の口座に入れ替わって、
+    // 「メールアドレスの確認」の画面に閉じ込められていた（2026-12-28）
+    await 頁.route(/accounts:lookup/, async (道) => {
+      await new Promise((済み) => setTimeout(済み, 6000));
+      await 道.continue().catch(() => {});
+    });
     await 頁.goto(URL.replace(/^https?:\/\/[^/]+/, ''));
     await 画面が出るまで待つ(頁);
     const 欄 = 頁.getByPlaceholder('合言葉');

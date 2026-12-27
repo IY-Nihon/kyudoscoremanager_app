@@ -532,8 +532,17 @@ test.describe('自動で更新：分析・履歴を見ている間', () => {
     await タブを開く(page, '分析');
     await page.getByText('期間指定', { exact: true }).first().click();
     await expect(page.getByText(/^開始: /).first(), '期間指定の欄が出ない').toBeVisible();
-    const 箱 = await 流れる箱(page.getByText('期間指定', { exact: true }).first());
-    expect(await 箱.evaluate((節) => !!節), '分析の流れる箱が見つからない').toBe(true);
+    // 記録が届くまでは中身が短くて流せない。届いて高くなるのを待つ（混んだ GitHub の iPhone で 2 回続けて落ちた。12/28）
+    let 箱;
+    await expect
+      .poll(
+        async () => {
+          箱 = await 流れる箱(page.getByText('期間指定', { exact: true }).first());
+          return 箱.evaluate((節) => !!節);
+        },
+        { timeout: 20_000, message: '分析の流れる箱が見つからない' }
+      )
+      .toBe(true);
     const 位置 = await 流す(箱, 400);
     // GitHub の Linux では字の形が違い、流せる量が 99px で 3 回続けて落ちていた（12/7）。戻ったかを見分けられれば足りる
     expect(位置, '分析の中身が短くて流せない').toBeGreaterThan(50);

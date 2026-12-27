@@ -358,6 +358,9 @@ const 来客の窓 = ({ 荷, onClose }) => {
       try {
         const 認 = require('./db');
         const 匿 = require('./kumo').FirebaseAuth;
+        // この端末のログインが戻るのを待ってから見る。通信が遅いと、戻る前に押せる。待たずに匿名で入ると、団体の口座と
+        // 入れ替わり、「メールアドレスの確認」の画面に閉じ込めていた（2026-12-28）
+        if (認.auth && 認.auth.authStateReady) await 認.auth.authStateReady();
         if (認.auth && !認.auth.currentUser) await 匿.signInAnonymously(認.auth);
       } catch {
         難点を置く('接続できませんでした。電波の良い場所でもう一度お試しください。');
