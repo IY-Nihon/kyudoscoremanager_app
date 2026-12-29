@@ -381,3 +381,28 @@ test('空の行・空白入りの見出し・長い見出しでも、住所の�
     assert.ok(!出.includes(住所), `${題}：住所が残った → ${出}`);
   }
 });
+
+test('記号で区切った名前を「元の名簿に無い」としない。両方に書かれた人は外すほうに合わせる（2026-12-29）', () => {
+  const { 答えを確かめる } = require('../src/meiboYomitori');
+  const 決まり = require('../src/gakunen').決まりを作る('univGrad', {});
+  const 見る = (members, excluded, 字) =>
+    答えを確かめる({ members, excluded, questions: [] }, 字, { 決まり }).行たち;
+  for (const [元, 名] of [
+    ['山田、太郎', '山田 太郎'],
+    ['山田,太郎', '山田 太郎'],
+    ['李・明', '李 明'],
+    ['葛\u{E0100}城 花', '葛城 花'],
+  ])
+    assert.equal(見る([{ name: 名, grade: '1年' }], [], `1年 ${元}`)[0].外す, false, 元);
+  const 林 = { name: '林 蓮', grade: '1年' };
+  const 退部 = { name: '林 蓮', reason: '退部' };
+  assert.deepEqual(
+    見る([林], [退部], '1年 林 蓮 退部').map((行) => [行.外す, 行.注意]),
+    [[true, '外しました（退部）']]
+  );
+  assert.deepEqual(
+    見る([林], [退部], '1年 林 蓮\n2年 林 蓮 退部').map((行) => 行.外す),
+    [false, true]
+  );
+  assert.deepEqual(見る([null, 1, { name: '…' }], [null], '…'), []);
+});

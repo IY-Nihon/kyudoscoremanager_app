@@ -102,7 +102,7 @@ const 一人の行 = React.memo(function 一人の行({ 行, 決まり, 開い�
                 onPress={() => 開く(行.鍵, '名前')}
               >
                 <Text style={[styles.名前, 行.外す && { textDecorationLine: 'line-through' }]}>
-                  {行.名前 || '名前を入れてください'}
+                  {読.名前を整える(行.名前) || '名前を入れてください'}
                 </Text>
               </Pressable>
             )}
@@ -466,7 +466,6 @@ const MeiboModal = () => {
                   <Icons.Ionicons name="document-outline" size={18} color={色.青} />
                   <Text style={{ fontSize: 15, color: 色.青 }}>Excelのファイルを選ぶ</Text>
                 </Pressable>
-                <Text style={styles.添え}>住所や電話番号は、消してから貼り付けてください。</Text>
                 {誤り ? (
                   <Text style={styles.誤り} accessibilityLiveRegion="polite" testID="名簿の誤り">
                     {誤り}
