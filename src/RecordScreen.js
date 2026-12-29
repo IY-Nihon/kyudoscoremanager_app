@@ -1158,7 +1158,9 @@ const RecordScreen = () => {
                   }}
                   accessibilityRole="button"
                 >
-                  <Text style={{ color: 基本色.橙, fontSize: 12, fontWeight: 'bold' }}>保存して戻る</Text>
+                  <Text style={{ color: 基本色.橙_文字, fontSize: 12, fontWeight: 'bold' }}>
+                    保存して戻る
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() =>
@@ -1854,7 +1856,7 @@ const RecordScreen = () => {
               }}
             >
               <Icons.Ionicons name="pause" size={24} color={基本色.橙} />
-              <Text style={[styles.addLabel, { color: 基本色.橙 }]}>間隔</Text>
+              <Text style={[styles.addLabel, { color: 基本色.橙_文字 }]}>間隔</Text>
             </Pressable>
             <Pressable
               ref={案内の計}
@@ -1876,7 +1878,7 @@ const RecordScreen = () => {
               accessibilityHint="合計の列を足します。追加したあと列を押すと、数える範囲を変えられます"
             >
               <Text style={{ fontSize: 22, fontWeight: 'bold', color: 基本色.緑 }}>Σ</Text>
-              <Text style={[styles.addLabel, { color: 基本色.緑 }]}>計</Text>
+              <Text style={[styles.addLabel, { color: 基本色.緑_濃い }]}>計</Text>
             </Pressable>
             <Pressable
               ref={案内の画像}

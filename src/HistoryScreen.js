@@ -1047,7 +1047,7 @@ const HistoryScreen = () => {
             {item.shotCount}
             {'本 '}
             {!!item.note && (
-              <Text style={{ color: 基本色.橙 }}>
+              <Text style={{ color: 基本色.橙_文字 }}>
                 {' \ud83d\uddd3\ufe0f '}
                 {item.note}
               </Text>

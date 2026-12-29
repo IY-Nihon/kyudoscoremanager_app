@@ -897,15 +897,19 @@ const AttendanceScreen = () => {
                   <Text style={styles.modalStatLab}>出席率</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.緑 }]}>{selectedMember.presentCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.緑_濃い }]}>
+                    {selectedMember.presentCount}
+                  </Text>
                   <Text style={styles.modalStatLab}>出席</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.橙 }]}>{selectedMember.lateCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>{selectedMember.lateCount}</Text>
                   <Text style={styles.modalStatLab}>遅刻</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.橙 }]}>{selectedMember.earlyCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>
+                    {selectedMember.earlyCount}
+                  </Text>
                   <Text style={styles.modalStatLab}>早退</Text>
                 </View>
                 <View style={styles.modalStatItem}>
@@ -953,11 +957,11 @@ const AttendanceScreen = () => {
                           fontWeight: '600',
                           color:
                             出欠 === 'present'
-                              ? 色.緑
+                              ? 色.緑_濃い
                               : 出欠 === 'late'
-                                ? 色.橙
+                                ? 色.橙_文字
                                 : 出欠 === 'early'
-                                  ? 色.橙
+                                  ? 色.橙_文字
                                   : 出欠 === 'absent'
                                     ? 色.赤
                                     : 色.灰,

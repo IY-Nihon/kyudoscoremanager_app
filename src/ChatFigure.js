@@ -954,7 +954,7 @@ const styles = StyleSheet.create({
   横の射数: { fontSize: 10, color: 色.灰, lineHeight: 12 },
   // 表の 1 行おきの色
   表の行_縞: { backgroundColor: 色.地 },
-  差_上: { color: 色.緑, fontWeight: 'bold' },
+  差_上: { color: 色.緑_濃い, fontWeight: 'bold' },
   差_下: { color: 色.赤, fontWeight: 'bold' },
   横の地: {
     flex: 1,

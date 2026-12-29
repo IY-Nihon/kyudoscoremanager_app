@@ -984,7 +984,13 @@ const 部員の詳細の窓 = ({
                             <View style={{ width: 狭い画面 ? 52 : 64 }} />
                             {区分たち.map((区分) => (
                               <View key={`head-${区分.key}`} style={{ flex: 1, alignItems: 'center' }}>
-                                <Text style={{ fontSize: 10, fontWeight: 'bold', color: 区分.color }}>
+                                <Text
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: 'bold',
+                                    color: 区分.字の色 || 区分.color,
+                                  }}
+                                >
                                   {区分.label}
                                 </Text>
                               </View>
