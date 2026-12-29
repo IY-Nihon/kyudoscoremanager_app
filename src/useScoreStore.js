@@ -372,6 +372,12 @@ const useScoreStore = zustand.create()(
         // ［見る］で出欠の画面へ。× か時間切れで、読めた日の一覧を捨てる合図。控えには残さない
         予定表の帯: null,
         予定表を捨てる合図: 0,
+        // 名簿の貼り付けの窓（src/MeiboModal.js。どのタブからも開く）と、「1人ずつ入れる」でメンバーの新規登録を開く合図。
+        // 控えには残さない（2026-12-29）
+        名簿の窓: false,
+        一人ずつ登録を開く: false,
+        // 雲の名簿を確かめた団体の id。部員が 0 人なのか、まだ届いていないだけなのかを見分ける（src/MeiboHajime.js）
+        名簿を確かめた団体: null,
         setMemberAuthVersion: (版) => 書く({ memberAuthVersion: 版 }),
         setFocusedMemberId: (id) => 書く({ focusedMemberId: id }),
         /** 部員の端末：ログインに使った個人ID を、自分の所属の証（member_claims/{uid}）から読む（1 回だけ） */

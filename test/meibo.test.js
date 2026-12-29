@@ -1,0 +1,200 @@
+// 名簿の貼り付け：ファイルを字にする・送らない列を外す・AI の答えを確かめる（2026-12-29）。名前はどれも架空
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { ファイルを字にする, 送る字にする } = require('../src/meiboMoji');
+const 読 = require('../src/meiboYomitori');
+const 学 = require('../src/gakunen');
+const { zipSync, strToU8 } = require('fflate');
+
+const 大学 = 学.決まりを作る('univ4', {});
+const 字 = (文) => new Uint8Array(Buffer.from(文, 'utf8'));
+
+/** 小さな xlsx。マスは { 番地: 字 } */
+function xlsx(シートたち) {
+  const 共有 = [];
+  const 袋 = {};
+  シートたち.forEach((シート, 番) => {
+    const 行たち = {};
+    for (const [番地, 値] of Object.entries(シート.マス)) {
+      共有.push(値);
+      const 行 = 番地.replace(/\D/g, '');
+      行たち[行] = (行たち[行] || '') + `<c r="${番地}" t="s"><v>${共有.length - 1}</v></c>`;
+    }
+    袋[`xl/worksheets/sheet${番 + 1}.xml`] = strToU8(
+      `<worksheet><sheetData>${Object.entries(行たち)
+        .map(([行, 中]) => `<row r="${行}">${中}</row>`)
+        .join(
+          ''
+        )}</sheetData>${(シート.結合 || []).map((一つ) => `<mergeCell ref="${一つ}"/>`).join('')}</worksheet>`
+    );
+  });
+  袋['xl/sharedStrings.xml'] = strToU8(
+    `<sst>${共有.map((値) => (値.startsWith('<') ? `<si>${値}</si>` : `<si><t>${値}</t></si>`)).join('')}</sst>`
+  );
+  袋['xl/workbook.xml'] = strToU8(
+    `<workbook><sheets>${シートたち
+      .map(
+        (シート, 番) =>
+          `<sheet name="${シート.題}" sheetId="${番 + 1}"${シート.隠す ? ' state="hidden"' : ''} r:id="r${番 + 1}"/>`
+      )
+      .join('')}</sheets></workbook>`
+  );
+  袋['xl/_rels/workbook.xml.rels'] = strToU8(
+    `<Relationships>${シートたち.map((_, 番) => `<Relationship Id="r${番 + 1}" Target="worksheets/sheet${番 + 1}.xml"/>`).join('')}</Relationships>`
+  );
+  return zipSync(袋);
+}
+
+test('Excel：結合した学年を全員に入れ、漢字の読みは混ぜず、隠したシートと連絡先の列は読まない', () => {
+  const 出 = ファイルを字にする(
+    '名簿.xlsx',
+    xlsx([
+      {
+        題: '部員',
+        マス: {
+          A1: '学年',
+          B1: '氏名',
+          C1: '電話番号',
+          A2: '1年',
+          B2: '<t>山田 太郎</t><rPh sb="0" eb="2"><t>ヤマダ</t></rPh>',
+          C2: '090-0000-0001',
+          B3: '佐藤 &amp; 花子',
+          C3: '090-0000-0002',
+        },
+        結合: ['A2:A3'],
+      },
+      { 題: '昔', 隠す: true, マス: { A1: '鈴木 一郎' } },
+    ])
+  );
+  assert.equal(出, '学年\t氏名\n1年\t山田 太郎\n1年\t佐藤 & 花子');
+});
+
+test('Excel：シートが 2 枚なら、シートの名を付ける（学年ごとに分けた名簿）', () => {
+  const 出 = ファイルを字にする(
+    '名簿.xlsx',
+    xlsx([
+      { 題: '1年', マス: { A1: '山田 太郎' } },
+      { 題: '2年', マス: { A1: '林 蓮' } },
+    ])
+  );
+  assert.equal(出, '■ 1年\n山田 太郎\n\n■ 2年\n林 蓮');
+});
+
+test('CSV：Shift_JIS も UTF-8（BOM つき）も読む', () => {
+  // 「氏名,学年」「林,1」の Shift_JIS
+  const sjis = new Uint8Array([
+    0x8e, 0x81, 0x96, 0xbc, 0x2c, 0x8a, 0x77, 0x94, 0x4e, 0x0d, 0x0a, 0x97, 0xd1, 0x2c, 0x31,
+  ]);
+  assert.equal(ファイルを字にする('a.csv', sjis), '氏名\t学年\n林\t1');
+  assert.equal(
+    ファイルを字にする('a.csv', 字('\uFEFF氏名,備考\n"林, 蓮","a""b"')),
+    '氏名\t備考\n林, 蓮\ta"b'
+  );
+});
+
+test('読めないファイルは、画面にそのまま出せる文で断る', () => {
+  assert.throws(
+    () => ファイルを字にする('名簿.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])),
+    /\.xlsxで保存し直す/
+  );
+  assert.throws(() => ファイルを字にする('名簿.pdf', 字('%PDF')), /Excel（.xlsx）とCSV/);
+  assert.throws(
+    () => ファイルを字にする('こわれた.xlsx', new Uint8Array([0x50, 0x4b, 1, 2])),
+    /文字を読めませんでした。/
+  );
+  assert.throws(() => ファイルを字にする('空.csv', 字('')), /文字を読めませんでした。/);
+});
+
+test('送る字：貼った表の連絡先の列と、文の中の電話・メール・郵便番号を外す。名前・学年・期・日付は残す', () => {
+  const 出 = 送る字にする(
+    '氏名\t住所\t学年\n山田 太郎\t東京都千代田区1-1\t1\n\n林 蓮 09000000001 ren@example.com 〒100-0001 2年 79期 4/1'
+  );
+  assert.equal(出, '氏名\t学年\n山田 太郎\t1\n\n林 蓮    2年 79期 4/1');
+});
+
+test('学年に直す：団体の種類に無い学年・決められない学年は空（1 年とみなさない）', () => {
+  const 種 = (id) => 学.決まりを作る(id, {});
+  for (const [字, 決まり, 値] of [
+    ['1年', 大学, 1],
+    ['２年生', 大学, 2],
+    ['三年', 大学, 3],
+    ['4', 大学, 4],
+    ['B4', 大学, 4],
+    ['学部2年', 大学, 2],
+    ['M1', 大学, null],
+    ['高2', 大学, null],
+    ['5年', 大学, null],
+    ['', 大学, null],
+    ['専攻科1年', 大学, null],
+    ['79期', 大学, null],
+    ['M1', 種('univGrad'), 5],
+    ['高2', 種('school3'), 2],
+    ['高2', 種('ikkan6'), 5],
+    ['中3', 種('ikkan6'), 3],
+    ['2年', 種('ikkan6'), null],
+    ['本科5年', 種('kosen5'), 5],
+  ])
+    assert.equal(読.学年に直す(字, 決まり), 値, `${字}（${決まり.種類}）`);
+});
+
+const 人 = (name, grade = '1年', gender = '') => ({ name, grade, gender });
+const 見る = (members, 元, 足す = {}) =>
+  読.答えを確かめる({ members, excluded: 足す.excluded, questions: 足す.questions }, 元, {
+    決まり: 大学,
+    名簿: 足す.名簿,
+  });
+
+test('確かめる：名簿に無い名前・もういる人は、初めから外しておく', () => {
+  const { 行たち } = 見る(
+    [人('山田 太郎', '1年', '男'), 人('幻 太郎'), 人('林 蓮')],
+    '山田太郎 1年 男\n林 蓮 1年',
+    {
+      名簿: [{ name: '林　蓮' }],
+    }
+  );
+  assert.deepEqual(
+    行たち.map((行) => [行.名前, 行.学年, 行.性別, 行.外す]),
+    [
+      ['山田 太郎', 1, '男子', false],
+      ['幻 太郎', 1, '未設定', true],
+      ['林 蓮', 1, '未設定', true],
+    ]
+  );
+  assert.match(行たち[1].注意, /元の名簿に無い/);
+  assert.match(行たち[2].注意, /同じ名前の人がいます/);
+});
+
+test('確かめる：AI が外した人は訳つきで外して並べ、名簿に無い名前は出さない', () => {
+  const { 行たち } = 見る([人('山田 太郎')], '山田 太郎 1年\n林 蓮 退部', {
+    excluded: [
+      { name: '林 蓮', reason: '退部' },
+      { name: '居ない 人', reason: 'OB' },
+    ],
+  });
+  assert.equal(行たち.length, 2);
+  assert.deepEqual(
+    [行たち[1].名前, 行たち[1].学年, 行たち[1].外す, 行たち[1].注意],
+    ['林 蓮', null, true, '外しました（退部）']
+  );
+});
+
+test('確かめる：AI が落とした人・合計と合わない人数を知らせる', () => {
+  const 表 = '氏名\t学年\t備考\n山田 太郎\t1\t初心者\n林 蓮\t1\t経験者\n合計 2名';
+  const 落とした = 見る([人('山田 太郎')], 表).知らせ;
+  assert.match(落とした[0], /2人とありますが、読み取ったのは1人/);
+  assert.match(落とした[1], /林 蓮/);
+  assert.deepEqual(見る([人('山田 太郎'), 人('林 蓮')], 表).知らせ, []);
+  // 姓と名を別の行に書いた名簿は、抜けたことにしない
+  assert.deepEqual(見る([人('山田 太郎')], '1年\n山田\n太郎').知らせ, []);
+});
+
+test('答えを取り出す：考えの字・```json を外し、崩れた形は null', () => {
+  const 返り = (...parts) => ({ candidates: [{ content: { parts } }] });
+  assert.deepEqual(
+    読.答えを取り出す(返り({ text: '考え', thought: true }, { text: '```json\n{"members":[]}\n```' })),
+    { members: [] }
+  );
+  assert.equal(読.答えを取り出す(返り({ text: '{"members":[' })), null);
+  assert.equal(読.答えを取り出す({}), null);
+});

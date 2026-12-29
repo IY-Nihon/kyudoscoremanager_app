@@ -368,6 +368,7 @@ const TutorialOverlay = ({ navRef }) => {
   // 幕の中に置く。広い画面ではアプリが中央寄せになり、この2つがずれる
   const 根ref = useRef(null);
   const 済み確認 = useRef(false);
+  const [まだ見ていない, まだ見ていないを置く] = useState(false);
   const 基準 = useRef(null);
   // 「まだ1人も登録されていません」のような案内は、実際に空のときだけ出す。
   // あとから設定の「使い方を見る」で開いた人には、事実と違って見えてしまう
@@ -425,14 +426,22 @@ const TutorialOverlay = ({ navRef }) => {
           await AsyncStorage.removeItem(控えキー);
         }
         const 済み = await AsyncStorage.getItem(保存キー);
-        // startTutorial の中でライブ中かを見て、始めないこともある
-        if (済み !== TUTORIAL_VERSION) startTutorial();
+        if (済み !== TUTORIAL_VERSION) まだ見ていないを置く(true);
       } catch (誤り) {
         // 読めなくても勝手に出すほどではない。設定からいつでも見られる
         console.error('[TutorialGuide] 保存領域を読めませんでした:', 誤り);
       }
     })();
   }, [役割]);
+  // 部員が 0 人の団体には、まず記録画面でメンバーの登録をすすめる（src/MeiboHajime.js）。案内は、登録して記録画面に
+  // いるときに始める（2026-12-29 本人。前は 0 人でも始まり、9 つの手順の途中で AI に話しかけて登録させていた）
+  const 始めてよい = 役割 === 'member' || (部員数 > 0 && いまの画面 === '記録');
+  useEffect(() => {
+    if (!まだ見ていない || !始めてよい) return;
+    まだ見ていないを置く(false);
+    // 自分で「使い方を見る」から始めていたら、重ねて始めない。ライブ中も始めない（startTutorial の中で見る）
+    if (!use案内.getState().進行中) startTutorial();
+  }, [まだ見ていない, 始めてよい]);
   // 手順が変わるたび、必要なら画面を移動してから位置を測る
   useEffect(() => {
     if (!いまの手順) return;

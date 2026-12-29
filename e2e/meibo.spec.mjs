@@ -1,0 +1,172 @@
+/**
+ * 部員 0 人の団体のはじめの画面と、名簿の貼り付け（2026-12-29）。AI の返事は差し替える（枠を使わない）。名前は架空。
+ * 上の 2 つは押すところまでで、団体には書き込まない。登録は、エミュレーターに作った団体でだけする
+ */
+import { test, expect } from '@playwright/test';
+import { 検証のパスワード } from '../scripts/fb-rest.mjs';
+import {
+  お知らせの版,
+  案内を止める,
+  画面が出るまで待つ,
+  入り口が決まるまで待つ,
+  団体で入る,
+  同意の窓なら同意する,
+} from './helpers.mjs';
+import { 検査の団体を作る } from './emu-dantai.mjs';
+
+const 名簿 = '1年\n山田 太郎 男\n佐藤花子\n林 蓮 退部\n鈴木 一郎 090-0000-0001';
+const 答え = {
+  members: [
+    { name: '山田 太郎', grade: '1年', gender: '男' },
+    { name: '佐藤 花子', grade: '', gender: '' },
+    { name: '鈴木 一郎', grade: '', gender: '男' },
+    { name: '幻 次郎', grade: '1年', gender: '' },
+  ],
+  excluded: [{ name: '林 蓮', reason: '退部' }],
+  questions: [],
+};
+
+/** AI の返事を差し替え、送った体を控える */
+async function AIを差し替える(page, 送った, 返す = { status: 200, 答え }) {
+  await page.route(/(?:workers\.dev|127\.0\.0\.1:8788)\/v1beta\//, (経路) => {
+    if (経路.request().method() !== 'POST') return 経路.fallback();
+    送った.push(経路.request().postData() || '');
+    return 経路.fulfill({
+      status: 返す.status,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(返す.答え) }] } }] }),
+    });
+  });
+}
+
+const 撮る = async (page, 名, 情報) => {
+  if (process.env.SHOT_DIR)
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/${情報.project.name}-${名}.png` });
+};
+
+const 行 = (page, 名) => page.getByTestId('名簿の行').filter({ hasText: 名 });
+
+test.describe('部員0人の団体', () => {
+  test.use({ storageState: 'e2e/.auth/100005.json' });
+
+  test('案内より先に、メンバーの登録をすすめる（記録・メンバーの両方）', async ({ page }, 情報) => {
+    await page.goto('/');
+    const 札 = page.getByTestId('はじめの名簿').filter({ visible: true });
+    await expect(札).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => localStorage.removeItem('tutorialDoneVersion'));
+    await page.reload();
+    await expect(札).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(2000);
+    await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
+    await 撮る(page, '1-記録', 情報);
+    // 1 人ずつ：メンバーの新規登録が開く。そこから名簿の貼り付けへも行ける
+    await page.getByTestId('はじめの名簿-一人ずつ').filter({ visible: true }).click();
+    await expect(page.getByText('新規登録', { exact: true })).toBeVisible();
+    await 撮る(page, '2-一人ずつ', 情報);
+    await page.getByTestId('名簿を貼り付けてまとめて登録').click();
+    await expect(page.getByTestId('名簿の欄')).toBeVisible();
+    await expect(page.getByText('新規登録', { exact: true })).toHaveCount(0);
+    await page.getByTestId('名簿の窓').getByLabel('閉じる').click();
+    await expect(page.getByTestId('名簿の窓')).toHaveCount(0);
+    await expect(page.getByTestId('メンバーの一覧').getByTestId('はじめの名簿')).toBeVisible();
+  });
+
+  test('名簿を貼る→読み取る→確かめる。閉じるときは確かめ、登録しない', async ({ page }, 情報) => {
+    const 送った = [];
+    await 案内を止める(page);
+    await AIを差し替える(page, 送った);
+    await page.goto('/');
+    await page.getByTestId('はじめの名簿-貼り付ける').filter({ visible: true }).click({ timeout: 30_000 });
+    // 空のまま
+    await page.getByTestId('名簿を読み取る').click();
+    await expect(page.getByTestId('名簿の誤り')).toHaveText(/貼り付けるか、ファイルを選んで/);
+    expect(送った).toHaveLength(0);
+    // ファイル（CSV）は貼る欄に入る。電話の列は入れない
+    const 選ぶ = page.waitForEvent('filechooser');
+    await page.getByTestId('名簿のファイルを選ぶ').click();
+    await (
+      await 選ぶ
+    ).setFiles({
+      name: '名簿.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('氏名,学年,電話\n山田 太郎,1,090-0000-0001\n'),
+    });
+    await expect(page.getByTestId('名簿の欄')).toHaveValue('氏名\t学年\n山田 太郎\t1');
+    await page.getByTestId('名簿の欄').fill(名簿);
+    await 撮る(page, '3-貼る', 情報);
+    await page.getByTestId('名簿を読み取る').click();
+
+    await expect(page.getByText('3人を読み取りました')).toBeVisible({ timeout: 20_000 });
+    expect(送った).toHaveLength(1);
+    expect(送った[0]).toContain('鈴木 一郎');
+    expect(送った[0], '電話番号を送っている').not.toContain('090-0000');
+    await expect(行(page, '幻 次郎')).toContainText('元の名簿に無い名前です');
+    await expect(行(page, '林 蓮')).toContainText('外しました（退部）');
+    await 撮る(page, '4-確かめる', 情報);
+    // 学年を選ぶまで登録できない
+    await page.getByTestId('名簿を登録する').click();
+    await expect(page.getByTestId('名簿の誤り')).toHaveText('学年を選んでいない人が2人います。');
+    await 行(page, '佐藤 花子')
+      .getByLabel(/学年を選ぶ/)
+      .click();
+    await 行(page, '佐藤 花子').getByRole('radio', { name: '2年', exact: true }).click();
+    await page.getByTestId('学年をまとめて選ぶ').getByRole('radio', { name: '1年', exact: true }).click();
+    await expect(page.getByTestId('学年をまとめて選ぶ')).toHaveCount(0);
+    await expect(行(page, '佐藤 花子')).toContainText('2年');
+    // 外す・戻す
+    await page.getByLabel('山田 太郎を外す').click();
+    await expect(page.getByTestId('名簿を登録する')).toHaveText('2人を登録する');
+    await page.getByLabel('山田 太郎を戻す').click();
+    await expect(page.getByTestId('名簿を登録する')).toHaveText('3人を登録する');
+
+    await page.getByTestId('名簿の窓').getByLabel('閉じる').click();
+    await expect(page.getByText(/まだ登録していません/)).toBeVisible();
+    await page.getByText('閉じる', { exact: true }).last().click();
+    await expect(page.getByTestId('名簿の窓')).toHaveCount(0);
+    await expect(page.getByTestId('はじめの名簿').filter({ visible: true })).toBeVisible();
+  });
+
+  test('AI が混んでいるときは文で知らせ、貼った名簿は残る', async ({ page }) => {
+    await 案内を止める(page);
+    await AIを差し替える(page, [], { status: 503, 答え: {} });
+    await page.goto('/');
+    await page.getByTestId('はじめの名簿-貼り付ける').filter({ visible: true }).click({ timeout: 30_000 });
+    await page.getByTestId('名簿の欄').fill(名簿);
+    await page.getByTestId('名簿を読み取る').click();
+    await expect(page.getByTestId('名簿の誤り')).toHaveText(/AIが混み合っています/, { timeout: 20_000 });
+    await expect(page.getByTestId('名簿の欄')).toHaveValue(名簿);
+  });
+});
+
+test('登録すると名簿に入り、記録画面で案内が始まる', async ({ page }, 情報) => {
+  test.skip(process.env.FB_EMULATOR !== '1', '団体を作るのでエミュレーターでだけ流す');
+  const 団体 = await 検査の団体を作る('meibo');
+  await AIを差し替える(page, []);
+  // 案内は見る。開き直したときのお知らせだけ止める
+  await page.addInitScript((版) => localStorage.setItem('whatsNewDismissedVersion', 版), お知らせの版);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 検証のパスワード());
+  await 同意の窓なら同意する(page);
+  await page.getByTestId('はじめの名簿-貼り付ける').filter({ visible: true }).click({ timeout: 30_000 });
+  await page.getByTestId('名簿の欄').fill(名簿);
+  await page.getByTestId('名簿を読み取る').click();
+  await page.getByTestId('学年をまとめて選ぶ').getByRole('radio', { name: '1年', exact: true }).click();
+  await page.getByTestId('名簿を登録する').click();
+  await expect(page.getByText('3人を登録しました')).toBeVisible();
+  await expect(page.getByText('ようこそ', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await 撮る(page, '5-案内', 情報);
+  await page.getByText('スキップ', { exact: true }).click();
+  await page.getByRole('tab', { name: 'メンバー' }).click();
+  for (const 名 of ['山田 太郎', '佐藤 花子', '鈴木 一郎'])
+    await expect(page.getByTestId('メンバーの一覧').getByText(名, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('メンバーの一覧').getByText('林 蓮')).toHaveCount(0);
+  await expect(page.getByTestId('はじめの名簿').filter({ visible: true })).toHaveCount(0);
+  // 読み直しても残っている（雲へ届いた）
+  await page.reload();
+  await page.getByRole('tab', { name: 'メンバー' }).click({ timeout: 30_000 });
+  await expect(page.getByTestId('メンバーの一覧').getByText('佐藤 花子', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+});

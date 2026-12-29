@@ -15,6 +15,7 @@ import { test, expect } from '@playwright/test';
 // 「目印があると書いてあるのに、枠が出ない」を突き合わせるために使う
 import { 手順を作る } from '../src/tutorialSteps.js';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
+import { 設定の中を開く } from './helpers.mjs';
 
 /**
  * 押す。スマホの側では本物のタップ（touchstart/touchend）を送る。
@@ -31,6 +32,20 @@ async function 押す(要素) {
 }
 
 const 団体 = '100005'; // 部員0人。作りたての団体と同じ道筋を踏める
+
+/**
+ * 案内を始める。部員 0 人の団体では自分からは始まらず、記録画面でメンバーの登録をすすめる（2026-12-29。e2e/meibo.spec.mjs）。
+ * 0 人でも設定の「使い方を見る」からは始められるので、そこから始める
+ */
+async function 案内を始める(page) {
+  await expect(page.getByTestId('はじめの名簿').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('text=ようこそ'), '0 人なのに案内が自分から始まった').toHaveCount(0);
+  await 押す(page.getByRole('tab', { name: '設定' }));
+  await 設定の中を開く(page, 'ヘルプ');
+  await 押す(page.getByText('使い方を見る', { exact: true }));
+  await 押す(page.getByTestId('使い方-全部'));
+  await expect(page.locator('text=ようこそ')).toBeVisible({ timeout: 30_000 });
+}
 
 // ログインは下ごしらえ（auth.setup.mjs）で1回だけ済ませ、その控えを使う。
 // 各検査でログインし直さないので速く、認証の投げすぎで断られることもない
@@ -212,7 +227,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.removeItem('tutorialBoardSnapshot');
   });
   await page.reload();
-  await expect(page.locator('text=ようこそ')).toBeVisible({ timeout: 30_000 });
+  await 案内を始める(page);
 });
 
 test('案内：最後まで踏んでも、行き止まりも画面外もはみ出しも無い', async ({ page }) => {
@@ -383,8 +398,9 @@ test('お知らせ：案内をスキップして開き直すと出る', async ({
     localStorage.removeItem('whatsNewDismissedVersion');
     localStorage.removeItem('tutorialDoneVersion');
   });
-  await page.reload();
-  await expect(page.locator('text=ようこそ')).toBeVisible({ timeout: 30_000 });
+  // 設定のタブで開き直すと、記録画面の札が出ない。記録から開く
+  await page.goto('/');
+  await 案内を始める(page);
 
   // このとき、お知らせはまだ出さない（案内と二重になるため）
   expect(

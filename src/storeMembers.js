@@ -165,6 +165,29 @@ const 届いた人を同期済みに = (書く, 送った人たち) => {
   書く((前) => ({ members: 送った版に印を付ける(前.members, 版) }));
 };
 
+/** 足す人の形（addMember と まとめて足す で同じ） */
+function 新しい人を作る(状態, 名前, 性別, 学年, 期, 足すもの) {
+  const 整えた名前 = 名前 ? 名前.trim() : '';
+  // 個人ID は名簿の文書に置かない。逆引き表に振る（送ったあとの ensurePersonalIds）
+  const 新しい部員 = {
+    id: generateUUID(),
+    name: 整えた名前,
+    gender: 性別,
+    grade: 学年,
+    // 期を使わない団体・その他の人には期を付けない（前は既定の 1 期から逆算して 0 期・−1 期が入っていた）
+    termKi:
+      期 ||
+      (状態().useTerm && 学.期を付ける学年か(学年) ? 学.学年の期(状態().currentFreshmanTerm, 学年) : null),
+    lastModified: Date.now(),
+    syncStatus: '未同期',
+  };
+  const 足す = 足すもの || {};
+  if (Array.isArray(足す.divisionIds) && 足す.divisionIds.length)
+    新しい部員.divisionIds = 区.付けられる区分(足す.divisionIds, 状態().divisions);
+  if (Number.isFinite(足す.joinedYear)) 新しい部員.joinedYear = 足す.joinedYear;
+  return 新しい部員;
+}
+
 /**
  * 直したメンバーの項目（店の 直したメンバーの項目。端末に残す）：雲にいる人を直したとき、まだ雲へ届いていない項目の名前。
  * { [部員ID]: { 項目: [...], 回 } }。雲へは直した項目だけを送る（直してすぐ送るときも、同期で送り直すときも）。
@@ -238,24 +261,7 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
       );
       return;
     }
-    const 整えた名前 = 名前 ? 名前.trim() : '';
-    // 個人ID は名簿の文書に置かない。逆引き表に振る（送ったあとの ensurePersonalIds）
-    const 新しい部員 = {
-      id: generateUUID(),
-      name: 整えた名前,
-      gender: 性別,
-      grade: 学年,
-      // 期を使わない団体・その他の人には期を付けない（前は既定の 1 期から逆算して 0 期・−1 期が入っていた）
-      termKi:
-        期 ||
-        (状態().useTerm && 学.期を付ける学年か(学年) ? 学.学年の期(状態().currentFreshmanTerm, 学年) : null),
-      lastModified: Date.now(),
-      syncStatus: '未同期',
-    };
-    const 足す = 足すもの || {};
-    if (Array.isArray(足す.divisionIds) && 足す.divisionIds.length)
-      新しい部員.divisionIds = 区.付けられる区分(足す.divisionIds, 状態().divisions);
-    if (Number.isFinite(足す.joinedYear)) 新しい部員.joinedYear = 足す.joinedYear;
+    const 新しい部員 = 新しい人を作る(状態, 名前, 性別, 学年, 期, 足すもの);
     書く({ members: [...状態().members, 新しい部員], lastLocalChange: Date.now() });
     if (状態().activeGroupId) {
       const 団体 = 状態().activeGroupId;
@@ -289,6 +295,41 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
         })
         .catch((誤り) => console.error('Add Member Sync Error:', 誤り));
     }
+  },
+  /**
+   * 名簿の貼り付け（src/MeiboModal.js・2026-12-29 本人）から、何人もまとめて足す。addMember を人数ぶん呼ぶと、
+   * 1 人ごとに個人ID の表を読んで振り直すので、名簿は 1 回の一括で書き、個人ID は最後に 1 回で振る。
+   * @param {{名前: string, 性別: string, 学年: number}[]} 人たち 200 人まで（src/meiboYomitori.js の 人数の上限）
+   * @returns {number} 足した人数（足せなければ 0）
+   */
+  メンバーをまとめて足す: (人たち) => {
+    const 足す人 = (人たち || []).filter((人) => 人 && String(人.名前 || '').trim());
+    if (!足す人.length) return 0;
+    if (!状態().activeGroupId || !役の決まり.できるか(状態(), 'メンバーを管理する')) {
+      Alert.alert(
+        '権限エラー',
+        'メンバーの追加は、団体のアカウントか、メンバーを管理できる役の人だけができます。'
+      );
+      return 0;
+    }
+    // 個人ID の表を読めない役（合言葉を入れていない運営など）は、名簿と個人ID を 1 人ずつ同じ一括で書く決まり（addMember）
+    if (状態().activeRole === 'member' && !役の決まり.できるか(状態(), '個人IDを見る')) {
+      for (const 人 of 足す人) 状態().addMember(人.名前, 人.性別, 人.学年);
+      return 足す人.length;
+    }
+    const 新しい人たち = 足す人.map((人) => 新しい人を作る(状態, 人.名前, 人.性別, 人.学年));
+    書く({ members: [...状態().members, ...新しい人たち], lastLocalChange: Date.now() });
+    const 団体 = 状態().activeGroupId;
+    const 一括 = Firestore.writeBatch(Firebaseの器.db);
+    for (const 人 of 新しい人たち)
+      一括.set(Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 人.id), 雲へ送る人(人));
+    一括.commit()
+      .then(() => {
+        届いた人を同期済みに(書く, 新しい人たち);
+        return 状態().ensurePersonalIds();
+      })
+      .catch((誤り) => console.error('Add Members Sync Error:', 誤り));
+    return 新しい人たち.length;
   },
   updateMember: (部員ID, 変更) => {
     if (!状態().activeGroupId || !役の決まり.できるか(状態(), 'メンバーを管理する')) {

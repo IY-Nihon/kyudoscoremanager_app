@@ -1,6 +1,7 @@
 'use strict';
 
 const 役の決まり = require('./yaku');
+const { MeiboModal } = require('./MeiboModal');
 const { 色: 基本色 } = require('./iro.js');
 const themeMod = require('./theme');
 const React = require('react');
@@ -340,6 +341,8 @@ const MainNavigator = () => {
       {/* 来客には出さない。相談役は団体の記録を見て答える作りで、 */
       /* 案内は団体の画面を順に指してまわる。どちらも来客には中身が無い */}
       {!来客 && <AIChatBot />}
+      {/* 名簿の貼り付け。記録・メンバーのどちらからも開く（2026-12-29） */}
+      {!来客 && <MeiboModal />}
       {/* 使い方の案内。画面を移動しながら指すので、移動用の ref を渡す */}
       {!来客 && <案内.TutorialOverlay navRef={航路のref} />}
     </Navigation.NavigationContainer>

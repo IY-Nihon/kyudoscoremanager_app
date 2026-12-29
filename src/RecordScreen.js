@@ -40,6 +40,7 @@ const ExpoHaptics = require('expo-haptics');
 const { ArcherActionModal } = require('./ArcherActionModal');
 const Icons = require('./ionicons-only');
 const { SaveSessionModal } = require('./SaveSessionModal');
+const { はじめの名簿, use部員がまだ } = require('./MeiboHajime');
 // 使い慣れた団体に、保存の直後に「紹介に載せてよいか」を 1 回聞く札（2026-10-09。src/listingConsent.js）
 const { 掲載の札 } = require('./ListingConsentCard');
 const { 進級の窓, 進級待ちの帯, 学年の組 } = require('./PromotionModal');
@@ -198,6 +199,8 @@ const RecordScreen = () => {
   const [共有の窓, 共有の窓を出す] = React.useState(false);
   // 共有リンクだけで来ている人。団体の名簿を持っていない
   const 来客 = useScoreStore((状態) => 状態.共有の来客);
+  // 部員が 0 人の団体には、記録の前にメンバーの登録をすすめる（2026-12-29 本人）
+  const 部員がまだ = use部員がまだ();
   // よその団体のライブに共有リンクで入っているか。保存はさせない
   const よその団体 = useScoreStore((状態) => 状態.よその団体のライブ);
   // 配ったリンクの期限。帯に「あと30分」を出す（期限の帯。数え直しはあちらの中で起きる）
@@ -1703,8 +1706,19 @@ const RecordScreen = () => {
         </View>
         {archers.length === 0 && (
           <View style={styles.emptyOverlay}>
-            <Text style={styles.emptyTitle}>記録を始めましょう</Text>
-            <Text style={styles.emptyHint}>下の「人」ボタンで射手を追加</Text>
+            {部員がまだ && !isLiveActive ? (
+              <はじめの名簿
+                一人ずつ={() => {
+                  useScoreStore.setState({ 一人ずつ登録を開く: true });
+                  航路.navigate('メンバー');
+                }}
+              />
+            ) : (
+              <>
+                <Text style={styles.emptyTitle}>記録を始めましょう</Text>
+                <Text style={styles.emptyHint}>下の「人」ボタンで射手を追加</Text>
+              </>
+            )}
           </View>
         )}
       </View>
