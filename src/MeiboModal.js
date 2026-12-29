@@ -32,6 +32,7 @@ const { use団体の決まり } = require('./useGakunen');
 const 字に = require('./meiboMoji');
 const 読 = require('./meiboYomitori');
 const 待ち = require('./ocrMatsu');
+const { 流せる窓 } = require('./NagaseruMado');
 
 const 性別たち = ['男子', '女子', '未設定'];
 const 貼る見本 = '例\n1年\n山田 太郎 男\n佐藤 花子 女\n2年\n鈴木 一郎 男';
@@ -434,7 +435,8 @@ const MeiboModal = () => {
             </Pressable>
           </View>
           {読み始め ? (
-            <View style={styles.読み中} testID="名簿の読み取り中">
+            // 低い画面（横向き）でも「キャンセル」に届くように、入りきらない分は流す
+            <流せる窓 style={styles.読み中} testID="名簿の読み取り中">
               <ActivityIndicator size="large" color={色.青} />
               <Text style={styles.読み中の題}>名簿を読み取っています</Text>
               <Text style={[styles.添え, { textAlign: 'center' }]}>
@@ -445,7 +447,7 @@ const MeiboModal = () => {
               <Pressable accessibilityRole="button" onPress={読むのをやめる} style={styles.字のボタン}>
                 <Text style={styles.字のボタンの字}>キャンセル</Text>
               </Pressable>
-            </View>
+            </流せる窓>
           ) : 結果 ? (
             <>
               <ScrollView ref={流し} style={styles.確かめる} keyboardShouldPersistTaps="handled">

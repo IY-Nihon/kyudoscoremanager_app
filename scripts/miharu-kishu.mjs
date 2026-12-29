@@ -30,25 +30,32 @@ export const 機種 = [
 const 選び = process.argv.slice(2);
 for (const [名, 大きさ] of 機種) {
   if (選び.length && !選び.some((v) => 名.includes(v))) continue;
-  fs.rmSync(`.miharu/${名}`, { recursive: true, force: true });
+  let 結果;
   const 始 = Date.now();
-  const 結果 = spawnSync(
-    'npm',
-    [
-      'run',
-      'e2e:emu',
-      '--',
-      '--project=スマホ',
-      '--timeout=75000',
-      ...(process.env.MIHARU_SPEC || '').split(' ').filter(Boolean),
-    ],
-    {
-      shell: true,
-      encoding: 'utf8',
-      maxBuffer: 1 << 28,
-      env: { ...process.env, MIHARU: 名, PW_GAMEN: 大きさ, PW_PORT: process.env.PW_PORT || '8097' },
-    }
-  );
+  // 下ごしらえ（ログイン）が、続けて流すとまとめて落ちることがある。そのときは間を置いてやり直す
+  for (let 回 = 1; 回 <= 4; 回++) {
+    fs.rmSync(`.miharu/${名}`, { recursive: true, force: true });
+    結果 = spawnSync(
+      'npm',
+      [
+        'run',
+        'e2e:emu',
+        '--',
+        '--project=スマホ',
+        '--timeout=75000',
+        ...(process.env.MIHARU_SPEC || '').split(' ').filter(Boolean),
+      ],
+      {
+        shell: true,
+        encoding: 'utf8',
+        maxBuffer: 1 << 28,
+        env: { ...process.env, MIHARU: 名, PW_GAMEN: 大きさ, PW_PORT: process.env.PW_PORT || '8097' },
+      }
+    );
+    if (!/[1-9]\d\d did not run/.test(結果.stdout)) break;
+    console.log(`${名}：下ごしらえが落ちた（${回} 回目）`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20000);
+  }
   const 行 = 結果.stdout.split('\n');
   fs.mkdirSync(`.miharu/${名}`, { recursive: true });
   fs.writeFileSync(`.miharu/${名}/ログ.txt`, `${結果.stdout}\n${結果.stderr}\n${結果.error || ''}`);
