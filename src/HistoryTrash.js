@@ -75,7 +75,7 @@ const ゴミ箱の中身の窓 = ({
               </Text>
             </TouchableOpacity>
             {ゴミ箱を編集中 ? (
-              <View style={{ flexDirection: 'row', gap: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                 <TouchableOpacity
                   style={押しやすく}
                   onPress={() => {
@@ -128,7 +128,7 @@ const ゴミ箱の中身の窓 = ({
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={{ flexDirection: 'row', gap: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                 <TouchableOpacity
                   style={押しやすく}
                   onPress={() => {
