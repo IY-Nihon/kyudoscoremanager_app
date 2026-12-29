@@ -31,6 +31,7 @@ const { 日付の文字, その日の出欠, 練習日で数える, その年度
 const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
 const 待ち = require('./ocrMatsu');
+const { useAIの側 } = require('./aiNoKado');
 // Web-safe lazy imports to prevent null.default crash on web
 var _docPickerModule = null;
 var _fsModule = null;
@@ -53,6 +54,7 @@ const AttendanceScreen = () => {
   // 題を出さず切り替えを 1 段にまとめ、一覧は 2 列、暦は低くして横に並べる
   const 窓 = useWindowDimensions();
   const 横長 = 窓.height < 480 && 窓.width >= 560;
+  const AIは左 = useAIの側() === 'left';
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
   const 引く予定 = use引いて更新(() => useScoreStore.getState().雲から取り直す());
@@ -784,7 +786,9 @@ const AttendanceScreen = () => {
             keyExtractor={(部員, idx) =>
               部員.id && typeof 部員.id === 'string' ? 部員.id : `attendance-member-${idx}`
             }
-            contentContainerStyle={横長 ? styles.横の一覧 : styles.listContent}
+            contentContainerStyle={
+              横長 ? [styles.横の一覧, AIは左 && styles.横の一覧_左を空ける] : styles.listContent
+            }
             renderItem={({ item: 部員 }) => (
               <TouchableOpacity
                 style={[styles.memberCard, 横長 && styles.横の人]}
@@ -1035,7 +1039,7 @@ const styles = StyleSheet.create({
   },
   monthText: { fontSize: 17, fontWeight: 'bold', marginHorizontal: 20 },
   listContent: { padding: 16 },
-  // ここから横向きのスマホ（横長）。右の 88px は AI のボタンの場所（出席率の数字に重ねない）
+  // ここから横向きのスマホ（横長）。88px は AI のボタンの場所（出席率の数字に重ねない。動かしたら左を空ける）
   横の帯: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1051,6 +1055,7 @@ const styles = StyleSheet.create({
   横の月: { width: 184, paddingVertical: 0, justifyContent: 'space-between', paddingHorizontal: 10 },
   横の月の字: { fontSize: 15, marginHorizontal: 0 },
   横の一覧: { paddingLeft: 12, paddingRight: 88, paddingTop: 10, paddingBottom: 12 },
+  横の一覧_左を空ける: { paddingLeft: 88, paddingRight: 12 },
   横の行: { justifyContent: 'space-between' },
   横の人: { width: '49.2%', paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 },
   横の予定: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 10, paddingLeft: 12 },
