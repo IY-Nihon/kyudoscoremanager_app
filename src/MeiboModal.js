@@ -22,6 +22,7 @@ const {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } = require('./rn');
 const Icons = require('./ionicons-only');
 const { 色 } = require('./iro.js');
@@ -33,7 +34,7 @@ const 読 = require('./meiboYomitori');
 const 待ち = require('./ocrMatsu');
 
 const 性別たち = ['男子', '女子', '未設定'];
-const 貼る見本 = '1年\n山田 太郎 男\n佐藤 花子 女\n2年\n鈴木 一郎 男';
+const 貼る見本 = '例\n1年\n山田 太郎 男\n佐藤 花子 女\n2年\n鈴木 一郎 男';
 
 /** 中継が「止めている」と断ったときの印。混雑（同じ 503）と分ける。しばらく待っても読めないので、待つよう言わない */
 const 止めの印 = '止めている';
@@ -47,131 +48,123 @@ function 誤りの文(誤り, 待った長さ) {
   return '名簿を読み取れませんでした。もう一度お試しください。';
 }
 
-/** 選ぶ札の並び（学年・性別） */
-const 選びの段 = ({ 値たち, 今, 名前にする, 選ぶ }) => (
-  <View style={styles.選びの段}>
+/** 学年・性別を 1 つ選ぶ並び（写真の読み取りの窓の、選ぶ帯と同じ見た目） */
+const 選ぶ帯 = ({ 名, 値たち, 今, 名前にする, 選ぶ }) => (
+  <View style={styles.帯} accessibilityRole="radiogroup" aria-label={名}>
     {値たち.map((値) => (
       <Pressable
         key={String(値)}
         accessibilityRole="radio"
         aria-checked={値 === 今}
         onPress={() => 選ぶ(値)}
-        style={[styles.選び, 値 === 今 && { backgroundColor: 色.青 }]}
+        style={[styles.帯の札, 値 === 今 && styles.帯の今]}
       >
-        <Text style={[styles.選びの字, 値 === 今 && { color: 色.白, fontWeight: 'bold' }]}>
-          {名前にする(値)}
-        </Text>
+        <Text style={[styles.帯の字, 値 === 今 && styles.帯の今の字]}>{名前にする(値)}</Text>
       </Pressable>
     ))}
   </View>
 );
 
-/** 確かめる画面の 1 人 */
-const 一人の行 = React.memo(function 一人の行({ 行, 決まり, 開いた, 開く, 直す }) {
-  const 学年の名 = 行.学年 === null ? '学年を選ぶ' : 学.学年の値の名前(行.学年, 決まり);
-  const 札 = (種, 字, 足りない) => (
-    <Pressable
-      accessibilityRole="button"
-      aria-label={`${行.名前}の${種}を選ぶ（今は${字}）`}
-      onPress={() => 開く(行.鍵, 種)}
-      style={[
-        styles.札,
-        開いた === 種 && { borderColor: 色.青 },
-        足りない && { borderColor: 色.橙, backgroundColor: 色.橙の地 },
-      ]}
-    >
-      <Text style={[styles.札の字, 足りない && { color: 色.橙_文字 }]}>{字} ▾</Text>
-    </Pressable>
-  );
-  return (
-    <View style={styles.行の枠} testID="名簿の行">
-      <View style={[styles.行, 行.外す && { opacity: 0.55 }]}>
-        <View style={styles.名前と札}>
-          <View style={styles.名前の所}>
-            {開いた === '名前' ? (
-              <TextInput
-                aria-label="名前"
-                autoFocus
-                value={行.名前}
-                onChangeText={(字) => 直す(行.鍵, { 名前: 字 })}
-                onBlur={() => 開く(行.鍵, null)}
-                onSubmitEditing={() => 開く(行.鍵, null)}
-                style={styles.名前の欄}
-              />
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                aria-label={`${行.名前}の名前を直す`}
-                disabled={行.外す}
-                onPress={() => 開く(行.鍵, '名前')}
-              >
-                <Text style={[styles.名前, 行.外す && { textDecorationLine: 'line-through' }]}>
-                  {読.名前を整える(行.名前) || '名前を入れてください'}
-                </Text>
-              </Pressable>
-            )}
-            {行.注意 ? <Text style={styles.注意}>{行.注意}</Text> : null}
-          </View>
-          {行.外す ? null : (
-            <View style={styles.札たち}>
-              {決まり.学年なし ? null : 札('学年', 学年の名, 行.学年 === null)}
-              {札('性別', 学.性別の名前(行.性別, 決まり), false)}
-            </View>
-          )}
+const 点の色 = { 男子: 色.青, 女子: 色.桃 };
+
+/** 確かめる画面の 1 人。ふだんは名前と性別だけ。押すと、名前・学年・性別をその場で直せる */
+const 一人の行 = React.memo(function 一人の行({ 行, 決まり, 開いている, 開く, 閉じる, 直す }) {
+  const 名 = 読.名前を整える(行.名前);
+  // 下のほうの人を開くと、完了 が登録のボタンの裏に隠れる。全部見える所まで流す
+  const 直す所 = React.useRef(null);
+  React.useEffect(() => {
+    const 物 = 直す所.current;
+    if (開いている && 物 && 物.scrollIntoView) 物.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [開いている]);
+  if (!開いている)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        aria-label={`${名 || '名前の無い人'}を直す`}
+        testID="名簿の行"
+        onPress={() => 開く(行)}
+        style={({ hovered, pressed }) => [styles.行, (hovered || pressed) && { backgroundColor: 色.地 }]}
+      >
+        <View style={[styles.点, { backgroundColor: 点の色[行.性別] || 色.灰_薄い }]} />
+        <View style={styles.名前の所}>
+          <Text style={[styles.名前, !名 && { color: 色.橙_文字 }]}>{名 || '名前を入れてください'}</Text>
+          {行.注意 ? <Text style={styles.注意}>{行.注意}</Text> : null}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          aria-label={行.外す ? `${行.名前}を戻す` : `${行.名前}を外す`}
-          onPress={() => {
-            開く(行.鍵, null);
-            直す(行.鍵, { 外す: !行.外す });
-          }}
-          style={styles.外す所}
-        >
-          {行.外す ? (
-            <Text style={{ fontSize: 14, color: 色.青 }}>戻す</Text>
-          ) : (
-            <Icons.Ionicons name="close" size={20} color={色.灰} />
-          )}
-        </Pressable>
-      </View>
-      {開いた === '学年' ? (
-        <選びの段
+        <Text style={styles.性別}>{学.性別の名前(行.性別, 決まり)}</Text>
+        <Icons.Ionicons name="pencil" size={15} color={色.灰} />
+      </Pressable>
+    );
+  return (
+    <View ref={直す所} style={styles.直す所} testID="名簿の行">
+      <TextInput
+        aria-label="名前"
+        value={行.名前}
+        placeholder="名前"
+        placeholderTextColor={色.灰}
+        onChangeText={(字) => 直す(行.鍵, { 名前: 字 })}
+        onSubmitEditing={閉じる}
+        style={styles.名前の欄}
+      />
+      {行.注意 ? <Text style={styles.注意}>{行.注意}</Text> : null}
+      {決まり.学年なし ? null : (
+        <選ぶ帯
+          名="学年"
           値たち={[...決まり.在籍の学年, 決まり.その他の学年]}
           今={行.学年}
           名前にする={(値) => 学.学年の値の名前(値, 決まり)}
-          選ぶ={(値) => {
-            直す(行.鍵, { 学年: 値 });
-            開く(行.鍵, null);
-          }}
+          選ぶ={(値) => 直す(行.鍵, { 学年: 値 })}
         />
-      ) : 開いた === '性別' ? (
-        <選びの段
-          値たち={性別たち}
-          今={行.性別}
-          名前にする={(値) => 学.性別の名前(値, 決まり)}
-          選ぶ={(値) => {
-            直す(行.鍵, { 性別: 値 });
-            開く(行.鍵, null);
+      )}
+      <選ぶ帯
+        名="性別"
+        値たち={性別たち}
+        今={行.性別}
+        名前にする={(値) => 学.性別の名前(値, 決まり)}
+        選ぶ={(値) => 直す(行.鍵, { 性別: 値 })}
+      />
+      <View style={styles.直す下}>
+        <Pressable
+          accessibilityRole="button"
+          aria-label={`${名 || '名前の無い人'}を登録しない`}
+          onPress={() => {
+            閉じる();
+            直す(行.鍵, { 外す: true });
           }}
-        />
-      ) : null}
+          style={styles.字のボタン}
+        >
+          <Text style={[styles.字のボタンの字, { color: 色.赤 }]}>登録しない</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={閉じる} style={styles.字のボタン}>
+          <Text style={styles.字のボタンの字}>完了</Text>
+        </Pressable>
+      </View>
     </View>
   );
 });
 
+/** 組の見出し（1年 …… 2人） */
+const 組の見出し = ({ 題, 数, 足りない = false }) => (
+  <View style={styles.見出し}>
+    <Text style={[styles.見出しの字, 足りない && { color: 色.橙_文字 }]}>{題}</Text>
+    <Text style={[styles.見出しの字, 足りない && { color: 色.橙_文字 }]}>{数}人</Text>
+  </View>
+);
+
 const MeiboModal = () => {
   const 出す = useScoreStore((状態) => 状態.名簿の窓);
   const 決まり = use団体の決まり();
+  // 横向きのスマホ。欄を低くして、下のボタンが見えるようにする
+  const 低い = useWindowDimensions().height < 480;
   const [字, 字を置く] = React.useState('');
   const [誤り, 誤りを置く] = React.useState('');
   const [読み始め, 読み始めを置く] = React.useState(0);
   const [秒, 秒を置く] = React.useState(0);
   const [結果, 結果を置く] = React.useState(null); // { 行たち, 知らせ, 数（読み取ったときに入れる人） }
-  const [開いた, 開いたを置く] = React.useState(null); // { 鍵, 種 }
+  const [開いた, 開いたを置く] = React.useState(null); // 直している人 { 鍵, 組（開いたときの組） }
   // この回の番号。やめたら進め、前の回の答えは捨てる
   const 回 = React.useRef(0);
   const 止め = React.useRef(null);
+  const 流し = React.useRef(null);
   // 登録を続けて 2 回押しても 1 回だけ
   const 登録した = React.useRef(false);
 
@@ -309,27 +302,43 @@ const MeiboModal = () => {
     }
   };
 
-  const 直す = React.useCallback(
-    (鍵, 変更) =>
-      結果を置く((前) =>
-        前 ? { ...前, 行たち: 前.行たち.map((行) => (行.鍵 === 鍵 ? { ...行, ...変更 } : 行)) } : 前
-      ),
-    []
-  );
-  const 開く = React.useCallback(
-    (鍵, 種) =>
-      開いたを置く((前) =>
-        !種 ? (前 && 前.鍵 === 鍵 ? null : 前) : 前 && 前.鍵 === 鍵 && 前.種 === 種 ? null : { 鍵, 種 }
-      ),
-    []
-  );
+  const 直す = React.useCallback((鍵, 変更) => {
+    // 直したら、足りないと知らせた文は消す（まだ足りなければ、登録を押したときにまた出る）
+    誤りを置く('');
+    結果を置く((前) =>
+      前 ? { ...前, 行たち: 前.行たち.map((行) => (行.鍵 === 鍵 ? { ...行, ...変更 } : 行)) } : 前
+    );
+  }, []);
+  const 開く = React.useCallback((行) => 開いたを置く({ 鍵: 行.鍵, 組: 読.組の鍵(行, 決まり) }), [決まり]);
+  const 行を閉じる = React.useCallback(() => 開いたを置く(null), []);
+  /** 足りない所を文で知らせ、その人たちのいる上まで戻す */
+  const 足りないと知らせる = (文) => {
+    誤りを置く(文);
+    開いたを置く(null);
+    if (流し.current) 流し.current.scrollTo({ y: 0, animated: true });
+  };
+  // 貼る画面へ戻ると、読み取った結果は残らない（読み直しには時間がかかる）ので聞く
+  const 貼り直す = () =>
+    Alert.alert('読み取った内容を捨てますか？', '名簿を貼る画面に戻ると、直した所は残りません。', [
+      { text: '続ける', style: 'cancel' },
+      {
+        text: '捨てて戻る',
+        style: 'destructive',
+        onPress: () => {
+          結果を置く(null);
+          誤りを置く('');
+          開いたを置く(null);
+        },
+      },
+    ]);
 
   const 入れる人 = 結果 ? 結果.行たち.filter((行) => !行.外す) : [];
   const 学年の無い人 = 入れる人.filter((行) => 行.学年 === null);
   const 登録する = () => {
     if (登録した.current) return;
-    if (入れる人.some((行) => !読.名前を整える(行.名前))) return 誤りを置く('名前が空の人がいます。');
-    if (学年の無い人.length) return 誤りを置く(`学年を選んでいない人が${学年の無い人.length}人います。`);
+    if (入れる人.some((行) => !読.名前を整える(行.名前))) return 足りないと知らせる('名前が空の人がいます。');
+    if (学年の無い人.length)
+      return 足りないと知らせる(`学年を選んでいない人が${学年の無い人.length}人います。`);
     if (入れる人.length > 読.人数の上限)
       return 誤りを置く(`一度に登録できるのは${読.人数の上限}人までです。`);
     登録した.current = true;
@@ -347,75 +356,145 @@ const MeiboModal = () => {
   };
 
   if (!出す) return null;
+  const 組たち = 結果 ? 読.組に分ける(結果.行たち, 決まり, 開いた) : [];
+  const 外した人 = 結果 ? 結果.行たち.filter((行) => 行.外す) : [];
+  const 組の題 = { 名前: '名前を入れてください', 学年: '学年を選んでください', 全員: 'メンバー' };
+  // 何人もいるときは上に、1 人だけならその人の下に出す。直している途中で場所が変わらないよう、組の人数で決める
+  const 学年をまとめて選ぶ = (何人も) => (
+    <View style={styles.まとめて} testID="学年をまとめて選ぶ" key="まとめて">
+      {何人も ? <Text style={styles.まとめての字}>学年がまだの人をまとめて選ぶ</Text> : null}
+      <View style={styles.札たち}>
+        {[...決まり.在籍の学年, 決まり.その他の学年].map((値) => (
+          <Pressable
+            key={値}
+            accessibilityRole="radio"
+            aria-checked={false}
+            onPress={() => {
+              誤りを置く('');
+              開いたを置く(null);
+              結果を置く((前) => ({
+                ...前,
+                行たち: 前.行たち.map((行) => (!行.外す && 行.学年 === null ? { ...行, 学年: 値 } : 行)),
+              }));
+            }}
+            style={({ pressed }) => [styles.札, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.札の字}>{学.学年の値の名前(値, 決まり)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
   return (
     <Modal visible animationType="slide" transparent onRequestClose={閉じる}>
       <View style={styles.幕}>
-        <View style={styles.窓} testID="名簿の窓">
+        <View style={[styles.窓, 結果 && { height: '92%' }]} testID="名簿の窓">
           <View style={styles.頭}>
-            <Text style={styles.題}>{結果 ? '確かめて登録する' : '名簿を貼り付ける'}</Text>
-            <Pressable accessibilityRole="button" aria-label="閉じる" onPress={閉じる} style={styles.閉じる}>
+            {結果 ? (
+              <Pressable
+                accessibilityRole="button"
+                aria-label="名簿を貼り直す"
+                onPress={貼り直す}
+                style={styles.頭のボタン}
+              >
+                <Icons.Ionicons name="chevron-back" size={24} color={色.青} />
+              </Pressable>
+            ) : (
+              <View style={styles.頭の印}>
+                <Icons.Ionicons name="people" size={20} color={色.青} />
+              </View>
+            )}
+            <Text style={styles.題}>{結果 ? '確かめて登録' : '名簿からまとめて登録'}</Text>
+            <Pressable
+              accessibilityRole="button"
+              aria-label="閉じる"
+              onPress={閉じる}
+              style={styles.頭のボタン}
+            >
               <Icons.Ionicons name="close" size={24} color={色.灰} />
             </Pressable>
           </View>
           {読み始め ? (
             <View style={styles.読み中} testID="名簿の読み取り中">
-              <Text style={styles.読み中の題}>名簿を読み取っています</Text>
               <ActivityIndicator size="large" color={色.青} />
-              <Text style={styles.添え}>{秒} 秒</Text>
+              <Text style={styles.読み中の題}>名簿を読み取っています</Text>
               <Text style={[styles.添え, { textAlign: 'center' }]}>
                 {秒 >= 待ち.説明を出す秒
-                  ? '混んでいる日は 1〜3 分かかります。\nこの画面のままお待ちください。'
-                  : ' \n '}
+                  ? `${秒} 秒\n混んでいる日は 1〜3 分かかります。\nこの画面のままお待ちください。`
+                  : `${秒} 秒\n \n `}
               </Text>
-              <Pressable accessibilityRole="button" onPress={読むのをやめる} style={styles.小さいボタン}>
-                <Text style={{ fontSize: 15, color: 色.青 }}>キャンセル</Text>
+              <Pressable accessibilityRole="button" onPress={読むのをやめる} style={styles.字のボタン}>
+                <Text style={styles.字のボタンの字}>キャンセル</Text>
               </Pressable>
             </View>
           ) : 結果 ? (
             <>
-              <ScrollView style={styles.流す} keyboardShouldPersistTaps="handled">
-                <View style={styles.中}>
-                  <Text style={styles.人数} accessibilityLiveRegion="polite">
-                    {結果.数}人を読み取りました
+              <ScrollView ref={流し} style={styles.確かめる} keyboardShouldPersistTaps="handled">
+                <View style={styles.確かめる中}>
+                  <Text style={[styles.添え, { paddingHorizontal: 6 }]}>
+                    元の名簿と見比べてください。押すと直せます。
                   </Text>
-                  <Text style={styles.添え}>元の名簿と見比べて、違う所は押して直してください。</Text>
                   {結果.知らせ.map((文, 番) => (
                     <View key={番} style={styles.知らせ}>
                       <Text style={styles.知らせの字}>{文}</Text>
                     </View>
                   ))}
-                  {学年の無い人.length ? (
-                    <View style={styles.まとめて} testID="学年をまとめて選ぶ">
-                      <Text style={styles.まとめての字}>
-                        学年が分からない{学年の無い人.length}人の学年を、まとめて選ぶ
-                      </Text>
-                      <選びの段
-                        値たち={[...決まり.在籍の学年, 決まり.その他の学年]}
-                        今={undefined}
-                        名前にする={(値) => 学.学年の値の名前(値, 決まり)}
-                        選ぶ={(値) => {
-                          誤りを置く('');
-                          結果を置く((前) => ({
-                            ...前,
-                            行たち: 前.行たち.map((行) =>
-                              !行.外す && 行.学年 === null ? { ...行, 学年: 値 } : 行
-                            ),
-                          }));
-                        }}
+                  {組たち.map(({ 鍵, 人たち }) => (
+                    <View key={鍵} testID={`名簿の組-${鍵}`}>
+                      <組の見出し
+                        題={組の題[鍵] || 学.学年の値の名前(鍵, 決まり)}
+                        数={人たち.length}
+                        足りない={鍵 === '名前' || 鍵 === '学年'}
                       />
+                      <View style={styles.札の箱}>
+                        {鍵 === '学年' && 人たち.length > 1 ? 学年をまとめて選ぶ(true) : null}
+                        {人たち.map((行, 番) => (
+                          <View
+                            key={行.鍵}
+                            style={番 || (鍵 === '学年' && 人たち.length > 1) ? styles.区切り : undefined}
+                          >
+                            <一人の行
+                              行={行}
+                              決まり={決まり}
+                              開いている={!!開いた && 開いた.鍵 === 行.鍵}
+                              開く={開く}
+                              閉じる={行を閉じる}
+                              直す={直す}
+                            />
+                          </View>
+                        ))}
+                        {鍵 === '学年' && 人たち.length === 1 ? 学年をまとめて選ぶ(false) : null}
+                      </View>
+                    </View>
+                  ))}
+                  {外した人.length ? (
+                    <View testID="登録しない人">
+                      <組の見出し 題="登録しない" 数={外した人.length} />
+                      <View style={styles.札の箱}>
+                        {外した人.map((行, 番) => (
+                          <View
+                            key={行.鍵}
+                            testID="名簿の行"
+                            style={[styles.行, { paddingRight: 4 }, !!番 && styles.区切り]}
+                          >
+                            <View style={styles.名前の所}>
+                              <Text style={styles.外した名前}>{読.名前を整える(行.名前) || '名前なし'}</Text>
+                              {行.注意 ? <Text style={styles.外した訳}>{行.注意}</Text> : null}
+                            </View>
+                            <Pressable
+                              accessibilityRole="button"
+                              aria-label={`${行.名前}を登録する`}
+                              onPress={() => 直す(行.鍵, { 外す: false })}
+                              style={styles.字のボタン}
+                            >
+                              <Text style={styles.字のボタンの字}>登録する</Text>
+                            </Pressable>
+                          </View>
+                        ))}
+                      </View>
                     </View>
                   ) : null}
                 </View>
-                {結果.行たち.map((行) => (
-                  <一人の行
-                    key={行.鍵}
-                    行={行}
-                    決まり={決まり}
-                    開いた={開いた && 開いた.鍵 === 行.鍵 ? 開いた.種 : null}
-                    開く={開く}
-                    直す={直す}
-                  />
-                ))}
               </ScrollView>
               <View style={styles.下}>
                 {誤り ? (
@@ -428,29 +507,21 @@ const MeiboModal = () => {
                   testID="名簿を登録する"
                   disabled={!入れる人.length}
                   onPress={登録する}
-                  style={[styles.主, !入れる人.length && { backgroundColor: 色.灰_薄い }]}
+                  style={({ pressed }) => [
+                    styles.主,
+                    !入れる人.length && { backgroundColor: 色.灰_薄い },
+                    pressed && { opacity: 0.8 },
+                  ]}
                 >
                   <Text style={styles.主の字}>
                     {入れる人.length ? `${入れる人.length}人を登録する` : '登録する人がいません'}
                   </Text>
                 </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    結果を置く(null);
-                    誤りを置く('');
-                    開いたを置く(null);
-                  }}
-                  style={styles.小さいボタン}
-                >
-                  <Text style={{ fontSize: 14, color: 色.青 }}>名簿を貼り直す</Text>
-                </Pressable>
               </View>
             </>
           ) : (
             <ScrollView style={styles.流す} keyboardShouldPersistTaps="handled">
-              <View style={[styles.中, { paddingBottom: 20 }]}>
-                <Text style={styles.説明}>名簿を貼り付けると、AIが名前・学年・性別を読み取ります。</Text>
+              <View style={styles.中}>
                 <TextInput
                   aria-label="名簿"
                   testID="名簿の欄"
@@ -461,17 +532,18 @@ const MeiboModal = () => {
                   }}
                   multiline
                   placeholder={貼る見本}
-                  placeholderTextColor={色.灰_薄い}
-                  style={styles.欄}
+                  placeholderTextColor={色.灰}
+                  style={[styles.欄, 低い && { minHeight: 96, height: 96 }]}
                 />
+                <Text style={styles.添え}>名簿の文字を貼り付けてください。書き方は自由です。</Text>
                 <Pressable
                   accessibilityRole="button"
                   testID="名簿のファイルを選ぶ"
                   onPress={ファイルを選ぶ}
-                  style={styles.ファイル}
+                  style={({ pressed }) => [styles.ファイル, pressed && { opacity: 0.6 }]}
                 >
-                  <Icons.Ionicons name="document-outline" size={18} color={色.青} />
-                  <Text style={{ fontSize: 15, color: 色.青 }}>Excelのファイルを選ぶ</Text>
+                  <Icons.Ionicons name="document-outline" size={19} color={色.青} />
+                  <Text style={styles.ファイルの字}>Excelのファイルを選ぶ</Text>
                 </Pressable>
                 {誤り ? (
                   <Text style={styles.誤り} accessibilityLiveRegion="polite" testID="名簿の誤り">
@@ -481,9 +553,15 @@ const MeiboModal = () => {
                 <Pressable
                   accessibilityRole="button"
                   testID="名簿を読み取る"
+                  disabled={!字.trim()}
                   onPress={読み取る}
-                  style={styles.主}
+                  style={({ pressed }) => [
+                    styles.主,
+                    !字.trim() && { backgroundColor: 色.灰_薄い },
+                    pressed && { opacity: 0.8 },
+                  ]}
                 >
+                  <Icons.Ionicons name="sparkles" size={18} color={色.白} />
                   <Text style={styles.主の字}>読み取る</Text>
                 </Pressable>
               </View>
@@ -495,125 +573,141 @@ const MeiboModal = () => {
   );
 };
 
+// ブラウザの黒い枠の代わり。欄の内側に描く（外に描くと、流す所の端で欠ける）
+const 焦点の枠 = { outlineColor: 色.青, outlineOffset: -2 };
+
 const styles = StyleSheet.create({
-  幕: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
+  // 写真の読み取りの窓（src/ocrStyles.js）と同じ形。下から出て、広い画面では幅 600 で真ん中
+  幕: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   窓: {
     backgroundColor: 色.白,
-    width: '94%',
-    maxWidth: 520,
+    width: '100%',
+    maxWidth: 600,
     maxHeight: '92%',
-    borderRadius: 20,
+    alignSelf: 'center',
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
     overflow: 'hidden',
   },
-  頭: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 54,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 色.区切り,
-    backgroundColor: 色.地_F9F9F9,
-  },
-  題: { fontSize: 17, fontWeight: '600', color: 色.黒 },
-  閉じる: {
-    position: 'absolute',
-    right: 4,
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  頭: { flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingHorizontal: 4 },
+  頭の印: { width: 24, marginLeft: 14, marginRight: 8 },
+  頭のボタン: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  題: { flex: 1, fontSize: 17, fontWeight: 'bold', color: 色.文字 },
   流す: { flexGrow: 0, flexShrink: 1 },
-  中: { padding: 16, gap: 12 },
-  説明: { fontSize: 14, lineHeight: 21, color: 色.文字_二 },
+  中: { paddingHorizontal: 18, paddingBottom: 20, gap: 12 },
   欄: {
-    minHeight: 200,
-    maxHeight: 320,
-    borderWidth: 1,
-    borderColor: 色.区切り,
-    borderRadius: 12,
-    padding: 12,
+    minHeight: 196,
+    maxHeight: 300,
+    backgroundColor: 色.地,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     fontSize: 16,
-    lineHeight: 24,
+    lineHeight: 26,
+    color: 色.文字,
+    ...焦点の枠,
     textAlignVertical: 'top',
   },
+  添え: { fontSize: 13, lineHeight: 20, color: 色.灰 },
   ファイル: {
-    minHeight: 46,
+    minHeight: 50,
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: 色.地,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 色.青,
   },
-  添え: { fontSize: 13, lineHeight: 19, color: 色.灰 },
+  ファイルの字: { fontSize: 15, fontWeight: 'bold', color: 色.青 },
   誤り: { fontSize: 14, lineHeight: 20, color: 色.赤 },
   主: {
-    minHeight: 50,
-    borderRadius: 12,
+    minHeight: 52,
+    flexDirection: 'row',
+    gap: 8,
+    borderRadius: 14,
     backgroundColor: 色.青,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'stretch',
   },
   主の字: { color: 色.白, fontSize: 16, fontWeight: 'bold' },
-  読み中: { padding: 32, gap: 14, alignItems: 'center' },
+  読み中: { paddingHorizontal: 32, paddingTop: 44, paddingBottom: 24, gap: 14, alignItems: 'center' },
   読み中の題: { fontSize: 17, fontWeight: 'bold', color: 色.文字 },
-  小さいボタン: { minHeight: 44, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
-  人数: { fontSize: 17, fontWeight: 'bold', color: 色.文字 },
-  知らせ: { backgroundColor: 色.橙の地, borderRadius: 10, padding: 10 },
+  字のボタン: { minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  字のボタンの字: { fontSize: 15, fontWeight: '600', color: 色.青 },
+  確かめる: { flex: 1, backgroundColor: 色.地 },
+  確かめる中: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 24 },
+  知らせ: { backgroundColor: 色.橙の地, borderRadius: 12, padding: 12, marginTop: 10 },
   知らせの字: { fontSize: 13, lineHeight: 19, color: 色.橙_文字 },
-  まとめて: { backgroundColor: 色.地, borderRadius: 12, paddingTop: 12 },
-  まとめての字: { fontSize: 14, color: 色.文字, paddingHorizontal: 12, paddingBottom: 8 },
-  行の枠: { borderTopWidth: 1, borderTopColor: 色.区切り_薄い },
-  行: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4, minHeight: 54, gap: 6 },
-  // 狭い画面では、名前を細く折らずに、学年と性別を下の段へ送る
-  名前と札: {
-    flex: 1,
-    minWidth: 0,
+  見出し: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
+    paddingTop: 16,
+    paddingBottom: 7,
+  },
+  見出しの字: { fontSize: 13, fontWeight: '600', color: 色.灰 },
+  札の箱: { backgroundColor: 色.白, borderRadius: 14, overflow: 'hidden' },
+  区切り: { borderTopWidth: 1, borderTopColor: 色.区切り_薄い },
+  行: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 14, gap: 10 },
+  点: { width: 8, height: 8, borderRadius: 4 },
+  名前の所: { flex: 1, minWidth: 0, paddingVertical: 8 },
+  名前: { fontSize: 16, fontWeight: '600', color: 色.文字 },
+  注意: { fontSize: 12, lineHeight: 17, color: 色.橙_文字 },
+  性別: { fontSize: 14, color: 色.灰 },
+  外した名前: { fontSize: 15, color: 色.灰 },
+  外した訳: { fontSize: 12, lineHeight: 17, color: 色.灰 },
+  直す所: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4, gap: 10 },
+  名前の欄: {
+    minHeight: 46,
+    ...焦点の枠,
+    fontSize: 16,
+    fontWeight: '600',
+    color: 色.文字,
+    backgroundColor: 色.地,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+  },
+  // 学年が多い団体（中高一貫・大学院のある大学）は 2 段に折る
+  帯: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: 6,
+    backgroundColor: 色.地,
+    borderRadius: 10,
+    padding: 3,
   },
-  名前の所: { flexGrow: 1, flexShrink: 1, flexBasis: 100, minWidth: 0 },
-  札たち: { flexDirection: 'row', gap: 6, paddingVertical: 4 },
-  名前: { fontSize: 16, fontWeight: '600', color: 色.文字, paddingVertical: 6 },
-  名前の欄: {
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: 色.青,
+  帯の札: {
+    flexGrow: 1,
+    flexBasis: 44,
+    minHeight: 38,
     borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  注意: { fontSize: 12, color: 色.橙_文字, marginBottom: 6 },
+  帯の今: { backgroundColor: 色.白, boxShadow: '0 1px 3px rgba(0,0,0,0.14)' },
+  帯の字: { fontSize: 14, color: 色.文字_二 },
+  帯の今の字: { color: 色.青, fontWeight: 'bold' },
+  直す下: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -8 },
+  まとめて: { paddingHorizontal: 14, paddingTop: 2, paddingBottom: 14 },
+  まとめての字: { fontSize: 13, color: 色.文字_二, paddingTop: 12, paddingBottom: 8 },
+  札たち: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   札: {
-    borderWidth: 1,
-    borderColor: 色.区切り,
-    borderRadius: 9,
-    paddingHorizontal: 8,
-    minHeight: 36,
-    justifyContent: 'center',
-  },
-  札の字: { fontSize: 14, color: 色.青 },
-  外す所: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  選びの段: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
-  選び: {
-    borderRadius: 9,
-    paddingHorizontal: 14,
+    flexGrow: 1,
+    flexBasis: 44,
     minHeight: 40,
+    borderRadius: 10,
+    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 色.地_濃い,
+    backgroundColor: 色.青の地_2,
   },
-  選びの字: { fontSize: 14, color: 色.文字 },
+  札の字: { fontSize: 14, fontWeight: 'bold', color: 色.青 },
   下: {
     borderTopWidth: 1,
     borderTopColor: 色.区切り_薄い,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: 12,
-    paddingBottom: 4,
-    alignItems: 'center',
+    paddingBottom: 18,
     gap: 8,
   },
 });

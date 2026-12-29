@@ -248,7 +248,7 @@ const MemberScreen = () => {
     期の下書きを置く(期を使う && 今の一年生の期 ? String(今の一年生の期) : '');
     編集の窓を出す(true);
   };
-  // 記録画面の「1人ずつ入れる」から来た（src/MeiboHajime.js）
+  // 記録画面の「1人ずつ登録」から来た（src/MeiboHajime.js）
   const 一人ずつ登録を開く = useScoreStore((状態) => 状態.一人ずつ登録を開く);
   React.useEffect(() => {
     if (!一人ずつ登録を開く || !管理できる) return;
@@ -502,7 +502,7 @@ const MemberScreen = () => {
                 style={({ hovered }) => [styles.まとめて登録, hovered && { backgroundColor: 色.地_濃い }]}
               >
                 <Icons.Ionicons name="people-outline" size={18} color={色.青} />
-                <Text style={styles.まとめて登録の字}>名簿を貼り付けて、まとめて登録</Text>
+                <Text style={styles.まとめて登録の字}>名簿からまとめて登録</Text>
               </Pressable>
             ) : null}
             <Text style={styles.label}>名前</Text>

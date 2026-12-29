@@ -42,8 +42,9 @@ async function AIを差し替える(page, 送った, 返す = { status: 200, 答
 }
 
 const 撮る = async (page, 名, 情報) => {
-  if (process.env.SHOT_DIR)
-    await page.screenshot({ path: `${process.env.SHOT_DIR}/${情報.project.name}-${名}.png` });
+  if (!process.env.SHOT_DIR) return;
+  await page.waitForTimeout(700); // 窓がせり上がるのを待つ
+  await page.screenshot({ path: `${process.env.SHOT_DIR}/${情報.project.name}-${名}.png` });
 };
 
 const 行 = (page, 名) => page.getByTestId('名簿の行').filter({ hasText: 名 });
@@ -80,9 +81,9 @@ test.describe('部員0人の団体', () => {
     await page.goto('/');
     await page.getByTestId('はじめの名簿-貼り付ける').filter({ visible: true }).click({ timeout: 30_000 });
     // 空のまま
-    await page.getByTestId('名簿を読み取る').click();
-    await expect(page.getByTestId('名簿の誤り')).toHaveText(/貼り付けるか、ファイルを選んで/);
-    expect(送った).toHaveLength(0);
+    await expect(page.getByTestId('名簿を読み取る')).toBeDisabled();
+    await expect(page.getByTestId('名簿の欄')).toHaveAttribute('placeholder', /^例\n1年\n山田 太郎/);
+    await 撮る(page, '2b-空', 情報);
     // ファイル（CSV）は貼る欄に入る。電話の列は入れない
     const 選ぶ = page.waitForEvent('filechooser');
     await page.getByTestId('名簿のファイルを選ぶ').click();
@@ -98,28 +99,51 @@ test.describe('部員0人の団体', () => {
     await 撮る(page, '3-貼る', 情報);
     await page.getByTestId('名簿を読み取る').click();
 
-    await expect(page.getByText('3人を読み取りました')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('確かめて登録', { exact: true })).toBeVisible({ timeout: 20_000 });
     expect(送った).toHaveLength(1);
     expect(送った[0]).toContain('鈴木 一郎');
     expect(送った[0], '電話番号を送っている').not.toContain('090-0000');
     await expect(行(page, '幻 次郎')).toContainText('元の名簿に無い名前です');
-    await expect(行(page, '林 蓮')).toContainText('外しました（退部）');
+    await expect(行(page, '林 蓮')).toContainText('退部');
     await 撮る(page, '4-確かめる', 情報);
     // 学年を選ぶまで登録できない
     await page.getByTestId('名簿を登録する').click();
     await expect(page.getByTestId('名簿の誤り')).toHaveText('学年を選んでいない人が2人います。');
-    await 行(page, '佐藤 花子')
-      .getByLabel(/学年を選ぶ/)
+    // 人を押すと、名前・学年・性別をその場で直せる。完了 を押すまで、行は元の所にいる
+    await page.getByLabel('佐藤 花子を直す').click();
+    const 学年の帯 = page.getByRole('radiogroup', { name: '学年' });
+    const 二年 = 学年の帯.getByRole('radio', { name: '2年', exact: true });
+    await 二年.click();
+    await page
+      .getByRole('radiogroup', { name: '性別' })
+      .getByRole('radio', { name: '女子', exact: true })
       .click();
-    await 行(page, '佐藤 花子').getByRole('radio', { name: '2年', exact: true }).click();
+    await page.getByRole('textbox', { name: '名前', exact: true }).fill('佐藤 華子');
+    await expect(二年).toHaveAttribute('aria-checked', 'true');
+    await 撮る(page, '4b-直す', 情報);
+    await page.getByText('完了', { exact: true }).click();
+    await expect(page.getByTestId('名簿の組-2')).toContainText('佐藤 華子');
+    await expect(page.getByTestId('名簿の組-2')).toContainText('女子');
     await page.getByTestId('学年をまとめて選ぶ').getByRole('radio', { name: '1年', exact: true }).click();
     await expect(page.getByTestId('学年をまとめて選ぶ')).toHaveCount(0);
-    await expect(行(page, '佐藤 花子')).toContainText('2年');
+    await expect(page.getByTestId('名簿の組-1')).toContainText('鈴木 一郎');
     // 外す・戻す
-    await page.getByLabel('山田 太郎を外す').click();
+    await page.getByLabel('山田 太郎を直す').click();
+    await page.getByLabel('山田 太郎を登録しない').click();
+    await expect(page.getByTestId('登録しない人')).toContainText('山田 太郎');
     await expect(page.getByTestId('名簿を登録する')).toHaveText('2人を登録する');
-    await page.getByLabel('山田 太郎を戻す').click();
+    await page.getByLabel('山田 太郎を登録する').click();
     await expect(page.getByTestId('名簿を登録する')).toHaveText('3人を登録する');
+
+    // 貼る画面へ戻るときも、捨ててよいか聞く
+    await page.getByLabel('名簿を貼り直す').click();
+    await page.getByText('続ける', { exact: true }).click();
+    await expect(page.getByTestId('名簿を登録する')).toHaveText('3人を登録する');
+    await page.getByLabel('名簿を貼り直す').click();
+    await page.getByText('捨てて戻る', { exact: true }).click();
+    await expect(page.getByTestId('名簿の欄')).toHaveValue(名簿);
+    await page.getByTestId('名簿を読み取る').click();
+    await expect(page.getByTestId('名簿を登録する')).toBeVisible({ timeout: 20_000 });
 
     await page.getByTestId('名簿の窓').getByLabel('閉じる').click();
     await expect(page.getByText(/まだ登録していません/)).toBeVisible();
@@ -289,23 +313,24 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
   await page.getByText('キャンセル', { exact: true }).click();
   await expect(欄).toHaveValue(名簿);
   await page.getByTestId('名簿を読み取る').click();
-  await expect(page.getByText('3人を読み取りました')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('確かめて登録', { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(4000);
   await expect(page.getByText('前の 答え')).toHaveCount(0);
 
   // 名前を空にすると登録できない。直せば進める
-  await page.getByLabel('山田 太郎の名前を直す').click();
+  await page.getByLabel('山田 太郎を直す').click();
   await page.getByRole('textbox', { name: '名前', exact: true }).fill('  ');
   await page.getByRole('textbox', { name: '名前', exact: true }).press('Enter');
   await 登録.click();
   await expect(誤り).toHaveText('名前が空の人がいます。');
-  await page.getByText('名前を入れてください', { exact: true }).click();
+  await page.getByTestId('名簿の組-名前').getByLabel('名前の無い人を直す').click();
   await page.getByRole('textbox', { name: '名前', exact: true }).fill('山田　 太郎');
   await page.getByRole('textbox', { name: '名前', exact: true }).press('Enter');
   // 外した人を戻すと、学年を選ぶまで登録できない
-  await page.getByLabel('林 蓮を戻す').click();
+  await page.getByLabel('林 蓮を登録する').click();
   await expect(登録).toHaveText('4人を登録する');
-  await page.getByLabel('林 蓮を外す').click();
+  await page.getByLabel('林 蓮を直す').click();
+  await page.getByLabel('林 蓮を登録しない').click();
   await page.getByTestId('学年をまとめて選ぶ').getByRole('radio', { name: '1年', exact: true }).click();
   // 登録を続けて押しても 1 回だけ
   await 登録.dblclick();
@@ -326,7 +351,10 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
   await expect(登録).toHaveText('201人を登録する', { timeout: 15_000 });
   await 登録.click();
   await expect(誤り).toHaveText('一度に登録できるのは200人までです。');
-  await page.getByLabel('部員 200を外す').click();
+  await page.getByLabel('部員 200を直す').click();
+  // 下のほうの人を開いても、完了 まで見える（登録のボタンの裏に隠れない）
+  await expect(page.getByText('完了', { exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByLabel('部員 200を登録しない').click();
   await 登録.click();
   await expect(page.getByText('200人を登録しました')).toBeVisible();
   // 開き直しても 200 人目までいて、外した 201 人目はいない
