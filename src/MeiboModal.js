@@ -183,6 +183,9 @@ const MeiboModal = () => {
     return () => 待ち.預けた読み取りを置く(false, '名簿');
   }, [途中か]);
 
+  // 開いたままログアウトになっても、次に入ったとき（別の団体かもしれない）に窓が出ないように
+  React.useEffect(() => () => useScoreStore.setState({ 名簿の窓: false }), []);
+
   const 読むのをやめる = () => {
     回.current += 1;
     if (止め.current) 止め.current.abort();
@@ -239,10 +242,12 @@ const MeiboModal = () => {
   const 読み取る = async () => {
     if (読み始め) return;
     if (require('./otameshi').お試しでは断る()) return;
+    const 長すぎる = '名簿が長すぎます。名前・学年・性別のところだけを貼り付けてください。';
+    // 外す前にも長さを見る（とても長い字は、外すだけで時間がかかる）
+    if (字.length > 読.字数の上限 * 5) return 誤りを置く(長すぎる);
     const 送る字 = 字に.送る字にする(字);
     if (!送る字) return 誤りを置く('名簿を貼り付けるか、ファイルを選んでください。');
-    if (送る字.length > 読.字数の上限)
-      return 誤りを置く('名簿が長すぎます。名前・学年・性別のところだけを貼り付けてください。');
+    if (送る字.length > 読.字数の上限) return 誤りを置く(長すぎる);
     if (!useScoreStore.getState().isNetworkOnline)
       return 誤りを置く('通信できません。電波の良い場所で、もう一度お試しください。');
     誤りを置く('');

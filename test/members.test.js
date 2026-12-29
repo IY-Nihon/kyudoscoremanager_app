@@ -336,3 +336,14 @@ test('まとめて足す：メンバーを管理できない個人ログイン�
   assert.equal(store.getState().メンバーをまとめて足す([{ 名前: '山田 太郎', 性別: '男子', 学年: 1 }]), 0);
   assert.equal(名簿(store).length, 0);
 });
+
+test('まとめて足す：200 人でも全員が雲へ届き、個人ID が重ならない', async () => {
+  const { store, 雲 } = await 用意();
+  const 人たち = Array.from({ length: 200 }, (_, 番) => ({ 名前: `部員 ${番}`, 性別: '未設定', 学年: 1 }));
+  assert.equal(store.getState().メンバーをまとめて足す(人たち), 200);
+  await 待つ(300);
+  assert.equal(雲.中身(名簿の道).length, 200);
+  const 番号たち = 雲.中身(逆引きの道);
+  assert.equal(new Set(番号たち.map((番号) => 雲.値(逆引きの道, 番号).memberId)).size, 200);
+  assert.ok(名簿(store).every((人) => 人.syncStatus === '同期済み'));
+});
