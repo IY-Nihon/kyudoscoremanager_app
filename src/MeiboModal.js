@@ -461,9 +461,9 @@ const MeiboModal = () => {
                   style={styles.ファイル}
                 >
                   <Icons.Ionicons name="document-outline" size={18} color={色.青} />
-                  <Text style={{ fontSize: 15, color: 色.青 }}>Excel・CSVのファイルを選ぶ</Text>
+                  <Text style={{ fontSize: 15, color: 色.青 }}>Excelのファイルを選ぶ</Text>
                 </Pressable>
-                <Text style={styles.添え}>電話番号・住所・メールアドレスは、外してからAIに送ります。</Text>
+                <Text style={styles.添え}>電話番号とメールアドレスは、外してからAIに送ります。</Text>
                 {誤り ? (
                   <Text style={styles.誤り} accessibilityLiveRegion="polite" testID="名簿の誤り">
                     {誤り}
