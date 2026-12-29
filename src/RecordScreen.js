@@ -1134,7 +1134,7 @@ const RecordScreen = () => {
                 style={[
                   styles.liveStatusHeader,
                   {
-                    backgroundColor: 基本色.橙,
+                    backgroundColor: 基本色.橙_文字,
                     height: 'auto',
                     paddingVertical: 5,
                     paddingHorizontal: 10,
@@ -1913,7 +1913,7 @@ const RecordScreen = () => {
             ref={案内の保存ボタン}
             style={({ hovered }) => [
               styles.saveBtn,
-              履歴の編集 && { backgroundColor: 基本色.橙 },
+              履歴の編集 && { backgroundColor: 基本色.橙_文字 },
               (見るだけ中 || よその団体) && { opacity: 0.4 },
               hovered && IS_WEB && { opacity: 0.9, transform: [{ scale: 1.02 }] },
             ]}

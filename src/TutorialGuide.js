@@ -827,7 +827,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 8,
-    backgroundColor: 色.橙,
+    backgroundColor: 色.橙_文字,
   },
   見本の帯文字: { fontSize: 12, color: 色.白, fontWeight: 'bold' },
   操作行: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
