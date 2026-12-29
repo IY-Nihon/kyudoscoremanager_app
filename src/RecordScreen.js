@@ -1707,12 +1707,18 @@ const RecordScreen = () => {
         {archers.length === 0 && (
           <View style={styles.emptyOverlay}>
             {部員がまだ && !isLiveActive ? (
-              <はじめの名簿
-                一人ずつ={() => {
-                  useScoreStore.setState({ 一人ずつ登録を開く: true });
-                  航路.navigate('メンバー');
-                }}
-              />
+              // 低い画面では入りきらない。流せる箱にして、上も下も届くようにする
+              <ScrollView
+                style={{ width: '100%' }}
+                contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+              >
+                <はじめの名簿
+                  一人ずつ={() => {
+                    useScoreStore.setState({ 一人ずつ登録を開く: true });
+                    航路.navigate('メンバー');
+                  }}
+                />
+              </ScrollView>
             ) : (
               <>
                 <Text style={styles.emptyTitle}>記録を始めましょう</Text>

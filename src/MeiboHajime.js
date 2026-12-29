@@ -47,12 +47,13 @@ const 選ぶ札 = ({ 印, 題, 文, 主 = false, 低い, testID, onPress }) => (
 
 /** @param {{ 一人ずつ: () => void }} props 「1人ずつ登録」を押したとき */
 function はじめの名簿({ 一人ずつ }) {
-  // 横向きのスマホは高さが足りず、題が上に隠れる。札を横に並べて低くする
-  const 低い = useWindowDimensions().height < 480;
+  // 横向きのスマホは高さが足りない。札を横に並べて低くする（幅の狭い小さなスマホで並べると、字が縦に折れる）
+  const 画面 = useWindowDimensions();
+  const 低い = 画面.height < 480 && 画面.width >= 560;
   return (
     <View style={[styles.箱, 低い && styles.低い箱]} testID="はじめの名簿">
       <Text style={styles.題}>メンバーを登録しましょう</Text>
-      <Text style={styles.文}>登録すると、記録を付けられます。</Text>
+      <Text style={[styles.文, 低い && { marginBottom: 8 }]}>登録すると、記録を付けられます。</Text>
       <View style={低い ? styles.横に : styles.縦に}>
         <選ぶ札
           主
