@@ -11,6 +11,7 @@ const Navigation = require('@react-navigation/native');
 const ReactNativeSafeAreaContext = require('react-native-safe-area-context');
 const { useScoreStore } = require('./useScoreStore');
 const { IS_WEB } = require('./IS_WEB');
+const { 横向きのずれを戻す } = require('./zureModoshi');
 const { getShadowStyle } = require('./shadowStyle');
 const { RecordScreen } = require('./RecordScreen');
 const { HistoryScreen } = require('./HistoryScreen');
@@ -167,6 +168,7 @@ function ホームバーの余白() {
   document.head.appendChild(型);
 }
 ホームバーの余白();
+横向きのずれを戻す();
 
 const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
   // 帯の幅で並べ方を決める。どのタブも「絵＋名前」にすると、団体の 6 タブは 340〜360px、
