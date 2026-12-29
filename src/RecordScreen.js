@@ -1024,8 +1024,8 @@ const RecordScreen = () => {
             showsHorizontalScrollIndicator
             style={{ flexGrow: 0, flexShrink: 1 }}
           >
-            <View style={{ flexDirection: 'column', width: UIConfig.cellWidth * (shotsPerRound + 1) * 倍率 }}>
-              <LabelColumn shots={shotsPerRound} 横並び />
+            <View style={{ flexDirection: 'column' }}>
+              <LabelColumn shots={shotsPerRound} 横並び 交代の人数={列の見立て[0]?.交代の人数} />
               {一覧.map((射手, 順) => (
                 <ArcherColumnView
                   key={typeof 射手.id === 'string' ? 射手.id : `行-${順}`}
@@ -1475,7 +1475,7 @@ const RecordScreen = () => {
               >
                 <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                   <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
-                    <LabelColumn shots={shotsPerRound} />
+                    <LabelColumn shots={shotsPerRound} 交代の人数={列の見立て[0]?.交代の人数} />
                   </View>
                   <ScrollView
                     horizontal

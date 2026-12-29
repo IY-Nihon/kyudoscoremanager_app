@@ -260,9 +260,9 @@ const ScoreCell = React.memo(
                 color: 印 === '○' ? 色.赤 : 印 === '×' ? 色.黒 : 'transparent',
                 // 途中交代の名前が入るマスは、○× を少し小さくして上へ寄せ、下を名前の場所にする
                 //（前は名前が ○ の下に重なっていた。12/29 本人「○×が問題ないか」）
-                fontSize: (subName ? 24 : 34) * 倍率,
-                lineHeight: subName ? 高さ - 19 * 倍率 : 高さ,
-                marginBottom: subName ? 18 * 倍率 : 0,
+                fontSize: (subName ? 28 : 34) * 倍率,
+                lineHeight: subName ? 高さ - 13 * 倍率 : 高さ,
+                marginBottom: subName ? 13 * 倍率 : 0,
               },
             ]}
           >
@@ -273,9 +273,10 @@ const ScoreCell = React.memo(
               <Text
                 style={[
                   styles.subText,
-                  // 4 文字までは 12。長い名前は、マスの幅に入る大きさまで縮める
+                  // 6 文字までは 9。長い名前は、マスの幅に入る大きさまで縮める
                   {
-                    fontSize: Math.max(8, Math.min(12, 54 / subName.length)) * 倍率,
+                    fontSize: Math.max(7, Math.min(9, 54 / subName.length)) * 倍率,
+                    lineHeight: 11 * 倍率,
                     paddingHorizontal: 1 * 倍率,
                   },
                 ]}
@@ -304,7 +305,7 @@ const styles = StyleSheet.create({
   },
   markText: { fontWeight: '900' },
   subContainer: { position: 'absolute', width: '100%', alignItems: 'center' },
-  subText: { color: 色.文字_二, textAlign: 'center' },
+  subText: { color: 色.灰_濃い, textAlign: 'center' },
 });
 Object.defineProperty(exports, '__esModule', { value: true });
 exports.ScoreCell = ScoreCell;

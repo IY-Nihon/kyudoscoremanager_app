@@ -783,7 +783,7 @@ const HistoryScreen = () => {
                         width: UIConfig.cellWidth * (本数 + 1) * viewScale,
                       }}
                     >
-                      <LabelColumn shots={本数} 横並び />
+                      <LabelColumn shots={本数} 横並び 交代の人数={見立て[0]?.交代の人数} />
                       {射手たち.map((射手, 順) => (
                         <ArcherColumnView
                           key={typeof 射手.id === 'string' ? `行-${射手.id}` : `行-${順}`}
@@ -811,7 +811,7 @@ const HistoryScreen = () => {
                 >
                   <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                     <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
-                      <LabelColumn shots={本数} />
+                      <LabelColumn shots={本数} 交代の人数={見立て[0]?.交代の人数} />
                     </View>
                     <ScrollView
                       horizontal

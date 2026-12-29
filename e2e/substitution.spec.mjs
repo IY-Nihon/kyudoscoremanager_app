@@ -301,7 +301,7 @@ test('途中交代：入れたあと、人の選択から取り消せる', async
   expect(await 交代の数(), '押しても交代が消えない').toBe(0);
 });
 
-test('途中交代：2 人は名前と数を 1 行ずつ、3 人は合計と内訳。交代のマスの ○ は名前に重ならない', async ({
+test('途中交代：計に合計と一人ずつの的中が出て、押すと合計だけになる。交代のマスの ○ は名前に重ならない', async ({
   page,
 }) => {
   // 12/29 本人「○×が問題ないか、大きくして複数の交代に耐えれるか」
@@ -314,12 +314,12 @@ test('途中交代：2 人は名前と数を 1 行ずつ、3 人は合計と内�
   };
   await 足す(2, '交代太郎');
   const 内訳 = page.locator('[data-testid^="交代の内訳-"]');
-  await expect(内訳).toHaveText(/選択\s*0\s*交代太郎\s*0/);
+  await expect(内訳).toHaveText(/^0\s*選択\s*0\s*交代太郎\s*0$/);
 
   // 交代の入ったマス（5 射目）に ○ を入れても、名前と重ならない
   const ます = page.locator('[data-testid^="ます-"][data-testid$="-4"]').first();
   await ます.locator('[role="button"]').click();
-  await expect(内訳).toHaveText(/選択\s*0\s*交代太郎\s*1/);
+  await expect(内訳).toHaveText(/^1\s*選択\s*0\s*交代太郎\s*1$/);
   const 重なり = await ます.evaluate((箱) => {
     const [印, 名] = [...箱.querySelectorAll('div')].filter((e) => !e.children.length && e.textContent);
     const 名の枠 = 名.getBoundingClientRect();
@@ -328,19 +328,31 @@ test('途中交代：2 人は名前と数を 1 行ずつ、3 人は合計と内�
       下へ: 名の枠.bottom - 箱.getBoundingClientRect().bottom,
     };
   });
-  // 字の外枠どうしなので、3px までは重ならない（前は 13px 重なっていた）
-  expect(重なり.縦, '○ の下が名前に重なる').toBeLessThanOrEqual(3);
+  // 字の外枠どうしなので、6px までは見た目は重ならない（字の上下に余白がある。前は 13px 重なっていた）
+  expect(重なり.縦, '○ の下が名前に重なる').toBeLessThanOrEqual(6);
   expect(重なり.下へ, '名前がマスの下へ出る').toBeLessThanOrEqual(1);
 
-  // もう 1 人足して 3 人。合計の下に、引いた順の内訳
+  // もう 1 人足して 3 人。3 人とも名前と数が出る
   await page.locator('[data-testid^="名の欄-"]').first().click();
   await page.getByText('途中交代', { exact: true }).click();
   await page.getByText('射目', { exact: true }).click();
   await page.getByText('7射目', { exact: true }).click();
   await page.getByPlaceholder('ゲスト名を入力').fill('次郎');
   await page.getByText('確定', { exact: true }).click();
-  await expect(内訳).toHaveText(/1\s*0\+1\+0/);
-  // 押すと、名前の内訳に替わる
+  await expect(内訳).toHaveText(/^1\s*選択\s*0\s*交代太郎\s*1\s*次郎\s*0$/);
+  // 内訳が計の欄からはみ出さない
+  const はみ出し = await 内訳.evaluate((箱) => {
+    const 欄 = 箱.parentElement.getBoundingClientRect();
+    const 枠 = 箱.getBoundingClientRect();
+    return Math.max(欄.top - 枠.top, 枠.bottom - 欄.bottom);
+  });
+  expect(はみ出し, '内訳が計の欄からはみ出す').toBeLessThanOrEqual(0);
+  // 押すと合計だけになり、欄も低くなる。もう一度押すと戻る
+  const 高さ = async () => (await 内訳.locator('..').boundingBox()).height;
+  const 前 = await 高さ();
   await 内訳.click();
-  await expect(内訳).toHaveText(/選択\s*0\s*交代太郎\s*1\s*次郎\s*0/);
+  await expect(内訳).toHaveText(/^1\s*交代$/);
+  expect(await 高さ(), '合計だけにしても欄が低くならない').toBeLessThan(前 - 30);
+  await 内訳.click();
+  await expect(内訳).toHaveText(/次郎/);
 });

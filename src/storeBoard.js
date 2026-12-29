@@ -52,7 +52,8 @@ const 射手の列か = (列) => !!列 && !列.isSeparator && !列.isTotalCalcul
  * そうでなければ後ろの列が射手ならその人から写す。どちらも区切りか計（立の端）なら、新しい立なので空
  */
 function 隣の鍵(一覧, 位置) {
-  const 先 = typeof 位置 === 'number' && !isNaN(位置) ? Math.max(0, Math.min(位置, 一覧.length)) : 一覧.length;
+  const 先 =
+    typeof 位置 === 'number' && !isNaN(位置) ? Math.max(0, Math.min(位置, 一覧.length)) : 一覧.length;
   const 隣 = 射手の列か(一覧[先 - 1]) ? 一覧[先 - 1] : 射手の列か(一覧[先]) ? 一覧[先] : null;
   const 出 = {};
   for (const [塊, 閉じた] of Object.entries((隣 && 隣.lockedBlocks) || {})) if (閉じた) 出[塊] = true;
@@ -84,7 +85,8 @@ function 移った人の鍵をそろえる(元, 直した) {
     const 端 = 右の端(直した, 番);
     if ((端 < 0 ? null : 直した[端].id) === 前の端.get(列.id)) return 列;
     const 鍵 = {};
-    if (端 >= 0) for (const [塊, 閉じた] of Object.entries(直した[端].lockedBlocks || {})) if (閉じた) 鍵[塊] = true;
+    if (端 >= 0)
+      for (const [塊, 閉じた] of Object.entries(直した[端].lockedBlocks || {})) if (閉じた) 鍵[塊] = true;
     return Object.assign({}, 列, { lockedBlocks: 鍵, lastModified: 今 });
   });
 }
@@ -311,6 +313,8 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
     set帯を畳む: (値) => 書く({ 帯を畳む: !!値 }),
     // 計の列の見せ方を次へ（0〜4 をめぐる。useScoreStore の 計の見せ方）
     計の見せ方を次へ: () => 書く({ 計の見せ方: ((Number(状態().計の見せ方) || 0) + 1) % 5 }),
+    // 途中交代の内訳を出す・閉じる（表全体。計の欄の大きさがそろうように）
+    交代の内訳を切り替える: () => 書く({ 交代の内訳を閉じる: !状態().交代の内訳を閉じる }),
     set帯の取っ手は左: (値) => 書く({ 帯の取っ手は左: !!値 }),
     setライブは見るだけ: (値) => 書く({ ライブは見るだけ: !!値 }),
     // 見るだけで入っているあいだは盤面を触らせない。
