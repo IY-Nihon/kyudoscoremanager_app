@@ -210,6 +210,7 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
   await 案内を止める(page);
   let 回 = 0;
   let 切れている = false;
+  let 断り = '';
   const 答えたち = {
     1: { members: [{ name: '前の 答え', grade: '1年', gender: '' }], excluded: [], questions: [] },
     2: 答え,
@@ -223,6 +224,12 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
     if (経路.request().method() !== 'POST') return 経路.fallback();
     // 差し替えた答えは電波を切っても返ってしまうので、切れている間はここで断る
     if (切れている) return 経路.abort('internetdisconnected');
+    if (断り)
+      return 経路.fulfill({
+        status: 503,
+        headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+        body: JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 断り } }),
+      });
     const 今 = (回 += 1);
     // 1 回目は遅い。やめたあとに届く
     await new Promise((解く) => setTimeout(解く, 今 === 1 ? 4000 : 700));
@@ -267,6 +274,13 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
   await context.setOffline(false);
   切れている = false;
   await page.waitForTimeout(1500);
+
+  // 止めているとき。混雑と違い、待つよう言わない
+  断り = '運営の都合で止めています（締め切り）';
+  await page.getByTestId('名簿を読み取る').click();
+  await expect(誤り).toHaveText(/いま止めています/, { timeout: 15_000 });
+  await expect(欄).toHaveValue(名簿);
+  断り = '';
 
   // 読み取りをやめて、すぐ読み直す。前の回の答えは、遅れて届いても出さない
   await page.getByTestId('名簿を読み取る').click();

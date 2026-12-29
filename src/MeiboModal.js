@@ -35,9 +35,13 @@ const 待ち = require('./ocrMatsu');
 const 性別たち = ['男子', '女子', '未設定'];
 const 貼る見本 = '1年\n山田 太郎 男\n佐藤 花子 女\n2年\n鈴木 一郎 男';
 
+/** 中継が「止めている」と断ったときの印。混雑（同じ 503）と分ける。しばらく待っても読めないので、待つよう言わない */
+const 止めの印 = '止めている';
+
 /** 読めなかったときの文 */
 function 誤りの文(誤り, 待った長さ) {
   const 字 = String((誤り && 誤り.message) || 誤り || '');
+  if (字 === 止めの印) return '名簿の読み取りは、いま止めています。メンバーは1人ずつ登録できます。';
   if (/429|503|401|ログインしていない|network|fetch|Load failed/i.test(字))
     return 待ち.読み取りの誤りの文(字, 待った長さ);
   return '名簿を読み取れませんでした。もう一度お試しください。';
@@ -268,7 +272,10 @@ const MeiboModal = () => {
         }
       );
       if (この回 !== 回.current) return;
-      if (!返り.ok) throw new Error(String(返り.status));
+      if (!返り.ok) {
+        const 断り = await 返り.text().catch(() => '');
+        throw new Error(/運営の都合で止めています/.test(断り) ? 止めの印 : String(返り.status));
+      }
       const 答え = 読.答えを取り出す(await 返り.json());
       if (この回 !== 回.current) return;
       if (!答え) throw new Error('答えの形が違う');
