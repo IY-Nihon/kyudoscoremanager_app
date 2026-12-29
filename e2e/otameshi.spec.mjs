@@ -291,3 +291,21 @@ test('ホームページの「登録せずに試す」（?otameshi）から来�
   await expect(page.getByTestId('お試しの入口')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('お試しの部を選ぶ')).toHaveCount(0);
 });
+
+test('横向きのスマホの出欠：一覧が 4 人以上見え、暦とファイルを選ぶボタンに届く', async ({ page }) => {
+  // 題と 3 段の切り替えで画面が埋まり、1 人も見えなかった（12/29 本人「うん、UI/UXをもっと良くして」）
+  await page.setViewportSize({ width: 640, height: 280 });
+  await page.goto('/');
+  await page.getByTestId('お試しの入口').click();
+  await page.getByText('大学', { exact: true }).click();
+  await page.getByTestId('お試しを始める').click();
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 30_000 });
+  // お試しの帯は、ふだんの画面には無い。その分の高さを除いて見る
+  await page.addStyleTag({ content: '[data-testid="お試しの帯"]{display:none!important}' });
+  await page.getByRole('tab', { name: '出欠' }).click();
+  const 率 = page.getByText(/^\d+\.\d%$/);
+  for (const 番 of [0, 1, 2, 3]) await expect(率.nth(番)).toBeInViewport({ ratio: 1 });
+  await page.getByText('練習日設定', { exact: true }).click();
+  await page.getByText('28', { exact: true }).click({ trial: true });
+  await page.getByText('ファイルを選択', { exact: true }).click({ trial: true });
+});
