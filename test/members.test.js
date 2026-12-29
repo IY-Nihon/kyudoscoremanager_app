@@ -347,3 +347,48 @@ test('まとめて足す：200 人でも全員が雲へ届き、個人ID が重�
   assert.equal(new Set(番号たち.map((番号) => 雲.値(逆引きの道, 番号).memberId)).size, 200);
   assert.ok(名簿(store).every((人) => 人.syncStatus === '同期済み'));
 });
+
+test('まとめて足す：電波が無いときに登録しても消えず、戻ってからの同期で全員が届く', async () => {
+  const { store, 雲 } = await 用意();
+  雲.状態.オフライン = true;
+  store.setState({ isNetworkOnline: false });
+  store.getState().メンバーをまとめて足す([
+    { 名前: '山田 太郎', 性別: '男子', 学年: 1 },
+    { 名前: '佐藤 花子', 性別: '女子', 学年: 2 },
+  ]);
+  await 待つ(50);
+  assert.equal(名簿(store).length, 2, '手元に残る');
+  assert.ok(名簿(store).every((人) => 人.syncStatus === '未同期'));
+  雲.状態.オフライン = false;
+  store.setState({ isNetworkOnline: true });
+  await store.getState().syncSessions();
+  await 待つ(150);
+  assert.equal(雲.中身(名簿の道).length, 2);
+  assert.equal(名簿(store).length, 2, '2 重に入らない');
+  // 個人ID は、同期の 0.5 秒あとに付く（storeSync の ensurePersonalIds）
+  await 待つ(700);
+  assert.equal(雲.中身(逆引きの道).length, 2, '個人ID も付く');
+});
+
+test('まとめて足す：合言葉を入れていない運営の役の人は、名簿と個人ID の行を 1 人ずつ同じ一括で書く', async () => {
+  const { store, 雲 } = await 用意();
+  const 役 = require('../src/yaku');
+  store.setState({ activeRole: 'member', myMemberId: 'mem-x' });
+  const 元 = 役.できるか;
+  役.できるか = (状態, 事) =>
+    事 === 'メンバーを管理する' ? true : 事 === '個人IDを見る' ? false : 元(状態, 事);
+  try {
+    assert.equal(
+      store.getState().メンバーをまとめて足す([
+        { 名前: '山田 太郎', 性別: '男子', 学年: 1 },
+        { 名前: '佐藤 花子', 性別: '女子', 学年: 2 },
+      ]),
+      2
+    );
+    await 待つ(80);
+  } finally {
+    役.できるか = 元;
+  }
+  assert.equal(雲.中身(名簿の道).length, 2);
+  assert.equal(雲.中身(逆引きの道).length, 2);
+});

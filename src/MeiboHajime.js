@@ -52,7 +52,7 @@ function はじめの名簿({ 一人ずつ }) {
           <Text style={[styles.字, { color: 色.青 }]}>1人ずつ入れる</Text>
         </Pressable>
       </View>
-      <Text style={styles.添え}>ExcelやLINEの名簿を、そのまま貼れます。</Text>
+      <Text style={styles.添え}>ExcelやLINEの名簿を貼れます。</Text>
     </View>
   );
 }

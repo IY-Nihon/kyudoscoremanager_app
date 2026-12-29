@@ -11,6 +11,7 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   同意の窓なら同意する,
+  設定の中を開く,
 } from './helpers.mjs';
 import { 検査の団体を作る } from './emu-dantai.mjs';
 
@@ -169,4 +170,33 @@ test('登録すると名簿に入り、記録画面で案内が始まる', async
   await expect(page.getByTestId('メンバーの一覧').getByText('佐藤 花子', { exact: true })).toBeVisible({
     timeout: 20_000,
   });
+});
+
+test('部員0人のうちに案内を見終えた人には、登録のあと案内をもう一度出さない', async ({ page }) => {
+  test.skip(process.env.FB_EMULATOR !== '1', '団体を作るのでエミュレーターでだけ流す');
+  const 団体 = await 検査の団体を作る('meibo2');
+  await AIを差し替える(page, []);
+  await page.addInitScript((版) => localStorage.setItem('whatsNewDismissedVersion', 版), お知らせの版);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 検証のパスワード());
+  await 同意の窓なら同意する(page);
+  await expect(page.getByTestId('はじめの名簿').filter({ visible: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('tab', { name: '設定' }).click();
+  await 設定の中を開く(page, 'ヘルプ');
+  await page.getByText('使い方を見る', { exact: true }).click();
+  await page.getByTestId('使い方-全部').click();
+  await expect(page.getByText('ようこそ', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByText('スキップ', { exact: true }).click();
+  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
+  await page.getByRole('tab', { name: '記録' }).click();
+  await page.getByTestId('はじめの名簿-貼り付ける').filter({ visible: true }).click();
+  await page.getByTestId('名簿の欄').fill(名簿);
+  await page.getByTestId('名簿を読み取る').click();
+  await page.getByTestId('学年をまとめて選ぶ').getByRole('radio', { name: '1年', exact: true }).click();
+  await page.getByTestId('名簿を登録する').click();
+  await expect(page.getByText('3人を登録しました')).toBeVisible();
+  await page.waitForTimeout(3000);
+  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
 });
