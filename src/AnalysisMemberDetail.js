@@ -12,6 +12,7 @@ const 集 = require('./statsRules');
 // 比較のひな型（よく見る組み合わせ）の決まり
 const ひ = require('./comparePresets');
 const { 出す } = require('./AppDialog');
+const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const Svgの部品 = require('react-native-svg');
 const Svg = require('react-native-svg').default ?? require('react-native-svg');
@@ -492,7 +493,13 @@ const 部員の詳細の窓 = ({
                                 ])
                               }
                               accessibilityLabel={'「' + 型.名前 + '」を削除'}
-                              style={{ paddingVertical: 6, paddingRight: 8, paddingLeft: 2 }}
+                              style={{
+                                paddingVertical: 14,
+                                marginVertical: -8,
+                                paddingRight: 12,
+                                paddingLeft: 10,
+                                marginLeft: -6,
+                              }}
                             >
                               <Text style={{ color: 基本色.灰, fontSize: 13, fontWeight: 'bold' }}>×</Text>
                             </TouchableOpacity>
@@ -591,7 +598,7 @@ const 部員の詳細の窓 = ({
                     <Text style={{ fontSize: 14, fontWeight: 'bold', color: 基本色.文字 }}>
                       比較するメンバーを選択
                     </Text>
-                    <TouchableOpacity onPress={() => setIsSelectingCompareTarget(false)}>
+                    <TouchableOpacity style={押しやすく} onPress={() => setIsSelectingCompareTarget(false)}>
                       <Text style={{ color: 基本色.青, fontSize: 13, fontWeight: 'bold' }}>完了</Text>
                     </TouchableOpacity>
                   </View>

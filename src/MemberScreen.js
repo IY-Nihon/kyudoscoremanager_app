@@ -28,6 +28,7 @@ const { use引いて更新 } = require('./hikiOroshi');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
 const 案内 = require('./TutorialGuide');
+const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const { getShadowStyle } = require('./shadowStyle');
 const { CustomCalendarModal } = require('./CustomCalendarModal');
@@ -476,7 +477,7 @@ const MemberScreen = () => {
           <Text style={styles.modalTitle}>{編集中の部員 ? 'メンバー編集' : '新規登録'}</Text>
           <TouchableOpacity
             onPress={() => 編集の窓を出す(false)}
-            style={styles.closeBtn}
+            style={[styles.closeBtn, 押しやすく]}
             accessibilityRole="button"
             aria-label="閉じる"
           >

@@ -1154,7 +1154,8 @@ const RecordScreen = () => {
                     backgroundColor: 基本色.白,
                     borderRadius: 6,
                     paddingHorizontal: 10,
-                    paddingVertical: 3,
+                    minHeight: 32,
+                    justifyContent: 'center',
                   }}
                   accessibilityRole="button"
                 >
@@ -1174,7 +1175,8 @@ const RecordScreen = () => {
                     borderWidth: 1,
                     borderRadius: 6,
                     paddingHorizontal: 10,
-                    paddingVertical: 3,
+                    minHeight: 32,
+                    justifyContent: 'center',
                   }}
                   accessibilityRole="button"
                 >

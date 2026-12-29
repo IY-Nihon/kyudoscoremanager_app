@@ -931,12 +931,12 @@ const styles = StyleSheet.create({
   縦軸の札: {
     borderWidth: 1,
     borderColor: 色.地_濃い,
-    borderRadius: 10,
-    paddingVertical: 2,
-    paddingHorizontal: 8,
+    borderRadius: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   縦軸の札_入: { backgroundColor: 色.青, borderColor: 色.青 },
-  縦軸の札の字: { fontSize: 11, color: 色.灰 },
+  縦軸の札の字: { fontSize: 12, color: 色.灰_濃い },
   縦軸の札の字_入: { color: 色.白, fontWeight: '600' },
   通算の印: {
     width: 14,

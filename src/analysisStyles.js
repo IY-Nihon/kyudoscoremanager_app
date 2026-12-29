@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 16,
   },
-  dateBtn: { flex: 1, alignItems: 'center' },
+  dateBtn: { flex: 1, alignItems: 'center', paddingVertical: 10, marginVertical: -10 },
   dateLabel: { fontSize: 13, color: 色.文字, fontWeight: '600' },
   monthNav: {
     flexDirection: 'row',

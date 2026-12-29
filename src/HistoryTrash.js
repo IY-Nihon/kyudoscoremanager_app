@@ -4,11 +4,9 @@ const { 色 } = require('./iro.js');
 const { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, Alert, Pressable } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
+const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
-
-// 字だけのボタンの押せる範囲。見た目と並びはそのままで、上下 10px・左右 8px 広げる（hitSlop は Web では効かない）
-const 押しやすく = { paddingVertical: 10, marginVertical: -10, paddingHorizontal: 8, marginHorizontal: -8 };
 
 /**
  * 履歴画面の「ゴミ箱」の窓（2026-10-05 に HistoryScreen.js から切り出した。動きは変えていない）。
@@ -66,6 +64,7 @@ const ゴミ箱の中身の窓 = ({
             }}
           >
             <TouchableOpacity
+              style={押しやすく}
               onPress={() => {
                 ゴミ箱を編集中を置く(!ゴミ箱を編集中);
                 ゴミ箱で選んだを置く(new Set());
@@ -78,6 +77,7 @@ const ゴミ箱の中身の窓 = ({
             {ゴミ箱を編集中 ? (
               <View style={{ flexDirection: 'row', gap: 16 }}>
                 <TouchableOpacity
+                  style={押しやすく}
                   onPress={() => {
                     if (ゴミ箱で選んだ.size === 0) return;
                     // まとめて戻す。1件ずつ待つと、通信できないときに
@@ -130,6 +130,7 @@ const ゴミ箱の中身の窓 = ({
             ) : (
               <View style={{ flexDirection: 'row', gap: 16 }}>
                 <TouchableOpacity
+                  style={押しやすく}
                   onPress={() => {
                     if (trash.length !== 0)
                       Alert.alert(
