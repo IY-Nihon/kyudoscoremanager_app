@@ -48,7 +48,9 @@ const だめな物 = (page, 根) =>
     const 出 = [];
     const 元 = [...document.querySelectorAll(根)].filter((e) => e.getClientRects().length).pop();
     if (!元) return [`${根} が無い`];
-    for (const 物 of 元.querySelectorAll('[role="button"],[role="radio"],button,input,textarea')) {
+    for (const 物 of 元.querySelectorAll(
+      '[role="button"],[role="radio"],[tabindex="0"],button,input,textarea'
+    )) {
       if (!物.getClientRects().length) continue;
       物.scrollIntoView({ block: 'nearest' });
       await new Promise((解く) => requestAnimationFrame(() => requestAnimationFrame(解く)));
