@@ -371,7 +371,9 @@ const MeiboModal = () => {
                   <Text style={styles.人数} accessibilityLiveRegion="polite">
                     {結果.数}人を読み取りました
                   </Text>
-                  <Text style={styles.添え}>違う所は、押して直せます。いらない人は×で外せます。</Text>
+                  <Text style={styles.添え}>
+                    学年と性別が合っているか、元の名簿と見比べてください。違う所は、押して直せます。退部した人など、いらない人は×で外せます。
+                  </Text>
                   {結果.知らせ.map((文, 番) => (
                     <View key={番} style={styles.知らせ}>
                       <Text style={styles.知らせの字}>{文}</Text>
@@ -468,7 +470,9 @@ const MeiboModal = () => {
                   <Icons.Ionicons name="document-outline" size={18} color={色.青} />
                   <Text style={{ fontSize: 15, color: 色.青 }}>Excelのファイルを選ぶ</Text>
                 </Pressable>
-                <Text style={styles.添え}>電話番号とメールアドレスは、外してからAIに送ります。</Text>
+                <Text style={styles.添え}>
+                  電話番号やメールアドレスは、AIに送る前に自動で外しますが、残ることがあります。住所や生年月日などは、消してから貼り付けてください。
+                </Text>
                 {誤り ? (
                   <Text style={styles.誤り} accessibilityLiveRegion="polite" testID="名簿の誤り">
                     {誤り}
