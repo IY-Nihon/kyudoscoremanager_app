@@ -150,6 +150,23 @@ function タブの枠を中へ() {
   document.head.appendChild(型);
 }
 タブの枠を中へ();
+/**
+ * iPhone・iPad のホームバー（下の線）が、記録画面の下の道具の字に重なるのを避ける余白（2026-12-29）。
+ * iOS は、頁を時計の帯と左右の切り欠きからは避けて置くが、下のホームバーは頁の上に重ねる。Safari の下の帯があるとき
+ *（縦の Safari）は重ならないので、ホーム画面から開いたときと横向きだけ。ホームボタンのある iPhone（画面が 9:16）は除く
+ */
+function ホームバーの余白() {
+  if (!IS_WEB || typeof document === 'undefined' || document.getElementById('homebar-yohaku')) return;
+  const 型 = document.createElement('style');
+  型.id = 'homebar-yohaku';
+  型.textContent =
+    '@supports (-webkit-touch-callout:none){' +
+    '@media (max-device-aspect-ratio:1/2) and (display-mode:standalone),' +
+    '(max-device-aspect-ratio:1/2) and (orientation:landscape),' +
+    '(min-device-width:744px) and (display-mode:standalone){:root{--homebar:12px}}}';
+  document.head.appendChild(型);
+}
+ホームバーの余白();
 
 const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
   // 帯の幅で並べ方を決める。どのタブも「絵＋名前」にすると、団体の 6 タブは 340〜360px、
