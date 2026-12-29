@@ -97,6 +97,7 @@ const BG_MAP = Object.assign({}, ACCENT, {
 
 // 文字
 const TEXT_MAP = Object.assign({}, ACCENT, {
+  '#b25000': '#ff9f0a', // 断り書き・知らせの橙（色.橙_文字）。無いと暗い地に暗い橙で読めない
   '#000000': '#ffffff', // 主要テキスト (label)
   '#1c1c1e': '#ffffff',
   '#1a1a1a': '#ffffff',
@@ -118,6 +119,7 @@ const TEXT_MAP = Object.assign({}, ACCENT, {
 
 // 罫線・区切り
 const BORDER_MAP = Object.assign({}, ACCENT, {
+  '#efeff4': '#38383a', // 行の区切り（色.区切り_薄い）。無いと暗い画面で白い線になる
   '#c6c6c8': '#38383a', // separator
   '#c7c7cc': '#3a3a3c', // systemGray4
   '#d1d1d6': '#48484a', // systemGray3
