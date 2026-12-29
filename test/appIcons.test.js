@@ -151,11 +151,14 @@ test('配信の台本が、アイコンと manifest を注入・配布する', (
     'manifest.json',
     'theme-color',
     'sw.js',
-    'viewport-fit=cover',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
   ]) {
     assert.ok(ps.includes(印), `deploy-web.ps1 が ${印} を扱っていません`);
   }
+  // 切り欠き・時計・ホームバーの下まで広げる設定は、画面側に余白が無いので付けない（iPhone で上のタブが押せなかった。12/29）
+  const 動く行 = ps.replace(/^#.*$/gm, '');
+  for (const 印 of ['viewport-fit=cover', 'black-translucent'])
+    assert.ok(!動く行.includes(印), `deploy-web.ps1 が ${印} を付けています`);
   // pwa/ の中身を dist へ配っているか
   for (const 絵 of [
     'apple-touch-icon.png',

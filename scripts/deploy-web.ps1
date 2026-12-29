@@ -15,7 +15,7 @@ $headInjection = @'
 <meta name="theme-color" content="#1A3550">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="的中ノート">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -26,10 +26,9 @@ $headInjection = @'
 '@
 
 $html = $html -replace '<script src=', '<script type="module" src='
-# viewport-fit=cover を追加（iOSのホームバー・ノッチ・Dynamic Island対応）
-if ($html -notmatch 'viewport-fit=cover') {
-    $html = $html -replace 'content="width=device-width, initial-scale=1, shrink-to-fit=no"', 'content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"'
-}
+# viewport-fit=cover と black-translucent は付けない（2026-12-29）。付けると、ページが切り欠き・時計・ホームバーの下まで
+# 広がる。画面側はその分の余白を取っていないので、iPhone でホーム画面から開くと上のタブが 1 つも押せず、横向きでは
+# 「リセット」が切り欠きに隠れていた（9/24〜。本物の iOS のシミュレーターで確かめた。e2e/tanmatsu）。付けなければ、端末が避けて置く
 $html = $html -replace '</head>', $headInjection
 Set-Content -Path $indexPath -Value $html -Encoding utf8
 
