@@ -11,7 +11,18 @@ const { useShallow } = require('zustand/react/shallow');
 const 読み = require('./a11yLabels');
 const Icons = require('./ionicons-only');
 const { formatMemberName } = require('./formatMemberName');
-const { 交代の内訳, 計の高さ, 計の幅, 一行の高さ, 横の行数, 横の一段の幅 } = require('./kotaiNoUchiwake');
+const {
+  交代の内訳,
+  出す行,
+  計の高さ,
+  計の幅,
+  行の高さ,
+  二行にする,
+  字数,
+  一行の字数,
+  横の行数,
+  横の一段の幅,
+} = require('./kotaiNoUchiwake');
 /**
  * 記録表の 1 列（射手・区切り・計）の、上の数と ○× のマス。名前の行は各画面が別に描く。
  *
@@ -32,8 +43,9 @@ const ArcherColumnView = React.memo(
     合計の的中 = 0,
     立の的中 = '',
     立の射数 = '',
-    // 表の中でいちばん多い交代の人数。計の欄の大きさを、全部の列でそろえるため
-    交代の人数 = 0,
+    // 途中交代の内訳のぶんの、計の欄の大きさ（全部の列で同じ）
+    内訳の高さ = 0,
+    内訳の段 = 0,
     埋まった立: 受け持ちの埋まった立 = '',
     // 横に並べる（名前が左、○×が右へ伸びる）。鍵も交代も規則は同じで、置き方だけ変える
     横並び: 横 = false,
@@ -80,7 +92,8 @@ const ArcherColumnView = React.memo(
     const 列の幅 = (archer.isSeparator ? UIConfig.separatorWidth : UIConfig.cellWidth) * 倍率;
     // 見るだけで開いていて（管理者でもない）、表に触れないか
     const 触れない = isReadOnly && !isAdminMode;
-    const 出す人数 = 内訳を閉じる ? 0 : 交代の人数;
+    const 見出しの幅 = 計の幅(内訳を閉じる ? 0 : 内訳の段);
+    const 見出しの高さ = 計の高さ(内訳を閉じる ? 0 : 内訳の高さ);
     /** その立の鍵がかかっているか（触れないときは出さない） */
     const 立の鍵 = (立) => !触れない && (archer.lockedBlocks?.[立] || false);
     // 間隔と計の列は立ごとに 1 つの箱。縦の表は下から上へ並ぶので、立も逆に並べる
@@ -157,10 +170,7 @@ const ArcherColumnView = React.memo(
     const 名前を整える = (名) => formatMemberName(名, 部員たち);
     const 間隔か合計 = archer.isSeparator || archer.isTotalCalculator;
     // 途中交代の内訳（引いた順）。計の欄に、合計と「名前 数」を出す
-    const 内訳 = 交代の内訳(archer).map((一人) => ({
-      ...一人,
-      名: 一人.名 ? 名前を整える(一人.名) : '選択',
-    }));
+    const 内訳 = 交代の内訳(archer, 部員たち);
     const 見出しの数 = () => {
       const 合計 = (大きさ) => (
         <Text style={[styles.hitCount, { fontSize: 大きさ * 倍率, lineHeight: 24 * 倍率 }]}>{的中の数}</Text>
@@ -191,33 +201,48 @@ const ArcherColumnView = React.memo(
                 : { width: '100%' }
             }
           >
-            {内訳.map((一人) => (
-              <View
-                key={一人.始め}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  height: (横 ? 12 : 一行の高さ) * 倍率,
-                  width: 横 ? 横の一段の幅 * 倍率 : '100%',
-                  paddingHorizontal: 4 * 倍率,
-                }}
-              >
-                {/* 長い名前は名前だけを縮める。数は必ず出す */}
-                <Text
+            {出す行(内訳, 横).map((一人) => {
+              // 長い名前は、縦では 2 行に折り返す（同じ姓の「(名の頭)」は次の行へ）。数は必ず出す
+              const 折り返す = !横 && 字数(一人.名) > 一行の字数;
+              const 字 = 折り返す
+                ? 9
+                : Math.min(11, ((横 ? 72 : 46.5) - 7.5 * String(一人.的中).length) / 字数(一人.名));
+              return (
+                <View
+                  key={一人.始め}
                   style={{
-                    flex: 1,
-                    fontSize: Math.max(8, Math.min(11, 36 / 一人.名.length)) * 倍率,
-                    color: 色.文字_二,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    height: (横 ? 12 : 行の高さ(一人.名)) * 倍率,
+                    width: 横 ? 横の一段の幅 * 倍率 : '100%',
+                    paddingHorizontal: 4 * 倍率,
                   }}
-                  numberOfLines={1}
                 >
-                  {一人.名}
-                </Text>
-                <Text style={{ fontSize: 12 * 倍率, fontWeight: 'bold', color: 色.黒, marginLeft: 2 * 倍率 }}>
-                  {一人.的中}
-                </Text>
-              </View>
-            ))}
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: Math.max(8, 字) * 倍率,
+                      lineHeight: (折り返す ? 11 : 12) * 倍率,
+                      color: 色.文字_二,
+                    }}
+                    numberOfLines={折り返す ? 2 : 1}
+                  >
+                    {折り返す ? 二行にする(一人.名) : 一人.名}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 12 * 倍率,
+                      lineHeight: 12 * 倍率,
+                      fontWeight: 'bold',
+                      color: 色.黒,
+                      marginLeft: 2 * 倍率,
+                    }}
+                  >
+                    {一人.的中}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
       );
@@ -274,7 +299,7 @@ const ArcherColumnView = React.memo(
             ? {
                 flexDirection: 'row',
                 flexShrink: 0,
-                width: (UIConfig.cellWidth * shots + 計の幅(出す人数)) * 倍率,
+                width: (UIConfig.cellWidth * shots + 見出しの幅) * 倍率,
                 backgroundColor: 'transparent',
               }
             : { width: 列の幅, backgroundColor: 'transparent' }
@@ -287,7 +312,7 @@ const ArcherColumnView = React.memo(
               styles.header,
               横
                 ? {
-                    width: 計の幅(出す人数) * 倍率,
+                    width: 見出しの幅 * 倍率,
                     height: ます高,
                     backgroundColor: 背景の色,
                     marginBottom: 0,
@@ -298,7 +323,7 @@ const ArcherColumnView = React.memo(
                   }
                 : {
                     width: 列の幅,
-                    height: 計の高さ(出す人数) * 倍率,
+                    height: 見出しの高さ * 倍率,
                     backgroundColor: 背景の色,
                     marginBottom: 0,
                     borderRightWidth: 枠の太さ,

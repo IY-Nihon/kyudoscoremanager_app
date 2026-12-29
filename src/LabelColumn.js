@@ -6,8 +6,8 @@ const { UIConfig } = require('./uiConfig');
 const { useScoreStore } = require('./useScoreStore');
 const { 計の高さ, 計の幅 } = require('./kotaiNoUchiwake');
 /** 記録表の左（横の表は上）の、射番の見出しの列。名前の行の見出しは各画面が描く */
-const LabelColumn = ({ shots, 横並び: 横 = false, 交代の人数 = 0 }) => {
-  const 出す人数 = useScoreStore((状態) => 状態.交代の内訳を閉じる) ? 0 : 交代の人数;
+const LabelColumn = ({ shots, 横並び: 横 = false, 内訳の高さ = 0, 内訳の段 = 0 }) => {
+  const 内訳を閉じる = useScoreStore((状態) => 状態.交代の内訳を閉じる);
   const viewScale = useScoreStore((状態) => 状態.viewScale);
   const 倍率 = typeof viewScale === 'number' && !isNaN(viewScale) && viewScale > 0 ? viewScale : 1;
   const 番号たち = [];
@@ -20,7 +20,7 @@ const LabelColumn = ({ shots, 横並び: 横 = false, 交代の人数 = 0 }) => 
         styles.column,
         横
           ? {
-              width: (UIConfig.cellWidth * shots + 計の幅(出す人数)) * 倍率,
+              width: (UIConfig.cellWidth * shots + 計の幅(内訳を閉じる ? 0 : 内訳の段)) * 倍率,
               height: UIConfig.cellHeight * 倍率,
               flexDirection: 'row',
               flexShrink: 0,
@@ -37,14 +37,14 @@ const LabelColumn = ({ shots, 横並び: 横 = false, 交代の人数 = 0 }) => 
             styles.header,
             横
               ? {
-                  width: 計の幅(出す人数) * 倍率,
+                  width: 計の幅(内訳を閉じる ? 0 : 内訳の段) * 倍率,
                   height: UIConfig.cellHeight * 倍率,
                   borderBottomWidth: 0,
                   borderRightWidth: 0,
                   borderLeftWidth: 1.5,
                   borderLeftColor: 色.黒,
                 }
-              : { height: 計の高さ(出す人数) * 倍率 },
+              : { height: 計の高さ(内訳を閉じる ? 0 : 内訳の高さ) * 倍率 },
           ]}
         >
           <Text style={[styles.headerText, { fontSize: 13 * 倍率 }]}>計</Text>

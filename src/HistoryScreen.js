@@ -457,7 +457,7 @@ const HistoryScreen = () => {
       })
     );
     // 列ごとの見立て（チームの色・鍵が効くか・射位・計の数）。列には一覧でなくこれを渡す
-    const 見立て = 列の見立てを作る(射手たち, 本数);
+    const 見立て = 列の見立てを作る(射手たち, 本数, useScoreStore.getState().members);
     const 前後へ = (向き) => {
       const 位置 = 絞った記録.findIndex((記録1件) => 記録1件.id === 見ている記録.id);
       if (位置 !== -1) {
@@ -783,7 +783,7 @@ const HistoryScreen = () => {
                         width: UIConfig.cellWidth * (本数 + 1) * viewScale,
                       }}
                     >
-                      <LabelColumn shots={本数} 横並び 交代の人数={見立て[0]?.交代の人数} />
+                      <LabelColumn shots={本数} 横並び 内訳の段={見立て[0]?.内訳の段} />
                       {射手たち.map((射手, 順) => (
                         <ArcherColumnView
                           key={typeof 射手.id === 'string' ? `行-${射手.id}` : `行-${順}`}
@@ -811,7 +811,7 @@ const HistoryScreen = () => {
                 >
                   <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                     <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
-                      <LabelColumn shots={本数} 交代の人数={見立て[0]?.交代の人数} />
+                      <LabelColumn shots={本数} 内訳の高さ={見立て[0]?.内訳の高さ} />
                     </View>
                     <ScrollView
                       horizontal

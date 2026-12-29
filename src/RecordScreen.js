@@ -680,8 +680,8 @@ const RecordScreen = () => {
   // 列ごとの見立て（チームの色・鍵が効くか・射位・計の数）。列に一覧をまるごと渡すと
   // ○× を 1 つ入れるたびに全部の列が描き直るので、数字と文字に直して渡す（retsuNoMitate）
   const 列の見立て = React.useMemo(
-    () => 列の見立てを作る(見えている並び, shotsPerRound),
-    [見えている並び, shotsPerRound]
+    () => 列の見立てを作る(見えている並び, shotsPerRound, members),
+    [見えている並び, shotsPerRound, members]
   );
   // 指のいる場所（ページの座標）から、その下にある列の番号を出す。
   // 縦に並べているときは横の位置で、横に並べているときは縦の位置で決める
@@ -1025,7 +1025,7 @@ const RecordScreen = () => {
             style={{ flexGrow: 0, flexShrink: 1 }}
           >
             <View style={{ flexDirection: 'column' }}>
-              <LabelColumn shots={shotsPerRound} 横並び 交代の人数={列の見立て[0]?.交代の人数} />
+              <LabelColumn shots={shotsPerRound} 横並び 内訳の段={列の見立て[0]?.内訳の段} />
               {一覧.map((射手, 順) => (
                 <ArcherColumnView
                   key={typeof 射手.id === 'string' ? 射手.id : `行-${順}`}
@@ -1475,7 +1475,7 @@ const RecordScreen = () => {
               >
                 <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                   <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
-                    <LabelColumn shots={shotsPerRound} 交代の人数={列の見立て[0]?.交代の人数} />
+                    <LabelColumn shots={shotsPerRound} 内訳の高さ={列の見立て[0]?.内訳の高さ} />
                   </View>
                   <ScrollView
                     horizontal
