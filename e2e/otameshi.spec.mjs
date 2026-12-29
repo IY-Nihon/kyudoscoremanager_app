@@ -244,6 +244,11 @@ test('お試しで記録して保存（出欠の確かめ）し、履歴から�
   await expect(page.getByText('画像から記録を読み取る', { exact: true })).toBeHidden();
   await page.getByText('終了・保存', { exact: true }).click();
   await expect(page.getByText('出欠の最終確認', { exact: true })).toBeVisible();
+  // 横向きのスマホ（高さ 280）でも、参加者が見えて出欠を直せる。前は題とボタンで場所が無くなり、1 人も見えなかった（12/29）
+  const 元の大きさ = page.viewportSize();
+  await page.setViewportSize({ width: 640, height: 280 });
+  await page.getByText('遅刻', { exact: true }).first().click({ trial: true, timeout: 10_000 });
+  await page.setViewportSize(元の大きさ);
   await page.getByText('遅刻', { exact: true }).first().click();
   await page.getByText('出欠を確定して次へ', { exact: true }).click();
   await page.getByPlaceholder('大会名・練習名（例: ○○大会）').fill('お試しの記録');
@@ -269,7 +274,9 @@ test('お試しで記録して保存（出欠の確かめ）し、履歴から�
   expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
 });
 
-test('ホームページの「登録せずに試す」（?otameshi）から来ると、部を選ぶ窓が開いて出る。印は住所から消える', async ({ page }) => {
+test('ホームページの「登録せずに試す」（?otameshi）から来ると、部を選ぶ窓が開いて出る。印は住所から消える', async ({
+  page,
+}) => {
   await page.goto('/?otameshi');
   await expect(page.getByTestId('お試しの部を選ぶ')).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => new URL(page.url()).search).toBe('');
@@ -277,7 +284,9 @@ test('ホームページの「登録せずに試す」（?otameshi）から来�
   await page.getByLabel('閉じる').click();
   // × で閉じると、窓が積んだ履歴を自分で戻す（src/backToClose.js の history.back）。戻り終わる前に読み込み直すと、
   // 読み込み直しが ERR_ABORTED で断られる（12/11 に元の束でも 2 回に 1 回落ちた）
-  await expect.poll(() => page.evaluate(() => !(window.history.state && window.history.state.__窓))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => !(window.history.state && window.history.state.__窓)))
+    .toBe(true);
   await page.reload();
   await expect(page.getByTestId('お試しの入口')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('お試しの部を選ぶ')).toHaveCount(0);
