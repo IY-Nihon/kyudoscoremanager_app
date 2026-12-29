@@ -405,4 +405,21 @@ test('記号で区切った名前を「元の名簿に無い」としない。�
     [false, true]
   );
   assert.deepEqual(見る([null, 1, { name: '…' }], [null], '…'), []);
+  // 見出しだけの行を「読み取れていない人」と言わない
+  const { 残った行 } = require('../src/meiboYomitori');
+  assert.deepEqual(残った行('先輩\n林 蓮\n現役\n退部者\n佐藤 花子', ['林 蓮']), ['佐藤 花子']);
+  // ほかの人の名前の中に、同じ字の並びがある
+  const 東海林 = { name: '東海林 蓮', grade: '2年' };
+  const 字 = '1年 林 蓮 退部\n2年 東海林 蓮';
+  assert.deepEqual(
+    見る([林, 東海林], [退部], 字).map((行) => [行.名前, 行.外す]),
+    [
+      ['林 蓮', true],
+      ['東海林 蓮', false],
+    ]
+  );
+  assert.deepEqual(
+    見る([林, 林, 東海林], [], 字).map((行) => 行.外す),
+    [false, true, false]
+  );
 });

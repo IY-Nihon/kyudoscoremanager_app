@@ -12,8 +12,9 @@ import {
   団体で入る,
   同意の窓なら同意する,
   設定の中を開く,
+  個人で入る,
 } from './helpers.mjs';
-import { 検査の団体を作る } from './emu-dantai.mjs';
+import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
 
 const 名簿 = '1年\n山田 太郎 男\n佐藤花子\n林 蓮 退部\n鈴木 一郎 090-0000-0001';
 const 答え = {
@@ -338,4 +339,84 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
   await expect(一覧.getByText('部員 199', { exact: true })).toHaveCount(1);
   await 探す.fill('部員 200');
   await expect(一覧.getByText('部員 200', { exact: true })).toHaveCount(0);
+});
+
+test('運営の役の人が合言葉なしで登録しても、全員に個人ID が付き、団体の端末にもすぐ出る', async ({
+  browser,
+}, 情報) => {
+  test.skip(process.env.FB_EMULATOR !== '1', '役を直に書くのでエミュレーターでだけ流す');
+  test.setTimeout(240_000);
+  const 団体 = await 検査の団体を作る('meibo4');
+  const 数える = async (集まり) =>
+    (
+      (await (await fetch(`${文書の根}/groups/${団体}/${集まり}?pageSize=300`, { headers: 管理 })).json())
+        .documents || []
+    ).length;
+  const 開く = async () => {
+    const 場 = await browser.newContext({ ...情報.project.use, storageState: { cookies: [], origins: [] } });
+    const page = await 場.newPage();
+    await 案内を止める(page);
+    await page.goto('/');
+    await 画面が出るまで待つ(page);
+    await 入り口が決まるまで待つ(page);
+    return page;
+  };
+  // 団体の端末で 1 人目（運営にする人）を足す
+  const 持ち主 = await 開く();
+  await 団体で入る(持ち主, 団体, 検証のパスワード());
+  await 持ち主.getByRole('tab', { name: 'メンバー' }).click();
+  await 持ち主.getByRole('button', { name: 'メンバーを追加' }).click();
+  await 持ち主.getByLabel('名前', { exact: true }).fill('運営 係');
+  await 持ち主.getByText('保存する', { exact: true }).click();
+  let 係 = null;
+  await expect
+    .poll(async () => (係 = await 名簿で引く(団体, '運営 係'))?.個人ID ?? null, { timeout: 60_000 })
+    .toBeTruthy();
+  const 書いた = await fetch(`${文書の根}/groups/${団体}/config/roles`, {
+    method: 'PATCH',
+    headers: 管理,
+    body: JSON.stringify({
+      fields: {
+        役: { mapValue: { fields: {} } },
+        割り当て: { mapValue: { fields: { [係.id]: { stringValue: 'unei' } } } },
+      },
+    }),
+  });
+  expect(書いた.ok).toBe(true);
+
+  // 運営の人の端末で、名簿を貼って 60 人を登録する
+  const 運営 = await 開く();
+  const 人数 = 60;
+  await AIを差し替える(運営, [], {
+    status: 200,
+    答え: {
+      members: Array.from({ length: 人数 }, (_, 番) => ({ name: `部員 ${番}`, grade: '1年', gender: '' })),
+      excluded: [],
+      questions: [],
+    },
+  });
+  expect(await 個人で入る(運営, 団体, 係.個人ID)).toBe(null);
+  // 役が届く前にメンバーの画面を開くと、部員（自分）として自分の編集窓が開く
+  await 運営.getByRole('tab', { name: '設定' }).click();
+  await expect(運営.getByTestId('自分の役')).toContainText('運営', { timeout: 30_000 });
+  await 運営.getByRole('tab', { name: 'メンバー' }).click();
+  await 運営.getByRole('button', { name: 'メンバーを追加' }).click({ timeout: 30_000 });
+  await 運営.getByTestId('名簿を貼り付けてまとめて登録').click();
+  await 運営.waitForTimeout(600);
+  await 運営
+    .getByTestId('名簿の欄')
+    .fill('1年\n' + Array.from({ length: 人数 }, (_, 番) => `部員 ${番}`).join('\n'));
+  await 運営.getByTestId('名簿を読み取る').click();
+  await 運営.getByTestId('名簿を登録する').click({ timeout: 20_000 });
+  await expect(運営.getByText(`${人数}人を登録しました`)).toBeVisible();
+  // 雲に全員と、全員ぶんの個人ID
+  await expect.poll(() => 数える('members'), { timeout: 60_000 }).toBe(人数 + 1);
+  await expect.poll(() => 数える('member_lookup'), { timeout: 60_000 }).toBe(人数 + 1);
+  // 団体の端末は開き直さずに出る
+  await 持ち主.getByPlaceholder('メンバーを検索...').fill('部員 59');
+  await expect(持ち主.getByTestId('メンバーの一覧').getByText('部員 59', { exact: true })).toHaveCount(1, {
+    timeout: 30_000,
+  });
+  await 運営.context().close();
+  await 持ち主.context().close();
 });
