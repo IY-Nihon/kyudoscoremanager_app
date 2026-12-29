@@ -26,9 +26,7 @@ const ライブ名を決める窓 = ({
 }) => {
   const ライブの一覧 = useScoreStore((状態) => 状態.liveSessionsList);
   // 記録を付けられない役・見るだけで入っている人には、ライブの削除のボタンを出さない（2026-12-03 本人）
-  const 消せない = useScoreStore(
-    (状態) => 役の決まり.役で付けられないか(状態) || !!状態.写しを見ているか
-  );
+  const 消せない = useScoreStore((状態) => 役の決まり.役で付けられないか(状態) || !!状態.写しを見ているか);
   const [ライブ名の注意, ライブ名の注意を置く] = React.useState(null);
   // 続けて押されても 1 回だけ始める（窓が閉じる描き直しの前に 2 回目が届くと、startLiveSync が 2 本重なる）
   const 始めている = React.useRef(false);
@@ -54,7 +52,7 @@ const ライブ名を決める窓 = ({
             borderRadius: 12,
             padding: 20,
             alignItems: 'center',
-            maxHeight: '80%',
+            maxHeight: '94%',
           }}
         >
           <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 12 }}>
@@ -90,7 +88,8 @@ const ライブ名を決める窓 = ({
               />
             </>
           ) : (
-            <View style={{ width: '100%' }}>
+            // 縮められるように（flexShrink）。無いと、ライブがいくつもある低い画面で「決定」が画面の外に出て押せない（12/29）
+            <View style={{ width: '100%', flexShrink: 1, minHeight: 0 }}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -109,7 +108,7 @@ const ライブ名を決める窓 = ({
                   <Icons.Ionicons name="refresh" size={20} color={色.青} />
                 </TouchableOpacity>
               </View>
-              <ScrollView style={{ width: '100%', maxHeight: 300, marginBottom: 20 }}>
+              <ScrollView style={{ width: '100%', maxHeight: 300, marginBottom: 20, flexShrink: 1 }}>
                 {Array.isArray(ライブの一覧) && ライブの一覧.length !== 0 ? (
                   ライブの一覧.map((名前) => (
                     <View

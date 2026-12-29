@@ -2,7 +2,7 @@
 
 const { 色 } = require('./iro.js');
 const React = require('react');
-const { TouchableOpacity, Text, View, Modal, ScrollView, StyleSheet } = require('./rn');
+const { TouchableOpacity, Text, View, Modal, ScrollView, StyleSheet, useWindowDimensions } = require('./rn');
 
 const { useストアの一部 } = require('./storeSlice');
 
@@ -10,6 +10,9 @@ const { useストアの一部 } = require('./storeSlice');
 const { 出ていた部員たち } = require('./attendanceRules');
 const 学 = require('./gakunen');
 const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
+  // 低い画面（横向き）では、題と縦に並ぶ 2 つのボタンで場所が無くなり、参加者が 1 人も見えなかった。
+  // 余白を詰めて、ボタンを横に並べる（12/29）
+  const 低い = useWindowDimensions().height < 480;
   const { members, archers } = useストアの一部(['members', 'archers']);
   const [attendance, setAttendance] = React.useState({});
   // 組み直すのは開いたときだけ。前は名簿や盤面が動くたび（ライブで相手が ○× を入れるたび）に組み直し、
@@ -123,9 +126,9 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   );
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          <View style={styles.header}>
+      <View style={[styles.overlay, 低い && { padding: 8 }]}>
+        <View style={[styles.container, 低い && styles.低い窓]}>
+          <View style={[styles.header, 低い && { marginBottom: 4 }]}>
             <Text style={styles.headerTitle}>出欠の最終確認</Text>
             <Text style={styles.subTitle}>遅刻・早退などの詳細がありませんか？</Text>
           </View>
@@ -140,11 +143,14 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
             <Text style={styles.sectionTitle}>その他のメンバー</Text>
             {absentMembers.map(renderMemberItem)}
           </ScrollView>
-          <View style={styles.footer}>
-            <TouchableOpacity style={styles.confirmBtn} onPress={() => onConfirm(attendance)}>
+          <View style={[styles.footer, 低い && styles.低い下]}>
+            <TouchableOpacity
+              style={[styles.confirmBtn, 低い && { flex: 1 }]}
+              onPress={() => onConfirm(attendance)}
+            >
               <Text style={styles.confirmBtnText}>出欠を確定して次へ</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+            <TouchableOpacity style={[styles.cancelBtn, 低い && { flex: 1 }]} onPress={onClose}>
               <Text style={styles.cancelBtnText}>キャンセル</Text>
             </TouchableOpacity>
           </View>
@@ -208,6 +214,8 @@ const styles = StyleSheet.create({
   emptyText: { textAlign: 'center', color: 色.区切り, paddingVertical: 20, fontSize: 14 },
   separator: { height: 1, backgroundColor: 色.地_濃い, marginVertical: 15 },
   footer: { marginTop: 20, gap: 10 },
+  低い窓: { maxHeight: '100%', padding: 12 },
+  低い下: { marginTop: 8, flexDirection: 'row-reverse' },
   confirmBtn: { backgroundColor: 色.青, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   confirmBtnText: { color: 色.白, fontSize: 16, fontWeight: 'bold' },
   cancelBtn: { paddingVertical: 12, alignItems: 'center' },
