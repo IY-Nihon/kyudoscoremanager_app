@@ -14,6 +14,17 @@ for (let 回 = 0; 回 < 50; 回++) {
     await new Promise((解く) => setTimeout(解く, 200));
   }
 }
+// 立ち上がった直後の Firestore に 7 つの画面（下ごしらえ）が一斉に聞くと、どれにも返事が来ないまま 90 秒で落ちることが
+// ある（12/29。続けて流すと 4 回続いた）。先に 1 件ずつ聞いて、中身と決まり（rules）を読み終えさせておく
+const 倉 = `http://127.0.0.1:${process.env.EMU_FIRESTORE_PORT || 8080}/v1/projects/kyudoscoremanager-stg/databases/(default)/documents`;
+for (const [道, 頭] of [
+  ['groups?pageSize=1', { Authorization: 'Bearer owner' }],
+  ['groups/100003', {}], // 決まりを通る読み（断られてよい）
+  ['group_accounts/100003', {}],
+])
+  await fetch(`${倉}/${道}`, { headers: 頭, signal: AbortSignal.timeout(30000) })
+    .then((r) => r.text())
+    .catch((e) => console.log('[emu-run] 温めの問い合わせに返事が無い：', 道, e.name));
 const 結果 = spawnSync('npx', ['playwright', 'test', ...process.argv.slice(2)], {
   stdio: 'inherit',
   env: { ...process.env, FB_EMULATOR: '1', PW_DIST: 'dist-emu' },
