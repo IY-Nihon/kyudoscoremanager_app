@@ -333,6 +333,8 @@ function 達成した(種類, 基準, 現在) {
 // ─────────────────────────────────────────
 const 既定の吹き出しの幅 = 340;
 const 余白 = 12;
+/** 「戻る・次へ」の行の高さ（余白つき）。行を中身の外へ出したときも、吹き出しの自然な高さを同じに測るため */
+const 足の高さ = 58;
 const TutorialOverlay = ({ navRef }) => {
   const 進行中 = use案内((状態) => 状態.進行中);
   const 番号 = use案内((状態) => 状態.番号);
@@ -628,13 +630,47 @@ const TutorialOverlay = ({ navRef }) => {
         // 広いほうの空きに収め、入りきらない説明は中で流す。何を押すかは題のすぐ下に出す（高さは変わらない）
         詰めた高さ = Math.max(下の空き, 上の空き);
         置き場 = 下の空き >= 上の空き ? 下へ : 上へ;
-      } else if (触ってもらう) {
+      } else {
         // 小さい iPhone では表が縦いっぱいにあり、上にも下にも空きが無い。端に寄せた吹き出しがマスの 7 割を隠していた（12/29）。
-        // 題と「押してみましょう」が見える高さまで低くして、重なりを減らす。続きは中で流す
-        詰めた高さ = 160;
+        // 題と「押してみましょう」が見える高さまで低くして、重なりを減らす。続きは中で流す。
+        // 読んでもらう手順（ロックの説明）は「次へ」を下に留めるので、そのぶん高い
+        詰めた高さ = 触ってもらう ? Math.min(160, Math.round(画面高 * 0.52)) : 215;
       }
     }
   }
+  // 低くした吹き出しで「次へ」が流さないと見えないと、進み方が分からない。押せば進む手順（触ってもらう）は中に置いたままでよい
+  const 足を下に留める = !!詰めた高さ && !触ってもらう;
+  const 操作行 = (
+    <View style={styles.操作行}>
+      {番号 > 0 ? (
+        <TouchableOpacity onPress={() => 進める(番号 - 1)} style={styles.戻るボタン}>
+          <Ionicons name="chevron-back" size={16} color={色.青} />
+          <Text style={styles.戻る文字}>戻る</Text>
+        </TouchableOpacity>
+      ) : (
+        <View />
+      )}
+      {いまの手順.分かれ道 ? (
+        <View style={styles.分かれ道行}>
+          <TouchableOpacity onPress={閉じる} style={styles.とばすボタン}>
+            <Text style={styles.とばす文字}>あとで</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => 続きへ(基本.length)} style={styles.次へボタン}>
+            <Text style={styles.次へ文字}>続きを見る</Text>
+          </TouchableOpacity>
+        </View>
+      ) : 触ってもらう ? (
+        // 押せない事情があっても行き止まりにならないよう、控えめな逃げ道を置く
+        <TouchableOpacity onPress={() => 進める(番号 + 1)} style={styles.とばすボタン}>
+          <Text style={styles.とばす文字}>とばす</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity onPress={() => (最後 ? 閉じる() : 進める(番号 + 1))} style={styles.次へボタン}>
+          <Text style={styles.次へ文字}>{最後 ? (選んだ題 ? '終わる' : '始める') : '次へ'}</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
   // 穴あきの暗幕は、指す先の周り4枚の帯で作る。
   // SVG の切り抜きを使わないので、Web でもアプリでも同じに出る。
   // 穴の部分には何も置かないため、本物のボタンをそのまま押せる
@@ -718,7 +754,7 @@ const TutorialOverlay = ({ navRef }) => {
         <ScrollView key={番号} style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16 }}>
           <View
             onLayout={(出来事) => {
-              const 高さ = Math.ceil(出来事.nativeEvent.layout.height) + 32; // 上下の余白ぶん
+              const 高さ = Math.ceil(出来事.nativeEvent.layout.height) + 32 + (足を下に留める ? 足の高さ : 0); // 上下の余白ぶん
               if (高さ > 0 && Math.abs(高さ - 自然高さ) > 1) 自然高さを置く(高さ);
             }}
           >
@@ -746,40 +782,10 @@ const TutorialOverlay = ({ navRef }) => {
               記録表に触ったぶんは、終わると元に戻ります
             </Text>
 
-            <View style={styles.操作行}>
-              {番号 > 0 ? (
-                <TouchableOpacity onPress={() => 進める(番号 - 1)} style={styles.戻るボタン}>
-                  <Ionicons name="chevron-back" size={16} color={色.青} />
-                  <Text style={styles.戻る文字}>戻る</Text>
-                </TouchableOpacity>
-              ) : (
-                <View />
-              )}
-              {いまの手順.分かれ道 ? (
-                <View style={styles.分かれ道行}>
-                  <TouchableOpacity onPress={閉じる} style={styles.とばすボタン}>
-                    <Text style={styles.とばす文字}>あとで</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => 続きへ(基本.length)} style={styles.次へボタン}>
-                    <Text style={styles.次へ文字}>続きを見る</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : 触ってもらう ? (
-                // 押せない事情があっても行き止まりにならないよう、控えめな逃げ道を置く
-                <TouchableOpacity onPress={() => 進める(番号 + 1)} style={styles.とばすボタン}>
-                  <Text style={styles.とばす文字}>とばす</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  onPress={() => (最後 ? 閉じる() : 進める(番号 + 1))}
-                  style={styles.次へボタン}
-                >
-                  <Text style={styles.次へ文字}>{最後 ? (選んだ題 ? '終わる' : '始める') : '次へ'}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+            {足を下に留める ? null : 操作行}
           </View>
         </ScrollView>
+        {足を下に留める ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>{操作行}</View> : null}
       </View>
     </View>
   );
