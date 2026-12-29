@@ -592,6 +592,8 @@ const TutorialOverlay = ({ navRef }) => {
   const 読める高さ = 自然高さ || Math.round(画面高 * 0.3);
   let 置き場 = { top: Math.max(余白, (画面高 - 読める高さ) / 2) };
   let 吹き出しの左 = (画面幅 - 吹き出しの幅) / 2;
+  // 押してもらう手順で、どこにも丸ごとは入らないときの高さの上限。0 なら上限なし
+  let 詰めた高さ = 0;
   if (いまの手順.見本) {
     // 見本の手順では上端へ寄せる。真ん中に置くと見本の上に乗ってしまう。
     // 履歴も分析も、見せたいもの（一覧・順位）は下のほうにあり、
@@ -621,6 +623,11 @@ const TutorialOverlay = ({ navRef }) => {
       if (Math.max(右の空き, 左の空き) >= 吹き出しの幅) {
         置き場 = { top: Math.max(余白, (画面高 - 読める高さ) / 2) };
         吹き出しの左 = 右の空き >= 左の空き ? 枠.x + 枠.幅 + 余白 : 枠.x - 余白 - 吹き出しの幅;
+      } else if (触ってもらう && Math.max(下の空き, 上の空き) >= 170) {
+        // 横にも入らない。縦向きの iPhone で「どこかのマスを押してみましょう」の吹き出しがマスを隠していた（12/29）。
+        // 広いほうの空きに収め、入りきらない説明は中で流す。何を押すかは題のすぐ下に出す（高さは変わらない）
+        詰めた高さ = Math.max(下の空き, 上の空き);
+        置き場 = 下の空き >= 上の空き ? 下へ : 上へ;
       }
     }
   }
@@ -642,6 +649,12 @@ const TutorialOverlay = ({ navRef }) => {
   } else {
     暗幕.push({ key: '全面', top: 0, left: 0, right: 0, bottom: 0 });
   }
+  const やってみる札 = 触ってもらう && (
+    <View style={styles.やってみる}>
+      <Ionicons name="hand-left-outline" size={16} color={色.橙} />
+      <Text style={styles.やってみる文字}>{いまの手順.操作.案内}</Text>
+    </View>
+  );
   return (
     <View ref={根ref} style={styles.根} pointerEvents="box-none">
       {暗幕.map(({ key, 透明, ...位置 }) => (
@@ -687,14 +700,18 @@ const TutorialOverlay = ({ navRef }) => {
           styles.吹き出し,
           置き場,
           // 画面より高くなる手順（狭い画面での鍵の説明など）でも、下へはみ出さない
-          { left: 吹き出しの左, width: 吹き出しの幅, maxHeight: Math.max(140, 画面高 - 余白 * 2) },
+          {
+            left: 吹き出しの左,
+            width: 吹き出しの幅,
+            maxHeight: 詰めた高さ || Math.max(140, 画面高 - 余白 * 2),
+          },
         ]}
       >
         {/* 高さを測るのは中身側。外枠を測ると、上限で切られた高さを測り直して
             置き場所が振動する。中身は上限の影響を受けないので落ち着く。
             手順ごとに 0 に戻さないのは、同じ高さだと onLayout が呼ばれず
             0 のままになって吹き出しが出なくなるため */}
-        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16 }}>
+        <ScrollView key={番号} style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16 }}>
           <View
             onLayout={(出来事) => {
               const 高さ = Math.ceil(出来事.nativeEvent.layout.height) + 32; // 上下の余白ぶん
@@ -709,6 +726,7 @@ const TutorialOverlay = ({ navRef }) => {
             </View>
 
             <Text style={styles.題}>{いまの手順.題}</Text>
+            {詰めた高さ ? やってみる札 : null}
             <View>
               {いまの手順.文.map((一文, 番) => (
                 <Text key={番} style={styles.文}>
@@ -717,12 +735,7 @@ const TutorialOverlay = ({ navRef }) => {
               ))}
             </View>
 
-            {触ってもらう && (
-              <View style={styles.やってみる}>
-                <Ionicons name="hand-left-outline" size={16} color={色.橙} />
-                <Text style={styles.やってみる文字}>{いまの手順.操作.案内}</Text>
-              </View>
-            )}
+            {詰めた高さ ? null : やってみる札}
 
             {/* 案内で記録表を触っても、終わると（スキップでも）元に戻る（盤面を戻す）。そのことをどの手順にも書いておく */}
             <Text style={styles.補足} numberOfLines={1}>
