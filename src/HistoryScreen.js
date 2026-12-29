@@ -700,7 +700,7 @@ const HistoryScreen = () => {
                         borderRightColor: 基本色.黒,
                       }}
                     >
-                      <Text style={{ fontSize: 10 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
+                      <Text style={{ fontSize: 13 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
                         名
                       </Text>
                     </View>
@@ -858,7 +858,7 @@ const HistoryScreen = () => {
                       borderRightColor: 基本色.黒,
                     }}
                   >
-                    <Text style={{ fontSize: 10 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
+                    <Text style={{ fontSize: 13 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
                       名
                     </Text>
                   </View>
@@ -1031,7 +1031,7 @@ const HistoryScreen = () => {
             {!item.includeInStats && (
               <View
                 style={{
-                  backgroundColor: 基本色.灰_薄い,
+                  backgroundColor: 基本色.灰_濃い,
                   paddingHorizontal: 6,
                   paddingVertical: 2,
                   borderRadius: 4,

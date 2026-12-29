@@ -7,6 +7,9 @@ const { useScoreStore } = require('./useScoreStore');
 const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
 
+// 字だけのボタンの押せる範囲。見た目と並びはそのままで、上下 10px・左右 8px 広げる（hitSlop は Web では効かない）
+const 押しやすく = { paddingVertical: 10, marginVertical: -10, paddingHorizontal: 8, marginHorizontal: -8 };
+
 /**
  * 履歴画面の「ゴミ箱」の窓（2026-10-05 に HistoryScreen.js から切り出した。動きは変えていない）。
  * 消した記録の一覧。中身を見る・戻す・選んでまとめて消す。窓の開け閉めと選んでいるものは履歴画面が持つ
@@ -97,7 +100,7 @@ const ゴミ箱の中身の窓 = ({
                 </TouchableOpacity>
                 <TouchableOpacity
                   activeOpacity={0.6}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={押しやすく}
                   onPress={() => {
                     if (ゴミ箱で選んだ.size === 0) return;
                     const 消す = () => {
@@ -156,7 +159,7 @@ const ゴミ箱の中身の窓 = ({
                     すべて削除
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={閉じる}>
+                <TouchableOpacity style={押しやすく} onPress={閉じる}>
                   <Icons.Ionicons name="close" size={24} color={色.黒} />
                 </TouchableOpacity>
               </View>
@@ -241,7 +244,7 @@ const ゴミ箱の中身の窓 = ({
                         )}
                       </View>
                       {!ゴミ箱を編集中 && (
-                        <TouchableOpacity onPress={() => restoreSession(記録.id)}>
+                        <TouchableOpacity style={押しやすく} onPress={() => restoreSession(記録.id)}>
                           <Text style={{ color: 色.青, fontSize: 16, fontWeight: '500' }}>復元</Text>
                         </TouchableOpacity>
                       )}

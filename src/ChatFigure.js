@@ -630,7 +630,7 @@ function 横の棒({ 図, 大きく }) {
                 { width: 名の幅 },
                 少ない(項) && styles.薄い名,
               ]}
-              numberOfLines={大きく ? 2 : 1}
+              numberOfLines={2}
             >
               {項.名}
             </Text>

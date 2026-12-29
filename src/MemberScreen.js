@@ -1171,7 +1171,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   listWeightText: { fontSize: 13, color: 色.青, fontWeight: 'bold' },
-  noEqText: { fontSize: 11, color: 色.灰_薄い },
+  noEqText: { fontSize: 11, color: 色.灰_濃い },
   empty: { padding: 40, alignItems: 'center' },
   emptyText: { color: 色.灰 },
   modalOverlay: {

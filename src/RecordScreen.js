@@ -1014,7 +1014,7 @@ const RecordScreen = () => {
                 borderRightColor: 基本色.黒,
               }}
             >
-              <Text style={{ fontSize: 10 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
+              <Text style={{ fontSize: 13 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
             </View>
             {一覧.map((射手, 順) => 横の名前セル(射手, 順))}
           </View>
@@ -1522,7 +1522,7 @@ const RecordScreen = () => {
                     borderRightColor: 基本色.黒,
                   }}
                 >
-                  <Text style={{ fontSize: 10 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
+                  <Text style={{ fontSize: 13 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
                 </View>
                 <ScrollView
                   horizontal

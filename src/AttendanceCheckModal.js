@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statusBtnText: { fontSize: 11, color: 色.墨_66, fontWeight: 'bold' },
-  emptyText: { textAlign: 'center', color: 色.区切り, paddingVertical: 20, fontSize: 14 },
+  emptyText: { textAlign: 'center', color: 色.灰_濃い, paddingVertical: 20, fontSize: 14 },
   separator: { height: 1, backgroundColor: 色.地_濃い, marginVertical: 15 },
   footer: { marginTop: 20, gap: 10 },
   低い窓: { maxHeight: '100%', padding: 12 },

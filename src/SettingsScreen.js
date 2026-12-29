@@ -1666,7 +1666,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                 <Icons.Ionicons name="alert-circle" size={18} color={基本色.橙} />
-                <Text style={{ fontSize: 14, fontWeight: 'bold', color: 基本色.橙, marginLeft: 6 }}>
+                <Text style={{ fontSize: 14, fontWeight: 'bold', color: 基本色.橙_文字, marginLeft: 6 }}>
                   セキュリティとログイン
                 </Text>
               </View>

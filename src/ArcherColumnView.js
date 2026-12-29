@@ -162,9 +162,8 @@ const ArcherColumnView = React.memo(
         .map(Number)
         .sort((甲, 乙) => 甲 - 乙)
         .filter((射番) => 射番 < 印たち.length);
-      if (交代の射番.length === 0 || 合算で見る) {
-        return <Text style={[styles.hitCount, { fontSize: 22 * 倍率 }]}>{的中の数}</Text>;
-      }
+      const 合計だけ = <Text style={[styles.hitCount, { fontSize: 22 * 倍率 }]}>{的中の数}</Text>;
+      if (交代の射番.length === 0) return 合計だけ;
       const 内訳 = [
         { name: archer.name ? 名前を整える(archer.name) : '選択', hits: 中りの数(0, 交代の射番[0]) },
       ];
@@ -174,17 +173,42 @@ const ArcherColumnView = React.memo(
           hits: 中りの数(始め, 交代の射番[番 + 1] ?? 印たち.length),
         });
       });
+      // 2 人は「名前 数」を 1 人 1 行。押すと合計だけになる。
+      // 3 人以上は、合計の下に引いた順の内訳（2+1+0）を出す。誰の分かは、マスの中の名前で分かる。
+      // 4 人までは、押すと名前の内訳になる（5 人からは字が小さすぎて読めないので出さない）。12/29 本人「もっと良いのはない？」
+      const 人数で = 内訳.length;
+      const 名前で出す = 人数で === 2 ? !合算で見る : 合算で見る && 人数で <= 4;
+      if (!名前で出す) {
+        if (人数で === 2) return 合計だけ;
+        const 足し算 = 内訳.map((一人) => 一人.hits).join('+');
+        const 字 = Math.min(12, 54 / (足し算.length * 0.62));
+        return (
+          <View style={{ alignItems: 'center' }} testID={'交代の内訳-' + archer.id}>
+            <Text style={[styles.hitCount, { fontSize: 19 * 倍率, lineHeight: 21 * 倍率 }]}>{的中の数}</Text>
+            <Text
+              style={[styles.hitCountSub, { fontSize: (字 < 8 ? 10 : 字) * 倍率, lineHeight: 14 * 倍率 }]}
+            >
+              {字 < 8 ? `${人数で}人` : 足し算}
+            </Text>
+          </View>
+        );
+      }
       return (
-        <Text style={[styles.hitCountSub, { fontSize: 8 * 倍率, paddingHorizontal: 2 * 倍率 }]}>
-          {内訳.map((一人, 番) => (
-            <React.Fragment key={番}>
-              <Text>
-                {一人.name} {一人.hits}
-              </Text>
-              {番 < 内訳.length - 1 ? <Text>{', '}</Text> : null}
-            </React.Fragment>
-          ))}
-        </Text>
+        <View style={{ width: '100%', paddingHorizontal: 2 * 倍率 }} testID={'交代の内訳-' + archer.id}>
+          {内訳.map((一人, 番) => {
+            const 字 = Math.max(8, Math.min(12, 38 / (人数で * 1.2), 53 / (一人.name.length + 1))) * 倍率;
+            const 見た目 = [styles.hitCountSub, { fontSize: 字, lineHeight: 字 * 1.25 }];
+            return (
+              <View key={番} style={{ flexDirection: 'row', justifyContent: 'center' }}>
+                {/* 長い名前は名前だけを縮める。数は必ず出す */}
+                <Text style={[見た目, { flexShrink: 1 }]} numberOfLines={1}>
+                  {一人.name}
+                </Text>
+                <Text style={[見た目, { marginLeft: 2 * 倍率 }]}>{一人.hits}</Text>
+              </View>
+            );
+          })}
+        </View>
       );
     };
     const 枠の太さ = 間隔か合計 ? 1.5 : 1;
@@ -499,7 +523,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 色.黒,
   },
   hitCount: { fontSize: 22, fontWeight: 'bold' },
-  hitCountSub: { fontSize: 8, fontWeight: 'bold', color: 色.黒, textAlign: 'center', paddingHorizontal: 2 },
+  hitCountSub: { fontSize: 12, fontWeight: 'bold', color: 色.黒, textAlign: 'center' },
   blockTotalText: { fontSize: 24, fontWeight: '900', color: 色.青 },
 });
 Object.defineProperty(exports, '__esModule', { value: true });

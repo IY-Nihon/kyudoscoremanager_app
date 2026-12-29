@@ -45,7 +45,7 @@ const LabelColumn = ({ shots, 横並び: 横 = false }) => {
               : { height: UIConfig.headerHeight * 倍率 },
           ]}
         >
-          <Text style={[styles.headerText, { fontSize: 10 * 倍率 }]}>計</Text>
+          <Text style={[styles.headerText, { fontSize: 13 * 倍率 }]}>計</Text>
         </View>
         <View style={横 ? { flexDirection: 'row' } : undefined}>
           {番号たち.map((番号) => {
@@ -71,7 +71,7 @@ const LabelColumn = ({ shots, 横並び: 横 = false }) => {
                       },
                 ]}
               >
-                <Text style={[styles.numText, { fontSize: 10 * 倍率 }]}>{番号}</Text>
+                <Text style={[styles.numText, { fontSize: 13 * 倍率 }]}>{番号}</Text>
               </View>
             );
           })}
