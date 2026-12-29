@@ -170,7 +170,8 @@ const MeiboModal = () => {
   const 読み取る札 = React.useRef(null);
   const 貼った = React.useCallback((出来事) => {
     const 欄 = 出来事.currentTarget;
-    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    // (pointer: coarse) は、指で触れる Android でも外れることがある（12/29 に Android 14 の Chrome で閉じなかった）
+    if (!(window.navigator.maxTouchPoints > 0)) return;
     setTimeout(() => {
       欄.blur();
       const 札 = 読み取る札.current;

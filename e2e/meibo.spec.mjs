@@ -163,8 +163,7 @@ test.describe('部員0人の団体', () => {
     await expect(欄, '打っている間は閉じない').toBeFocused();
     await 欄.evaluate((物) => 物.dispatchEvent(new Event('paste', { bubbles: true })));
     await page.waitForTimeout(300);
-    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches))
-      await expect(欄).not.toBeFocused();
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await expect(欄).not.toBeFocused();
     else await expect(欄, 'パソコンでは続けて打てる').toBeFocused();
     await expect(欄).toHaveValue('1年');
     await expect(page.getByTestId('名簿を読み取る')).toBeInViewport({ ratio: 1 });
