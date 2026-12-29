@@ -103,6 +103,7 @@ const 一人の行 = React.memo(function 一人の行({ 行, 決まり, 開い�
         placeholderTextColor={色.灰}
         onChangeText={(字) => 直す(行.鍵, { 名前: 字 })}
         onSubmitEditing={閉じる}
+        enterKeyHint="done"
         style={styles.名前の欄}
       />
       {行.注意 ? <Text style={styles.注意}>{行.注意}</Text> : null}
@@ -165,6 +166,23 @@ const MeiboModal = () => {
   const 回 = React.useRef(0);
   const 止め = React.useRef(null);
   const 流し = React.useRef(null);
+  // スマホで貼り付けたら、画面のキーボードを閉じる。出たままだと「読み取る」がその下に隠れる
+  const 読み取る札 = React.useRef(null);
+  const 貼った = React.useCallback((出来事) => {
+    const 欄 = 出来事.currentTarget;
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    setTimeout(() => {
+      欄.blur();
+      const 札 = 読み取る札.current;
+      if (札 && 札.scrollIntoView) 札.scrollIntoView({ block: 'nearest' });
+    }, 0);
+  }, []);
+  const 欄を持つ = React.useCallback(
+    (欄) => {
+      if (欄 && 欄.addEventListener) 欄.addEventListener('paste', 貼った);
+    },
+    [貼った]
+  );
   // 登録を続けて 2 回押しても 1 回だけ
   const 登録した = React.useRef(false);
 
@@ -523,6 +541,7 @@ const MeiboModal = () => {
             <ScrollView style={styles.流す} keyboardShouldPersistTaps="handled">
               <View style={styles.中}>
                 <TextInput
+                  ref={欄を持つ}
                   aria-label="名簿"
                   testID="名簿の欄"
                   value={字}
@@ -551,6 +570,7 @@ const MeiboModal = () => {
                   </Text>
                 ) : null}
                 <Pressable
+                  ref={読み取る札}
                   accessibilityRole="button"
                   testID="名簿を読み取る"
                   disabled={!字.trim()}

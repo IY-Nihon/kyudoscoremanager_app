@@ -152,6 +152,24 @@ test.describe('部員0人の団体', () => {
     await expect(page.getByTestId('はじめの名簿').filter({ visible: true })).toBeVisible();
   });
 
+  // 本物の Android で、貼ったあと「読み取る」がキーボードの下に隠れた（2026-12-29。e2e/tanmatsu）
+  test('貼り付けたら、スマホではキーボードを閉じて「読み取る」を見せる', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('はじめの名簿-貼り付ける').filter({ visible: true }).click({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    const 欄 = page.getByTestId('名簿の欄');
+    await 欄.click();
+    await 欄.pressSequentially('1年');
+    await expect(欄, '打っている間は閉じない').toBeFocused();
+    await 欄.evaluate((物) => 物.dispatchEvent(new Event('paste', { bubbles: true })));
+    await page.waitForTimeout(300);
+    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches))
+      await expect(欄).not.toBeFocused();
+    else await expect(欄, 'パソコンでは続けて打てる').toBeFocused();
+    await expect(欄).toHaveValue('1年');
+    await expect(page.getByTestId('名簿を読み取る')).toBeInViewport({ ratio: 1 });
+  });
+
   test('AI が混んでいるときは文で知らせ、貼った名簿は残る', async ({ page }) => {
     await 案内を止める(page);
     await AIを差し替える(page, [], { status: 503, 答え: {} });
