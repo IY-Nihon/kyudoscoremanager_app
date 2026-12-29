@@ -14,8 +14,7 @@ const { formatMemberName } = require('./formatMemberName');
 const {
   交代の内訳,
   出す行,
-  計の高さ,
-  計の幅,
+  計の枠,
   行の高さ,
   二行にする,
   字数,
@@ -44,8 +43,7 @@ const ArcherColumnView = React.memo(
     立の的中 = '',
     立の射数 = '',
     // 途中交代の内訳のぶんの、計の欄の大きさ（全部の列で同じ）
-    内訳の高さ = 0,
-    内訳の段 = 0,
+    内訳の枠 = '',
     埋まった立: 受け持ちの埋まった立 = '',
     // 横に並べる（名前が左、○×が右へ伸びる）。鍵も交代も規則は同じで、置き方だけ変える
     横並び: 横 = false,
@@ -57,12 +55,12 @@ const ArcherColumnView = React.memo(
   }) => {
     // 店（zustand）の購読は 1 つにまとめる（ます と同じ理由。列は 30 本ほど並ぶ）。
     // 店の手（toggleLock・立を閉じる）は呼ぶときに getState() から取る
-    const { viewScale, members, 内訳を閉じる, 自動ロックする, 自動ロックまでの秒, 計の見せ方 } =
+    const { viewScale, members, 交代の見せ方, 自動ロックする, 自動ロックまでの秒, 計の見せ方 } =
       useScoreStore(
         useShallow((状態) => ({
           viewScale: 状態.viewScale,
           計の見せ方: 状態.計の見せ方,
-          内訳を閉じる: 状態.交代の内訳を閉じる,
+          交代の見せ方: 状態.交代の見せ方,
           members: 状態.members,
           自動ロックする: 状態.自動ロックする,
           自動ロックまでの秒: 状態.自動ロックまでの秒,
@@ -92,8 +90,8 @@ const ArcherColumnView = React.memo(
     const 列の幅 = (archer.isSeparator ? UIConfig.separatorWidth : UIConfig.cellWidth) * 倍率;
     // 見るだけで開いていて（管理者でもない）、表に触れないか
     const 触れない = isReadOnly && !isAdminMode;
-    const 見出しの幅 = 計の幅(内訳を閉じる ? 0 : 内訳の段);
-    const 見出しの高さ = 計の高さ(内訳を閉じる ? 0 : 内訳の高さ);
+    const 見出し = 計の枠(内訳の枠, 交代の見せ方, 横);
+    const 内訳を閉じる = 交代の見せ方 === 2;
     /** その立の鍵がかかっているか（触れないときは出さない） */
     const 立の鍵 = (立) => !触れない && (archer.lockedBlocks?.[立] || false);
     // 間隔と計の列は立ごとに 1 つの箱。縦の表は下から上へ並ぶので、立も逆に並べる
@@ -201,7 +199,7 @@ const ArcherColumnView = React.memo(
                 : { width: '100%' }
             }
           >
-            {出す行(内訳, 横).map((一人) => {
+            {(交代の見せ方 === 1 ? 内訳 : 出す行(内訳, 横)).map((一人) => {
               // 長い名前は、縦では 2 行に折り返す（同じ姓の「(名の頭)」は次の行へ）。数は必ず出す
               const 折り返す = !横 && 字数(一人.名) > 一行の字数;
               const 字 = 折り返す
@@ -223,7 +221,8 @@ const ArcherColumnView = React.memo(
                       flex: 1,
                       fontSize: Math.max(8, 字) * 倍率,
                       lineHeight: (折り返す ? 11 : 12) * 倍率,
-                      color: 色.文字_二,
+                      // 「ほか5人」は、押すと全員分が出る目印に青くする
+                      color: 一人.まとめ ? 色.青 : 色.文字_二,
                     }}
                     numberOfLines={折り返す ? 2 : 1}
                   >
@@ -299,7 +298,7 @@ const ArcherColumnView = React.memo(
             ? {
                 flexDirection: 'row',
                 flexShrink: 0,
-                width: (UIConfig.cellWidth * shots + 見出しの幅) * 倍率,
+                width: (UIConfig.cellWidth * shots + 見出し.幅) * 倍率,
                 backgroundColor: 'transparent',
               }
             : { width: 列の幅, backgroundColor: 'transparent' }
@@ -312,7 +311,7 @@ const ArcherColumnView = React.memo(
               styles.header,
               横
                 ? {
-                    width: 見出しの幅 * 倍率,
+                    width: 見出し.幅 * 倍率,
                     height: ます高,
                     backgroundColor: 背景の色,
                     marginBottom: 0,
@@ -323,7 +322,7 @@ const ArcherColumnView = React.memo(
                   }
                 : {
                     width: 列の幅,
-                    height: 見出しの高さ * 倍率,
+                    height: 見出し.高さ * 倍率,
                     backgroundColor: 背景の色,
                     marginBottom: 0,
                     borderRightWidth: 枠の太さ,
@@ -332,16 +331,16 @@ const ArcherColumnView = React.memo(
                     borderLeftColor: 色.黒,
                   },
             ]}
-            // 押せるのは、計の列（見せ方が次へ進む）と、交代のある射手（表全体の内訳を出す・閉じる）だけ
+            // 押せるのは、計の列（見せ方が次へ進む）と、交代のある射手（表全体の内訳の見せ方が次へ進む）だけ
             disabled={!(archer.isTotalCalculator || 内訳.length > 0)}
             onPress={() =>
               archer.isTotalCalculator
                 ? 計の見せ方を次へ()
-                : useScoreStore.getState().交代の内訳を切り替える()
+                : useScoreStore.getState().交代の見せ方を次へ(見出し.まとめた列がある)
             }
             accessibilityLabel={
               内訳.length
-                ? `計 ${的中の数}中。${内訳.map((一人) => `${一人.名} ${一人.的中}`).join('、')}。${内訳を閉じる ? '押すと内訳を出します' : '押すと合計だけにします'}`
+                ? `計 ${的中の数}中。${内訳.map((一人) => `${一人.名} ${一人.的中}`).join('、')}。${内訳を閉じる ? '押すと内訳を出します' : 交代の見せ方 !== 1 && 見出し.まとめた列がある ? '押すと全員分を出します' : '押すと合計だけにします'}`
                 : undefined
             }
           >

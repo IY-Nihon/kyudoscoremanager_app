@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { 交代の内訳, 出す行, 内訳の大きさ, 計の高さ, 計の幅, 二行にする } = require('../src/kotaiNoUchiwake');
+const { 交代の内訳, 出す行, 内訳の枠を作る, 計の枠, 二行にする } = require('../src/kotaiNoUchiwake');
 const { UIConfig } = require('../src/uiConfig');
 
 const 射手 = (substitutions) => ({
@@ -44,17 +44,23 @@ test('出す行：縦は 4 行、横は 6 行まで。残りは人数と的中�
   assert.strictEqual(出す行(八人.slice(0, 4), false).length, 4);
 });
 
-test('計の欄：交代が無ければ元の大きさ。長い名前の列は折り返すぶん高くなる', () => {
-  assert.deepStrictEqual(内訳の大きさ([射手({}), null]), { 高さ: 0, 段: 0 });
-  assert.deepStrictEqual(内訳の大きさ(undefined), { 高さ: 0, 段: 0 });
-  assert.strictEqual(計の高さ(0), UIConfig.headerHeight);
-  assert.strictEqual(計の幅(0), UIConfig.cellWidth);
-  const 短い = 内訳の大きさ([射手({ 4: '乙' })]);
-  const 長い = 内訳の大きさ([射手({ 4: '長谷川慎太郎' })]);
-  assert.ok(長い.高さ > 短い.高さ);
-  // 同じ姓が居ると「姓(名の頭)」になるので、そのぶんも見る
+test('計の欄：交代が無ければ元の大きさ。全員分・合計だけで大きさが替わる', () => {
+  const 元 = { 高さ: UIConfig.headerHeight, 幅: UIConfig.cellWidth, まとめた列がある: false };
+  assert.strictEqual(内訳の枠を作る([射手({}), null]), '');
+  assert.strictEqual(内訳の枠を作る(undefined), '');
+  assert.deepStrictEqual(計の枠('', 0, false), 元);
+  assert.deepStrictEqual(計の枠(undefined, 1, true), 元);
+  const 二人 = 内訳の枠を作る([射手({ 4: '乙' })]);
+  assert.deepStrictEqual(計の枠(二人, 2, false), 元);
+  assert.strictEqual(計の枠(二人, 0, false).高さ, 計の枠(二人, 1, false).高さ);
+  const 八人 = 内訳の枠を作る([射手({ 1: '乙', 2: '丙', 3: '丁', 4: '戊', 5: '己', 6: '庚', 7: '辛' })]);
+  assert.strictEqual(計の枠(八人, 0, false).まとめた列がある, true);
+  assert.ok(計の枠(八人, 1, false).高さ > 計の枠(八人, 0, false).高さ);
+  assert.ok(計の枠(八人, 1, true).幅 > 計の枠(八人, 0, true).幅);
+  // 長い名前・同じ姓（姓(名の頭)）は、折り返すぶん高い
   const 名簿 = [{ name: '長谷川 慎' }, { name: '長谷川 太一' }];
-  assert.ok(内訳の大きさ([射手({ 4: '長谷川 慎' })], 名簿).高さ > 短い.高さ);
+  for (const 名 of ['長谷川慎太郎', '長谷川 慎'])
+    assert.ok(計の枠(内訳の枠を作る([射手({ 4: 名 })], 名簿), 0, false).高さ > 計の枠(二人, 0, false).高さ);
 });
 
 test('長い名前は、かっこの前か真ん中で折る', () => {

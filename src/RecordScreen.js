@@ -1025,7 +1025,7 @@ const RecordScreen = () => {
             style={{ flexGrow: 0, flexShrink: 1 }}
           >
             <View style={{ flexDirection: 'column' }}>
-              <LabelColumn shots={shotsPerRound} 横並び 内訳の段={列の見立て[0]?.内訳の段} />
+              <LabelColumn shots={shotsPerRound} 横並び 内訳の枠={列の見立て[0]?.内訳の枠} />
               {一覧.map((射手, 順) => (
                 <ArcherColumnView
                   key={typeof 射手.id === 'string' ? 射手.id : `行-${順}`}
@@ -1475,7 +1475,7 @@ const RecordScreen = () => {
               >
                 <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                   <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
-                    <LabelColumn shots={shotsPerRound} 内訳の高さ={列の見立て[0]?.内訳の高さ} />
+                    <LabelColumn shots={shotsPerRound} 内訳の枠={列の見立て[0]?.内訳の枠} />
                   </View>
                   <ScrollView
                     horizontal
