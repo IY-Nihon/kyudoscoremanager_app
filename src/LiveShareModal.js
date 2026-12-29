@@ -80,7 +80,7 @@ const LiveShareModal = ({ visible, onClose }) => {
       <View style={styles.外}>
         <View style={styles.箱}>
           <Text style={styles.見出し}>ライブをリンクで共有</Text>
-          <ScrollView style={{ maxHeight: 420 }}>
+          <ScrollView style={{ maxHeight: 420, flexShrink: 1 }}>
             {出来上がり
               ? 出来たところ(出来上がり, 写して知らせる, 延ばせる, (新しい期限) =>
                   出来上がりを置く((前) => (前 ? { ...前, 期限: 新しい期限 } : 前))
@@ -247,7 +247,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
-  箱: { width: '100%', maxWidth: 420, backgroundColor: 色.白, borderRadius: 14, padding: 18 },
+  // 画面より高くならないようにする。入りきらない分は、中の流す所だけが縮む（題と「閉じる」はいつも見える。12/29）
+  箱: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '100%',
+    backgroundColor: 色.白,
+    borderRadius: 14,
+    padding: 18,
+  },
   見出し: { fontSize: 18, fontWeight: 'bold', color: 色.文字, marginBottom: 10 },
   説明: { fontSize: 13, color: 色.文字_二, lineHeight: 19, marginBottom: 14 },
   小見出し: { fontSize: 13, fontWeight: 'bold', color: 色.文字, marginTop: 14, marginBottom: 6 },

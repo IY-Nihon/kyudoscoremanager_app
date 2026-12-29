@@ -2369,7 +2369,7 @@ const OCRRecordModal = ({
           )}
 
           {step === 'analyzing' && (
-            <View style={styles.centerBox}>
+            <ScrollView style={styles.centerWaku} contentContainerStyle={styles.centerBox}>
               <Text style={styles.段の見出し}>
                 {mode === 'record' ? '記録表を読み取っています' : '立ち順表を読み取っています'}
               </Text>
@@ -2448,7 +2448,7 @@ const OCRRecordModal = ({
               >
                 <Text style={styles.やめるボタンの字}>キャンセル</Text>
               </TouchableOpacity>
-            </View>
+            </ScrollView>
           )}
 
           {step === 'dates' && 日付ごとの行 && (

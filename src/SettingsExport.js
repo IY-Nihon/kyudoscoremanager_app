@@ -1,6 +1,7 @@
 'use strict';
 
 const 役の決まり = require('./yaku');
+const { 流せる窓 } = require('./NagaseruMado');
 const { 色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
 // 記録の選び方とシートの組み方は src/kakidashiNoHyou.js（数え方は分析画面と同じ statsRules）
@@ -243,11 +244,11 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
       <Modal visible={見える} transparent animationType="fade" onRequestClose={() => 閉じる()}>
         <View style={styles.modalBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => 閉じる()} />
-          <View style={styles.modalContent}>
+          <流せる窓 style={[styles.modalContent, { maxHeight: '94%' }]}>
             <Text style={styles.modalTitle}>Excel形式で書き出し</Text>
             {確かめる範囲 && 中身 ? (
               <>
-                <ScrollView style={{ width: '100%', maxHeight: 360 }} testID="書き出す内容">
+                <ScrollView style={{ width: '100%', maxHeight: 360, flexShrink: 1 }} testID="書き出す内容">
                   {!自分の分だけ && (
                     <>
                       <View style={確かめの形.切り替え}>
@@ -348,7 +349,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                 </View>
               </>
             ) : 絞り込みを開く ? (
-              <ScrollView style={{ width: '100%', maxHeight: 450 }}>
+              <ScrollView style={{ width: '100%', maxHeight: 450, flexShrink: 1 }}>
                 <View style={styles.filterGroup}>
                   <Text style={styles.filterLabel}>出力形式</Text>
                   <View style={styles.flexRow}>
@@ -590,7 +591,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                 </View>
               </>
             )}
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       <CustomCalendarModal

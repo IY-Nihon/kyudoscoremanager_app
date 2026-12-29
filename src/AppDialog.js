@@ -227,10 +227,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 24,
+    paddingVertical: 8,
   },
-  札: { width: '100%', maxWidth: 400, backgroundColor: 色.白, borderRadius: 14, overflow: 'hidden' },
+  // 低い画面（横向き）でも「OK」が画面の外に出ないよう、高さは画面まで。縮むのは文の枠だけ（12/29）
+  札: {
+    width: '100%',
+    maxWidth: 400,
+    maxHeight: '100%',
+    backgroundColor: 色.白,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
   題: { fontSize: 17, fontWeight: 'bold', color: 色.文字, paddingHorizontal: 20, paddingTop: 20 },
-  文の枠: { maxHeight: 320 },
+  文の枠: { maxHeight: 320, flexShrink: 1 },
   文の中: { padding: 20 },
   文: { fontSize: 15, color: 色.文字, lineHeight: 22 },
   ボタンの列: {

@@ -9,6 +9,7 @@
 
 const React = require('react');
 const { View, Text, Pressable, Modal, StyleSheet } = require('./rn');
+const { 流せる窓 } = require('./NagaseruMado');
 const { 色 } = require('./iro.js');
 const お試し = require('./otameshi');
 
@@ -24,7 +25,8 @@ const 部の説明 = Object.freeze({
  * 印は住所から消す（読み込み直しや戻るで、また開かないように）
  */
 function 住所でお試しを頼まれたか() {
-  if (typeof window === 'undefined' || !window.location || typeof URLSearchParams === 'undefined') return false;
+  if (typeof window === 'undefined' || !window.location || typeof URLSearchParams === 'undefined')
+    return false;
   const 印 = new URLSearchParams(window.location.search).has('otameshi');
   if (印 && window.history && typeof window.history.replaceState === 'function') {
     const 住所 = new URL(window.location.href);
@@ -56,7 +58,7 @@ function お試しの入口() {
       <Text style={styles.入口の説明}>架空の部で、記録・分析・出欠などの機能を触れます</Text>
       <Modal visible={開いている} transparent animationType="slide" onRequestClose={() => 開くを置く(false)}>
         <View style={styles.幕}>
-          <View style={styles.選ぶ窓} testID="お試しの部を選ぶ">
+          <流せる窓 style={styles.選ぶ窓} testID="お試しの部を選ぶ">
             <View style={styles.窓の頭}>
               <Text style={styles.窓の見出し}>どんな部で試しますか</Text>
               <Pressable
@@ -102,7 +104,7 @@ function お試しの入口() {
             >
               <Text style={styles.始めるの字}>お試しを始める</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
     </View>

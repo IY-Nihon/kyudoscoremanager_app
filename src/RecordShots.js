@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色 } = require('./iro.js');
+const { 流せる窓 } = require('./NagaseruMado');
 const { View, ScrollView, StyleSheet, Text, Modal, TextInput, Pressable, TouchableOpacity } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 // 見た目の決まりは、切り出した窓と分け合うので別のファイル（2026-10-05）
@@ -134,7 +135,7 @@ const 射数を減らす確認の窓 = ({
         activeOpacity={1}
         onPress={() => 射数を減らす確認を出す(false)}
       />
-      <View style={styles.modalContent}>
+      <流せる窓 style={styles.modalContent}>
         <Text style={styles.modalTitle}>射数を減らしますか？</Text>
         <Text style={styles.modalMessage}>
           射数を{減らす先の射数}射に減らすと、後ろの入力済みデータがすべて削除されます。よろしいですか？
@@ -157,7 +158,7 @@ const 射数を減らす確認の窓 = ({
             <Text style={[styles.modalBtnText, { color: 色.白 }]}>削除して変更</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </流せる窓>
     </View>
   </Modal>
 );
@@ -182,7 +183,7 @@ const 射数の自由入力の窓 = ({
         activeOpacity={1}
         onPress={() => 射数の入力窓を出す(false)}
       />
-      <View style={styles.modalContent}>
+      <流せる窓 style={styles.modalContent}>
         <Text style={styles.modalTitle}>射数の詳細設定</Text>
         <Text style={styles.modalMessage}>1〜500本の間で入力してください</Text>
         <TextInput
@@ -216,7 +217,7 @@ const 射数の自由入力の窓 = ({
             <Text style={[styles.modalBtnText, { color: 色.白 }]}>決定</Text>
           </Pressable>
         </View>
-      </View>
+      </流せる窓>
     </View>
   </Modal>
 );
