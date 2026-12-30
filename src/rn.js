@@ -78,11 +78,25 @@ StyleSheet.create = function create(styles) {
  * 窓。開いているあいだは、戻るボタンで onRequestClose を呼んで閉じる（src/backToClose.js）。
  * 素のままだと、窓を開いたまま戻るを押すと前のタブへ移り、窓が開いたまま残る。
  * 閉じる手（onRequestClose）を渡していない窓は、戻るで閉じない（今までどおり）
+ *
+ * 開いたときの焦点は、窓そのもの（role=dialog）に当てる（tabIndex: -1）。素のままだと、いちばん初めの部品
+ * ＝窓の外の「押すと閉じる幕」に当たり、TalkBack が名前の無い物として読み、2 回たたくと窓が閉じた。
+ * 窓に当たれば、aria-label の題を読む（2026-12-31 仮想の Android の本物の TalkBack で見つけた）
  */
 const { 戻るで閉じる } = require('./backToClose');
+let 窓の枠を消した = false;
+/** 窓に焦点が当たったときの、画面いっぱいの青い枠を出さない（押せる物ではないので、枠は要らない） */
+const 窓の枠を消す = () => {
+  if (窓の枠を消した || typeof document === 'undefined') return;
+  窓の枠を消した = true;
+  const 札 = document.createElement('style');
+  札.textContent = '[aria-modal=true]:focus{outline:none}';
+  document.head.appendChild(札);
+};
 const Modal = React.forwardRef(function Modal(props, ref) {
   戻るで閉じる(props.visible !== false, props.onRequestClose);
-  return React.createElement(RN.Modal, Object.assign({ ref }, props));
+  窓の枠を消す();
+  return React.createElement(RN.Modal, Object.assign({ ref, tabIndex: -1 }, props));
 });
 Modal.displayName = 'Modal';
 
