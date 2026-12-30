@@ -12,7 +12,6 @@ const {
   ActivityIndicator,
   Modal,
   StyleSheet,
-  useWindowDimensions,
 } = require('./rn');
 const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
@@ -32,6 +31,7 @@ const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
 const 待ち = require('./ocrMatsu');
 const { useAIの側, useAIの下の余白 } = require('./aiNoKado');
+const { use横長 } = require('./yokonaga');
 // 運営が写真・予定表の読み取りを止めているときの案内
 const 運営の印 = require('./shirase');
 const { 止めの札 } = require('./ShiraseObi');
@@ -55,8 +55,7 @@ const fs = _fsModule || { readAsStringAsync: () => Promise.resolve(''), Encoding
 const AttendanceScreen = () => {
   // 横向きのスマホ。題と 3 段の切り替えで画面が埋まり、一覧が 1 人も見えなかった（12/29 本人）。
   // 題を出さず切り替えを 1 段にまとめ、一覧は 2 列、暦は低くして横に並べる
-  const 窓 = useWindowDimensions();
-  const 横長 = 窓.height < 480 && 窓.width >= 560;
+  const 横長 = use横長();
   const AIは左 = useAIの側() === 'left';
   const 下の余白 = useAIの下の余白();
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す

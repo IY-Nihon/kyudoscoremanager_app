@@ -21,6 +21,35 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 28, fontWeight: 'bold', color: 色.文字 },
   content: { padding: 16 },
+  ふりかえり: {
+    minHeight: 44,
+    marginTop: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 色.地,
+  },
+  // ここから横向きのスマホ（src/yokonaga.js）。順位は 2 列
+  横の帯: { height: SAFE_TOP_PADDING, backgroundColor: 色.白 },
+  横の題の行: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 44,
+    marginVertical: 4,
+  },
+  横の題: { fontSize: 22 },
+  横のふりかえり: { marginTop: 0, paddingHorizontal: 16, backgroundColor: 色.白 },
+  横の順位: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 0, rowGap: 8 },
+  横の人: { width: '49.4%' },
+  横の選外: {
+    width: '100%',
+    marginTop: 8,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 8,
+  },
   filtersCard: Object.assign(
     { backgroundColor: 色.白, borderRadius: 16, padding: 16, marginBottom: 16 },
     getShadowStyle({ shadowOpacity: 0.05, shadowRadius: 10, elevation: 3 })

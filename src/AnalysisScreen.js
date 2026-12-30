@@ -31,6 +31,7 @@ const { 部員の詳細の窓 } = require('./AnalysisMemberDetail');
 const { 部のふりかえりの窓 } = require('./FurikaeriBuModal');
 const { ふりかえる年 } = require('./furikaeriBu');
 const { useAIの下の余白 } = require('./aiNoKado');
+const { use横長 } = require('./yokonaga');
 
 const AnalysisScreen = ({ navigation }) => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
@@ -102,6 +103,7 @@ const AnalysisScreen = ({ navigation }) => {
   // 狭いときは率だけにする。射数は右端の柱に出ているので、意味は落ちない
   const 画面の幅 = useWindowDimensions().width;
   const 狭い画面 = 画面の幅 < 360;
+  const 横長 = use横長();
   // タグの並びは横に流す。パソコンの車の動きは横に読み替える
   const タグの横流し = use横流し();
   // 分析グラフの点タップ→履歴一覧の該当セッション詳細に飛び、対象者の列までスクロールする
@@ -688,37 +690,35 @@ const AnalysisScreen = ({ navigation }) => {
       </View>
     </View>
   );
+  const 題とふりかえり = (
+    <>
+      <Text style={[styles.title, 横長 && styles.横の題]}>的中分析</Text>
+      {自分の分だけ || !振返の年 ? null : (
+        <TouchableOpacity
+          testID="振返を開く"
+          accessibilityRole="button"
+          onPress={() => ふりかえるを置く(true)}
+          style={[styles.ふりかえり, 横長 && styles.横のふりかえり]}
+        >
+          <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{振返の年}年のふりかえり</Text>
+        </TouchableOpacity>
+      )}
+    </>
+  );
   return (
     <View style={styles.safeArea}>
-      <View style={styles.header}>
-        <Text style={styles.title}>的中分析</Text>
-        {自分の分だけ || !振返の年 ? null : (
-          <TouchableOpacity
-            testID="振返を開く"
-            accessibilityRole="button"
-            onPress={() => ふりかえるを置く(true)}
-            style={{
-              minHeight: 44,
-              marginTop: 8,
-              borderRadius: 10,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 色.地,
-            }}
-          >
-            <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{振返の年}年のふりかえり</Text>
-          </TouchableOpacity>
-        )}
-        {ふりかえる && 振返の年 ? (
-          <部のふりかえりの窓 年={振返の年} 閉じる={() => ふりかえるを置く(false)} />
-        ) : null}
-      </View>
+      {/* 横向きでは、題とふりかえりも一覧と一緒に流す（12/30 本人・案C）。上のタブの帯の場所だけ残す */}
+      {横長 ? <View style={styles.横の帯} /> : <View style={styles.header}>{題とふりかえり}</View>}
+      {ふりかえる && 振返の年 ? (
+        <部のふりかえりの窓 年={振返の年} 閉じる={() => ふりかえるを置く(false)} />
+      ) : null}
       {引く.しるし}
       <ScrollView
         ref={引く.ref}
-        contentContainerStyle={[styles.content, { paddingBottom: 16 + 下の余白 }]}
+        contentContainerStyle={[styles.content, 横長 && { paddingTop: 0 }, { paddingBottom: 16 + 下の余白 }]}
         {...位置の控え}
       >
+        {横長 && <View style={styles.横の題の行}>{題とふりかえり}</View>}
         <View style={styles.filtersCard}>
           <View style={{ marginBottom: 16 }}>
             <View
@@ -1109,11 +1109,11 @@ const AnalysisScreen = ({ navigation }) => {
           </View>
         )}
         {!自分の分だけ && (
-          <View style={styles.listContainer}>
+          <View style={[styles.listContainer, 横長 && styles.横の順位]}>
             {順位つき.map((部員) => (
               <TouchableOpacity
                 key={typeof 部員.id === 'string' ? 部員.id : `member-${部員.name}`}
-                style={styles.rowCard}
+                style={[styles.rowCard, 横長 && styles.横の人]}
                 onPress={() => 詳細の部員を置く(部員)}
               >
                 <View style={styles.rowLeft}>
@@ -1146,13 +1146,14 @@ const AnalysisScreen = ({ navigation }) => {
               </TouchableOpacity>
             ))}
             {順位に入らない.length > 0 && (
-              <View style={{ marginTop: 24 }}>
+              <View style={[{ marginTop: 24 }, 横長 && styles.横の選外]}>
                 <View
                   style={{
                     padding: 10,
                     backgroundColor: 色.地,
                     borderRadius: 8,
                     marginBottom: 8,
+                    width: '100%',
                     flexDirection: 'row',
                     alignItems: 'center',
                   }}
@@ -1170,7 +1171,7 @@ const AnalysisScreen = ({ navigation }) => {
                 {順位に入らない.map((部員) => (
                   <TouchableOpacity
                     key={typeof 部員.id === 'string' ? 部員.id : `low-member-${部員.name}`}
-                    style={[styles.rowCard, { opacity: 0.6 }]}
+                    style={[styles.rowCard, { opacity: 0.6 }, 横長 && styles.横の人]}
                     onPress={() => 詳細の部員を置く(部員)}
                   >
                     <View style={styles.rowLeft}>
@@ -1192,7 +1193,9 @@ const AnalysisScreen = ({ navigation }) => {
               </View>
             )}
             {順位に入る.length === 0 && (
-              <Text style={styles.noDataText}>条件に一致するメンバーがいません</Text>
+              <Text style={[styles.noDataText, 横長 && { width: '100%' }]}>
+                条件に一致するメンバーがいません
+              </Text>
             )}
           </View>
         )}
