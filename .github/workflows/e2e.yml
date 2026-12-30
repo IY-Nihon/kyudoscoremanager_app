@@ -137,6 +137,10 @@ jobs:
         env:
           STG_OWNER_TOKEN: ${{ steps.auth.outputs.access_token }}
           GREP: ${{ inputs.grep }}
-        run: npx playwright test --project=スマホ --project=iPhone --project=パソコン --no-deps --shard=${{ matrix.shard }}/20 --pass-with-no-tests ${GREP:+--grep="$GREP"}
+        # 検査用ブラウザの故障（Linux の WebKit だけ）で落ちた検査は、見分けてやり直す。ブラウザの細かい記録は出さない
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/e2e-kowareta.mjs --project=スマホ --project=iPhone --project=パソコン --no-deps --shard=${{ matrix.shard }}/20 --pass-with-no-tests ${GREP:+--grep="$GREP"} 2>&1 | grep -av 'pw:browser'
       - if: always()
         run: rm -f "$RUNNER_TEMP/sa.json" .env.development.local
