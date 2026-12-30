@@ -28,6 +28,7 @@ const ExpoHaptics = require('expo-haptics');
 const { EditSessionModal } = require('./EditSessionModal');
 // 戻るボタンで記録詳細を閉じる（窓は src/rn.js の Modal が同じことをする）
 const { 戻るで閉じる } = require('./backToClose');
+const Alert = require('./alertBridge').default;
 const { ArcherActionModal } = require('./ArcherActionModal');
 const { ManualSubstitutionModal } = require('./ManualSubstitutionModal');
 const { formatMemberName } = require('./formatMemberName');
@@ -1240,10 +1241,27 @@ const HistoryScreen = () => {
     );
     updateSession(見ている記録.id, { archers: 直した });
   };
+  // 保存した記録の射手は、消すと○×ごと無くなり、元に戻せない。確かめてから（12/31 本人）。間隔・計・○×の無い列は、そのまま消す
   const 射手を消す = (射手ID) => {
     if (!見ている記録) return;
-    const 残り = 見ている記録.archers.filter((射手) => 射手.id !== 射手ID);
-    updateSession(見ている記録.id, { archers: 残り });
+    const 記録ID = 見ている記録.id;
+    const 消す = () => {
+      const 今の = useScoreStore.getState().sessions.find((記録) => 記録 && 記録.id === 記録ID);
+      if (今の)
+        updateSession(記録ID, { archers: 並びにする(今の.archers).filter((射手) => 射手.id !== 射手ID) });
+    };
+    const 射手 = 並びにする(見ている記録.archers).find((一人) => 一人.id === 射手ID);
+    const 引いた =
+      !!射手 && !射手.isSeparator && !射手.isTotalCalculator && 並びにする(射手.marks).some(Boolean);
+    if (!引いた) return 消す();
+    Alert.alert(
+      `${formatMemberName(射手.name) || 'この射手'}を削除しますか？`,
+      'この記録から、○×ごと消えます。元には戻せません。',
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        { text: '削除する', style: 'destructive', onPress: 消す },
+      ]
+    );
   };
   const 人を選ぶ = (射手ID, 順) => {
     if (直せる && !ゴミ箱を見ている) {
@@ -1793,6 +1811,7 @@ const HistoryScreen = () => {
         onSetGuestName={(名前) => 客の名を付ける(選んだ射手ID, 名前)}
         onClearName={() => 名前を外す(選んだ射手ID)}
         onDeleteArcher={射手を消す}
+        横に並べている={!!横に並べる}
         onAddArcher={(位置) => {
           if (!見ている記録) return;
           const 新しい射手 = newArcher(見ている記録.shotCount || 8);

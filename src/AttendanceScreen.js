@@ -26,7 +26,13 @@ const { getShadowStyle } = require('./shadowStyle');
 const { db } = require('./db');
 const firestore = require('./kumo').Firestore;
 // 出欠の自動判定。交代で入った人も数えるため、決まりは切り出してある
-const { 日付の文字, その日の出欠, 練習日で数える, その年度に現役だったか } = require('./attendanceRules');
+const {
+  日付の文字,
+  日ごとに分ける,
+  その日の出欠,
+  練習日で数える,
+  その年度に現役だったか,
+} = require('./attendanceRules');
 const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
 const 待ち = require('./ocrMatsu');
@@ -265,11 +271,13 @@ const AttendanceScreen = () => {
     Alert.alert(見出し, 文);
   };
   const todayStr = getLocalDateString(new Date());
+  // 記録を日付ごとに分けておく（人の窓は 1 日 1 行ずつ描くので、行のたびに全部の記録を見比べない。12/31）
+  const 日ごとの記録 = React.useMemo(() => 日ごとに分ける(sessions), [sessions]);
   const getAttendanceStatus = (dateStr, memberId) => {
     const member = members.find((部員) => String(部員.id) === String(memberId));
     // 欠席かは、出席率と同じく「見ている年度に現役だったか」で見る（A11）
     return その日の出欠(
-      sessions,
+      日ごとの記録.get(dateStr) || [],
       practiceDays,
       member || { id: memberId, grade: 99 },
       dateStr,
@@ -295,15 +303,26 @@ const AttendanceScreen = () => {
   // その年度に現役だったか（留年等も考慮）。出席率の分母を「期間の練習日数」にするかどうか
   // 卒業・退部した人は、最後に現役だった年度（無ければ期から推し量る）までなら現役扱い。AI の出欠の道具と同じ見方
   // （src/attendanceRules.js の その年度に現役だったか）
-  const isActiveInYear = (部員) =>
-    その年度に現役だったか(部員, currentFiscalYear, useScoreStore.getState().currentFreshmanTerm);
+  const 新入生の期 = useScoreStore((状態) => 状態.currentFreshmanTerm);
+  const isActiveInYear = (部員) => その年度に現役だったか(部員, currentFiscalYear, 新入生の期);
   // 表示している期間の練習日だけで数える（練習日で数える は日付の範囲で絞るので、絞った練習日をそのまま渡す）
-  const 絞った練習日 = Object.fromEntries(filteredPracticeDays.map((日) => [日, practiceDays[日]]));
-  // 区分で絞るのは人だけ（出席率の分母の練習日は同じ）
-  const stats = 練習日で数える(区.区分で絞る(members, 区分の絞り), sessions, 絞った練習日, {
-    今日: todayStr,
-    現役か: isActiveInYear,
-  })
+  const 日の並び = filteredPracticeDays.join();
+  // 区分で絞るのは人だけ（出席率の分母の練習日は同じ）。元の値が変わったときだけ数え直す（予定表を読んでいる間は
+  // 1 秒ごとに描き直すので、そのたびに数えない。12/31）
+  const 数えた = React.useMemo(
+    () =>
+      練習日で数える(
+        区.区分で絞る(members, 区分の絞り),
+        sessions,
+        Object.fromEntries((日の並び ? 日の並び.split(',') : []).map((日) => [日, true])),
+        {
+          今日: todayStr,
+          現役か: (部員) => その年度に現役だったか(部員, currentFiscalYear, 新入生の期),
+        }
+      ),
+    [members, sessions, 日の並び, 区分の絞り, todayStr, currentFiscalYear, 新入生の期, 決まり]
+  );
+  const stats = 数えた
     .map(({ 部員, 出席, 遅刻, 早退, 欠席, 来た回数, 練習日数, 出席率 }) => ({
       ...部員,
       rate: 出席率,

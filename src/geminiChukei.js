@@ -132,6 +132,15 @@ async function SDKの設定() {
  * 中継が受けるのは一覧と generateContent（と流し読み）だけ
  */
 async function 中継へfetch(道, init) {
+  // AI でない呼び出し（ログイン・合言葉・期限の延長・改善の控えなど）は、答えが来ないまま待ち続けないよう区切る。
+  // 呼ぶ側が signal を渡したときと、AI（/v1beta。長く待つことがある）には付けない（12/31）
+  if (
+    !道.startsWith('/v1beta') &&
+    !(init && init.signal) &&
+    typeof AbortSignal !== 'undefined' &&
+    AbortSignal.timeout
+  )
+    init = { ...(init || {}), signal: AbortSignal.timeout(道.startsWith('/hozon') ? 120000 : 30000) };
   if (!中継がある())
     throw new Error(
       'AI機能の設定が見つかりません。運営者（kyudoteamscorenote.dev@gmail.com）にお知らせください。'

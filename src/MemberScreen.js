@@ -434,7 +434,21 @@ const MemberScreen = () => {
                 accessibilityRole="button"
                 accessibilityLabel="この弓具の記録を削除"
                 aria-label="この弓具の記録を削除"
-                onPress={() => deleteEquipment(部員.id, item.id)}
+                // 消すと戻せないので、確かめてから（12/31 本人）
+                onPress={() =>
+                  Alert.alert(
+                    'この弓具の記録を削除しますか？',
+                    `${new Date(item.date).toLocaleDateString('ja-JP')}の記録が消えます。元には戻せません。`,
+                    [
+                      { text: 'キャンセル', style: 'cancel' },
+                      {
+                        text: '削除する',
+                        style: 'destructive',
+                        onPress: () => deleteEquipment(部員.id, item.id),
+                      },
+                    ]
+                  )
+                }
                 style={{ padding: 4 }}
               >
                 <Icons.Ionicons name="trash-outline" size={20} color={色.赤} />
@@ -862,11 +876,28 @@ const MemberScreen = () => {
                       決まり.学年なし ? { joinedYear: 入会した年 } : {}
                     )
                   );
-                else
-                  addMember(名前の下書き, 性別の下書き, 学年, 期, {
-                    divisionIds: 区分,
-                    joinedYear: 決まり.学年なし ? 入会した年 : null,
-                  });
+                else {
+                  const 登録する = () => {
+                    addMember(名前の下書き, 性別の下書き, 学年, 期, {
+                      divisionIds: 区分,
+                      joinedYear: 決まり.学年なし ? 入会した年 : null,
+                    });
+                    編集の窓を出す(false);
+                  };
+                  // 二重の登録は、記録が 2 人に分かれて気づきにくい。同じ名前の人がいるときだけ確かめる（12/31）
+                  const 比べる名 = (名) => String(名 || '').replace(/\s+/g, '');
+                  if (members.some((部員) => 比べる名(部員.name) === 比べる名(名前の下書き)))
+                    Alert.alert(
+                      '同じ名前のメンバーがいます',
+                      `${名前の下書き.trim()}さんを、もう1人登録しますか？`,
+                      [
+                        { text: 'キャンセル', style: 'cancel' },
+                        { text: '登録する', onPress: 登録する },
+                      ]
+                    );
+                  else 登録する();
+                  return;
+                }
                 編集の窓を出す(false);
               }}
             >

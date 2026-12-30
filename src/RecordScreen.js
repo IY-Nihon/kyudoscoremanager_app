@@ -407,7 +407,11 @@ const RecordScreen = () => {
   React.useEffect(() => {
     if (閉じたますを押した時刻 > 0 && 閉じた知らせを出した.current < 閉じたますを押した時刻) {
       閉じた知らせを出した.current = 閉じたますを押した時刻;
-      知らせる('このマスはロックされています。長押しで解除できます');
+      知らせる(
+        useScoreStore.getState().閉じたのは立の鍵
+          ? 'この立ちはロックされています。赤い鍵を押すと解除できます'
+          : 'このマスはロックされています。長押しで解除できます'
+      );
       ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Warning);
     }
   }, [閉じたますを押した時刻]);

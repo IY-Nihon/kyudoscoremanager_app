@@ -94,6 +94,8 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
       下書きの記録.current = session.id;
       題を置く(session.title || '');
       覚え書きを置く(session.note || '');
+      // 前に開いた記録で打ちかけたタグを、別の記録へ持ち込まない
+      タグの下書きを置く('');
       本数を置く(session.shotCount || 8);
       // 古い記録は includeInStats を持たない（未設定＝含める。statsRules の 集計に入れるか と同じ）。
       // そのまま置くと切りに見え、ほかを直して保存しただけで統計から外れた
@@ -119,10 +121,11 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
     }
   }, [session, visible, allMembers]);
   /** タグを 1 つ足す（整えて、同じものがあれば足さない） */
-  const タグを足す = (文) => {
+  const 足したタグたち = (文) => {
     const 整えた = normalizeTag(文);
-    if (整えた && !タグたち.map(normalizeTag).includes(整えた)) タグたちを置く([...タグたち, 整えた]);
+    return 整えた && !タグたち.map(normalizeTag).includes(整えた) ? [...タグたち, 整えた] : タグたち;
   };
+  const タグを足す = (文) => タグたちを置く(足したタグたち(文));
   const 下書きのタグを足す = () => {
     タグを足す(タグの下書き);
     タグの下書きを置く('');
@@ -141,7 +144,8 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
       date: 日付.getTime(),
       includeInStats: 統計に入れる,
       shotCount: 本数,
-      tags: タグたち,
+      // 打ったまま「追加」を押していないタグも入れる（前は黙って消えた。12/31）
+      tags: 足したタグたち(タグの下書き),
     };
     if (isAdminMode) {
       変更.attendance = attendanceEdit;
@@ -195,6 +199,14 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
     onClose();
     ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Success);
   };
+  // 射数を変えると○×が切り捨てられるか。射数の入っていない古い記録は 8 射として開くので、増やしたつもりでも
+  // 入っている○×より短いことがある（記録の射数と比べていたので、確かめが出なかった。12/31）
+  const 射数で消える = () =>
+    本数 !== 開いたときの値.current.shotCount &&
+    (本数 < 開いたときの値.current.shotCount ||
+      ((session && session.archers) || []).some((射手) =>
+        ((射手 && 射手.marks) || []).slice(本数).some(Boolean)
+      ));
   /** 出席管理の見出しの横の、まとめて置くボタン */
   const まとめのボタン = (字, 字の色, 地, 押した) => (
     <TouchableOpacity
@@ -444,7 +456,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
               disabled={!(本数 >= 1)}
               onPress={() => {
                 if (!(本数 >= 1)) return;
-                if (session && 本数 < session.shotCount) 射数の確認を出す(true);
+                if (射数で消える()) 射数の確認を出す(true);
                 else 保存する();
               }}
             >

@@ -822,11 +822,15 @@ const SettingsScreen = ({ navigation } = {}) => {
               </>
             )}
             <View style={styles.footer}>
-              <Text style={styles.statusText}>
+              <Text style={[styles.statusText, !isNetworkOnline && { color: 基本色.灰 }]}>
                 {'● '}
                 {isNetworkOnline ? '接続済み' : '未接続'}
                 {' | '}
-                {lastSyncTime ? `最終同期: ${new Date(lastSyncTime).toLocaleString('ja-JP')}` : syncStatus}
+                {lastSyncTime
+                  ? `最終同期: ${new Date(lastSyncTime).toLocaleString('ja-JP')}`
+                  : syncStatus === 'IDLE'
+                    ? '未同期'
+                    : syncStatus}
               </Text>
               {/* 多くのアプリと同じく、バージョン表記の足元に小さく置く。 */
               /* 一覧の行にすると設定画面が煩雑になるが、無くすと */

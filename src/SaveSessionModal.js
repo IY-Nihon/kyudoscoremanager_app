@@ -82,7 +82,10 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
   // 開き直したら、また押せる
   const 保存した = React.useRef(false);
   React.useEffect(() => {
-    if (visible) 保存した.current = false;
+    if (!visible) return;
+    保存した.current = false;
+    // いつも初めの段から（除外の確かめで閉じると、次に開いたときもそこから始まっていた。12/31）
+    統計を聞いているを置く(false);
   }, [visible]);
   const 保存する = (統計に入れる) => {
     if (保存した.current) return;
@@ -99,7 +102,8 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      // 端末の戻る：除外の確かめなら前の段へ（画面の「戻る」と同じ）
+      onRequestClose={() => (統計を聞いている ? 統計を聞いているを置く(false) : onClose())}
     >
       <View style={styles.overlay}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={Keyboard.dismiss} />

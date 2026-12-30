@@ -1121,6 +1121,9 @@ const AnalysisScreen = ({ navigation }) => {
             {型の節(自分の期間の成績 || 自分の行, selectedTrendLabel)}
           </View>
         )}
+        {自分の分だけ && !自分の行 && (
+          <Text style={styles.noDataText}>この条件に合う記録がまだありません</Text>
+        )}
         {!自分の分だけ && (
           <View style={styles.searchBarContainer}>
             <View style={styles.searchBar}>
@@ -1229,7 +1232,7 @@ const AnalysisScreen = ({ navigation }) => {
                 ))}
               </View>
             )}
-            {順位に入る.length === 0 && (
+            {順位つき.length === 0 && 順位に入らない.length === 0 && (
               <Text style={[styles.noDataText, 横長 && { width: '100%' }]}>
                 条件に一致するメンバーがいません
               </Text>

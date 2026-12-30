@@ -651,10 +651,10 @@ const OCRRecordModal = ({
     }
     setImages((prev) => [...prev, 一枚]);
   };
-  // 戻るボタン（と web の Esc）で閉じるとき。読んだあとは、捨ててよいかを聞く。
-  // ×と違って戻るはうっかり押しやすく、読み直しには時間がかかる（2026-09-26、戻るで窓を閉じるようにしたとき）。
+  // × と戻るボタン（と web の Esc）で閉じるとき。読んだあとは、捨ててよいかを聞く。読み直しには時間がかかる
+  //（2026-09-26 は戻るだけだった。× も聞くのは 12/31 本人）。
   // 読んでいる途中は、閉じても読み続ける（捨てない）ので聞かない（2026-11-20）
-  const 戻るで閉じるとき = () => {
+  const 閉じようとしたとき = () => {
     if (step === 'pick' || step === 'analyzing') {
       handleClose();
       return;
@@ -2248,7 +2248,7 @@ const OCRRecordModal = ({
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={戻るで閉じるとき}
+      onRequestClose={閉じようとしたとき}
       onDismiss={閉じ終わった}
     >
       <View style={styles.overlay}>
@@ -2264,7 +2264,7 @@ const OCRRecordModal = ({
             </View>
             <TouchableOpacity
               testID="ocr-tojiru"
-              onPress={handleClose}
+              onPress={閉じようとしたとき}
               style={styles.closeBtn}
               accessibilityRole="button"
               accessibilityLabel="閉じる"

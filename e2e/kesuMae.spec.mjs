@@ -1,0 +1,168 @@
+/**
+ * 消す前の確かめと、押しても何も起きない・真っ白になる所（2026-12-31。ほかの AI の指摘から直した分）。
+ *
+ *   npm run e2e:emu -- e2e/kesuMae.spec.mjs --project=スマホ --project=iPhone
+ *
+ * お試しモード（アカウントなし）で見る。雲には書かない
+ */
+import { test, expect } from '@playwright/test';
+import { 案内を止める, 確かに打つ } from './helpers.mjs';
+
+test.use({ storageState: { cookies: [], origins: [] }, actionTimeout: 15_000 });
+
+test.beforeEach(async ({ page }) => {
+  await 案内を止める(page);
+  await page.goto('/');
+  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
+  await page.getByText('高校', { exact: true }).click();
+  await page.getByTestId('お試しを始める').click();
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
+});
+
+const タブ = (page, 名) => page.getByRole('tab', { name: 名 }).click();
+const 確かめの窓 = (page) => page.getByTestId('アプリの窓');
+
+/** 記録画面に 1 人足して、1 射目に○を付ける（矢所の窓は閉じる） */
+async function 一射入れる(page) {
+  await page.getByText('人', { exact: true }).first().click();
+  const ます = page.locator('[data-testid^="ます-"]').first();
+  await ます.click();
+  await page.getByText('完了', { exact: true }).click();
+  await expect(page.getByText('矢所の記録 (1射目)')).toHaveCount(0);
+  return ます;
+}
+
+/** 管理者モードにして、いちばん新しい記録の詳細を開く */
+async function 記録の詳細を開く(page) {
+  await タブ(page, '設定');
+  await page.getByRole('switch', { name: '管理者モード' }).click();
+  await タブ(page, '履歴');
+  await page
+    .getByText(/^\d{4}\/\d{1,2}\/\d{1,2}/)
+    .first()
+    .click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
+}
+
+test('履歴の射手の削除は、確かめてから。やめれば残り、消せば列が 1 つ減る', async ({ page }) => {
+  await 記録の詳細を開く(page);
+  const 名の欄 = page.getByRole('button', { name: /\d+射中\d+的中$/ });
+  await expect(名の欄.nth(2)).toBeVisible();
+  const 前 = await 名の欄.count();
+  const 名 = await 名の欄.nth(2).getAttribute('aria-label');
+  const 消そうとする = async () => {
+    await 名の欄.nth(2).click();
+    await page.getByText('削除', { exact: true }).last().click();
+    await expect(確かめの窓(page)).toContainText('を削除しますか？');
+    await expect(確かめの窓(page)).toContainText('○×ごと消えます');
+  };
+  await 消そうとする();
+  await 確かめの窓(page).getByText('キャンセル', { exact: true }).click();
+  await expect(名の欄).toHaveCount(前);
+  await 消そうとする();
+  await 確かめの窓(page).getByText('削除する', { exact: true }).click();
+  await expect(名の欄).toHaveCount(前 - 1);
+  await expect(page.getByRole('button', { name: 名, exact: true })).toHaveCount(0);
+});
+
+test('履歴の詳細を横に並べているときは、足す所の言葉が「下に」になる', async ({ page }) => {
+  await 記録の詳細を開く(page);
+  const 名の欄 = page.getByRole('button', { name: /\d+射中\d+的中$/ });
+  await 名の欄.nth(2).click();
+  await expect(page.getByText('左に射手を追加', { exact: true })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: /^横へ/ }).click();
+  await 名の欄.nth(2).click();
+  await expect(page.getByText('下に射手を追加', { exact: true })).toBeVisible();
+});
+
+test('記録の情報：打ったまま「追加」を押していないタグも保存され、次に開いた窓には残らない', async ({
+  page,
+}) => {
+  await 記録の詳細を開く(page);
+  const 開く = async () => {
+    await page.getByRole('button', { name: '記録の道具' }).click();
+    await page.getByRole('button', { name: '記録の情報を変える' }).click();
+  };
+  await 開く();
+  await 確かに打つ(page.getByLabel('タグを追加'), '打ちかけ');
+  await page.getByText('変更を保存', { exact: true }).click();
+  await 開く();
+  await expect(page.getByLabel('タグを追加')).toHaveValue('');
+  await expect(page.getByText(/^#?打ちかけ$/)).toBeVisible();
+});
+
+test('分析：検索で 0 人なら「いません」と出る。比較した相手は、外側を押して閉じたら次の人に残らない', async ({
+  page,
+}) => {
+  await タブ(page, '分析');
+  const 検索 = page.getByLabel('メンバー名で検索');
+  await 確かに打つ(検索, '居ない人の名前');
+  await expect(page.getByText('条件に一致するメンバーがいません', { exact: true })).toBeVisible();
+  await 検索.press('ControlOrMeta+a');
+  await 検索.press('Backspace');
+  const 率 = page.getByText(/^\d+\.\d%$/);
+  await 率.first().click();
+  await page.getByText('他のメンバーと比較', { exact: true }).click();
+  await page.getByText('佐藤 拓海', { exact: true }).last().click();
+  await page.getByText('完了', { exact: true }).click();
+  await expect(page.getByText('比較をすべて解除', { exact: true })).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(page.getByText('他のメンバーと比較', { exact: true })).toHaveCount(0);
+  await 率.nth(1).click();
+  await expect(page.getByText('他のメンバーと比較', { exact: true })).toBeVisible();
+  await expect(page.getByText('比較をすべて解除', { exact: true })).toHaveCount(0);
+});
+
+test('弓具の記録の削除は、確かめてから', async ({ page }) => {
+  await タブ(page, 'メンバー');
+  await page.getByText('弓具未登録', { exact: true }).first().click();
+  await page.getByText('弓具変更履歴を表示・編集', { exact: true }).click();
+  await 確かに打つ(page.getByPlaceholder('弓力'), '12');
+  await 確かに打つ(page.getByPlaceholder(/^内容/), '弦を替えた');
+  await page.getByText('履歴を追加', { exact: true }).click();
+  const ゴミ箱 = page.getByRole('button', { name: 'この弓具の記録を削除' });
+  await expect(ゴミ箱.first()).toBeVisible();
+  const 前 = await ゴミ箱.count();
+  await ゴミ箱.first().click();
+  await 確かめの窓(page).getByText('キャンセル', { exact: true }).click();
+  await expect(ゴミ箱).toHaveCount(前);
+  await ゴミ箱.first().click();
+  await 確かめの窓(page).getByText('削除する', { exact: true }).click();
+  await expect(ゴミ箱).toHaveCount(前 - 1);
+});
+
+test('立のロックを掛けたマスを押すと、開け方を知らせる', async ({ page }) => {
+  const ます = await 一射入れる(page);
+  await page.getByText('計', { exact: true }).last().click();
+  await page.getByRole('button', { name: '1立目のロックをかける' }).first().click();
+  await ます.click();
+  await expect(page.getByText('この立ちはロックされています。赤い鍵を押すと解除できます')).toBeVisible();
+});
+
+test('保存の窓：「統計の除外確認」で端末の戻るを押すと、前の段へ戻る', async ({ page }) => {
+  await 一射入れる(page);
+  await page.getByText('終了・保存', { exact: true }).click();
+  await page.getByText('出欠を確定して次へ', { exact: true }).click();
+  await page.getByText('統計に含めないで保存', { exact: true }).click();
+  await expect(page.getByText('統計の除外確認', { exact: true })).toBeVisible();
+  // 窓が開ききる（0.3 秒）までは、端末の戻るを受けない
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('練習記録の保存', { exact: true })).toBeVisible();
+});
+
+test('メンバーを 1 人ずつ足すとき、同じ名前の人がいれば確かめる', async ({ page }) => {
+  await タブ(page, 'メンバー');
+  await page.getByLabel('メンバーを追加').click();
+  const 名 = page.getByPlaceholder('例: 山田 太郎');
+  await 確かに打つ(名, '佐藤　拓海');
+  await page.getByText('保存する', { exact: true }).click();
+  await expect(確かめの窓(page)).toContainText('同じ名前のメンバーがいます');
+  await 確かめの窓(page).getByText('キャンセル', { exact: true }).click();
+  await expect(名).toHaveValue('佐藤　拓海');
+  await 確かに打つ(名, '新入 一郎');
+  await page.getByText('保存する', { exact: true }).click();
+  await expect(名).toHaveCount(0);
+});

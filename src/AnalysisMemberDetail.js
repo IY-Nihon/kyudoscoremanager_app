@@ -337,6 +337,12 @@ const 部員の詳細の窓 = ({
       </View>
     );
   };
+  // 閉じるボタン・外側・端末の戻るのどれで閉じても、比較の相手を残さない（残すと、次に開いた人に前の相手が並んだ。12/31）
+  const 閉じる = () => {
+    詳細の部員を置く(null);
+    setCompareMembers([]);
+    setIsSelectingCompareTarget(false);
+  };
   return (
     <Modal
       aria-label={詳細の部員 ? `${詳細の部員.name}の分析詳細` : '分析詳細'}
@@ -344,7 +350,7 @@ const 部員の詳細の窓 = ({
       transparent
       animationType="fade"
       // 見るだけの窓。端末の戻るでも、外を押しても閉じる
-      onRequestClose={() => 詳細の部員を置く(null)}
+      onRequestClose={閉じる}
     >
       <View style={styles.modalOverlay}>
         {/* 外側。押したら閉じる。中身より下に敷く */}
@@ -352,7 +358,7 @@ const 部員の詳細の窓 = ({
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           activeOpacity={1}
           accessibilityLabel="閉じる"
-          onPress={() => 詳細の部員を置く(null)}
+          onPress={閉じる}
         />
         <View // 背景の板より上に置く。置かないと、板が中身の押すを横取りする
           style={[styles.modalContent, { maxHeight: '85%', zIndex: 1 }]}
@@ -1245,14 +1251,7 @@ const 部員の詳細の窓 = ({
               /* 弓具の履歴が無い人には、どこで記録するかだけを出す */
               /* （何も出さないと、この節が在ることに気づけない） */}
               {弓具の節(詳細の部員, 絞った記録)}
-              <TouchableOpacity
-                style={styles.closeBtn}
-                onPress={() => {
-                  詳細の部員を置く(null);
-                  setCompareMembers([]);
-                  setIsSelectingCompareTarget(false);
-                }}
-              >
+              <TouchableOpacity style={styles.closeBtn} onPress={閉じる}>
                 <Text style={styles.closeBtnText}>閉じる</Text>
               </TouchableOpacity>
             </ScrollView>

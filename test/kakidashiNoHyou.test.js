@@ -106,6 +106,30 @@ test('印刷向け：交代で入っただけの人も行に出し、集計し�
   ]);
 });
 
+test('印刷向け：「メンバー以外を含める」なら、メンバー以外の人の数も入る（12/31。前は 0 と空だった）', () => {
+  const 記録 = {
+    id: 'g1',
+    date: new Date(2026, 7, 5).getTime(),
+    archers: [
+      {
+        id: 'a1',
+        name: '山田 太郎',
+        memberId: 名簿.find((人) => 人.name === '山田 太郎').id,
+        marks: ['○', '×'],
+      },
+      { id: 'a2', name: '客 一', isGuest: true, marks: ['○', '○', '×', ''] },
+    ],
+  };
+  const 行 = (条件) =>
+    書き出しのシートを作る([記録], { 範囲: 'all', 形: 'matrix', ...条件 }, 名簿).シートたち[0].rows.find(
+      (列) => 列[0] === '客 一'
+    );
+  assert.strictEqual(行({ 現役たち: 名簿 }), undefined, '含めなければ出さない');
+
+  const [, , 率, 的中, 射数, 日] = 行({ 現役たち: 名簿, 部員以外を含める: true });
+  assert.deepStrictEqual([Math.round(率), 的中, 射数, 日], [67, 2, 3, '2/3']);
+});
+
 test('詳しい条件：期間・タグ（すべて／いずれか）・言葉・メンバー名', () => {
   const 期間 = { 範囲: 'custom', 形: 'standard', 始め: new Date(2026, 7, 1), 終わり: new Date(2026, 7, 31) };
   const 数 = (条件) => 書き出しのシートを作る(記録たち, Object.assign({}, 期間, 条件), 名簿).記録の数;
@@ -289,7 +313,9 @@ test('書き出し：名前を直した人は、含めない記録のシート�
   ];
   const 条件 = { 範囲: 'all', 形: 'standard', 現役たち: 名簿, 卒業生たち: [] };
   const シート = 書き出しのシートを作る(記録たち, 条件, 名簿).シートたち;
-  const 外した = シート.find((s) => s.rows.some((r) => r.includes('渡辺 優樹') || r.includes('渡辺 優')) && s !== シート[0]);
+  const 外した = シート.find(
+    (s) => s.rows.some((r) => r.includes('渡辺 優樹') || r.includes('渡辺 優')) && s !== シート[0]
+  );
   assert.ok(外した, '含めない記録のシートがある');
   assert.ok(外した.rows.every((r) => !r.includes('渡辺 優樹')));
   assert.strictEqual(書き出す内容(記録たち, 条件).人数, 1);

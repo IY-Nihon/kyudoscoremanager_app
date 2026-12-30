@@ -2119,6 +2119,10 @@ const AIChatBot = () => {
         } else if (error.message?.includes('403')) {
           errorMsg =
             'AI機能を使えませんでした。団体または個人でログインしている人だけが使えます（団体のメールアドレスの確認がまだのときも使えません）。';
+        } else if (error.message?.includes('この端末の確かめ')) {
+          // 中継が App Check の印で断った（401）。ログインし直しても直らない（12/31）
+          errorMsg =
+            'この端末を確認できませんでした。少し待ってからもう一度送信してください。続くときは、ページを読み込み直してください。';
         } else if (error.message?.includes('401') || error.message?.includes('ログインしていない')) {
           errorMsg = 'ログイン状態を確認できませんでした。ログインし直してからもう一度送信してください。';
         } else if (流れが切れたか(error)) {

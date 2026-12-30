@@ -162,6 +162,8 @@ const ArcherActionModal = ({
         members: 期ごと[期].sort((甲, 乙) => (甲.name || '').localeCompare(乙.name || '', 'ja')),
       }));
   }, [members, alumniState, 検索の文]);
+  // 足すと、縦の表では左に、横の表では下に入る（上の「下へ動かす」「左へ動かす」と同じ向き）
+  const 足す側 = 横に並べている ? '下' : '左';
   const 部員を当てる = (部員) => {
     if (onSetMember) onSetMember(部員);
     else setArcherMember(archerId, 部員);
@@ -473,15 +475,15 @@ const ArcherActionModal = ({
             )}
             <View style={styles.dividerFull} />
             <View style={styles.section}>
-              {下の行('左に射手を追加', 'person-add-outline', () =>
+              {下の行(`${足す側}に射手を追加`, 'person-add-outline', () =>
                 onAddArcher ? onAddArcher(列の順 + 1) : addArcher(列の順 + 1)
               )}
               <View style={styles.divider} />
-              {下の行('左に間隔を追加', 'reorder-four-outline', () =>
+              {下の行(`${足す側}に間隔を追加`, 'reorder-four-outline', () =>
                 onAddSeparator ? onAddSeparator(列の順 + 1) : addSeparator(列の順 + 1)
               )}
               <View style={styles.divider} />
-              {下の行('左に計を追加', 'calculator-outline', () =>
+              {下の行(`${足す側}に計を追加`, 'calculator-outline', () =>
                 onAddTotal ? onAddTotal(列の順 + 1) : addTotalCalculator(列の順 + 1)
               )}
               <View style={styles.divider} />

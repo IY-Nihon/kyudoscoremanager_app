@@ -210,7 +210,7 @@ const ScoreCell = React.memo(
       // 開け方が分からないまま何度も押すことになる。押されたことを伝えて
       // 記録画面に「長押しで開きます」と出してもらう
       if (閉じている) {
-        閉じたますが押された();
+        閉じたますが押された(isLocked);
         return;
       }
       if (isLongPressedRef.current) {
@@ -248,7 +248,8 @@ const ScoreCell = React.memo(
       >
         <Pressable
           onPress={handlePress}
-          disabled={isLocked}
+          // 記録中の板では、立の鍵で閉じたマスも押したことを受けて、開け方を知らせる（前は何も起きなかった。12/31）
+          disabled={isLocked && !鍵をかける板}
           // 読み上げにはここだけを読ませる。中の「○」だけを拾われると、
           // どの射手のどの射なのかが分からない
           accessible
