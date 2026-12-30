@@ -153,3 +153,59 @@ test('分析のグラフ：中身を文で読め、左右の矢印で点を選�
   await expect(page.getByTestId('的中率の推移の図')).toBeFocused();
   await expect(page.getByText(/ の詳細$/).first()).toBeVisible();
 });
+
+test('閉じたマスは、Enter を押さえたままにすると開いて直せる', async ({ page }) => {
+  test.setTimeout(150_000);
+  await お試しに入る(page);
+  await page.getByText('人', { exact: true }).first().click();
+  await page.getByRole('tab', { name: '設定' }).click();
+  await page.getByRole('switch', { name: '入力したマスを自動でロック' }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('switch', { name: '入力したマスを自動でロック' })).toBeChecked();
+  await page.getByRole('tab', { name: '記録' }).click();
+  const マス = page.locator('[data-testid^="ます-"][data-testid$="-0"]').first().getByRole('button');
+  await マス.focus();
+  await page.keyboard.press('Enter');
+  await expect(マス).toHaveAttribute('aria-label', /的中$/);
+  await expect(page.getByTestId('矢所の的')).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // 閉じるまで待つ（押しても変わらず、知らせが出る）
+  await expect(async () => {
+    await マス.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/このマスはロックされています/)).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 60_000 });
+  const 前 = await マス.getAttribute('aria-label');
+  await マス.focus();
+  await page.keyboard.down('Enter');
+  await expect(page.getByTestId('矢所の的')).toBeVisible({ timeout: 5_000 });
+  await page.keyboard.up('Enter');
+  await expect(マス).toHaveAttribute('aria-label', 前);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await マス.focus();
+  await page.keyboard.press('Enter');
+  await expect(マス).not.toHaveAttribute('aria-label', 前);
+});
+
+test('登録の画面：同意のチェックの状態が分かり、文の中のリンクは Enter で開く（チェックは変わらない）', async ({
+  page,
+}) => {
+  await 案内を止める(page);
+  await page.addInitScript(() => {
+    window.__開いた = [];
+    window.open = (先) => (window.__開いた.push(String(先)), null);
+  });
+  await page.goto('/');
+  await page.getByText('団体アカウントを新規作成する', { exact: true }).click({ timeout: 60_000 });
+  const 同意 = page.getByRole('checkbox').first();
+  await expect(同意).toHaveAttribute('aria-checked', 'false', { timeout: 15_000 });
+  await 同意.getByRole('link', { name: '利用規約' }).focus();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => window.__開いた.length)).toBe(1);
+  await expect(同意).toHaveAttribute('aria-checked', 'false');
+  await 同意.focus();
+  await page.keyboard.press('Enter');
+  await expect(同意).toHaveAttribute('aria-checked', 'true');
+});

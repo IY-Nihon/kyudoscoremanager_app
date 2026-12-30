@@ -77,11 +77,11 @@ export const ArrowLocationPopover = ({
   const 狭い = !横並び && 画面の幅 <= 340;
   const 窓の余白 = 横並び ? 12 : 狭い ? 10 : 16;
   const 縦の窓の幅 = Math.min(360, 画面の幅 * 0.88);
+  // 縦に並べるときも、背の低い画面（画面を 2 つに分けたとき・ブラウザの帯が出た小さい端末）では、的を高さに合わせて縮める。
+  // 260 は、的のほかの所（題・手引き・種類・ボタン・余白）の高さ
   const 倍 = 横並び
     ? Math.min(1, Math.max(160, 画面の高さ - 窓の余白 * 2 - 12) / 320)
-    : 狭い
-      ? Math.min(1, (縦の窓の幅 - 窓の余白 * 2) / 320)
-      : 1;
+    : Math.min(1, (縦の窓の幅 - 窓の余白 * 2) / (狭い ? 320 : 1), Math.max(120, 画面の高さ - 260) / 320);
   const 窓の幅 = 横並び ? Math.min(640, 画面の幅 - 24) : 縦の窓の幅;
   const touchAreaSize = Math.round(320 * 倍);
   const touchAreaRadius = touchAreaSize / 2;
@@ -363,6 +363,7 @@ export const ArrowLocationPopover = ({
       {的の種類たち.map(([種類, 名]) => (
         <TouchableOpacity
           key={種類}
+          aria-pressed={arrowTargetType === 種類}
           onPress={() => setArrowTargetType(種類)}
           style={[
             styles.typeBtn,

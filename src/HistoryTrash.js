@@ -200,6 +200,7 @@ const ゴミ箱の中身の窓 = ({
                       accessibilityRole="button"
                       accessibilityLabel={ゴミ箱を編集中 ? `${日付の文} を選ぶ` : `${日付の文} の記録を見る`}
                       aria-label={ゴミ箱を編集中 ? `${日付の文} を選ぶ` : `${日付の文} の記録を見る`}
+                      aria-pressed={ゴミ箱を編集中 ? ゴミ箱で選んだ.has(記録.id) : undefined}
                       onPress={() => {
                         if (ゴミ箱を編集中) {
                           ゴミ箱の選択を切り替える(記録.id);
@@ -223,17 +224,14 @@ const ゴミ箱の中身の窓 = ({
                       ]}
                     >
                       {ゴミ箱を編集中 && (
-                        <TouchableOpacity
-                          aria-label={ゴミ箱で選んだ.has(記録.id) ? '選ぶのをやめる' : '選ぶ'}
-                          onPress={() => ゴミ箱の選択を切り替える(記録.id)}
-                          style={{ marginRight: 12, paddingVertical: 4 }}
-                        >
+                        // 印だけ。押すのは行ぜんぶ（行の中に別のボタンを置くと、読み上げで二重になる）
+                        <View style={{ marginRight: 12, paddingVertical: 4 }}>
                           <Icons.Ionicons
                             name={ゴミ箱で選んだ.has(記録.id) ? 'checkmark-circle' : 'ellipse-outline'}
                             size={22}
                             color={ゴミ箱で選んだ.has(記録.id) ? 色.青 : 色.灰_薄い}
                           />
-                        </TouchableOpacity>
+                        </View>
                       )}
                       <View style={{ flex: 1, paddingRight: 8 }}>
                         <Text style={{ fontSize: 16, fontWeight: 'bold', color: 色.黒 }}>

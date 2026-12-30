@@ -360,6 +360,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                   <Text style={styles.filterLabel}>出力形式</Text>
                   <View style={styles.flexRow}>
                     <TouchableOpacity
+                      aria-pressed={書き出しの形 === 'standard'}
                       onPress={() => 書き出しの形を置く('standard')}
                       style={[styles.radioBtn, 書き出しの形 === 'standard' && styles.radioBtnActive]}
                     >
@@ -373,6 +374,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      aria-pressed={書き出しの形 === 'matrix'}
                       onPress={() => 書き出しの形を置く('matrix')}
                       style={[styles.radioBtn, 書き出しの形 === 'matrix' && styles.radioBtnActive]}
                     >
@@ -474,6 +476,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                         ['OR', 'いずれか含む'],
                       ].map(([論理, 字]) => (
                         <TouchableOpacity
+                          aria-pressed={タグの論理 === 論理}
                           key={論理}
                           onPress={() => タグの論理を置く(論理)}
                           style={[
@@ -502,6 +505,7 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                         const 無い見た目 = タグの並べ方.無いタグの見た目(ここに無い, 選択中, 色);
                         return (
                           <TouchableOpacity
+                            aria-pressed={!!選択中}
                             key={`export-tag-${タグ}`}
                             testID={ここに無い ? 'ここに無いタグ' : 'ここに有るタグ'}
                             onPress={() =>

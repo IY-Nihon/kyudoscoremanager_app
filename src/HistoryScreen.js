@@ -1047,6 +1047,7 @@ const HistoryScreen = () => {
           hovered && !選ばれている && { backgroundColor: 'rgba(0,122,255,0.05)' },
           IS_WEB && { cursor: 'pointer' },
         ]}
+        aria-pressed={選択中 ? 選ばれている : undefined}
         onPress={() => 記録を押した(item)}
       >
         {選択中 && (
@@ -1419,6 +1420,7 @@ const HistoryScreen = () => {
                       contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
                     >
                       <Pressable
+                        aria-pressed={historySelectedTags.length === 0}
                         style={({ hovered }) => [
                           styles.tagChip,
                           historySelectedTags.length === 0 && styles.tagChipActive,
@@ -1444,6 +1446,7 @@ const HistoryScreen = () => {
                         const 無い見た目 = タグの並べ方.無いタグの見た目(ここに無い, 選ばれている, 基本色);
                         return (
                           <Pressable
+                            aria-pressed={!!選ばれている}
                             key={typeof タグ === 'string' ? タグ : `tag-${idx}`}
                             testID={ここに無い ? 'ここに無いタグ' : 'ここに有るタグ'}
                             style={({ hovered }) => [
@@ -1499,6 +1502,7 @@ const HistoryScreen = () => {
                     >
                       {月の一覧.length > 1 && (
                         <Pressable
+                          aria-pressed={見ている月 === 月すべて}
                           testID="月すべて"
                           style={({ hovered }) => [
                             styles.monthTab,
@@ -1521,6 +1525,7 @@ const HistoryScreen = () => {
                         const 選ばれている = 見ている月 === 月;
                         return (
                           <Pressable
+                            aria-pressed={!!選ばれている}
                             key={月}
                             ref={選ばれている ? 月の札 : undefined}
                             style={({ hovered }) => [
@@ -1599,6 +1604,7 @@ const HistoryScreen = () => {
             <Text style={styles.yearModalTitle}>年度を選択</Text>
             {年度の一覧.map((年度) => (
               <TouchableOpacity
+                aria-pressed={見ている年度 === 年度}
                 key={年度}
                 style={[styles.yearOption, 見ている年度 === 年度 && styles.yearOptionSelected]}
                 onPress={() => {

@@ -520,12 +520,14 @@ const AttendanceScreen = () => {
   const 切り替え = (
     <View style={[styles.tabRow, 横長 && styles.横の切り替え]}>
       <TouchableOpacity
+        aria-pressed={tab === 'stats'}
         style={[styles.tab, tab === 'stats' && styles.tabActive]}
         onPress={() => setTab('stats')}
       >
         <Text style={[styles.tabText, tab === 'stats' && styles.tabTextActive]}>出席統計</Text>
       </TouchableOpacity>
       <TouchableOpacity
+        aria-pressed={tab === 'days'}
         style={[styles.tab, tab === 'days' && styles.tabActive]}
         onPress={() => setTab('days')}
       >

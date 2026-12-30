@@ -598,6 +598,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                           </View>
                           <View style={styles.flexRow}>
                             <TouchableOpacity
+                              aria-pressed={arrowTargetType === 'kasumi36'}
                               onPress={() => setArrowTargetType('kasumi36')}
                               style={[
                                 styles.radioBtn,
@@ -614,6 +615,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                               </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
+                              aria-pressed={arrowTargetType === 'hoshi36'}
                               onPress={() => setArrowTargetType('hoshi36')}
                               style={[
                                 styles.radioBtn,
@@ -630,6 +632,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                               </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
+                              aria-pressed={arrowTargetType === 'hoshi24'}
                               onPress={() => setArrowTargetType('hoshi24')}
                               style={[
                                 styles.radioBtn,

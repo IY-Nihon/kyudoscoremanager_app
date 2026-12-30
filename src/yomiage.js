@@ -39,6 +39,27 @@ function 押す所の足し物(props) {
   return 足す;
 }
 
+/**
+ * 押せる字（onPress のある Text）に足す属性。React Native Web の Text は、押せても Tab で止まらず、
+ * 役割を付けて止まるようにしても Enter では動かない。役割が無ければ、文の中のリンクとして扱う
+ */
+function 押せる字の足し物(props) {
+  if (!props || !props.onPress) return null;
+  const 役割 = props.role || props.accessibilityRole || 'link';
+  return {
+    role: 役割,
+    tabIndex: props.tabIndex ?? 0,
+    onKeyDown: (出来事) => {
+      if (出来事.key !== 'Enter' && !(出来事.key === ' ' && 役割 === 'button')) return;
+      if (出来事.repeat) return;
+      // 外の押す所（同意の行など）まで一緒に押さない
+      出来事.preventDefault();
+      出来事.stopPropagation();
+      props.onPress(出来事);
+    },
+  };
+}
+
 /** 入力欄と、下に出す誤りの文を結ぶ。文のほうには nativeID に同じ id を付ける */
 const 誤りの結び付け = (id, 誤り) => (誤り ? { 'aria-invalid': true, 'aria-describedby': id } : null);
 
@@ -107,6 +128,7 @@ function 矢所を言葉に(所) {
 
 module.exports = {
   押す所の足し物,
+  押せる字の足し物,
   誤りの結び付け,
   並びを言葉に,
   推移を言葉に,

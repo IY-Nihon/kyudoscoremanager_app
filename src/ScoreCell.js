@@ -172,6 +172,15 @@ const ScoreCell = React.memo(
       const suppressContext = (出来事) => {
         出来事.preventDefault();
       };
+      // キーボードの長押し（Enter・Space を押さえたまま）。長押しでしか開かない閉じたマスを、キーボードでも直せるように
+      const 鍵の長押し = (出来事) => {
+        if (出来事.repeat || (出来事.key !== 'Enter' && 出来事.key !== ' ')) return;
+        endPress();
+        startPress();
+      };
+      節点.addEventListener('keydown', 鍵の長押し);
+      節点.addEventListener('keyup', endPress);
+      節点.addEventListener('focusout', endPress);
       節点.addEventListener('mousedown', startPress);
       節点.addEventListener('mouseup', endPress);
       節点.addEventListener('mouseleave', endPress);
@@ -184,6 +193,9 @@ const ScoreCell = React.memo(
         // 射数を減らした、ライブで盤面が入れ替わった）。止めておかないと、
         // 消えたあとに鍵が開いたり矢所の窓が出たりする
         endPress();
+        節点.removeEventListener('keydown', 鍵の長押し);
+        節点.removeEventListener('keyup', endPress);
+        節点.removeEventListener('focusout', endPress);
         節点.removeEventListener('mousedown', startPress);
         節点.removeEventListener('mouseup', endPress);
         節点.removeEventListener('mouseleave', endPress);

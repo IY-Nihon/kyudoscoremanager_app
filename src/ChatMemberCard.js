@@ -82,6 +82,7 @@ function ChatMemberCard({ カードたち, 名簿, 学年の札, 性別にそろ
         const 開いている = 開いた && 開いた.id === 一つ.id ? 開いた.種 : null;
         const 札 = (種, 字) => (
           <Pressable
+            aria-expanded={開いている === 種}
             accessibilityRole="button"
             aria-label={`${一つ.args.name}の${種}を編集（今は${字}）`}
             disabled={外した}

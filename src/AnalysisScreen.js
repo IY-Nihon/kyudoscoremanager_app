@@ -4,7 +4,7 @@ const { 色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
 const React = require('react');
 const { View, Text, ScrollView, TouchableOpacity, TextInput, useWindowDimensions } = require('./rn');
-const { 推移を言葉に } = require('./yomiage');
+const { 推移を言葉に, 並びを言葉に } = require('./yomiage');
 const { 図の箱 } = require('./YomiageBuhin');
 const 案内 = require('./TutorialGuide');
 // 「自分が写っているか」の判定。履歴画面・案内の見本と同じものを使う
@@ -566,6 +566,7 @@ const AnalysisScreen = ({ navigation }) => {
           言葉={推移を言葉に('的中率の推移', [{ 点たち: data.map((点) => ({ 名: 点.label, 値: 点.rate })) }])}
           名たち={data.map((点) => 点.label)}
           選んだ名={selectedLabel}
+          選んだ字={(名) => 並びを言葉に([{ 名, 値: (data.find((点) => 点.label === 名) || {}).rate }], '%')}
           選ぶ={onSelectLabel}
         >
           <Svg width="100%" height={高さ} viewBox="0 0 300 150">

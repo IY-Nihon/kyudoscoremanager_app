@@ -10,7 +10,7 @@ const {
   TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
-  TouchableWithoutFeedback,
+  Pressable,
   ScrollView,
 } = require('./rn');
 const { use並べる窓 } = require('./yokonaga');
@@ -96,9 +96,7 @@ const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を
       onRequestClose={片付けて閉じる}
     >
       <KeyboardAvoidingView behavior={IS_IOS ? 'padding' : undefined} style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={片付けて閉じる}>
-          <View style={StyleSheet.absoluteFill} />
-        </TouchableWithoutFeedback>
+        <Pressable style={StyleSheet.absoluteFill} onPress={片付けて閉じる} />
         <View style={[styles.container, 低い && styles.低い窓]}>
           <View style={styles.header}>
             <TouchableOpacity onPress={片付けて閉じる} style={styles.headerBtn}>
@@ -125,6 +123,7 @@ const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を
               <View style={styles.単位の列}>
                 {['立目', '射目'].map((名) => (
                   <TouchableOpacity
+                    aria-pressed={名 === 単位}
                     key={名}
                     style={[styles.単位ボタン, 名 === 単位 && styles.単位ボタン選択中]}
                     onPress={() => {
@@ -140,6 +139,7 @@ const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を
               <View style={styles.番号の一覧}>
                 {番号たち.map((番号) => (
                   <TouchableOpacity
+                    aria-pressed={番号 === 選んだ}
                     key={String(番号)}
                     style={[styles.番号の行, 番号 === 選んだ && styles.番号の行選択中]}
                     onPress={() => 番号の入力を置く(String(番号))}

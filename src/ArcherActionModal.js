@@ -185,6 +185,7 @@ const ArcherActionModal = ({
     const 選んだ = 選んである(部員);
     return (
       <Pressable
+        aria-pressed={!!選んだ}
         style={押せる形(
           [styles.menuItem, { paddingLeft: 32 }, 選んだ && { backgroundColor: 色.地_F0F0F5, opacity: 0.8 }],
           !選んだ && 色.地

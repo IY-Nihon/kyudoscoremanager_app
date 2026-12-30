@@ -414,6 +414,7 @@ function 写っているかもしれない部員({ 人たち, 置く人, set置�
           const 選んだ = 置く人 === 人;
           return (
             <TouchableOpacity
+              aria-pressed={!!選んだ}
               key={String(人.id)}
               style={[styles.seatChip, styles.かもの名前, 選んだ && styles.かもの名前_選んだ]}
               onPress={() => set置く人(選んだ ? null : 人)}
@@ -2141,7 +2142,7 @@ const OCRRecordModal = ({
                           Boolean(row.迷い?.[mIdx]) && styles.markCellMayoi,
                         ]}
                         testID={row.迷い?.[mIdx] ? 'ocr-mayoi-cell' : undefined}
-                        accessibilityLabel={`${mIdx + 1}射目 ${印の読み(印)}`}
+                        accessibilityLabel={`${mIdx + 1}射目 ${印の読み(印)}${row.迷い?.[mIdx] ? ' 要確認' : ''}`}
                         onPress={() => toggleRecordMark(rIdx, mIdx)}
                       >
                         <Text
@@ -2277,6 +2278,7 @@ const OCRRecordModal = ({
               <止めの札 何="写真" style={{ marginBottom: 12 }} />
               <View style={styles.modeRow}>
                 <TouchableOpacity
+                  aria-pressed={mode === 'lineup'}
                   style={[styles.modeBtn, mode === 'lineup' && styles.modeBtnActive]}
                   onPress={() => {
                     setMode('lineup');
@@ -2288,6 +2290,7 @@ const OCRRecordModal = ({
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
+                  aria-pressed={mode === 'record'}
                   style={[styles.modeBtn, mode === 'record' && styles.modeBtnActive]}
                   onPress={() => {
                     setMode('record');
@@ -2318,6 +2321,7 @@ const OCRRecordModal = ({
                   { 値: '左右から', 札: '板が2つ（外側が大前）' },
                 ].map((選択肢) => (
                   <TouchableOpacity
+                    aria-pressed={向き === 選択肢.値}
                     key={選択肢.値}
                     style={[styles.modeBtn, 向き === 選択肢.値 && styles.modeBtnActive]}
                     onPress={() => {

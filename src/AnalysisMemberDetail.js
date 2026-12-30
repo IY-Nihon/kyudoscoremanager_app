@@ -4,7 +4,7 @@ const { 色: 基本色 } = require('./iro.js');
 const React = require('react');
 const { View, Text, ScrollView, TouchableOpacity, Modal, TextInput } = require('./rn');
 
-const { 推移を言葉に } = require('./yomiage');
+const { 推移を言葉に, 並びを言葉に } = require('./yomiage');
 const { 図の箱 } = require('./YomiageBuhin');
 
 const { use入れ替える組 } = require('./useIrekae');
@@ -221,6 +221,14 @@ const 部員の詳細の窓 = ({
           )}
           名たち={allLabels}
           選んだ名={selectedLabel}
+          選んだ字={(名) =>
+            `${名}。${datasetsWithPoints
+              .map(
+                (組) =>
+                  `${組.name} ${並びを言葉に([{ 名: '', 値: (組.points.find((点) => 点.label === 名) || {}).rate }], '%').trim()}`
+              )
+              .join('、')}`
+          }
           選ぶ={onSelectLabel}
         >
           <Svg width="100%" height={hHeight} viewBox="0 0 300 150">

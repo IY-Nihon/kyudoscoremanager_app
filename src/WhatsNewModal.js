@@ -1583,7 +1583,12 @@ const WhatsNewModal = () => {
           </ScrollView>
 
           <View style={styles.footer}>
-            <TouchableOpacity style={styles.checkboxRow} onPress={() => setDontShowAgain((prev) => !prev)}>
+            <TouchableOpacity
+              role="checkbox"
+              aria-checked={dontShowAgain}
+              style={styles.checkboxRow}
+              onPress={() => setDontShowAgain((prev) => !prev)}
+            >
               <View style={[styles.checkbox, dontShowAgain && styles.checkboxChecked]}>
                 {dontShowAgain && <Ionicons name="checkmark" size={14} color={色.白} />}
               </View>

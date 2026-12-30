@@ -176,6 +176,7 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
                       const 選択中 = currentSessionTags.map(normalizeTag).includes(整えた);
                       return (
                         <TouchableOpacity
+                          aria-pressed={!!選択中}
                           key={タグ}
                           style={[styles.presetTagBtn, 選択中 && styles.presetTagBtnActive]}
                           onPress={() => toggleCurrentSessionTag(整えた)}

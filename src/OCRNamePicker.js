@@ -39,6 +39,7 @@ const 名前を割り当てる窓 = ({
     const textColor = 人.gender === '男子' ? 色.青 : 人.gender === '女子' ? 色.桃 : 色.文字;
     return (
       <TouchableOpacity
+        aria-pressed={!!isSelected}
         key={人.id}
         style={[styles.pickerRowIndent, isSelected && { backgroundColor: 色.地_F0F0F5, opacity: 0.8 }]}
         onPress={() => pickAssign(人)}

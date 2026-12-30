@@ -81,3 +81,25 @@ test('矢所：中心から見た場所', () => {
   assert.equal(読.矢所を言葉に({ x: -1, y: 0.9 }), '中心から左に100%、下に90%、的の外側');
   assert.equal(読.矢所を言葉に(null), '');
 });
+
+test('押せる字：役割が無ければリンク。Enter で動き、外の押す所へは伝えない。Space はボタンだけ', () => {
+  assert.equal(読.押せる字の足し物({ children: 'あ' }), null);
+  let 数 = 0;
+  const 鍵 = (key, 足し) => ({
+    key,
+    preventDefault: () => {},
+    stopPropagation: () => (止めた += 1),
+    ...足し,
+  });
+  let 止めた = 0;
+  const リンク = 読.押せる字の足し物({ onPress: () => (数 += 1) });
+  assert.equal(リンク.role, 'link');
+  assert.equal(リンク.tabIndex, 0);
+  リンク.onKeyDown(鍵('Enter'));
+  リンク.onKeyDown(鍵(' '));
+  リンク.onKeyDown(鍵('Enter', { repeat: true }));
+  assert.deepEqual([数, 止めた], [1, 1]);
+  const ボタン = 読.押せる字の足し物({ onPress: () => (数 += 1), accessibilityRole: 'button' });
+  ボタン.onKeyDown(鍵(' '));
+  assert.equal(数, 2);
+});

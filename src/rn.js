@@ -37,7 +37,11 @@ const theme = require('./theme');
 const 暗い字 = { color: 色.白 };
 const 暗い書き入れの薄字 = 色.灰;
 
-const Text = React.forwardRef(function Text(props, ref) {
+const { 押す所の足し物, 押せる字の足し物 } = require('./yomiage');
+
+const Text = React.forwardRef(function Text(渡された, ref) {
+  const 足し = 押せる字の足し物(渡された);
+  const props = 足し ? Object.assign({}, 渡された, 足し) : 渡された;
   if (!theme.isDark()) return React.createElement(RN.Text, Object.assign({ ref }, props));
   const style = props.style == null ? 暗い字 : [暗い字, props.style];
   return React.createElement(RN.Text, Object.assign({ ref }, props, { style }));
@@ -83,7 +87,6 @@ const Modal = React.forwardRef(function Modal(props, ref) {
 Modal.displayName = 'Modal';
 
 /** 押す部品。読み上げの役割（ボタン）と状態を足す（src/yomiage.js・2026-12-31） */
-const { 押す所の足し物 } = require('./yomiage');
 const 押す部品 = (名) => {
   const 部品 = React.forwardRef(function 押す(props, ref) {
     return React.createElement(RN[名], Object.assign({ ref }, props, 押す所の足し物(props)));

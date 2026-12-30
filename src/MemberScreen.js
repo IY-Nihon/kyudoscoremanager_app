@@ -593,6 +593,7 @@ const MemberScreen = () => {
             <View style={styles.genderRow}>
               {['男子', '女子', '未設定'].map((性別) => (
                 <Pressable
+                  aria-pressed={性別の下書き === 性別}
                   key={性別}
                   style={({ hovered }) => [
                     styles.genderBtn,

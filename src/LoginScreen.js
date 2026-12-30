@@ -994,7 +994,7 @@ const LoginScreen = () => {
           <View style={styles.card}>
             {画面の種類 !== 'register' && 忘れた窓 === 'none' && (
               <View style={styles.tabContainer}>
-                <Pressable
+                <Pressable aria-pressed={画面の種類 === 'login_group'}
                   style={(state) => [
                     styles.tab,
                     画面の種類 === 'login_group' && styles.activeTab,
@@ -1008,7 +1008,7 @@ const LoginScreen = () => {
                     団体
                   </Text>
                 </Pressable>
-                <Pressable
+                <Pressable aria-pressed={画面の種類 === 'login_member'}
                   style={(state) => [
                     styles.tab,
                     画面の種類 === 'login_member' && styles.activeTab,
@@ -1265,7 +1265,7 @@ const LoginScreen = () => {
                 ここで伝えないと、その責任を知らないまま部員を登録できてしまう */}
               {画面の種類 === 'register' && (
                 <View style={styles.同意の枠}>
-                  <Pressable style={styles.同意の行} onPress={() => 規約に同意を置く(!規約に同意)}>
+                  <Pressable role="checkbox" aria-checked={!!規約に同意} style={styles.同意の行} onPress={() => 規約に同意を置く(!規約に同意)}>
                     <Text style={[styles.同意の印, 規約に同意 && styles.同意の印つき]}>
                       {規約に同意 ? '✓' : ''}
                     </Text>
@@ -1281,6 +1281,8 @@ const LoginScreen = () => {
                     </Text>
                   </Pressable>
                   <Pressable
+                    role="checkbox"
+                    aria-checked={!!部員の同意を取る}
                     style={styles.同意の行}
                     onPress={() => 部員の同意を取るを置く(!部員の同意を取る)}
                   >
