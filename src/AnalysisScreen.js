@@ -685,6 +685,7 @@ const AnalysisScreen = ({ navigation }) => {
             <TouchableOpacity
               key={値}
               style={[styles.segmentButton, isWrap && styles.期間の帯の押す範囲]}
+              aria-pressed={選ばれている}
               onPress={() => onSelect(値)}
             >
               <View style={[styles.segmentButtonFace, 選ばれている && styles.segmentButtonActive]}>
@@ -752,6 +753,7 @@ const AnalysisScreen = ({ navigation }) => {
                 ].map(([決め方, 字]) => (
                   <TouchableOpacity
                     key={決め方}
+                    aria-pressed={analysisTagLogic === 決め方}
                     onPress={() => setAnalysisTagLogic(決め方)}
                     style={styles.縦に広げる}
                   >
@@ -782,7 +784,11 @@ const AnalysisScreen = ({ navigation }) => {
               style={{ flexDirection: 'row', marginBottom: 8 }}
               contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
             >
-              <TouchableOpacity style={styles.タグの押す範囲} onPress={() => setAnalysisSelectedTags([])}>
+              <TouchableOpacity
+                aria-pressed={analysisSelectedTags.length === 0}
+                style={styles.タグの押す範囲}
+                onPress={() => setAnalysisSelectedTags([])}
+              >
                 <View
                   style={[
                     styles.tagChip,
@@ -804,6 +810,7 @@ const AnalysisScreen = ({ navigation }) => {
                     key={`tag-${タグ}`}
                     testID={ここに無い ? 'ここに無いタグ' : 'ここに有るタグ'}
                     style={styles.タグの押す範囲}
+                    aria-pressed={選択中}
                     onPress={() => toggleAnalysisTag(タグ)}
                   >
                     <View
@@ -1002,7 +1009,12 @@ const AnalysisScreen = ({ navigation }) => {
                 <Text style={styles.toggleLabel}>
                   {決まり.学年なし ? `${決まり.呼び方.退部}した人を表示` : '卒業生を表示'}
                 </Text>
-                <TouchableOpacity style={styles.縦に広げる} onPress={() => setAlumni(!showAlumniInAnalysis)}>
+                <TouchableOpacity
+                  aria-label={`${決まり.学年なし ? `${決まり.呼び方.退部}した人を表示` : '卒業生を表示'} ${showAlumniInAnalysis ? 'ON' : 'OFF'}`}
+                  aria-pressed={!!showAlumniInAnalysis}
+                  style={styles.縦に広げる}
+                  onPress={() => setAlumni(!showAlumniInAnalysis)}
+                >
                   <View style={[styles.miniBtn, showAlumniInAnalysis && styles.miniBtnActive]}>
                     <Text style={[styles.miniBtnText, showAlumniInAnalysis && styles.miniBtnTextActive]}>
                       {showAlumniInAnalysis ? 'ON' : 'OFF'}

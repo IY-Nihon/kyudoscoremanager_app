@@ -76,10 +76,10 @@ const ArcherColumnView = React.memo(
       ? 合計の的中
       : (archer.marks || []).filter((印) => 印 === '○').length;
     const 射番の並び = [];
-    // 縦の表は下から上へ数える（1射目が下）。横の表は左から右へ数える
+    // 縦の表は下から上へ数える（1射目が下）。横の表は左から右へ数える。
+    // 中の並びはどちらも 1射目からにし、縦は見た目だけ下から積む（column-reverse）。読み上げと Tab が射る順に進む（2026-12-31）
     if (!archer.isSeparator) {
-      if (横) for (let 射番 = 0; 射番 < shots; 射番++) 射番の並び.push(射番);
-      else for (let 射番 = shots - 1; 射番 >= 0; 射番--) 射番の並び.push(射番);
+      for (let 射番 = 0; 射番 < shots; 射番++) 射番の並び.push(射番);
     }
     // 立の切れ目に引く太線。縦は「その立の1本目の下」、横は「その立の4本目の右」
     const 切れ目 = (位置) => (横 ? 位置 % 4 === 3 && 位置 !== shots - 1 : 位置 % 4 === 0 && 位置 !== 0);
@@ -333,8 +333,10 @@ const ArcherColumnView = React.memo(
             ]}
             // 押せるのは、計の列（見せ方が次へ進む）と、交代のある射手（表全体の内訳の見せ方が次へ進む）だけ
             disabled={!(archer.isTotalCalculator || 内訳.length > 0)}
-            // 押せない見出しは、ただの字として読む（ボタンと言わない・Tab で止まらない）
-            {...(archer.isTotalCalculator || 内訳.length > 0 ? null : { role: 'presentation', tabIndex: -1 })}
+            // 押せない見出し（合計の数）は読まない。名前の欄が「8射中5的中」と読む
+            {...(archer.isTotalCalculator || 内訳.length > 0
+              ? null
+              : { role: 'presentation', tabIndex: -1, 'aria-hidden': true })}
             onPress={() =>
               archer.isTotalCalculator
                 ? 計の見せ方を次へ()
@@ -530,7 +532,7 @@ const ArcherColumnView = React.memo(
               })}
             </View>
           ) : (
-            <View style={横 ? { flexDirection: 'row' } : undefined}>
+            <View style={横 ? { flexDirection: 'row' } : { flexDirection: 'column-reverse' }}>
               {射番の並び.map((射番) => {
                 const 交代の名 = archer.substitutions?.[射番];
                 return (

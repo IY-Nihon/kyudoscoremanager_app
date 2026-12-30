@@ -542,7 +542,12 @@ const AttendanceScreen = () => {
         ['year', '年度'],
         ['all', 'すべて'],
       ].map(([種類, 字]) => (
-        <TouchableOpacity key={種類} style={styles.範囲の押す範囲} onPress={() => setRangeType(種類)}>
+        <TouchableOpacity
+          key={種類}
+          aria-pressed={rangeType === 種類}
+          style={styles.範囲の押す範囲}
+          onPress={() => setRangeType(種類)}
+        >
           <View
             style={[
               styles.rangeBtn,
@@ -824,6 +829,7 @@ const AttendanceScreen = () => {
                 <View style={styles.memberInfoMain}>
                   <View style={styles.nameRow}>
                     <Text
+                      aria-hidden
                       style={[
                         styles.genderDot,
                         {

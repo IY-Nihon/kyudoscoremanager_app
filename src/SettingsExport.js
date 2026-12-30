@@ -66,6 +66,7 @@ const 候補の並び = ({ 候補, 選んだもの, 選んだものを置く, �
           return (
             <TouchableOpacity
               key={`${鍵の頭}-${字}`}
+              aria-pressed={!!選択中}
               onPress={() =>
                 選んだものを置く((今の) =>
                   今の.includes(字) ? 今の.filter((一つ) => 一つ !== 字) : [...今の, 字]

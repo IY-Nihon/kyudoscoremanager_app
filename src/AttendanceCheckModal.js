@@ -45,6 +45,7 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
     const isActive = current === status;
     return (
       <TouchableOpacity
+        aria-pressed={isActive}
         onPress={() => updateStatus(memberId, status)}
         style={[styles.statusBtn, isActive && { backgroundColor: color, borderColor: color }]}
       >
@@ -75,6 +76,7 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
       <View style={styles.memberNameContainer}>
         <View style={styles.nameRow}>
           <Text
+            aria-hidden
             style={[
               styles.genderDot,
               { color: 部員.gender === '男子' ? 色.青 : 部員.gender === '女子' ? 色.桃 : 色.灰 },

@@ -12,4 +12,8 @@
  */
 const Ionicons = require('@expo/vector-icons/Ionicons').default;
 
+// 絵の字は意味のない文字なので、読み上げには渡さない（ボタンの名前にも混ざっていた。2026-12-31）。
+// 絵だけのボタンには、押す部品のほうに aria-label を付ける
+Ionicons.defaultProps = Object.assign({}, Ionicons.defaultProps, { 'aria-hidden': true });
+
 module.exports = { Ionicons };

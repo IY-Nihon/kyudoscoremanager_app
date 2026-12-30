@@ -402,6 +402,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                                 return (
                                   <TouchableOpacity
                                     key={状態}
+                                    aria-pressed={active}
                                     onPress={() =>
                                       setAttendanceEdit((前) => Object.assign({}, 前, { [member.id]: 状態 }))
                                     }

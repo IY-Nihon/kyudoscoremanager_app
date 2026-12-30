@@ -33,6 +33,7 @@ const { ManualSubstitutionModal } = require('./ManualSubstitutionModal');
 const { formatMemberName } = require('./formatMemberName');
 const { use横流し } = require('./yokoNagashi');
 const { 列の見立てを作る } = require('./retsuNoMitate');
+const { 名の欄の読み } = require('./a11yLabels');
 // 計の列を押して見せ方が変わったら帯で知らせる（記録画面と同じ）
 const { 計の見せ方の帯 } = require('./keiNoMisekataObi');
 // 見た目の決まりは別のファイル（2026-10-05）
@@ -800,6 +801,7 @@ const HistoryScreen = () => {
                               alignItems: 'center',
                               justifyContent: 'center',
                             }}
+                            aria-label={名の欄の読み(射手, 見立て[順].射位の番, 見立て[順].人数)}
                             onPress={() => 人を選ぶ(射手.id, 順)}
                             disabled={!直せる}
                           >
@@ -967,6 +969,7 @@ const HistoryScreen = () => {
                                   height: '100%',
                                   justifyContent: 'center',
                                 }}
+                                aria-label={名の欄の読み(射手, 見立て[順].射位の番, 見立て[順].人数)}
                                 onPress={() => 人を選ぶ(射手.id, 順)}
                                 disabled={!直せる}
                               >
@@ -1389,6 +1392,7 @@ const HistoryScreen = () => {
                         ].map(([決め方, 字]) => (
                           <TouchableOpacity
                             key={決め方}
+                            aria-pressed={historyTagLogic === 決め方}
                             onPress={() => setHistoryTagLogic(決め方)}
                             // 押せる高さは 41px（前は 25px・12/4 QA）。見た目の地は中の View に置き、
                             // 押す部品だけ上下に 8px 足して同じだけ負の余白で戻す

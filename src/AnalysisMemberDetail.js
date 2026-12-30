@@ -669,6 +669,7 @@ const 部員の詳細の窓 = ({
                               return (
                                 <TouchableOpacity
                                   key={`select-${item.id}`}
+                                  aria-pressed={isSelected}
                                   onPress={() => {
                                     setCompareMembers((prev) => {
                                       if (prev.some((相手) => 相手.id === item.id)) {
@@ -699,6 +700,7 @@ const 部員の詳細の窓 = ({
                                     }}
                                   >
                                     <Text
+                                      aria-hidden
                                       style={{
                                         fontSize: 10,
                                         marginRight: 6,

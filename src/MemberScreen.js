@@ -186,6 +186,7 @@ const MemberScreen = () => {
         <View style={styles.memberInfoMain}>
           <View style={styles.nameRow}>
             <Text
+              aria-hidden
               style={[
                 styles.genderDot,
                 {

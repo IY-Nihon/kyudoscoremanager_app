@@ -50,6 +50,7 @@ const 窓 = require('./AppDialog');
 const { 戻るで閉じる } = require('./backToClose');
 const 航 = require('@react-navigation/native');
 const { formatMemberName } = require('./formatMemberName');
+const { 名の欄の読み } = require('./a11yLabels');
 const { ArrowLocationPopover } = require('./ArrowLocationPopover');
 const { OCRRecordModal, 区切りを作る } = require('./OCRRecordModal');
 const { LiveShareModal } = require('./LiveShareModal');
@@ -906,6 +907,7 @@ const RecordScreen = () => {
           // 縦の表と同じにする。押すと窓が開き、そこでチーム名を付けたり
           // 消したりできる。横だけ「押す＝そのまま消す」のままだと、
           // 向きを変えただけで振る舞いが変わって驚く
+          aria-label={名の欄の読み(射手, 列の見立て[順].射位の番, 列の見立て[順].人数)}
           onPress={() => 人を選ぶ(射手.id, 射手.name, 順)}
           onLongPress={() => 掴む(射手.id)}
           onPressOut={() => 掴みを見直す()}
@@ -931,6 +933,7 @@ const RecordScreen = () => {
       ) : (
         <TouchableOpacity
           style={{ alignItems: 'center', width: '100%', height: '100%', justifyContent: 'center' }}
+          aria-label={名の欄の読み(射手, 列の見立て[順].射位の番, 列の見立て[順].人数)}
           onPress={() => 人を選ぶ(射手.id, 射手.name, 順)}
           onLongPress={() => 掴む(射手.id)}
           onPressOut={() => 掴みを見直す()}
@@ -1613,6 +1616,7 @@ const RecordScreen = () => {
                               // 押すと窓が開く。以前は押す＝そのまま消すで、
                               // チーム名は長押しでしか入れられなかった。
                               // 消す道は窓の中の「削除」に移してある
+                              aria-label={名の欄の読み(射手, 列の見立て[順].射位の番, 列の見立て[順].人数)}
                               onPress={() => 人を選ぶ(射手.id, 射手.name, 順)}
                               // 長押しは「掴む」。チーム名は窓から入れる
                               //（長押ししか道が無くて気づけなかった）
@@ -1667,6 +1671,7 @@ const RecordScreen = () => {
                               // ここで範囲の切り替えだけを行うと、
                               // 窓が開かなくなって消せなくなる（実際そうなった）
                               testID={'名の欄-' + (射手.isTotalCalculator ? '合計' : '射手') + '-' + 射手.id}
+                              aria-label={名の欄の読み(射手, 列の見立て[順].射位の番, 列の見立て[順].人数)}
                               onPress={() => 人を選ぶ(射手.id, 射手.name, 順)}
                               onLongPress={() => 掴む(射手.id)}
                               onPressOut={() => 掴みを見直す()}

@@ -17,6 +17,8 @@ const LabelColumn = ({ shots, 横並び: 横 = false, 内訳の枠 = '' }) => {
   else for (let 番 = shots; 番 >= 1; 番--) 番号たち.push(番);
   return (
     <View
+      // 番号も「計」「名」も、マスと名前の欄の読みに入っている。目で見るためだけの列
+      aria-hidden
       style={[
         styles.column,
         横

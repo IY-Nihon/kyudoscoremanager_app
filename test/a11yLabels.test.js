@@ -105,3 +105,14 @@ test('合計の読み', () => {
   assert.strictEqual(合計の読み(0, 0), 'まだ記録なし');
   assert.strictEqual(合計の読み(null, null), 'まだ記録なし');
 });
+
+test('記録表の名前の欄：名前と成績をまとめて読む。選んでいない人は「選択」から。間隔と合計', () => {
+  const { 名の欄の読み } = require('../src/a11yLabels');
+  assert.strictEqual(
+    名の欄の読み({ name: '山田 太郎', marks: ['○', '×', '○', ''] }, 0, 2),
+    '大前 山田 太郎 3射中2的中'
+  );
+  assert.match(名の欄の読み({ name: '', marks: [] }, 1, 2), /^選択（落 名前未設定 .+）$/);
+  assert.strictEqual(名の欄の読み({ isSeparator: true }, -1, 2), '間隔');
+  assert.strictEqual(名の欄の読み({ isTotalCalculator: true }, -1, 2), undefined);
+});
