@@ -39,7 +39,8 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   横の題: { fontSize: 22 },
-  横のふりかえり: { marginTop: 0, paddingHorizontal: 16, backgroundColor: 色.白 },
+  // 題の横の残りをぜんぶ使う（字の幅だけでは小さかった。12/30 本人）
+  横のふりかえり: { flex: 1, marginTop: 0, marginLeft: 16, backgroundColor: 色.白 },
   横の順位: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 0, rowGap: 8 },
   横の人: { width: '49.4%' },
   横の選外: {

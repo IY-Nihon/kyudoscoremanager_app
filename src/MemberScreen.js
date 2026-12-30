@@ -36,6 +36,7 @@ const { はじめの名簿, use部員がまだ } = require('./MeiboHajime');
 // 端末の日付で「YYYY-MM-DD」。toISOString は世界標準時なので、日本では朝 9 時より前だと前の日になる
 const { 日付の文字 } = require('./attendanceRules');
 const { useAIの下の余白 } = require('./aiNoKado');
+const { use横長 } = require('./yokonaga');
 /**
  * メンバーの編集の本文の入れ物。窓のときだけ流す。
  *
@@ -62,6 +63,7 @@ const MemberScreen = () => {
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
   // いちばん下の人が AI のボタンに隠れないよう、一覧の下を空ける（ボタンが下にあるときだけ）
   const 下の余白 = useAIの下の余白();
+  const 横長 = use横長();
   const {
     members = [],
     addMember,
@@ -163,7 +165,7 @@ const MemberScreen = () => {
   const 退部した人たち = filteredMembers
     .filter((部員) => 学.退部した人か(部員))
     .sort((甲, 乙) => (甲.name || '').localeCompare(乙.name || '', 'ja'));
-  const renderMemberCard = (部員) => {
+  const renderMemberCard = (部員, _番, _全部, 形) => {
     const 最新の弓具 =
       部員.equipments && 部員.equipments.length > 0
         ? [...部員.equipments].sort((甲, 乙) => 乙.date - 甲.date)[0]
@@ -173,6 +175,7 @@ const MemberScreen = () => {
         key={typeof 部員.id === 'string' ? 部員.id : `member-${部員.name}`}
         style={({ hovered }) => [
           styles.memberCard,
+          形,
           hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
           IS_WEB && { cursor: 'pointer' },
         ]}
@@ -905,11 +908,45 @@ const MemberScreen = () => {
       </SafeAreaView>
     );
   }
+  const 並べる物 = 区分で並べる
+    ? 区
+        .区分でまとめる(activeMembers, 区分たち)
+        .flatMap((組) => [
+          { 見出し: `${組.題}（${組.人たち.length}人）`, 鍵: `組-${組.id || 'なし'}` },
+          ...組.人たち.map((部員) => ({ 部員, 鍵: `${組.id || 'なし'}-${部員.id}` })),
+        ])
+    : activeMembers.map((部員, 番) => ({
+        部員,
+        鍵: typeof 部員.id === 'string' ? 部員.id : `member-${番}-${部員.name}`,
+      }));
+  const 検索の欄 = (
+    <View style={[styles.searchBar, 横長 && styles.横の検索]}>
+      <Icons.Ionicons name="search" size={18} color={色.灰} />
+      <TextInput
+        aria-label="メンバーを検索"
+        style={styles.searchInput}
+        placeholder="メンバーを検索..."
+        value={検索の文}
+        onChangeText={検索の文を置く}
+      />
+      {検索の文 !== '' && (
+        <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel="絞り込みを解除"
+          aria-label="絞り込みを解除"
+          onPress={() => 検索の文を置く('')}
+        >
+          <Icons.Ionicons name="close-circle" size={18} color={色.灰} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.header}>
+      <View style={[styles.header, 横長 && styles.横の頭]}>
         <View>
-          <Text style={styles.title}>メンバー管理</Text>
+          <Text style={[styles.title, 横長 && { fontSize: 18 }]}>メンバー管理</Text>
           {(publicGroupId || activeGroupId) && (
             <View style={styles.headerGroupIdBadge}>
               <Text style={styles.headerGroupIdText}>
@@ -919,6 +956,7 @@ const MemberScreen = () => {
             </View>
           )}
         </View>
+        {横長 && 検索の欄}
         <View style={{ flexDirection: 'row', gap: 16 }}>
           <Pressable
             // 押せる範囲は 44px 四方。前は絵の大きさ（24×26px）だけだった（12/4 QA）。
@@ -950,27 +988,7 @@ const MemberScreen = () => {
           </Pressable>
         </View>
       </View>
-      <View style={styles.searchBar}>
-        <Icons.Ionicons name="search" size={18} color={色.灰} />
-        <TextInput
-          aria-label="メンバーを検索"
-          style={styles.searchInput}
-          placeholder="メンバーを検索..."
-          value={検索の文}
-          onChangeText={検索の文を置く}
-        />
-        {検索の文 !== '' && (
-          <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel="絞り込みを解除"
-            aria-label="絞り込みを解除"
-            onPress={() => 検索の文を置く('')}
-          >
-            <Icons.Ionicons name="close-circle" size={18} color={色.灰} />
-          </TouchableOpacity>
-        )}
-      </View>
+      {!横長 && 検索の欄}
       {区分たち.length > 0 && !決まり.学年なし ? (
         <View style={styles.まとめ方の列} accessibilityRole="tablist" aria-label="一覧のまとめ方">
           {['学年', '区分'].map((方) => (
@@ -996,19 +1014,7 @@ const MemberScreen = () => {
       <FlatList
         ref={引く.ref}
         testID="メンバーの一覧"
-        data={
-          区分で並べる
-            ? 区
-                .区分でまとめる(activeMembers, 区分たち)
-                .flatMap((組) => [
-                  { 見出し: `${組.題}（${組.人たち.length}人）`, 鍵: `組-${組.id || 'なし'}` },
-                  ...組.人たち.map((部員) => ({ 部員, 鍵: `${組.id || 'なし'}-${部員.id}` })),
-                ])
-            : activeMembers.map((部員, 番) => ({
-                部員,
-                鍵: typeof 部員.id === 'string' ? 部員.id : `member-${番}-${部員.name}`,
-              }))
-        }
+        data={横長 ? 二人ずつ(並べる物) : 並べる物}
         keyExtractor={(項目) => 項目.鍵}
         contentContainerStyle={[styles.listContent, { paddingBottom: 12 + 下の余白 }]}
         ListEmptyComponent={
@@ -1025,6 +1031,10 @@ const MemberScreen = () => {
         renderItem={({ item: 項目 }) =>
           項目.見出し ? (
             <Text style={[styles.alumniGroupTitle, { marginTop: 4 }]}>{項目.見出し}</Text>
+          ) : 項目.二人 ? (
+            <View style={styles.横の行}>
+              {項目.二人.map((一人) => renderMemberCard(一人.部員, 0, null, styles.横の人))}
+            </View>
           ) : (
             renderMemberCard(項目.部員)
           )
@@ -1101,7 +1111,23 @@ const MemberScreen = () => {
     </SafeAreaView>
   );
 };
+/** 横向きの一覧を 2 列にする。見出し（区分ごと）は 1 段まるごと使い、その下からまた 2 人ずつ */
+function 二人ずつ(一覧) {
+  const 段たち = [];
+  for (const 項目 of 一覧) {
+    const 前 = 段たち[段たち.length - 1];
+    if (項目.見出し) 段たち.push(項目);
+    else if (前 && 前.二人 && 前.二人.length < 2) 前.二人.push(項目);
+    else 段たち.push({ 二人: [項目], 鍵: `段-${項目.鍵}` });
+  }
+  return 段たち;
+}
 const styles = StyleSheet.create({
+  // ここから 5 つは横向きのスマホ（src/yokonaga.js）
+  横の頭: { minHeight: 0, paddingVertical: 4, paddingHorizontal: 16 },
+  横の検索: { flex: 1, margin: 0, marginHorizontal: 16, height: 38 },
+  横の行: { flexDirection: 'row', justifyContent: 'space-between' },
+  横の人: { width: '49.4%', paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 },
   safeArea: { flex: 1, backgroundColor: 色.地, paddingTop: IS_WEB ? WEB_TOP_PADDING : SAFE_TOP_PADDING },
   header: {
     minHeight: IS_WEB ? 60 : 70,

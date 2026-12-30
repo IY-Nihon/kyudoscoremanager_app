@@ -1,21 +1,22 @@
 /**
- * 横向きのスマホの分析（src/yokonaga.js。12/30 本人・案C）。題とふりかえりが一覧と一緒に流れ、順位は 2 列。
+ * 横向きのスマホの分析・履歴・メンバー（src/yokonaga.js。12/30 本人）。分析は題とふりかえりが一覧と一緒に流れ、順位は 2 列。
  * お試しの部で見る（雲へ通信しない）
  */
 import { test, expect } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const 分析を開く = async (page, 大きさ) => {
+const 開く = async (page, 大きさ, タブ, 題) => {
   await page.setViewportSize(大きさ);
   await page.goto('/');
   await page.getByTestId('お試しの入口').click();
   await page.getByText('大学', { exact: true }).click();
   await page.getByTestId('お試しを始める').click();
   await page.getByText('スキップ', { exact: true }).click({ timeout: 40_000 });
-  await page.getByRole('tab', { name: '分析' }).click();
-  await expect(page.getByText('的中分析', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('tab', { name: タブ }).click();
+  await expect(page.getByText(題, { exact: true })).toBeVisible({ timeout: 20_000 });
 };
+const 分析を開く = (page, 大きさ) => 開く(page, 大きさ, '分析', '的中分析');
 /** 1 位と 2 位の人の札の場所（順位の丸の字から探す） */
 const 札の場所 = (page) =>
   page.evaluate(() => {
@@ -57,3 +58,41 @@ test('横向きの分析：ふりかえりが開いて閉じられる', async ({
   await page.getByTestId('振返を開く').click();
   await expect(page.getByText(/年のふりかえり/).nth(1)).toBeVisible({ timeout: 15_000 });
 });
+
+for (const 大きさ of [
+  { width: 844, height: 390 },
+  { width: 640, height: 300 },
+]) {
+  test(`横向きの履歴：開いてすぐ記録が見え、選んでいる月も見える（${大きさ.width}×${大きさ.height}）`, async ({
+    page,
+  }) => {
+    await 開く(page, 大きさ, '履歴', '過去の記録表');
+    await expect(page.getByText(/^矢数: /).first(), '記録が 1 つも見えない').toBeInViewport({ ratio: 1 });
+    const 今月 = await page
+      .getByText(/^\d{4}\/\d{2}\/\d{2}$/)
+      .first()
+      .textContent();
+    await expect(
+      page.getByText(`${今月.split('/')[1]}月`, { exact: true }),
+      '選んでいる月が隠れている'
+    ).toBeInViewport({ ratio: 1 });
+    // 詰めても、押すところは使える
+    await page.getByText('編集', { exact: true }).click();
+    await expect(page.getByText('完了', { exact: true })).toBeVisible();
+    await page.getByText('完了', { exact: true }).click();
+    await page.getByLabel('記録を検索').fill('ありえない文字');
+    await expect(page.getByText('記録がありません', { exact: true })).toBeVisible();
+  });
+
+  test(`横向きのメンバー：2 列に並び、右の列も押せる（${大きさ.width}×${大きさ.height}）`, async ({
+    page,
+  }) => {
+    await 開く(page, 大きさ, 'メンバー', 'メンバー管理');
+    const 説明 = page.getByTestId('メンバーの一覧').getByText(/^(男子|女子) \/ /);
+    const [一人目, 二人目] = [await 説明.nth(0).boundingBox(), await 説明.nth(1).boundingBox()];
+    expect(Math.abs(一人目.y - 二人目.y), '横に並んでいない').toBeLessThan(3);
+    expect(二人目.x).toBeGreaterThan(一人目.x + 100);
+    await 説明.nth(1).click();
+    await expect(page.getByText('弓具管理', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+  });
+}

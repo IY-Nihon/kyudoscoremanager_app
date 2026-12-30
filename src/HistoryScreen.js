@@ -40,6 +40,7 @@ const { styles } = require('./historyStyles');
 // ゴミ箱の窓（戻す・まとめて消す・中身を見る）は別のファイル（2026-10-05）
 const { ゴミ箱の中身の窓 } = require('./HistoryTrash');
 const { useAIの下の余白 } = require('./aiNoKado');
+const { use横長 } = require('./yokonaga');
 const 仕切り線 = () => <View style={{ height: 1, backgroundColor: 基本色.地_濃い, marginLeft: 16 }} />;
 /** 記録の archers を並びにする（古い記録は配列でなく、番号を鍵にした入れ物のことがある）。空きは落とす */
 const 並びにする = (値) =>
@@ -58,6 +59,7 @@ const HistoryScreen = () => {
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
   // いちばん下の人が AI のボタンに隠れないよう、一覧の下を空ける（ボタンが下にあるときだけ）
   const 下の余白 = useAIの下の余白();
+  const 横長 = use横長();
   const 位置の控え = use位置の控え('履歴の位置', 引く.ref);
   const {
     members,
@@ -138,6 +140,23 @@ const HistoryScreen = () => {
   // タグと月の並びは横に流す。パソコンの車の動きは横に読み替える
   const タグの横流し = use横流し();
   const 月の横流し = use横流し();
+  // 横向きでは年度と月を 1 段に並べるので、選んでいる月（今の月）が右に隠れる。見える所まで送る（12/30 本人「うん」）
+  const 月の札 = React.useCallback(
+    (札) => {
+      if (!横長 || !札 || typeof requestAnimationFrame !== 'function') return;
+      requestAnimationFrame(() => {
+        let 列 = 札.parentElement;
+        while (列 && 列.scrollWidth <= 列.clientWidth + 1) 列 = 列.parentElement;
+        // 縦の一覧まで上がったら（月が全部入っている）何もしない
+        if (!列 || !/auto|scroll/.test(getComputedStyle(列).overflowX)) return;
+        const 枠 = 列.getBoundingClientRect();
+        const 中 = 札.getBoundingClientRect();
+        if (中.left < 枠.left || 中.right > 枠.right - 16)
+          列.scrollLeft += 中.left + 中.width / 2 - (枠.left + 枠.width / 2);
+      });
+    },
+    [横長]
+  );
   const 自分の名前 = useScoreStore((状態) => 状態.myMemberName) || '';
   // 年度の区切りは団体の「年度の始まり」の月で決まる（学.年度 が読む）。変えたら一覧も札も作り直す
   const 年度の始まりの月 = useScoreStore((状態) => 状態.yearStartMonth);
@@ -1213,13 +1232,68 @@ const HistoryScreen = () => {
   // オフラインで、見ている記録が雲にある（直すと、あとでほかの端末の直しとぶつかる）。≡ の 2 つを薄くして押せなくする
   const オフラインで止める =
     !!見ている記録 && !つながっている && !useScoreStore.getState().記録を今直せるか(見ている記録.id);
+  const 検索の欄 = (
+    <View style={[styles.searchContainer, 横長 && styles.横の検索]}>
+      <View style={styles.searchBar}>
+        <Icons.Ionicons name="search" size={18} color={基本色.灰} style={styles.searchIcon} />
+        <TextInput
+          aria-label="記録を検索"
+          style={styles.searchInput}
+          placeholder="日付や内容を検索（全期間対象）"
+          placeholderTextColor={基本色.灰}
+          value={検索の文}
+          onChangeText={検索の文を置く}
+        />
+      </View>
+    </View>
+  );
+  const 操作たち = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {消せる && (
+        <Pressable
+          onPress={選択を切り替える}
+          style={({ hovered }) => [
+            { paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 },
+            hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
+          ]}
+        >
+          <Text style={{ color: 基本色.青, fontSize: 16, fontWeight: '600' }}>
+            {選択中 ? '完了' : '編集'}
+          </Text>
+        </Pressable>
+      )}
+      {消せる && (
+        <Pressable // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel="ゴミ箱を開く"
+          aria-label="ゴミ箱を開く"
+          onPress={ゴミ箱を開く}
+          // 押せる範囲は 42×44px（前は 30×32px・12/4 QA）。並びは前のまま（負の余白で戻す）。
+          // 乗せたときの丸い地は前と同じ大きさで中に付ける
+          style={{ padding: 6, margin: -6 }}
+        >
+          {({ hovered }) => (
+            <View
+              style={[
+                { padding: 4, borderRadius: 20 },
+                hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
+              ]}
+            >
+              <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
+            </View>
+          )}
+        </Pressable>
+      )}
+    </View>
+  );
   return (
     <View style={styles.safeArea}>
       {historyViewMode === 'detail' ? (
         詳細を描く()
       ) : (
         <View style={{ flex: 1 }}>
-          <View style={styles.listHeaderArea}>
+          <View style={[styles.listHeaderArea, 横長 && styles.横の頭]}>
             {isAdminMode && (
               <TouchableOpacity onPress={() => setAdminMode(false)} style={styles.adminDeactivate}>
                 <Text style={styles.adminDeactivateText}>(管理者モード解除)</Text>
@@ -1233,47 +1307,11 @@ const HistoryScreen = () => {
                 width: '100%',
               }}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.listMainTitle}>過去の記録表</Text>
+              <View style={横長 ? null : { flex: 1 }}>
+                <Text style={[styles.listMainTitle, 横長 && styles.横の題]}>過去の記録表</Text>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                {消せる && (
-                  <Pressable
-                    onPress={選択を切り替える}
-                    style={({ hovered }) => [
-                      { paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 },
-                      hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
-                    ]}
-                  >
-                    <Text style={{ color: 基本色.青, fontSize: 16, fontWeight: '600' }}>
-                      {選択中 ? '完了' : '編集'}
-                    </Text>
-                  </Pressable>
-                )}
-                {消せる && (
-                  <Pressable // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-                    accessible
-                    accessibilityRole="button"
-                    accessibilityLabel="ゴミ箱を開く"
-                    aria-label="ゴミ箱を開く"
-                    onPress={ゴミ箱を開く}
-                    // 押せる範囲は 42×44px（前は 30×32px・12/4 QA）。並びは前のまま（負の余白で戻す）。
-                    // 乗せたときの丸い地は前と同じ大きさで中に付ける
-                    style={{ padding: 6, margin: -6 }}
-                  >
-                    {({ hovered }) => (
-                      <View
-                        style={[
-                          { padding: 4, borderRadius: 20 },
-                          hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
-                        ]}
-                      >
-                        <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
-                      </View>
-                    )}
-                  </Pressable>
-                )}
-              </View>
+              {横長 && 検索の欄}
+              {操作たち}
             </View>
           </View>
           {選択中 && 選んだ記録.size > 0 && (
@@ -1291,34 +1329,24 @@ const HistoryScreen = () => {
             {...位置の控え}
             ListHeaderComponent={
               <>
-                <View style={styles.searchContainer}>
-                  <View style={styles.searchBar}>
-                    <Icons.Ionicons name="search" size={18} color={基本色.灰} style={styles.searchIcon} />
-                    <TextInput
-                      aria-label="記録を検索"
-                      style={styles.searchInput}
-                      placeholder="日付や内容を検索（全期間対象）"
-                      placeholderTextColor={基本色.灰}
-                      value={検索の文}
-                      onChangeText={検索の文を置く}
-                    />
-                  </View>
-                </View>
+                {!横長 && 検索の欄}
                 {/* 絞り込みが残っているあいだは、タグが 1 つも無くても帯を出す（解除できるように。A38） */}
                 {(タグの一覧.length > 0 || historySelectedTags.length > 0) && (
-                  <View style={styles.tagFilterContainer}>
+                  <View style={[styles.tagFilterContainer, 横長 && styles.横のタグ]}>
                     <View
                       style={{
                         flexDirection: 'row',
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         marginHorizontal: 16,
-                        marginBottom: 8,
+                        marginBottom: 横長 ? 0 : 8,
                       }}
                     >
-                      <Text style={{ fontSize: 13, fontWeight: 'bold', color: 基本色.灰 }}>
-                        タグフィルター
-                      </Text>
+                      {!横長 && (
+                        <Text style={{ fontSize: 13, fontWeight: 'bold', color: 基本色.灰 }}>
+                          タグフィルター
+                        </Text>
+                      )}
                       <View
                         style={{
                           flexDirection: 'row',
@@ -1361,6 +1389,7 @@ const HistoryScreen = () => {
                     <ScrollView
                       ref={タグの横流し}
                       horizontal
+                      style={横長 ? { flex: 1 } : undefined}
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
                     >
@@ -1419,16 +1448,17 @@ const HistoryScreen = () => {
                   </View>
                 )}
                 {!検索の文 && (
-                  <>
-                    <View style={styles.yearSelectorContainer}>
+                  <View style={横長 && styles.横の年月}>
+                    <View style={[styles.yearSelectorContainer, 横長 && styles.横の年度]}>
                       <Pressable
                         style={({ hovered }) => [
                           styles.yearButton,
+                          横長 && { paddingVertical: 6 },
                           hovered && { backgroundColor: 'rgba(88,86,214,0.05)' },
                         ]}
                         onPress={() => 年度の窓を出す(true)}
                       >
-                        <Text style={styles.yearButtonText}>
+                        <Text style={[styles.yearButtonText, 横長 && { fontSize: 14 }]}>
                           {年度の一覧.length > 0 ? 年度の札(見ている年度) : '記録なし'}
                         </Text>
                         <Icons.Ionicons name="chevron-expand" size={14} color={基本色.藍} />
@@ -1439,7 +1469,7 @@ const HistoryScreen = () => {
                       ref={月の横流し}
                       horizontal
                       showsHorizontalScrollIndicator={false}
-                      style={styles.monthTabsScroll}
+                      style={[styles.monthTabsScroll, 横長 && styles.横の月たち]}
                       contentContainerStyle={styles.monthTabsContent}
                     >
                       {月の一覧.length > 1 && (
@@ -1467,6 +1497,7 @@ const HistoryScreen = () => {
                         return (
                           <Pressable
                             key={月}
+                            ref={選ばれている ? 月の札 : undefined}
                             style={({ hovered }) => [
                               styles.monthTab,
                               選ばれている && styles.monthTabActive,
@@ -1481,7 +1512,7 @@ const HistoryScreen = () => {
                         );
                       })}
                     </ScrollView>
-                  </>
+                  </View>
                 )}
                 {!!検索の文 && (
                   <View style={{ paddingHorizontal: 16, marginBottom: 8 }}>

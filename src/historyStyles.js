@@ -98,6 +98,14 @@ const styles = StyleSheet.create({
   tagChipActive: { backgroundColor: 色.青の地, borderColor: 色.青 },
   tagChipText: { fontSize: 13, color: 色.文字_三 },
   listContent: { paddingHorizontal: 0 },
+  // ここから横向きのスマホ（src/yokonaga.js）。題・検索・ボタンで 1 段、タグで 1 段、年度と月で 1 段
+  横の頭: { paddingTop: 0, paddingBottom: 6, paddingHorizontal: 16 },
+  横の題: { fontSize: 20, marginBottom: 0 },
+  横の検索: { flex: 1, marginBottom: 0 },
+  横のタグ: { flexDirection: 'row-reverse', alignItems: 'center', paddingVertical: 4 },
+  横の年月: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
+  横の年度: { marginBottom: 0, marginLeft: 16 },
+  横の月たち: { marginBottom: 0, marginLeft: 8, flexGrow: 1, flexShrink: 1 },
   recordItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
