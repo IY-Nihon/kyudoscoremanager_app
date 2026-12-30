@@ -1255,7 +1255,7 @@ const HistoryScreen = () => {
       !!射手 && !射手.isSeparator && !射手.isTotalCalculator && 並びにする(射手.marks).some(Boolean);
     if (!引いた) return 消す();
     Alert.alert(
-      `${formatMemberName(射手.name) || 'この射手'}を削除しますか？`,
+      `${String(射手.name || '').trim() || 'この射手'}を削除しますか？`,
       'この記録から、○×ごと消えます。元には戻せません。',
       [
         { text: 'キャンセル', style: 'cancel' },

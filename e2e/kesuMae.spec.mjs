@@ -138,7 +138,7 @@ test('立のロックを掛けたマスを押すと、開け方を知らせる',
   await page.getByText('計', { exact: true }).last().click();
   await page.getByRole('button', { name: '1立目のロックをかける' }).first().click();
   await ます.click();
-  await expect(page.getByText('この立ちはロックされています。赤い鍵を押すと解除できます')).toBeVisible();
+  await expect(page.getByText('この立ちはロックされています。赤い鍵で解除できます')).toBeVisible();
 });
 
 test('保存の窓：「統計の除外確認」で端末の戻るを押すと、前の段へ戻る', async ({ page }) => {
