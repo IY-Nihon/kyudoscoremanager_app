@@ -820,6 +820,8 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
     try {
       // 始めたときの団体。読み終えたときに団体が変わっていたら、書かずに捨てる（A6。syncSessions と同じ）
       const 始めた団体 = 状態().activeGroupId;
+      // 読み始めたときの手元。読んでいる間に届いた物を、この古い答えで外さない・戻さない（mergeById の 始めの手元）
+      const 始めの手元 = 状態();
       // 置き場を丸ごと読む。中身は文書の data のまま（記録とゴミ箱は日時を数に直す）
       const 全部読む = async (置き場, 整える = (中身) => 中身) => {
         const 返り = await Firestore.getDocs(
@@ -872,9 +874,27 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       // 雲に無いものを手元から外す（purge）のは、雲から全件を読めたときだけ。
       // 電波が無いと Firestore は端末の控え（見張っていた直近の分だけ）から答えるので、
       // 外すと控えに無い古い記録が手元から消え、差分の同期では戻らなかった（Gemini の見直し）
-      const 記録の合流 = mergeById(状態().sessions, 記録, false, 雲から読んだか(記録の返り));
-      const 部員の合流 = mergeById(状態().members, 部員, false, 雲から読んだか(部員の返り));
-      const ごみ箱の合流 = mergeById(状態().trash, 雲のごみ箱, false, 雲から読んだか(ごみ箱の返り));
+      const 記録の合流 = mergeById(
+        状態().sessions,
+        記録,
+        false,
+        雲から読んだか(記録の返り),
+        始めの手元.sessions
+      );
+      const 部員の合流 = mergeById(
+        状態().members,
+        部員,
+        false,
+        雲から読んだか(部員の返り),
+        始めの手元.members
+      );
+      const ごみ箱の合流 = mergeById(
+        状態().trash,
+        雲のごみ箱,
+        false,
+        雲から読んだか(ごみ箱の返り),
+        始めの手元.trash
+      );
       // ゴミ箱に入っているものは履歴に出さない。削除がまだクラウドへ届いて
       // いないとき、ここで書き戻すと記録が復活してしまう。
       // 逆に、戻したばかりでまだ送信できていない記録は、クラウドのゴミ箱の
@@ -972,7 +992,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         members: 部員の合流.filter((部員1人) => 部員1人 && !削除ずみのメンバー.has(部員1人.id)),
         sessions: 残る記録.filter((記録1件) => 記録1件 && !完全削除ずみ.has(記録1件.id)),
         trash: ごみ箱.filter((記録1件) => 記録1件 && !完全削除ずみ.has(記録1件.id)),
-        alumni: mergeById(状態().alumni, 卒業生, false, 雲から読んだか(卒業生の返り)),
+        alumni: mergeById(状態().alumni, 卒業生, false, 雲から読んだか(卒業生の返り), 始めの手元.alumni),
         currentFreshmanTerm,
         tagTemplates,
         lastPromotionYear,

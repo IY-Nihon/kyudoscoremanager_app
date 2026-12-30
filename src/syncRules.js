@@ -159,8 +159,13 @@ function trashedAtMillis(item) {
  * だけ他の端末の編集が反映されない状態になる。本番では入れ物の形の25件を
  * 数値に直して解消済みだが、また生まれても静かに壊れないようにしておく。
  * 手元側は Date.now() の数値しか入らないので、そのままでよい。
+ *
+ * 始めの手元 … 雲を読み始めたときの手元の一覧（読むのに時間のかかる全件の取り込みが渡す）。読んでいる間に手元へ届いた物は、
+ * 雲の答えのほうが古い。答えに無くても外さず、答えのほうが古ければ手元を残す（2026-12-30。開いてすぐの取り込みと
+ * 同期が重なり、ほかの端末が保存したばかりの記録を「雲で消えた」と見て外していた）
  */
-function mergeById(localList, cloudList, force = false, purge = false) {
+function mergeById(localList, cloudList, force = false, purge = false, 始めの手元 = null) {
+  const 始め = 始めの手元 && new Map(始めの手元.filter(Boolean).map((item) => [item.id, item]));
   const byId = new Map();
   (localList || []).forEach((item) => {
     if (item && item.id) byId.set(item.id, item);
@@ -183,7 +188,9 @@ function mergeById(localList, cloudList, force = false, purge = false) {
     const 手元は送信済み = localItem.syncStatus === SYNCED || !localItem.syncStatus;
     const 日時が近い = Math.abs(cloudAt - localAt) < SERVER_STAMP_WINDOW_MS;
 
-    if (force || ((クラウドが新しい || 日時が近い) && 手元は送信済み)) {
+    const 読む間に替わった = !!始め && 始め.get(cloudItem.id) !== localItem && cloudAt < localAt;
+
+    if (force || ((クラウドが新しい || 日時が近い) && 手元は送信済み && !読む間に替わった)) {
       byId.set(cloudItem.id, cloudItem);
     }
   });
@@ -192,7 +199,7 @@ function mergeById(localList, cloudList, force = false, purge = false) {
     for (const [id, item] of byId.entries()) {
       const 送信済み = item.syncStatus !== UNSYNCED;
       const クラウドに無い = !cloudIds.has(id);
-      if (送信済み && クラウドに無い) {
+      if (送信済み && クラウドに無い && (!始め || 始め.has(id))) {
         console.log(`[Store] Purging local item deleted in cloud: ${id} (${item.name || 'unknown'})`);
         byId.delete(id);
       }

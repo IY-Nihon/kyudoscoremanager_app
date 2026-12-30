@@ -832,6 +832,47 @@ test('進級：500 人を超えても、全員と「済んだ」の印を 1 回�
   assert.equal(学年(雲, 'mem-650'), 2);
 });
 
+test('全部の取り込み：読んでいる間に届いた記録を外さず、新しい版を古い答えで戻さない（2026-12-30）', async () => {
+  const { store, 雲 } = 用意();
+  const 記録の道 = `groups/${store.getState().activeGroupId}/sessions`;
+  const 今 = Date.now();
+  const 形 = (id, 題, 時) => ({
+    id,
+    title: 題,
+    date: 今,
+    lastModified: 時,
+    archers: [],
+    syncStatus: '同期済み',
+  });
+  雲.置く(記録の道, '直した', 形('直した', '古い版', 今 - 60000));
+  store.setState({
+    sessions: [形('直した', '古い版', 今 - 60000), 形('消えた', '雲で消えた', 今 - 60000)],
+  });
+  const 元 = 雲.api.getDocs;
+  雲.api.getDocs = async (問い) => {
+    const 返り = await 元(問い);
+    // 1 つ読み終えるたびに、同期・見張りがほかの端末の保存を手元へ入れた形
+    store.setState((前) => ({
+      sessions: [形('直した', '新しい版', 今), 形('届いた', 'いま保存', 今)].concat(
+        前.sessions.filter((記) => 記.id === '消えた')
+      ),
+    }));
+    return 返り;
+  };
+  try {
+    await store.getState().fetchAndOverwriteFromCloud();
+  } finally {
+    雲.api.getDocs = 元;
+  }
+  const 題 = Object.fromEntries(
+    store
+      .getState()
+      .sessions.filter((記) => !/^ses-/.test(記.id))
+      .map((記) => [記.id, 記.title])
+  );
+  assert.deepEqual(題, { 直した: '新しい版', 届いた: 'いま保存' }, '始めから在って雲に無い物だけを外す');
+});
+
 test('設定：電波が無いときに変えた期と順位の基準も送り待ちに積む（前は手元だけ変え、雲の値に戻された。2026-12-30）', async () => {
   const { store, 雲 } = 用意();
   雲.置く(設定の道, 'app_settings', { currentFreshmanTerm: 50 });
