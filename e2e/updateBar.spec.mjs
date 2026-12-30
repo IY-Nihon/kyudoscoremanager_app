@@ -563,7 +563,17 @@ test.describe('自動で更新：分析・履歴を見ている間', () => {
     await expect(page.getByText(/^開始: /).first(), '期間指定が戻っていない').toBeVisible({
       timeout: 15_000,
     });
-    const 後の箱 = await 流れる箱(page.getByText('期間指定', { exact: true }).first());
+    // 記録が届く前は中身が短く、流れる箱がまだ無い。届くまで探し直す
+    let 後の箱;
+    await expect
+      .poll(
+        async () => {
+          後の箱 = await 流れる箱(page.getByText('期間指定', { exact: true }).first());
+          return 後の箱.evaluate((節) => !!節);
+        },
+        { timeout: 20_000, message: '読み込み直したあと、分析の流れる箱が見つからない' }
+      )
+      .toBe(true);
     await expect
       .poll(() => 後の箱.evaluate((節) => Math.round(節.scrollTop)), {
         timeout: 10_000,
