@@ -31,7 +31,7 @@ const 控えの形 = () => ({
   id: 団体,
   email: 持ち主.email,
   団体名: '弓道部',
-  group: { groupName: '弓道部' },
+  group: { groupName: '弓道部', liveSecret: 'a'.repeat(32) },
   account: { id: 団体, email: 持ち主.email },
   private: { consent: { name: '弓道部' } },
   件数: { sessions: 1 },
@@ -660,6 +660,61 @@ test('運営者だけが書く欄（groups の liveStopped・liveCut・notice。
   }
 });
 
+test('止められている団体の文書を消して作り直しても、運営者の印は外れない（12/31）', async () => {
+  await 団体を用意する();
+  const 道 = `groups/${団体}`;
+  const 中身 = { groupName: '弓道部', liveSecret: 'a'.repeat(32) };
+  assert.equal((await 消す(持ち主, 道)).通った, false, '写しを書かずに消せた');
+  await 書く('owner', 道, { liveStopped: 5 }, { merge: true });
+  const 写す = (group) =>
+    時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', { ...控えの形(), group });
+  assert.equal((await 写す(中身)).通った, false, '印を抜いた写しを書けた');
+  assert.ok((await 写す({ ...中身, liveStopped: 5 })).通った);
+  assert.ok((await 消す(持ち主, 道)).通った);
+  assert.equal((await 写す(中身)).通った, false, '消したあとに、印を抜いた写しへ書き換えられた');
+  assert.ok((await 写す({ ...中身, liveStopped: 5 })).通った, 'やり直しで前の写しのまま書けない');
+  assert.equal((await 書く(持ち主, 道, 中身)).通った, false, '印を外して作り直せた');
+  // 印の無い団体は、前と同じに作れる。印を付けては作れない
+  await 団体を用意する();
+  await 消す('owner', 道);
+  assert.equal((await 書く(持ち主, 道, { ...中身, notice: { id: 'a' } })).通った, false);
+  assert.ok((await 書く(持ち主, 道, 中身)).通った);
+});
+
+test('「消す」の役の人は、記録を中身のままゴミ箱へ移し、中身のまま戻せる。書き換えては移せない（12/31）', async () => {
+  await 団体を用意する();
+  const 記録 = `groups/${団体}/sessions`;
+  const ゴミ箱 = `groups/${団体}/trash`;
+  const 元 = { id: 's1', createdBy: 'group', title: '練習', archers: [{ name: 'a', marks: ['○'] }] };
+  await 書く('owner', `${記録}/s1`, 元);
+  await 書く('owner', `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } });
+  const 移す = (から, へ, 中身) =>
+    一括で書く(部員, [
+      { 道: `${へ}/s1`, 中身 },
+      { 道: `${から}/s1`, 消す: true },
+    ]);
+  const 改 = { ...元, archers: [{ name: 'a', marks: ['×'] }] };
+  const 印 = { syncStatus: 'trashed', lastModified: new Date(), deletedAt: new Date() };
+  assert.equal((await 移す(記録, ゴミ箱, { ...改, ...印 })).通った, false, '書き換えてゴミ箱へ移せた');
+  assert.equal((await 書く(部員, `${ゴミ箱}/s1`, 元)).通った, false, '記録を消さずにゴミ箱へ置けた');
+  assert.ok((await 移す(記録, ゴミ箱, { ...元, ...印 })).通った, 'そのままゴミ箱へ移せない');
+  assert.equal((await 書く(部員, `${ゴミ箱}/s1`, 改)).通った, false, 'ゴミ箱の中身を書き換えられた');
+  assert.equal((await 移す(ゴミ箱, 記録, 改)).通った, false, '書き換えて戻せた');
+  assert.ok((await 移す(ゴミ箱, 記録, { ...元, syncStatus: '同期済み' })).通った, 'そのまま戻せない');
+  // 直す＋合言葉のある人（運営の役で合言葉を入れた）と持ち主は、中身が違っても移せる
+  await 書く('owner', `admin_sessions/${団体}_${部員.uid}_${ログインの時刻}`, {
+    expiresAt: new Date(Date.now() + 3600000),
+    authTime: ログインの時刻,
+  });
+  assert.ok((await 移す(記録, ゴミ箱, { ...改, ...印 })).通った);
+  assert.ok((await 書く(持ち主, `${ゴミ箱}/s1`, 元)).通った);
+  // まだ雲に無い自分の記録（電波の無い所で付けて、送る前に消した）は、そのまま置ける。ほかの人の名では置けない
+  await 消す('owner', `admin_sessions/${団体}_${部員.uid}_${ログインの時刻}`);
+  const まだ = (createdBy) => 書く(部員, `${ゴミ箱}/s7`, { id: 's7', createdBy, archers: [] });
+  assert.equal((await まだ('group')).通った, false);
+  assert.ok((await まだ('m1')).通った);
+});
+
 test('ライブの合言葉の作り直し（11/26 本人）：メンバーを管理できる部員と持ち主だけ。合言葉と待ちの印のほかは変えられない', async () => {
   await 団体を用意する();
   const 道 = `groups/${団体}`;
@@ -791,7 +846,6 @@ test('部員の役（11/19）：役の無い部員は付けるだけ。見るだ
     (await 書く(部員, `groups/${団体}`, { liveSecret: 'b'.repeat(32) }, { merge: true })).通った,
     '運営が合言葉を作り直せない'
   );
-  assert.ok((await 書く(部員, `groups/${団体}/trash/s1`, { id: 's1' })).通った);
   assert.equal(
     (await 書く(部員, `groups/${団体}/sessions/s1`, { archers: [] }, { merge: true })).通った,
     false,

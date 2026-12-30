@@ -168,6 +168,15 @@ const 置き場 = (下) => ({
 //     置けたときだけ通る（編集の枝を知っている証。閲覧のリンクには編集の枝が入っていない）。src/storeShared.js の 写しの書き手に登録する
 const 期限が切れた = "root.child('live_limits').child($branch).exists() && root.child('live_limits').child($branch).val() <= now";
 const 写しの持ち主か = `(!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid || (!newData.exists() && ${期限が切れた}))`;
+// 置いた口座が同じか（どちらにも無い前の版のリンクも同じとみる）。閲覧のリンクだけの人が、自分で作った枝を編集の枝として
+// 名乗り、写しの書き手になれないように（12/31）
+const 口座が同じ = (枝) =>
+  `root.child('live_limit_owners').child(${枝}).val() === root.child('live_limit_owners').child($branch).val()`;
+// まだ何も置いていない枝か。期限・置いた口座は、配るときに盤面より先に置く（src/storeLive.js の ライブを共有する）。あとから
+// 置けると、期限なしのリンクの持ち主を名乗ったり、短い期限を付けてほかの人を締め出したりできた（12/31）
+const まだ空の枝 = ['live_sessions', 'live_view']
+  .map((根) => `!root.child('${根}').child($branch).exists()`)
+  .join(' && ');
 const 写しの書き手か = "root.child('live_view_editors').child($branch).child($name).child(auth.uid).exists()";
 
 export function 決まりを作る() {
@@ -203,7 +212,7 @@ export function 決まりを作る() {
           $name: {
             $uid: {
               // 自分の印だけ。値は編集の枝で、その枝のライブがこの写しを指しているときだけ置ける
-              '.write': `auth != null && $uid === auth.uid && ${長さ} && (!newData.exists() || (newData.isString() && newData.val().length >= 20 && newData.val().length <= 64 && root.child('live_sessions').child(newData.val()).child($name).child('state').child('閲覧の枝').val() === $branch))`,
+              '.write': `auth != null && $uid === auth.uid && ${長さ} && (!newData.exists() || (newData.isString() && newData.val().length >= 20 && newData.val().length <= 64 && root.child('live_sessions').child(newData.val()).child($name).child('state').child('閲覧の枝').val() === $branch && ${口座が同じ('newData.val()')}))`,
             },
           },
         },
@@ -211,7 +220,7 @@ export function 決まりを作る() {
       live_limits: {
         $branch: {
           '.read': 'auth != null && $branch.length >= 20',
-          '.write': `auth != null && ${長さ} && ((!data.exists() && newData.isNumber() && newData.val() > now && !root.child('live_groups').child($branch).exists()) || (newData.isNumber() && data.isNumber() && newData.val() <= data.val() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)) || (!newData.exists() && root.child('live_groups').child($branch).exists()) || (!newData.exists() && !root.child('live_sessions').child($branch).exists() && !root.child('live_view').child($branch).exists() && !root.child('live_history').child($branch).exists() && !root.child('live_presence').child($branch).exists() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)))`,
+          '.write': `auth != null && ${長さ} && ((!data.exists() && newData.isNumber() && newData.val() > now && !root.child('live_groups').child($branch).exists() && ${まだ空の枝}) || (newData.isNumber() && data.isNumber() && newData.val() <= data.val() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)) || (!newData.exists() && root.child('live_groups').child($branch).exists()) || (!newData.exists() && !root.child('live_sessions').child($branch).exists() && !root.child('live_view').child($branch).exists() && !root.child('live_history').child($branch).exists() && !root.child('live_presence').child($branch).exists() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)))`,
           '.validate': 'newData.isNumber() && newData.val() > 0',
         },
       },
@@ -226,7 +235,15 @@ export function 決まりを作る() {
           '.read': 'auth != null && $branch.length >= 20',
           // 期限の切れたライブの期限と置いた口座の印を消せるのは、置いた口座（配った人）と運営の台本だけ（2026-12-03 本人。
           // 前は切れたあと誰でも消せ、消すとリンクをよみがえらせられた）。団体の枝には置かせない
-          '.write': `auth != null && ${長さ} && ((!data.exists() && newData.val() === auth.uid && !root.child('live_limits').child($branch).exists() && !root.child('live_groups').child($branch).exists()) || (!newData.exists() && data.val() === auth.uid))`,
+          '.write': `auth != null && ${長さ} && ((!data.exists() && newData.val() === auth.uid && !root.child('live_limits').child($branch).exists() && !root.child('live_groups').child($branch).exists() && ${まだ空の枝}) || (!newData.exists() && data.val() === auth.uid))`,
+        },
+      },
+      // 配った団体の印（団体の枝の SHA-256）。中継の /enchou が、期限を延ばす前に見る（12/31）。置けるのは置いた口座だけで、
+      // 書き換えはできない。端末からは読ませない
+      live_limit_groups: {
+        $branch: {
+          '.write': `auth != null && ${長さ} && root.child('live_limit_owners').child($branch).val() === auth.uid && (!data.exists() || !newData.exists())`,
+          '.validate': 'newData.isString() && newData.val().matches(/^[0-9a-f]{64}$/)',
         },
       },
     },

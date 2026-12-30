@@ -211,6 +211,68 @@ test('閲覧用の写し：置いた口座の無い前の版のリンクは前�
   assert.ok((await 消す(乙, `live_view/${見の枝}`)).通った, '切れた写しを片付けられない');
 });
 
+test('閲覧だけの人は、自分で作った枝を編集の枝と名乗っても、写しの書き手になれない（12/31）', async () => {
+  const 丙 = { uid: 'anon-c' };
+  const 偽の枝 = 'x'.repeat(32);
+  await 足す(甲, '', {
+    [`live_limits/${共の枝}`]: 後で(),
+    [`live_limits/${見の枝}`]: 後で(),
+    [`live_limit_owners/${共の枝}`]: 甲.uid,
+    [`live_limit_owners/${見の枝}`]: 甲.uid,
+  });
+  await 置く(甲, `live_sessions/${共の枝}/練習/state`, { status: 'active', 閲覧の枝: 見の枝 });
+  await 置く(甲, `live_view/${見の枝}/練習/state`, { status: 'active' });
+  const 名乗る = async () => {
+    await 置く(丙, `live_sessions/${偽の枝}/練習/state`, { status: 'active', 閲覧の枝: 見の枝 });
+    return (await 置く(丙, `live_view_editors/${見の枝}/練習/${丙.uid}`, 偽の枝)).通った;
+  };
+  assert.equal(await 名乗る(), false, '置いた口座の無い枝で名乗れた');
+  await 消す(丙, `live_sessions/${偽の枝}`);
+  assert.ok((await 置く(丙, `live_limit_owners/${偽の枝}`, 丙.uid)).通った);
+  assert.equal(await 名乗る(), false, '自分の枝で名乗れた');
+  assert.equal((await 置く(丙, `live_view/${見の枝}/練習/state`, { status: 'x' })).通った, false);
+  // 編集のリンクで入った人は今までどおり
+  assert.ok((await 置く(乙, `live_view_editors/${見の枝}/練習/${乙.uid}`, 共の枝)).通った);
+});
+
+test('期限なしのリンク：置いた口座の印があれば、閲覧だけの人は写しを触れず、期限も付けられない（12/31）', async () => {
+  const 丙 = { uid: 'anon-c' };
+  // 配る順（src/storeLive.js の ライブを共有する）：置いた口座 → 配った団体の印 → 盤面 → 写し
+  const 口座たち = { [`live_limit_owners/${共の枝}`]: 甲.uid, [`live_limit_owners/${見の枝}`]: 甲.uid };
+  assert.ok((await 足す(甲, '', 口座たち)).通った);
+  await 置く(甲, `live_sessions/${共の枝}/練習/state`, { status: 'active', 閲覧の枝: 見の枝 });
+  assert.ok((await 置く(甲, `live_view/${見の枝}/練習/state`, { status: 'active' })).通った);
+  assert.equal((await 置く(丙, `live_view/${見の枝}/練習/state`, { status: 'x' })).通った, false, '書けた');
+  assert.equal((await 消す(丙, `live_view/${見の枝}/練習`)).通った, false, '消せた');
+  assert.equal((await 置く(丙, `live_limit_owners/${見の枝}`, 丙.uid)).通った, false, '横取りできた');
+  assert.equal((await 置く(丙, `live_limits/${見の枝}`, Date.now() + 1500)).通った, false, '期限を付けた');
+  // 参加した人は書け、終えるときに片付けられる
+  assert.ok((await 置く(乙, `live_view_editors/${見の枝}/練習/${乙.uid}`, 共の枝)).通った);
+  assert.ok((await 置く(乙, `live_view/${見の枝}/練習/state`, { status: 'finished' })).通った);
+  assert.ok((await 消す(乙, `live_view/${見の枝}/練習`)).通った);
+  assert.ok((await 消す(甲, `live_view/${見の枝}`)).通った);
+  assert.ok((await 消す(甲, `live_limit_owners/${見の枝}`)).通った);
+});
+
+test('前の版で配った期限なしのリンク（置いた口座なし）：盤面のある枝には、あとから持ち主も期限も置けない（12/31）', async () => {
+  await 置く('owner', `live_view/${見の枝}/練習/state`, { status: 'active' });
+  assert.equal((await 置く(乙, `live_limit_owners/${見の枝}`, 乙.uid)).通った, false);
+  assert.equal((await 置く(乙, `live_limits/${見の枝}`, Date.now() + 1500)).通った, false);
+});
+
+test('配った団体の印（12/31）：置いた口座だけが 1 回置け、片付けられる。端末からは読めない', async () => {
+  const 印 = 'a'.repeat(64);
+  assert.equal((await 置く(甲, `live_limit_groups/${共の枝}`, 印)).通った, false, '置いた口座の無い枝に置けた');
+  await 足す(甲, '', { [`live_limits/${共の枝}`]: 後で(), [`live_limit_owners/${共の枝}`]: 甲.uid });
+  assert.equal((await 置く(乙, `live_limit_groups/${共の枝}`, 印)).通った, false, 'ほかの人が置けた');
+  assert.equal((await 置く(甲, `live_limit_groups/${共の枝}`, '団体の枝')).通った, false, '形の違う印');
+  assert.ok((await 置く(甲, `live_limit_groups/${共の枝}`, 印)).通った);
+  assert.equal((await 置く(甲, `live_limit_groups/${共の枝}`, 'b'.repeat(64))).通った, false, '書き換えられた');
+  assert.equal((await 読む(甲, `live_limit_groups/${共の枝}`)).通った, false, '読めた');
+  assert.equal((await 消す(乙, `live_limit_groups/${共の枝}`)).通った, false);
+  assert.ok((await 消す(甲, `live_limit_groups/${共の枝}`)).通った);
+});
+
 // ── S8（2026-11-26）：中身の形と枝の長さの上限（scripts/database-rules.mjs で作る）──
 const 時刻 = { '.sv': 'timestamp' };
 /** 端末の射手（ライブを始めるときは、記録画面の射手をそのまま書く。前の版の記録の項目 hits・totalShots も） */

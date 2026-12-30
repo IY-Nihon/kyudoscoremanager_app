@@ -245,6 +245,17 @@ service cloud.firestore {
         && memberParts(groupId).hasAny(['全員を見る', '直す', '消す', 'メンバー', '出欠']);
     }
 
+    // 記録とゴミ箱のあいだの移し：同じ一括で元の文書を消し、中身は元のまま（移した印と時刻のほか）。中身を変えられると、
+    // 「直す」の無い役の人（合言葉を入れていない運営の人も）が、ゴミ箱を通してほかの人の記録を書き換えられた（2026-12-31）。
+    // 「直す」と合言葉のある人は、中身が違ってもよい（どのみち直せる）
+    function movedAsIs(groupId, from) {
+      return exists(from)
+        && !existsAfter(from)
+        && (request.resource.data.diff(get(from).data).affectedKeys()
+              .hasOnly(['syncStatus', 'lastModified', 'deletedAt', 'pendingDelete'])
+            || memberAdmin(groupId, '直す'));
+    }
+
     function canAccess(groupId) {
       return isGroupOwner(groupId) || isClaimedMember(groupId);
     }
@@ -430,6 +441,17 @@ service cloud.firestore {
         .hasAny(['liveStopped', 'liveCut', 'notice']);
     }
 
+    // 作るときも、運営者の印は付けられない。止められている団体の文書を消して作り直し、印を外すこともできない（2026-12-31）。
+    // 団体の文書を消せるのは、写し（deleted_accounts）を書いたあとだけで、写しの group は消す前の中身のまま（下の deletedGroupAsIs）
+    // なので、写しに印が残っていれば作らせない
+    function createsWithoutMarks(groupId) {
+      let copy = /databases/$(database)/documents/deleted_accounts/$(groupId);
+      return !request.resource.data.keys().hasAny(['liveStopped', 'liveCut', 'notice'])
+        && (!exists(copy)
+            || !(get(copy).data.get('group', null) is map)
+            || !get(copy).data.group.keys().hasAny(['liveStopped', 'liveCut', 'notice']));
+    }
+
     // 運営者の印の置き場（unei/tome）。端末からは読めも書けもしない（上の registrationStopped だけが見る）
     match /unei/{doc} {
       allow read, write: if false;
@@ -439,13 +461,14 @@ service cloud.firestore {
       allow get: if canAccess(groupId);
       // 団体名などは団体だけ。部員はライブの合言葉がまだ無いときに足すだけ（B5）。
       // 役に「設定」のある部員（運営など）は団体名だけ変えられる（2026-11-19）
-      allow create: if isGroupOwner(groupId) || addsLiveSecretOnly(groupId);
+      allow create: if (isGroupOwner(groupId) || addsLiveSecretOnly(groupId)) && createsWithoutMarks(groupId);
       allow update: if (isGroupOwner(groupId) && keepsOperatorMarks()) || addsLiveSecretOnly(groupId)
         || (memberCan(groupId, '設定')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupName']))
         || renewsLiveSecret(groupId);
-      // 団体の文書を消すのはアカウントの削除だけ。入り直して間もないときだけ（recentLogin）
-      allow delete: if isGroupOwner(groupId) && recentLogin();
+      // 団体の文書を消すのはアカウントの削除だけ。入り直して間もないとき（recentLogin）で、写しを先に書いてあるときだけ
+      allow delete: if isGroupOwner(groupId) && recentLogin()
+        && exists(/databases/$(database)/documents/deleted_accounts/$(groupId));
       // list は書かない。団体の一覧化を防ぐ（SEC-5）
 
       // 個人ID→memberId の逆引き。読み書きは団体の持ち主だけ（H1・2026-11-04）。
@@ -496,8 +519,7 @@ service cloud.firestore {
           // ゴミ箱から戻す（「消す」の役の名前どおり。2026-12-03 本人）。同じ一括でゴミ箱の文書を消すときだけ
           //（src/storeSessions.js の restoreSession・restoreTrashItems）。ほかの人が作った記録も戻せる
           || (memberCan(groupId, '消す')
-              && exists(/databases/$(database)/documents/groups/$(groupId)/trash/$(docId))
-              && !existsAfter(/databases/$(database)/documents/groups/$(groupId)/trash/$(docId)));
+              && movedAsIs(groupId, /databases/$(database)/documents/groups/$(groupId)/trash/$(docId)));
         allow update: if isGroupOwner(groupId)
           || (memberCan(groupId, '付ける')
               && resource.data.get('createdBy', '') == claim().data.memberId
@@ -530,7 +552,14 @@ service cloud.firestore {
       }
       match /trash/{docId} {
         allow read: if isGroupOwner(groupId) || memberSeesAll(groupId);
-        allow write: if isGroupOwner(groupId) || memberCan(groupId, '消す');
+        allow delete: if isGroupOwner(groupId) || memberCan(groupId, '消す');
+        // 「消す」の役の人がゴミ箱に置けるのは、同じ一括で記録から消すものだけ（中身は変えずに）。まだ雲に無い
+        // 自分の記録（電波の無い所で付けて、送る前に消した）は、そのまま置ける。src/storeShared.js の 記録を移す
+        allow create, update: if isGroupOwner(groupId)
+          || (memberCan(groupId, '消す')
+              && (movedAsIs(groupId, /databases/$(database)/documents/groups/$(groupId)/sessions/$(docId))
+                  || (!exists(/databases/$(database)/documents/groups/$(groupId)/sessions/$(docId))
+                      && request.resource.data.get('createdBy', '') in ['', claim().data.memberId])));
       }
       // 記録が変わった印（3 段目・2026-11-19 本人「すぐ届く」）。記録・ゴミ箱を書いた端末が、書けたあとにサーバーの時刻だけを
       // 置く（アプリの src/storeShared.js が書き込みを包んで書く）。記録を直接読めない役の端末はこれを見張り、変わったら中継から
@@ -604,9 +633,16 @@ service cloud.firestore {
           && d.get('email', '') == callerEmail()
           && d.get('deletedAt', null) == request.time;
       }
+      // 写しの group は、いまの団体の文書のまま。もう消したあと（やり直し）なら、前の写しのまま。印（liveStopped など）を
+      // 抜いた写しを書いて、作り直しの確かめ（上の createsWithoutMarks）を抜けられないように（2026-12-31）
+      function deletedGroupAsIs(d) {
+        let g = /databases/$(database)/documents/groups/$(groupId);
+        return d.get('group', null) == (exists(g) ? get(g).data : (resource == null ? null : resource.data.get('group', null)));
+      }
       allow read: if isAdmin();
       allow create, update: if isAdmin()
-        || (isGroupOwner(groupId) && recentLogin() && deletedAccountShapeOk(request.resource.data));
+        || (isGroupOwner(groupId) && recentLogin() && deletedAccountShapeOk(request.resource.data)
+            && deletedGroupAsIs(request.resource.data));
       allow delete: if isAdmin();
       match /{sub}/{docId} {
         allow read: if isAdmin();

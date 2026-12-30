@@ -42,6 +42,8 @@ const {
   期限で閉じるか,
   期限の場所,
   期限の持ち主の場所,
+  配った団体の場所,
+  配った団体の印,
   期限を控える,
   盤面を射数にそろえる,
   秘,
@@ -88,6 +90,10 @@ async function ライブを枝ごと消す(枝, 名, 印) {
   await Promise.all([
     秘.枝として使えるか(編) ? 落とす(期限の場所(編)) : null,
     秘.枝として使えるか(閲) ? 落とす(期限の場所(閲)) : null,
+  ]);
+  await Promise.all([
+    秘.枝として使えるか(編) ? 落とす(配った団体の場所(編)) : null,
+    秘.枝として使えるか(閲) ? 落とす(配った団体の場所(閲)) : null,
   ]);
   await Promise.all([
     秘.枝として使えるか(編) ? 落とす(期限の持ち主の場所(編)) : null,
@@ -530,20 +536,17 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
       try {
         // 期限は盤面より先に置く。あとにすると、途中で失敗したときに
         // 「期限の無いリンク」が残る。逆なら残るのは読むもののない期限だけ
-        // 期限を置いた口座も一緒に書く（1 回の書き込みで）。期限を縮める・外すのは、置いた口座だけになる。
+        // 置いた口座も一緒に書く（1 回の書き込みで）。期限を縮める・外す、写しを枝ごと書くのは、置いた口座だけになる。
         // 前は見るだけのリンクを持つ人が、期限を縮めて見ている人を締め出したり、写しを消して期限を外し、
-        // 期限の無いリンクにしたりできた（database.rules.json の live_limit_owners。B6）
-        if (期限) {
-          const 口座 =
-            Firebaseの器.auth && Firebaseの器.auth.currentUser && Firebaseの器.auth.currentUser.uid;
-          const 期限だけ = { [期限の場所(編集の枝)]: 期限, [期限の場所(閲覧の枝)]: 期限 };
+        // 期限の無いリンクにしたりできた（database.rules.json の live_limit_owners。B6）。期限なしのリンクにも置く
+        //（置かないと、見るだけの人が写しを書き換えたり、持ち主を名乗って期限を付けたりできた。12/31）
+        const 口座 = Firebaseの器.auth && Firebaseの器.auth.currentUser && Firebaseの器.auth.currentUser.uid;
+        const 両方の枝に = (場所, 値) => ({ [場所(編集の枝)]: 値, [場所(閲覧の枝)]: 値 });
+        const 期限だけ = 期限 ? 両方の枝に(期限の場所, 期限) : {};
+        const 書くもの = 口座 ? { ...期限だけ, ...両方の枝に(期限の持ち主の場所, 口座) } : 期限だけ;
+        if (Object.keys(書くもの).length)
           try {
-            await RTDB.update(
-              RTDB.ref(Firebaseの器.rtdb),
-              口座
-                ? { ...期限だけ, [期限の持ち主の場所(編集の枝)]: 口座, [期限の持ち主の場所(閲覧の枝)]: 口座 }
-                : 期限だけ
-            );
+            await RTDB.update(RTDB.ref(Firebaseの器.rtdb), 書くもの);
           } catch (誤り) {
             // 決まりがまだ古い（live_limit_owners を知らない）ときは、口座の印を書けずに一括ごと断られる。
             // アプリを決まりより先に配っても配れるよう、そのときだけ期限だけを書く（新しい決まりでは通らない）
@@ -552,9 +555,14 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
               !/permission|PERMISSION_DENIED/i.test(String((誤り && (誤り.code || 誤り.message)) || 誤り))
             )
               throw 誤り;
-            await RTDB.update(RTDB.ref(Firebaseの器.rtdb), 期限だけ);
+            if (期限) await RTDB.update(RTDB.ref(Firebaseの器.rtdb), 期限だけ);
           }
-        }
+        // 配った団体の印。置いた口座の印がある枝にだけ書けるので、そのあとに。置けなくても（決まりがまだ古いなど）配れる
+        if (口座)
+          await RTDB.update(
+            RTDB.ref(Firebaseの器.rtdb),
+            両方の枝に(配った団体の場所, 配った団体の印(団))
+          ).catch(() => {});
         // 盤面をそのまま新しい枝へ写す。種もここに置く（編集の枝を知る人だけが読める）
         await RTDB.set(
           RTDB.ref(Firebaseの器.rtdb, `live_sessions/${編集の枝}/${名前}/state`),

@@ -238,3 +238,25 @@ test('パスワードが通っても、雲に届かない（端末の控えか�
   assert.ok(雲.値('group_accounts', 団体), 'アカウントの文書を消している');
   assert.equal(雲.状態.消した口座, undefined, 'ログインの口座を消している');
 });
+
+test('最後の段で切れてやり直しても、控えの団体名・同意・件数を空で上書きしない（12/31）', async () => {
+  const { store, 雲 } = 用意();
+  雲.状態.断る = ({ 種別, 操作 }) => 種別 === 'deleteDoc' && 操作[0].道 === 'group_accounts' && 'unavailable';
+  assert.equal((await store.getState().deleteGroupAccount('seikai')).ok, false);
+  assert.equal(雲.値('groups', 団体), undefined, '団体の文書は消えたあと');
+  雲.状態.断る = null;
+  store.setState({
+    activeGroupId: 団体,
+    activeRole: 'group',
+    isAdminMode: true,
+    activeUserEmail: 'g@example.com',
+  });
+  const 結果 = await store.getState().deleteGroupAccount('seikai');
+  assert.ok(結果.ok, 結果.訳);
+  const 写し = 雲.値('deleted_accounts', 団体);
+  assert.deepEqual(
+    [写し.団体名, 写し.group, 写し.private, 写し.件数.sessions],
+    ['検査高校', { groupName: '検査高校' }, { consent: { 版: '2026-08-31' } }, 2]
+  );
+  assert.equal(雲.値('group_accounts', 団体), undefined);
+});

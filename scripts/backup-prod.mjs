@@ -202,6 +202,7 @@ const RTDBの枝たち = [
   'live_limits',
   'live_groups',
   'live_limit_owners',
+  'live_limit_groups',
 ];
 const rtdb = Object.fromEntries(RTDBの枝たち.map((枝) => [枝, {}]));
 for (const 枝 of RTDBの枝たち) {

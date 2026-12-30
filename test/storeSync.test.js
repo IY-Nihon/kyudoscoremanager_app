@@ -1562,3 +1562,72 @@ test('進級：雲に届かない（端末の控えからしか答えられな�
     undefined
   );
 });
+
+// ──────────────────────────────────────────────────────────────
+// 部員の端末（役に「消す」のある人）が、消す・戻す（12/31）
+// ──────────────────────────────────────────────────────────────
+/** 運営の役の人の端末。決まりと同じく、2 件以上をまとめて移す・元から消さずに置く・移す前と中身が違うのは断る */
+function 運営の端末(件数) {
+  const 場 = 用意(件数);
+  場.store.setState({
+    activeRole: 'member',
+    myMemberId: 'mem-1',
+    役の設定: { 役: {}, 割り当て: { 'mem-1': 'unei' } },
+  });
+  const 比べる = ({ syncStatus: _1, lastModified: _2, deletedAt: _3, date: _4, ...中 }) =>
+    JSON.stringify(Object.entries(中).sort());
+  場.雲.状態.断る = (やること) => {
+    const 置く = (やること.操作 || []).filter((o) => o.種類 === 'set' && /\/(sessions|trash)$/.test(o.道));
+    if (置く.length > 1) return true;
+    return 置く.some(({ 道, id, 値 }) => {
+      const 元の道 = 道 === 記録の道 ? ゴミ箱の道 : 記録の道;
+      const 元 = 場.雲.値(元の道, id);
+      const 元も消す = やること.操作.some((o) => o.種類 === 'delete' && o.道 === 元の道 && o.id === id);
+      return !元 || !元も消す || 比べる(元) !== 比べる(値);
+    });
+  };
+  return 場;
+}
+
+test('運営の役の人が、まとめて消して、まとめて戻せる（決まりが見る数を超えないよう 1 件ずつ送る）', async () => {
+  const { store, 雲 } = 運営の端末(20);
+  const ids = store.getState().sessions.map((s) => s.id);
+  await store.getState().deleteMultipleSessions(ids);
+  await 待つ(20);
+  assert.deepEqual([雲.中身(記録の道).length, 雲.中身(ゴミ箱の道).length], [0, 20]);
+  await store.getState().restoreTrashItems(ids);
+  await 待つ(20);
+  assert.deepEqual([雲.中身(記録の道).length, 雲.中身(ゴミ箱の道).length], [20, 0]);
+  assert.ok(store.getState().sessions.every((s) => s.syncStatus === '同期済み'));
+});
+
+test('手元の写しが古いまま運営の役の人が消したら、雲の新しい中身をそのままゴミ箱へ移す', async () => {
+  const { store, 雲 } = 運営の端末(1);
+  雲.置く(記録の道, 'ses-1', { ...雲.値(記録の道, 'ses-1'), title: 'ほかの端末が直した題' });
+  await store.getState().deleteSession('ses-1');
+  await 待つ(20);
+  assert.equal(雲.値(記録の道, 'ses-1'), undefined);
+  assert.equal(雲.値(ゴミ箱の道, 'ses-1').title, 'ほかの端末が直した題');
+  assert.equal(雲.値(ゴミ箱の道, 'ses-1').syncStatus, 'trashed');
+});
+
+test('運営の役の人が電波の無い所で戻した記録は、次の同期で、ゴミ箱から消すのと一緒に届く', async () => {
+  const { store, 雲 } = 運営の端末(2);
+  await store.getState().deleteMultipleSessions(['ses-1', 'ses-2']);
+  await 待つ(20);
+  const 断る = 雲.状態.断る;
+  雲.状態.断る = () => 'unavailable';
+  await store.getState().restoreTrashItems(['ses-1', 'ses-2']);
+  await 待つ(20);
+  雲.状態.断る = 断る;
+  await store.getState().syncSessions({ 取りに行かない: true });
+  await 待つ(50);
+  assert.deepEqual([雲.中身(記録の道).length, 雲.中身(ゴミ箱の道).length], [2, 0]);
+  assert.deepEqual(
+    store.getState().sessions.map((s) => [s.syncStatus, s.送れない]),
+    [
+      ['同期済み', undefined],
+      ['同期済み', undefined],
+    ]
+  );
+});

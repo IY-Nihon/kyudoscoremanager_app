@@ -618,6 +618,19 @@ test('期限：期限なしを選ぶと、どこにも期限を置かない', as
   assert.equal(共.共有の荷を解く(荷.編集の荷).期限, null, '荷にも載せないこと');
 });
 
+test('期限：期限のあるリンクにも無いリンクにも、置いた口座と配った団体の印を両方の枝に置く（12/31）', async () => {
+  for (const 持ち of [一時間, 0]) {
+    const { 主, 荷 } = await 共有までやる(合言葉, 持ち);
+    for (const 荷1 of [荷.編集の荷, 荷.閲覧の荷]) {
+      const 枝 = 共.枝を導く(共.共有の荷を解く(荷1).種, 合言葉);
+      assert.ok(主.ライブ.値(`live_limit_owners/${枝}`), `置いた口座が無い（持ち ${持ち}）`);
+      // 中継（kyudo-chukei の src/enchou.mjs の 配った団体の印）と同じ値
+      const 印 = require('node:crypto').createHash('sha256').update(検査の合言葉).digest('hex');
+      assert.equal(主.ライブ.値(`live_limit_groups/${枝}`), 印);
+    }
+  }
+});
+
 test('期限：盤面にも写しにも載る（見ている人が閉じられるように）', async () => {
   const { 主, 荷 } = await 共有までやる(合言葉, 一時間);
   const 編 = 共.枝を導く(共.共有の荷を解く(荷.編集の荷).種, 合言葉);
@@ -711,7 +724,8 @@ test('期限：片付けると、期限の跡も残らない', async () => {
     [編, '編集'],
     [閲, '閲覧'],
   ])
-    assert.equal(主.ライブ.値(`live_limits/${枝}`), undefined, `${名}の期限が残っている`);
+    for (const 置き場 of ['live_limits', 'live_limit_owners', 'live_limit_groups'])
+      assert.equal(主.ライブ.値(`${置き場}/${枝}`), undefined, `${名}の ${置き場} が残っている`);
 });
 
 test('期限：切れたライブは、参加一覧から消える', async () => {

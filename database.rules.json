@@ -641,7 +641,7 @@
         ".write": "auth != null && $branch.length >= 20 && $branch.length <= 64 && !newData.exists() && root.child('live_limit_owners').child($branch).val() === auth.uid",
         "$name": {
           "$uid": {
-            ".write": "auth != null && $uid === auth.uid && $branch.length >= 20 && $branch.length <= 64 && (!newData.exists() || (newData.isString() && newData.val().length >= 20 && newData.val().length <= 64 && root.child('live_sessions').child(newData.val()).child($name).child('state').child('閲覧の枝').val() === $branch))"
+            ".write": "auth != null && $uid === auth.uid && $branch.length >= 20 && $branch.length <= 64 && (!newData.exists() || (newData.isString() && newData.val().length >= 20 && newData.val().length <= 64 && root.child('live_sessions').child(newData.val()).child($name).child('state').child('閲覧の枝').val() === $branch && root.child('live_limit_owners').child(newData.val()).val() === root.child('live_limit_owners').child($branch).val()))"
           }
         }
       }
@@ -649,7 +649,7 @@
     "live_limits": {
       "$branch": {
         ".read": "auth != null && $branch.length >= 20",
-        ".write": "auth != null && $branch.length >= 20 && $branch.length <= 64 && ((!data.exists() && newData.isNumber() && newData.val() > now && !root.child('live_groups').child($branch).exists()) || (newData.isNumber() && data.isNumber() && newData.val() <= data.val() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)) || (!newData.exists() && root.child('live_groups').child($branch).exists()) || (!newData.exists() && !root.child('live_sessions').child($branch).exists() && !root.child('live_view').child($branch).exists() && !root.child('live_history').child($branch).exists() && !root.child('live_presence').child($branch).exists() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)))",
+        ".write": "auth != null && $branch.length >= 20 && $branch.length <= 64 && ((!data.exists() && newData.isNumber() && newData.val() > now && !root.child('live_groups').child($branch).exists() && !root.child('live_sessions').child($branch).exists() && !root.child('live_view').child($branch).exists()) || (newData.isNumber() && data.isNumber() && newData.val() <= data.val() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)) || (!newData.exists() && root.child('live_groups').child($branch).exists()) || (!newData.exists() && !root.child('live_sessions').child($branch).exists() && !root.child('live_view').child($branch).exists() && !root.child('live_history').child($branch).exists() && !root.child('live_presence').child($branch).exists() && (!root.child('live_limit_owners').child($branch).exists() || root.child('live_limit_owners').child($branch).val() === auth.uid)))",
         ".validate": "newData.isNumber() && newData.val() > 0"
       }
     },
@@ -662,7 +662,13 @@
     "live_limit_owners": {
       "$branch": {
         ".read": "auth != null && $branch.length >= 20",
-        ".write": "auth != null && $branch.length >= 20 && $branch.length <= 64 && ((!data.exists() && newData.val() === auth.uid && !root.child('live_limits').child($branch).exists() && !root.child('live_groups').child($branch).exists()) || (!newData.exists() && data.val() === auth.uid))"
+        ".write": "auth != null && $branch.length >= 20 && $branch.length <= 64 && ((!data.exists() && newData.val() === auth.uid && !root.child('live_limits').child($branch).exists() && !root.child('live_groups').child($branch).exists() && !root.child('live_sessions').child($branch).exists() && !root.child('live_view').child($branch).exists()) || (!newData.exists() && data.val() === auth.uid))"
+      }
+    },
+    "live_limit_groups": {
+      "$branch": {
+        ".write": "auth != null && $branch.length >= 20 && $branch.length <= 64 && root.child('live_limit_owners').child($branch).val() === auth.uid && (!data.exists() || !newData.exists())",
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{64}$/)"
       }
     }
   }

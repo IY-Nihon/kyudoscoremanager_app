@@ -17,6 +17,7 @@ const 場 = {};
 const ひ = require('./comparePresets');
 // ライブを置く枝の名前。団体IDそのままだと総当たりで覗かれる
 const 秘 = require('./liveSecret');
+const { 要約 } = require('./sha256');
 // ライブに何台つないでいるか。電波の切れる弓道場で、相手に届いているかを見る
 const 在 = require('./livePresence');
 // ライブをURLで配る。編集用と閲覧用を分け、合言葉を掛けられる
@@ -1360,6 +1361,12 @@ const 名簿へ書く形 = (人) => {
 /** 期限を置いた口座（database.rules.json：期限を縮める・外すのは、置いた口座だけ。B6・2026-11-04） */
 const 期限の持ち主の場所 = (枝) => `live_limit_owners/${枝}`;
 /**
+ * 配った団体の印（団体の枝の SHA-256）。中継の /enchou が、道しるべに書かれた枝を本当にその団体が配ったかをこれで
+ * 見分ける（道しるべは団体の人なら書けるので、よその団体のリンクの枝を書いて期限を延ばせた。12/31）。端末からは読めない
+ */
+const 配った団体の場所 = (枝) => `live_limit_groups/${枝}`;
+const 配った団体の印 = (団の枝) => 要約(String(団の枝));
+/**
  * 団体のライブの枝の印（live_groups/{枝}）。印のある枝には期限を置けない（database.rules.json）。
  * 前は合言葉を知る人（部員・前の部員）が団体の枝に期限を置けて、置かれると期限のあと団体がライブを始められなくなった。
  * 合言葉を用意したときに置く（一度置いたら消せない）。置けなくてもライブは使える
@@ -1540,6 +1547,54 @@ function 分けた一括(db, 上限 = 400) {
 }
 
 /**
+ * 記録を、雲の「記録」と「ゴミ箱」のあいだで移す（消す・戻す・その送り直し）。同じ一括で、先に置いて元から消す。
+ *
+ * 部員の端末（役に「消す」のある人）は 1 件ずつ書く。決まり（firestore.rules）が 1 件ごとに移す前の文書を見に行くので、
+ * まとめると 1 回に見てよい数（20）を超える（運営の役の人が 16 件以上まとめて戻すと、全部断られていた。12/31）。
+ * 決まりは、移す前と中身が同じときだけ通す（「消す」だけの役の人が、ゴミ箱を通して記録を書き換えられないように。12/31）。
+ * 手元の写しが古い（ほかの端末が直したばかりなど）と断られるので、そのときは雲の文書をそのまま移す。
+ * @param {Function} 状態
+ * @param {string} 団体
+ * @param {'ゴミ箱へ'|'記録へ'} 向き
+ * @param {{id: string, 中身: object}[]} 件たち 中身は、移した先に書く形
+ * @returns {Promise<void>} 全部届いたら終わる。1 件でも送れなければ投げる
+ */
+function 記録を移す(状態, 団体, 向き, 件たち) {
+  const [元, 先] = 向き === 'ゴミ箱へ' ? ['sessions', 'trash'] : ['trash', 'sessions'];
+  const 場所 = (置き場, id) => Firestore.doc(Firebaseの器.db, `groups/${団体}/${置き場}`, id);
+  const 積む = (一括, { id, 中身 }) => {
+    一括.set(場所(先, id), 中身);
+    一括.delete(場所(元, id));
+    return 一括;
+  };
+  if (状態().activeRole !== 'member') return 件たち.reduce(積む, 分けた一括(Firebaseの器.db)).commit();
+  // 変わった印は 1 件ごとに置かず、全部済んでから 1 回だけ置く（素のFirestore で書く）
+  const 一件を移す = (一件) =>
+    積む(素のFirestore.writeBatch(Firebaseの器.db), 一件)
+      .commit()
+      .catch(async (誤り) => {
+        if (!String((誤り && 誤り.code) || '').includes('permission-denied')) throw 誤り;
+        const 雲の = await Firestore.getDocFromServer(場所(元, 一件.id));
+        if (!雲の.exists()) {
+          // 元が雲に無い。消すほうは、もう消えている（前の送りが届いていた）ので済み
+          if (向き === 'ゴミ箱へ') return;
+          throw 誤り;
+        }
+        const { syncStatus, lastModified, deletedAt } = 一件.中身;
+        const 印 = { syncStatus, lastModified, ...(deletedAt === undefined ? {} : { deletedAt }) };
+        await 積む(素のFirestore.writeBatch(Firebaseの器.db), {
+          id: 一件.id,
+          中身: Object.assign({}, 雲の.data(), 印),
+        }).commit();
+      });
+  return Promise.allSettled(件たち.map(一件を移す)).then((結果たち) => {
+    if (結果たち.some((結果) => 結果.status === 'fulfilled')) 記録が変わった印を書く(団体);
+    const 失敗 = 結果たち.find((結果) => 結果.status === 'rejected');
+    if (失敗) throw 失敗.reason;
+  });
+}
+
+/**
  * 直した項目の控え（店の 直した項目の控え。端末に残す）：雲にある記録を直したとき、まだ雲へ届いていない項目の名前。
  * { [記録ID]: { 項目: [...], 回 } }。雲へは直した項目だけを送る（直してすぐ送るときも、同期で送り直すときも）。
  * 手元の写しを丸ごと送ると、ほかの端末で直したばかりの項目（日付・題・○× など）を古い写しで戻す（12/11・12/12 本人）。
@@ -1582,6 +1637,7 @@ module.exports = {
   直した項目の控えを外す,
   雲にある記録か,
   分けた一括,
+  記録を移す,
   送った版に印を付ける,
   送った版の表,
   場,
@@ -1675,6 +1731,8 @@ module.exports = {
   期限で閉じるか,
   期限の場所,
   期限の持ち主の場所,
+  配った団体の場所,
+  配った団体の印,
   名簿へ書く形,
   団体の枝に印を置く,
   いまの見当,

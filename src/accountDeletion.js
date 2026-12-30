@@ -99,19 +99,31 @@ async function 団体を消す(道具, 注文) {
   内緒.forEach((文書) => 内緒の一覧.push({ id: 文書.id, 値: 文書.data() }));
   const 群 = 団体の文書.exists() ? 団体の文書.data() : null;
   // 親の文書を先に書いてから、下位を写す。決まりは親が無いと下位を書かせない（途中で止まっても、親の無い写しを残さない）
+  const 控え = {
+    id: 団体ID,
+    email,
+    // 雲の時刻で書く（決まりもそれだけ通す）。毎晩のバックアップの仕事（バックアップの倉庫の scripts/prune-expired.mjs）が、
+    // この 保管日数 後を過ぎたら消す。期限は書かない（端末の時計がずれていると、削除そのものが断られた。12/4 の点検）
+    deletedAt: Firestore.serverTimestamp(),
+    account: 口座の文書.exists() ? 口座の文書.data() : null,
+  };
+  const 内緒の写し = Object.fromEntries(内緒の一覧.map(({ id, 値 }) => [id, 値]));
+  const 控えの場所 = Firestore.doc(db, 'deleted_accounts', 団体ID);
   await 載せる((束ね) =>
-    束ね.set(Firestore.doc(db, 'deleted_accounts', 団体ID), {
-      id: 団体ID,
-      email,
-      団体名: (群 && (群.name || 群.groupName)) || null,
-      // 雲の時刻で書く（決まりもそれだけ通す）。毎晩のバックアップの仕事（バックアップの倉庫の scripts/prune-expired.mjs）が、
-      // この 保管日数 後を過ぎたら消す。期限は書かない（端末の時計がずれていると、削除そのものが断られた。12/4 の点検）
-      deletedAt: Firestore.serverTimestamp(),
-      group: 群,
-      account: 口座の文書.exists() ? 口座の文書.data() : null,
-      private: Object.fromEntries(内緒の一覧.map(({ id, 値 }) => [id, 値])),
-      件数,
-    })
+    群
+      ? 束ね.set(控えの場所, {
+          ...控え,
+          団体名: 群.name || 群.groupName || null,
+          group: 群,
+          private: 内緒の写し,
+          件数,
+        })
+      : // 団体の文書がもう無い：前の回が、団体の文書を消したあとで切れた。前の控えの団体名・同意・件数を空で上書きしない（12/31）
+        束ね.set(
+          控えの場所,
+          { ...控え, ...(内緒の一覧.length ? { private: 内緒の写し } : {}) },
+          { merge: true }
+        )
   );
   await 送る();
   for (const 名 of 写す下位) {

@@ -29,6 +29,7 @@ const {
   読んだままの中身,
   雲から読んだか,
   分けた一括,
+  記録を移す,
   送った版に印を付ける,
   送った版の表,
   名簿へ書く形,
@@ -489,11 +490,15 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             if (!誤り || 誤り.code !== 'permission-denied' || 状態().activeRole !== 'member') return;
             for (const { 記録, 中身 } of 丸ごと送る) {
               if (状態().activeGroupId !== 送る団体) return;
+              const 記録の場所 = Firestore.doc(Firebaseの器.db, `groups/${送る団体}/sessions`, 記録.id);
               try {
-                await Firestore.setDoc(
-                  Firestore.doc(Firebaseの器.db, `groups/${送る団体}/sessions`, 記録.id),
-                  中身
-                );
+                try {
+                  await Firestore.setDoc(記録の場所, 中身);
+                } catch (置けない) {
+                  // ゴミ箱から戻した記録は、ゴミ箱から消すのと同じ一括でだけ置ける（決まりの「消す」の句。12/31）
+                  if (!役の決まり.できるか(状態(), '記録を消す')) throw 置けない;
+                  await 記録を移す(状態, 送る団体, '記録へ', [{ id: 記録.id, 中身 }]);
+                }
                 書く((前) => ({
                   sessions: 送った版に印を付ける(前.sessions, 送った版の表([記録]), {
                     syncStatus: '同期済み',
@@ -537,10 +542,8 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       if (未送信の削除.length > 0 && 役の決まり.できるか(状態(), '記録を消す')) {
         console.log(`[syncSessions] Syncing ${未送信の削除.length} pending deletions...`);
         try {
-          const 一括 = Firestore.writeBatch(Firebaseの器.db);
           const 送った削除 = 送った版の表(未送信の削除);
-          未送信の削除.forEach((記録) => {
-            一括.delete(Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/sessions`, 記録.id));
+          const 移すもの = 未送信の削除.map((記録) => {
             const 送る形 = dropUndefinedDeep(Object.assign({}, 記録, { syncStatus: 'trashed' }));
             // pendingDelete は端末の中だけの印。クラウドへは持ち込まない
             delete 送る形.pendingDelete;
@@ -549,14 +552,11 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             送る形.deletedAt = 送る形.deletedAt
               ? Firestore.Timestamp.fromMillis(同期規則.toMillis(送る形.deletedAt))
               : Firestore.serverTimestamp();
-            一括.set(
-              Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/trash`, 記録.id),
-              雲へ書く記録(送る形)
-            );
+            return { id: 記録.id, 中身: 雲へ書く記録(送る形) };
           });
           // 記録の送信と同じ理由で完了は待たない。印を付けるのも
           // 送った版だけにする。
-          一括.commit()
+          記録を移す(状態, 状態().activeGroupId, 'ゴミ箱へ', 移すもの)
             .then(() => {
               書く((前) => ({
                 trash: 送った版に印を付ける(前.trash, 送った削除, {

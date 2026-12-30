@@ -26,7 +26,7 @@ test('記録：役に「付ける」があれば作る・送り直す（射手�
   // 「消す」の役はゴミ箱から戻せる（同じ一括でゴミ箱の文書を消すときだけ。2026-12-03 本人）
   assert.match(
     節,
-    /\|\| \(memberCan\(groupId, '消す'\)\s*&& exists\(\/databases[^\n]*\/trash\/\$\(docId\)\)\s*&& !existsAfter\(\/databases[^\n]*\/trash\/\$\(docId\)\)\);/
+    /\|\| \(memberCan\(groupId, '消す'\)\s*&& movedAsIs\(groupId, \/databases[^\n]*\/trash\/\$\(docId\)\)\);/
   );
   assert.match(
     節,
@@ -56,20 +56,27 @@ test('名簿：作る・消すは団体と役に「メンバー」のある部�
     節,
     /allow delete: if isGroupOwner\(groupId\)\s*\|\| \(memberCan\(groupId, 'メンバー'\) && mayRemoveMember\(groupId, docId\)\);/
   );
-  assert.match(節, /mayRemoveMember\(groupId, docId\) \|\| enrolled\(request\.resource\) \|\| !enrolled\(resource\)/);
+  assert.match(
+    節,
+    /mayRemoveMember\(groupId, docId\) \|\| enrolled\(request\.resource\) \|\| !enrolled\(resource\)/
+  );
   assert.match(節, /docId == claim\(\)\.data\.memberId/);
   assert.match(節, /affectedKeys\(\)\.hasOnly\(\['equipments', 'lastModified'\]\)/);
 });
 
 test('卒業生・ゴミ箱・練習日：書くのは団体と、役にその部品のある部員（読むのは部員も。ゴミ箱は全員を見る役だけ）', () => {
   for (const [印, 部品, 読み] of [
-    ['match /trash/{docId}', '消す', /allow read: if isGroupOwner\(groupId\) \|\| memberSeesAll\(groupId\);/],
     ['match /officialPracticeDays/{docId}', '出欠', /allow read: if canAccess\(groupId\);/],
   ]) {
     const 節 = 中身(印);
     assert.match(節, 読み, 印);
     assert.ok(節.includes(`allow write: if isGroupOwner(groupId) || memberCan(groupId, '${部品}');`), 印);
   }
+  // ゴミ箱：「消す」の役は、記録から中身のまま移すときだけ置ける（12/31。動きは test/emu/firestoreRules.test.mjs）
+  const ゴミ箱 = 中身('match /trash/{docId}');
+  assert.match(ゴミ箱, /allow read: if isGroupOwner\(groupId\) \|\| memberSeesAll\(groupId\);/);
+  assert.match(ゴミ箱, /allow delete: if isGroupOwner\(groupId\) \|\| memberCan\(groupId, '消す'\);/);
+  assert.match(ゴミ箱, /\|\| \(memberCan\(groupId, '消す'\)\s*&& \(movedAsIs\(groupId, /);
   const 卒業生 = 中身('match /alumni/{docId}');
   assert.match(卒業生, /allow read: if canAccess\(groupId\);/);
   assert.match(

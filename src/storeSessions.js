@@ -23,11 +23,13 @@ const {
   在席の場所,
   期限の場所,
   期限の持ち主の場所,
+  配った団体の場所,
   秘,
   行動を控える,
   記録の射手を整える,
   雲へ書く記録,
   分けた一括,
+  記録を移す,
   名前の整合,
   送った版に印を付ける,
   送った版の表,
@@ -170,6 +172,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         if (団 && 団 !== 枝) {
           await 落とす(期限の場所(枝));
           if (秘.枝として使えるか(閲覧枝)) await 落とす(期限の場所(閲覧枝));
+          await 落とす(配った団体の場所(枝));
+          if (秘.枝として使えるか(閲覧枝)) await 落とす(配った団体の場所(閲覧枝));
           // 期限を置いた口座の印も（置いた口座でなければ、期限が切れるまで残る。database.rules.json）
           await 落とす(期限の持ち主の場所(枝));
           if (秘.枝として使えるか(閲覧枝)) await 落とす(期限の持ち主の場所(閲覧枝));
@@ -302,16 +306,13 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         : { sessions: 残り }
     );
     try {
-      const 一括 = Firestore.writeBatch(Firebaseの器.db);
-      一括.delete(Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/sessions`, 記録ID));
-      if (消す記録)
-        一括.set(
-          Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/trash`, 記録ID),
-          ゴミ箱へ送る記録(消す記録)
-        );
       // 完了は待たない。通信できないと終わらないため、呼び出し側が
       // 待つと画面が反応しなくなる。送信は待ち行列に任せる。
-      一括.commit().catch((誤り) => console.error('Delete Session Error:', 誤り));
+      const 団体 = 状態().activeGroupId;
+      const 送り = 消す記録
+        ? 記録を移す(状態, 団体, 'ゴミ箱へ', [{ id: 記録ID, 中身: ゴミ箱へ送る記録(消す記録) }])
+        : Firestore.deleteDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID));
+      送り.catch((誤り) => console.error('Delete Session Error:', 誤り));
     } catch (誤り) {
       console.error('Delete Session Error:', 誤り);
     }
@@ -390,23 +391,16 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       ],
     });
     try {
-      const 一括 = 分けた一括(Firebaseの器.db);
-      // 1 件ごとに「ゴミ箱へ置く」と「記録から消す」を並べて積む。束は 400 件ごとに分かれるので、
-      // 消すだけ先にまとめると、あとの束が失敗したとき雲にゴミ箱の写しの無いまま記録が消える
+      const 団体 = 状態().activeGroupId;
       const 手元にある = new Set(消す記録.map((記録) => 記録.id));
-      消す記録.forEach((記録) => {
-        一括.set(
-          Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/trash`, 記録.id),
-          ゴミ箱へ送る記録(記録)
-        );
-        一括.delete(Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/sessions`, 記録.id));
-      });
+      const 消すだけ = 分けた一括(Firebaseの器.db);
       消すID
         .filter((id) => !手元にある.has(id))
-        .forEach((id) =>
-          一括.delete(Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/sessions`, id))
-        );
-      一括.commit().catch((誤り) => console.error('Batch Delete Error:', 誤り));
+        .forEach((id) => 消すだけ.delete(Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, id)));
+      const 移すもの = 消す記録.map((記録) => ({ id: 記録.id, 中身: ゴミ箱へ送る記録(記録) }));
+      Promise.all([記録を移す(状態, 団体, 'ゴミ箱へ', 移すもの), 消すだけ.commit()]).catch((誤り) =>
+        console.error('Batch Delete Error:', 誤り)
+      );
     } catch (誤り) {
       console.error('Batch Delete Error:', 誤り);
     }
@@ -434,14 +428,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       permanentlyDeleted: 控え,
     });
     try {
-      const 一括 = Firestore.writeBatch(Firebaseの器.db);
-      一括.delete(Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/trash`, 記録ID));
       // 雲には同期済みとして書き、届いたら手元も同期済みにする（雲へ送る記録）
-      一括.set(
-        Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/sessions`, 記録ID),
-        雲へ送る記録(戻した形)
-      );
-      一括.commit()
+      記録を移す(状態, 状態().activeGroupId, '記録へ', [{ id: 記録ID, 中身: 雲へ送る記録(戻した形) }])
         .then(() => 届いた記録を同期済みに(書く, [戻した形]))
         .catch((誤り) => console.error('Restore Session Error:', 誤り));
     } catch (誤り) {
@@ -473,17 +461,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       permanentlyDeleted: 控え,
     });
     try {
-      const 一括 = Firestore.writeBatch(Firebaseの器.db);
-      戻すID.forEach((id) =>
-        一括.delete(Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/trash`, id))
-      );
-      戻した形.forEach((記録) => {
-        一括.set(
-          Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/sessions`, 記録.id),
-          雲へ送る記録(記録)
-        );
-      });
-      一括.commit()
+      const 移すもの = 戻した形.map((記録) => ({ id: 記録.id, 中身: 雲へ送る記録(記録) }));
+      記録を移す(状態, 状態().activeGroupId, '記録へ', 移すもの)
         .then(() => 届いた記録を同期済みに(書く, 戻した形))
         .catch((誤り) => console.error('Restore Trash Items Error:', 誤り));
     } catch (誤り) {
