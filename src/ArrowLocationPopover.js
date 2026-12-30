@@ -187,7 +187,10 @@ export const ArrowLocationPopover = ({
     if (向き) {
       event.preventDefault();
       const 幅 = event.shiftKey ? 0.02 : 0.1;
-      setPreviewPos(置ける形(今.normalizedX + 向き[0] * 幅, 今.normalizedY + 向き[1] * 幅));
+      setPreviewPos({
+        ...置ける形(今.normalizedX + 向き[0] * 幅, 今.normalizedY + 向き[1] * 幅),
+        鍵で: true,
+      });
     } else if (鍵 === 'Enter' || 鍵 === ' ') {
       event.preventDefault();
       if (event.repeat) return; // 押さえたままで、何度も置かない
@@ -502,8 +505,11 @@ export const ArrowLocationPopover = ({
       <View style={styles.modalOverlay}>
         <Pressable style={styles.backdropTouch} onPress={onClose} />
         <読み上げの知らせ
+          // マウスや指の下絵は読まない（窓が開いた所に矢印があるだけで、的の案内にかぶさった。2026-12-31）
           字={
-            previewPos ? 矢所を言葉に({ x: previewPos.normalizedX, y: previewPos.normalizedY }) : 置いた知らせ
+            previewPos?.鍵で
+              ? 矢所を言葉に({ x: previewPos.normalizedX, y: previewPos.normalizedY })
+              : 置いた知らせ
           }
         />
 

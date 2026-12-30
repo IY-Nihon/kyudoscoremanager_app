@@ -140,6 +140,7 @@ try {
   確かめる(await マス.getAttribute('aria-label'), [/1射目 的中/]);
   await 読ませる('矢所の窓', 頁.getByTestId('矢所の的'), 3, [/的。矢印キーで点を動かし/, /完了/]);
   // 矢印と Enter で置くと、置いた所を知らせる（aria-live）
+  // 位置を読むのは、キーで動かしたときだけ（マウスの矢印が的の上にあっても、案内にかぶせない。2026-12-31）
   console.log('\n== 矢印で置いたときの知らせ');
   await 頁.getByTestId('矢所の的').focus();
   await 待つ(1000);

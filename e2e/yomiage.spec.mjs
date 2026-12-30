@@ -123,6 +123,14 @@ test('矢所：矢印キーで点を動かし、Enter で置ける。外れは�
   await page.locator('[data-testid^="ます-"]').first().click();
   const 的 = page.getByTestId('矢所の的');
   await expect(的).toBeVisible({ timeout: 15_000 });
+  // マウスを乗せただけでは読まない（窓が開いたときの的の案内にかぶさる）
+  const 位置の声 = page.getByRole('status').filter({ hasText: /^中心から/ });
+  const 箱 = await 的.boundingBox();
+  await page.mouse.move(箱.x + 箱.width / 2 + 20, 箱.y + 箱.height / 2 + 10);
+  await page.mouse.move(箱.x + 箱.width / 2 + 24, 箱.y + 箱.height / 2 + 12);
+  await page.waitForTimeout(300);
+  await expect(位置の声).toHaveCount(0);
+  await page.mouse.move(1, 1);
   await 的.focus();
   for (let 回 = 0; 回 < 5; 回++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowUp');
