@@ -45,6 +45,42 @@ async function 記録の詳細を開く(page) {
   await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
 }
 
+async function 情報の窓を開く(page) {
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  await page.getByRole('button', { name: '記録の情報を変える' }).click();
+  await expect(page.getByLabel('タグを追加')).toBeVisible();
+  // 窓が開ききる（0.3 秒）までは、端末の戻るを受けない
+  await page.waitForTimeout(500);
+}
+
+test('記録の情報：何も変えていなければ × でそのまま閉じ、変えていれば捨ててよいかを聞く', async ({
+  page,
+}) => {
+  await 記録の詳細を開く(page);
+  const 欄 = page.getByLabel('タグを追加');
+  const 題 = page.getByLabel('大会名・練習名');
+  const 閉じる = () => page.getByRole('button', { name: '閉じる', exact: true }).last().click();
+  await 情報の窓を開く(page);
+  await 閉じる();
+  await expect(欄).toHaveCount(0);
+  await expect(確かめの窓(page)).toHaveCount(0);
+
+  await 情報の窓を開く(page);
+  const 元の題 = await 題.inputValue();
+  await 確かに打つ(題, '書きかけの題');
+  await 閉じる();
+  await expect(確かめの窓(page)).toContainText('変えた内容を捨てますか？');
+  await 確かめの窓(page).getByText('続ける', { exact: true }).click();
+  await expect(題).toHaveValue('書きかけの題');
+  // 端末の戻るでも聞く。捨てれば、記録は元のまま
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await 確かめの窓(page).getByText('捨てて閉じる', { exact: true }).click();
+  await expect(欄).toHaveCount(0);
+  await 情報の窓を開く(page);
+  await expect(題).toHaveValue(元の題);
+});
+
 test('履歴の射手の削除は、確かめてから。やめれば残り、消せば列が 1 つ減る', async ({ page }) => {
   await 記録の詳細を開く(page);
   const 名の欄 = page.getByRole('button', { name: /\d+射中\d+的中$/ });
@@ -81,10 +117,7 @@ test('記録の情報：打ったまま「追加」を押していないタグ�
   page,
 }) => {
   await 記録の詳細を開く(page);
-  const 開く = async () => {
-    await page.getByRole('button', { name: '記録の道具' }).click();
-    await page.getByRole('button', { name: '記録の情報を変える' }).click();
-  };
+  const 開く = () => 情報の窓を開く(page);
   await 開く();
   await 確かに打つ(page.getByLabel('タグを追加'), '打ちかけ');
   await page.getByText('変更を保存', { exact: true }).click();

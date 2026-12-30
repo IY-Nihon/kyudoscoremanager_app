@@ -4,7 +4,7 @@ const { 色 } = require('./iro.js');
 const React = require('react');
 const { 変えた項目だけ } = require('./kawattaKoumoku');
 const { HiroiSwitch } = require('./HiroiSwitch');
-const { View, Modal, StyleSheet, Text, TouchableOpacity, TextInput, ScrollView } = require('./rn');
+const { View, Modal, StyleSheet, Text, TouchableOpacity, TextInput, ScrollView, Alert } = require('./rn');
 const { IS_IOS } = require('./IS_WEB');
 const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
@@ -85,6 +85,8 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
   // 開いたときの値。保存では、これと比べて変えた項目だけを送る（12/12 の見直し）。全部を送ると、窓を開いている間に
   // ほかの端末が直した項目（日付など）を、開いたときの古い値で戻した
   const 開いたときの値 = React.useRef({});
+  // 開いたときに見せた出欠（出欠の無い記録は、出た人を出席にして見せる。それだけでは「変えた」に数えない）
+  const 見せた出欠 = React.useRef({});
   React.useEffect(() => {
     if (!visible) {
       下書きの記録.current = null;
@@ -108,6 +110,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
         記録に出た部員のid(session, allMembers).forEach((id) => (出欠[id] = 'present'));
       }
       setAttendanceEdit(出欠);
+      見せた出欠.current = 出欠;
       開いたときの値.current = {
         title: session.title || '',
         note: session.note || '',
@@ -137,19 +140,32 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
       ids.forEach((id) => (次[id] = 状態));
       return 次;
     });
-  const 保存する = () => {
-    const 変更 = {
-      title: 題,
-      note: 覚え書き,
-      date: 日付.getTime(),
-      includeInStats: 統計に入れる,
-      shotCount: 本数,
-      // 打ったまま「追加」を押していないタグも入れる（前は黙って消えた。12/31）
-      tags: 足したタグたち(タグの下書き),
-    };
-    if (isAdminMode) {
-      変更.attendance = attendanceEdit;
+  /** 窓の今の値 */
+  const 今の値 = () => ({
+    title: 題,
+    note: 覚え書き,
+    date: 日付.getTime(),
+    includeInStats: 統計に入れる,
+    shotCount: 本数,
+    // 打ったまま「追加」を押していないタグも入れる（前は黙って消えた。12/31）
+    tags: 足したタグたち(タグの下書き),
+    ...(isAdminMode ? { attendance: attendanceEdit } : null),
+  });
+  /** × と戻るで閉じるとき。何か変えていれば、捨ててよいかを聞く（12/31 本人） */
+  const 閉じようとしたとき = () => {
+    const 前 = Object.assign({}, 開いたときの値.current, { attendance: 見せた出欠.current });
+    if (Object.keys(変えた項目だけ(今の値(), 前)).length === 0) {
+      onClose();
+      return;
     }
+    Alert.alert('変えた内容を捨てますか？', '閉じると、変えた内容は保存されません。', [
+      { text: '続ける', style: 'cancel' },
+      { text: '捨てて閉じる', style: 'destructive', onPress: onClose },
+    ]);
+  };
+  const 保存する = () => {
+    /** @type {any} */
+    const 変更 = 今の値();
     // 射数を変えたときだけ射手の印を作り直す。開いたときの射数と比べる（射数の入っていない記録は 8 として開くので、記録の
     // 射数と比べると、触っていないのに 8 射に切り詰めて送った）
     if (session && 本数 !== 開いたときの値.current.shotCount) {
@@ -229,7 +245,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
         visible={visible}
         transparent
         animationType="slide"
-        onRequestClose={onClose}
+        onRequestClose={閉じようとしたとき}
       >
         <View style={styles.backdrop}>
           <View style={styles.container}>
@@ -240,7 +256,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                 accessibilityRole="button"
                 accessibilityLabel="閉じる"
                 aria-label="閉じる"
-                onPress={onClose}
+                onPress={閉じようとしたとき}
               >
                 <Icons.Ionicons name="close" size={24} color={色.黒} />
               </TouchableOpacity>

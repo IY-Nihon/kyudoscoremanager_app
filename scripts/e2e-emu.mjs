@@ -7,6 +7,9 @@
  * 中継の倉庫（../chukei。部員のログインの /kojin を本物の手で受ける。scripts/emu-chukei.mjs）。
  * エミュレーターは毎回控えから立て直すので、検査が書いた中身は次の回に残らない。
  *
+ * 版の組み合わせを試すとき（配信の途中は、アプリと決まりの版がずれる）：PW_DIST=前の束の置き場 で前のアプリ、
+ * EMU_CONFIG=前の決まりを指す firebase.json の写し で前の決まりにして流せる（2026-12-31）
+ *
  * 試せないもの（配信の前の最後の 1 回は、今までどおり検証環境で流す）：AI（中継の Gemini）・App Check・
  * 確認メールの文と届き方・本物の雲の遅さと枠。AI の検査は落ちる（中継の代わりが 503 を返す）
  */
@@ -25,7 +28,7 @@ for (const [道, 作り方] of 要るもの)
   }
 
 // winget で入れた Java（Eclipse Temurin）は、入れた直後の窓では PATH に無いことがある
-const 環境 = { ...process.env, FB_EMULATOR: '1', PW_DIST: 'dist-emu' };
+const 環境 = { ...process.env, FB_EMULATOR: '1', PW_DIST: process.env.PW_DIST || 'dist-emu' };
 const 置き場 = 'C:/Program Files/Eclipse Adoptium';
 if (
   process.platform === 'win32' &&
@@ -50,6 +53,7 @@ const 結果 = spawnSync(
   [
     'firebase',
     'emulators:exec',
+    ...(process.env.EMU_CONFIG ? ['--config', process.env.EMU_CONFIG] : []),
     '--project',
     'kyudoscoremanager-stg',
     '--only',

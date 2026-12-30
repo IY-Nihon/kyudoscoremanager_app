@@ -39,7 +39,7 @@ for (const [道, 頭] of [
 const 結果 = await new Promise((解く) =>
   spawn('npx', ['playwright', 'test', ...process.argv.slice(2)], {
     stdio: 'inherit',
-    env: { ...process.env, FB_EMULATOR: '1', PW_DIST: 'dist-emu' },
+    env: { ...process.env, FB_EMULATOR: '1', PW_DIST: process.env.PW_DIST || 'dist-emu' },
     shell: true,
   })
     .on('exit', 解く)
