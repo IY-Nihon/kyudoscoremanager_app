@@ -19,6 +19,7 @@ import {
   入り口が決まるまで待つ,
   こうなるまで待つ,
   確かに打つ,
+  窓の履歴が消えるまで待つ,
 } from './helpers.mjs';
 // 共有リンクから枝を割り出して、あとで片付けるために使う
 import { URLから荷を取る, 共有の荷を解く, 枝を導く } from '../src/liveShare.js';
@@ -1356,6 +1357,8 @@ test('ライブ：閉じて開き直してもライブへ戻り、終わって�
   expect((await 盤面を待つ(B)).length, '参加側に盤面が届いていない').toBe(3);
   expect(await 印がつくまで待つ(B, 一人目[1].印), '主催者が戻ったあとの○が参加者に届かない').toBe('○');
 
+  // 参加の窓が履歴を戻し終わる前に読み込み直すと ERR_ABORTED でやめになる（12/13・12/29・12/30 に落ちた揺れ）
+  await 窓の履歴が消えるまで待つ(B);
   await B.reload();
   await 画面が出るまで待つ(B);
   await expect(B.getByText(new RegExp('ライブ中')), '参加者が開き直したらライブから抜けた').toBeVisible({

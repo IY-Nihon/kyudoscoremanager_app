@@ -89,7 +89,8 @@ async function ゴミ箱の詳細へ(page) {
 
 test('ゴミ箱の詳細から復元でき、完全に削除すると開き直しても戻らない', async ({ page }, testInfo) => {
   test.setTimeout(300_000);
-  題 = `e2e ゴミ箱の巡り ${testInfo.project.name}`;
+  // 繰り返して流す（--repeat-each）と、同じ題の記録を並んだ回どうしで消し合う。回ごとに題を分ける
+  題 = `e2e ゴミ箱の巡り ${testInfo.project.name}${testInfo.repeatEachIndex || ''}`;
   await 案内を止める(page);
   await page.goto('/');
   await 画面が出るまで待つ(page);

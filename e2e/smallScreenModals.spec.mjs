@@ -158,7 +158,7 @@ for (const [向き, 幅, 高さ] of [
         .getByText(/\[.+\]/)
         .first()
         .click({ timeout: 15_000 });
-      await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('記録詳細の題')).toBeVisible({ timeout: 15_000 });
       await page.getByRole('button', { name: '記録の道具' }).click();
     });
     await 調べる('記録の情報を変える（履歴）', async () => {
@@ -168,7 +168,7 @@ for (const [向き, 幅, 高さ] of [
         .getByText(/\[.+\]/)
         .first()
         .click({ timeout: 15_000 });
-      await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('記録詳細の題')).toBeVisible({ timeout: 15_000 });
       await page.getByRole('button', { name: '記録の道具' }).click();
       await page.getByRole('button', { name: '記録の情報を変える' }).click({ timeout: 10_000 });
     });
