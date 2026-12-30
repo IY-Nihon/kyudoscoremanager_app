@@ -371,3 +371,28 @@ test('待ちきったか：中継の締め切りの 503（文に「締め切り�
   assert.equal(c.待ちきったか(混み, 1000, 1000 + 60_000), true, '60 秒かかった 503 を送り直す');
   assert.equal(c.待ちきったか(混み), false, '始めた時刻が分からなければ文だけで決める');
 });
+
+test('AI でない道には待ちの上限を付ける。AI の道と、呼ぶ側が signal を渡したときは付けない（12/31）', async () => {
+  const c = 読み込む({ 宛先: 中継, 人: ログイン済み });
+  const 元 = global.fetch;
+  const 元の時限 = AbortSignal.timeout;
+  const 上限 = [];
+  AbortSignal.timeout = (長さ) => (上限.push(長さ), 元の時限.call(AbortSignal, 長さ));
+  let 渡した;
+  global.fetch = async (_url, init) => ((渡した = init.signal), { ok: true, status: 200 });
+  try {
+    await c.中継へfetch('/enchou', { method: 'POST' });
+    assert.ok(渡した instanceof AbortSignal);
+    await c.中継へfetch('/hozon/photo/a/0', { method: 'PUT' });
+    assert.deepEqual(上限, [30_000, 120_000]);
+    await c.中継へfetch('/v1beta/models/m:generateContent', { method: 'POST' });
+    assert.equal(渡した, undefined);
+    const 自分の = new AbortController().signal;
+    await c.中継へfetch('/jibun', { signal: 自分の });
+    assert.equal(渡した, 自分の);
+    assert.equal(上限.length, 2);
+  } finally {
+    global.fetch = 元;
+    AbortSignal.timeout = 元の時限;
+  }
+});
