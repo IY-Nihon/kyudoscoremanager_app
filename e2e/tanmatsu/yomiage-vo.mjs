@@ -6,7 +6,7 @@
  * 合格の決まり：要る文（下の 要る）が、読んだ文の中に全部あること
  */
 import { webkit } from '@playwright/test';
-import { voiceOver } from '@guidepup/guidepup';
+import { voiceOver, macOSActivateId, MacOSKeyCodes, voiceOverKeyCodeCommands } from '@guidepup/guidepup';
 
 const 元 = process.env.PW_URL || 'http://127.0.0.1:8090/';
 const 待つ = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,24 +21,73 @@ await 頁.bringToFront();
 await voiceOver.start();
 await 待つ(3000);
 
-const 今の文 = async () => (await voiceOver.lastSpokenPhrase()).replace(/\s+/g, ' ').trim();
+/**
+ * ブラウザを手前に出し、VoiceOver をページの中へ入れる（Guidepup の見本 navigateToWebContent.ts と同じ手順）。
+ * これをしないと、VoiceOver は Finder を読み続ける
+ */
+async function 頁の中へ() {
+  const 鍵 = (keyCode) => voiceOver.perform({ keyCode }, { capture: false });
+  await macOSActivateId('org.webkit.Playwright');
+  await 鍵(MacOSKeyCodes.Control);
+  await 頁.bringToFront();
+  await 頁.evaluate(() => {
+    const 印 = document.createElement('input');
+    印.id = '__shirushi__';
+    印.readOnly = true;
+    印.tabIndex = -1;
+    印.setAttribute('aria-label', 'しるし');
+    印.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)';
+    document.body.prepend(印);
+  });
+  try {
+    let 出た = false;
+    for (let 回 = 0; 回 < 10 && !出た; 回++) {
+      await 鍵(MacOSKeyCodes.Control);
+      await 待つ(100);
+      await 鍵(MacOSKeyCodes.Escape);
+      await 待つ(100);
+      await voiceOver.perform(voiceOverKeyCodeCommands.openItemChooser, { capture: true });
+      出た = /item chooser/i.test(await voiceOver.lastSpokenPhrase());
+    }
+    let 合った = false;
+    for (let 回 = 0; 回 < 5 && !合った; 回++) {
+      for (const 字 of 'web content') {
+        await 鍵(MacOSKeyCodes.Control);
+        await 待つ(100);
+        await voiceOver.type(字, { capture: 'initial' });
+        合った = /web content/i.test(await voiceOver.lastSpokenPhrase());
+        if (合った) break;
+      }
+      if (!合った) await 鍵(MacOSKeyCodes.Backspace);
+    }
+    console.log('  （ページの中へ：', 出た, 合った, '）');
+    await 鍵(MacOSKeyCodes.Enter);
+    await voiceOver.interact({ capture: false });
+    await 待つ(200);
+    await voiceOver.next();
+  } finally {
+    await 頁.evaluate(() => document.getElementById('__shirushi__')?.remove());
+  }
+}
 
 /** 部品に焦点を当て、そこから 数 回「次へ」進んで、読んだ文を集める */
 async function 読ませる(題, 部品, 数, 要る) {
   console.log(`\n== ${題}`);
   const 文たち = [];
   try {
+    await voiceOver.clearSpokenPhraseLog();
     await 部品.focus({ timeout: 10_000 });
-    await 待つ(1500);
-    文たち.push(await 今の文());
-    for (let 回 = 0; 回 < 数; 回++) {
-      await voiceOver.next();
-      文たち.push(await 今の文());
-    }
+    await 待つ(2000);
+    文たち.push(`（焦点）${await voiceOver.itemText()}`);
+    for (let 回 = 0; 回 < 数; 回++) await voiceOver.next();
+    文たち.push(...(await voiceOver.spokenPhraseLog()));
   } catch (e) {
     console.log('  つまずいた：', String(e.message).split('\n')[0]);
   }
-  文たち.forEach((文) => console.log('  ', 文));
+  文たち
+    .map((文) => 文.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .forEach((文) => console.log('  ', 文));
   確かめる(文たち.join('\n'), 要る);
 }
 function 確かめる(文, 要る) {
@@ -50,6 +99,7 @@ function 確かめる(文, 要る) {
 }
 
 try {
+  await 頁の中へ();
   await 読ませる('ログイン', 頁.getByRole('button', { name: '団体', exact: true }), 12, [
     /個人/,
     /団体IDまたは登録メールアドレス/,
@@ -70,6 +120,7 @@ try {
   await 待つ(1000);
   await 頁.getByRole('button', { name: '人（射手を追加）' }).click();
   await 頁.getByRole('button', { name: '人（射手を追加）' }).click();
+  await 頁の中へ();
   const マス = 頁.locator('[data-testid^="ます-"][data-testid$="-0"]').first().getByRole('button');
   await 読ませる('記録表', マス, 10, [
     /1立目 大前 名前未設定 1射目 未記入/,
