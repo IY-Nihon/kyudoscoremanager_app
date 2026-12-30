@@ -88,6 +88,11 @@ Object.defineProperty(exports, 'ライブ名に使えない字', {
 /** 管理者モードを印の期限で切る時計（setAdminMode） */
 let 管理者の時計 = null;
 
+/** 順位の基準（期間ごと）の初めの値。鍵は分析の期間タブの名前に合わせる（'今年度' だと読まれず、既定に落ちていた） */
+const 順位の基準の初めの値 = Object.fromEntries(
+  ['月ごと', '期間指定', '直近30日', '年度', 'すべて'].map((期間) => [期間, { type: 'ratio', value: 0 }])
+);
+
 const useScoreStore = zustand.create()(
   middleware.persist(
     (そのまま書く, 状態) => {
@@ -360,14 +365,7 @@ const useScoreStore = zustand.create()(
         // 参加一覧を読むたびに作り直すので、端末には残さない
         共有のライブたち: {},
         isHydrated: false,
-        analysisRankingSettings: {
-          '月ごと': { type: 'ratio', value: 0 },
-          '期間指定': { type: 'ratio', value: 0 },
-          '直近30日': { type: 'ratio', value: 0 },
-          // 分析の期間タブの名前に合わせる（'今年度' だと読まれず、既定に落ちていた）
-          '年度': { type: 'ratio', value: 0 },
-          'すべて': { type: 'ratio', value: 0 },
-        },
+        analysisRankingSettings: 順位の基準の初めの値,
         focusedMemberId: null,
         currentRouteName: null,
         setCurrentRouteName: (名前) => 書く({ currentRouteName: 名前 }),
@@ -696,7 +694,9 @@ const useScoreStore = zustand.create()(
           }),
         比較のひな型を消す: (id) => 書く({ 比較のひな型: ひ.ひな型を消す(状態().比較のひな型, id) }),
         // 電波が無くても送り待ちに積む（Firestore が端末に残し、つながったら送る。目印の候補を置く と同じ）。前は送らずに
-        // 手元だけ変え、つながると雲の値に戻されて消えた（2026-12-30）。完了は待たない（電波が無いと終わらない）
+        // 手元だけ変え、つながると雲の値に戻されて消えた（2026-12-30）。完了は待たない（電波が無いと終わらない）。
+        // 送るのは変えた 1 つだけ（merge は入れ子の中も重ねる）。全部を送ると、遅れて届いたときに、ほかの端末が変えた
+        // 別の期間の基準を古い値で戻す
         setAnalysisRankingSetting: (鍵, 値) => {
           const 今 = Date.now();
           const 今の設定 = 状態().analysisRankingSettings || {};
@@ -710,7 +710,7 @@ const useScoreStore = zustand.create()(
               Promise.resolve(
                 Firestore.setDoc(
                   Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
-                  { analysisRankingSettings: 新しい設定, lastModified: Firestore.serverTimestamp() },
+                  { analysisRankingSettings: { [鍵]: 値 }, lastModified: Firestore.serverTimestamp() },
                   { merge: true }
                 )
               ).catch(誤りを控える);
@@ -1584,7 +1584,11 @@ const useScoreStore = zustand.create()(
                   currentFreshmanTerm: 設定.currentFreshmanTerm || 状態().currentFreshmanTerm,
                   tagTemplates: 設定.tagTemplates || 状態().tagTemplates,
                   lastPromotionYear: 設定.lastPromotionYear || 状態().lastPromotionYear,
-                  analysisRankingSettings: 設定.analysisRankingSettings || 状態().analysisRankingSettings,
+                  // 雲には変えたことのある期間の分だけがありうるので、初めの値に重ねる（手元の値に重ねると、同じ端末で
+                  // 前に入っていた団体の基準が混ざる）
+                  analysisRankingSettings: 設定.analysisRankingSettings
+                    ? Object.assign({}, 順位の基準の初めの値, 設定.analysisRankingSettings)
+                    : 状態().analysisRankingSettings,
                 });
               }
             },

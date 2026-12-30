@@ -844,7 +844,8 @@ test('設定：電波が無いときに変えた期と順位の基準も送り�
   const 積んだ = 雲.記録.slice(前の数).filter((一件) => 一件.種別 === 'setDoc');
   assert.equal(積んだ.length, 2, '送り待ちに積んでいない');
   assert.equal(積んだ[0].操作[0].値.currentFreshmanTerm, 51);
-  assert.deepEqual(積んだ[1].操作[0].値.analysisRankingSettings.month, { type: 'count', value: 20 });
+  // 変えた 1 つだけ（全部を送ると、ほかの端末が変えた別の期間の基準を、遅れて届いた古い値で戻す）
+  assert.deepEqual(積んだ[1].操作[0].値.analysisRankingSettings, { month: { type: 'count', value: 20 } });
 });
 
 test('進級の確かめ：記録が無いときは基準年を控えるだけで、窓も出さない', async () => {
