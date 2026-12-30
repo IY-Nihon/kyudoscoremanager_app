@@ -146,6 +146,9 @@ const 誤りの文 = (誤り) => {
   if (符号 === 'auth/network-request-failed') {
     return '通信エラーが発生しました。接続を確認して再試行してください';
   }
+  if (符号 === 'auth/user-token-expired') {
+    return 'ログインが切れました。もう一度、はじめからお試しください';
+  }
   if (符号 === 'auth/user-not-found') {
     return '入力内容を確認してください';
   }
@@ -767,7 +770,10 @@ const LoginScreen = () => {
         /* 元のタブが進まないだけ */
       }
     } catch (誤り) {
-      リンクの知らせを置く(誤りの文(誤り));
+      if (String((誤り && 誤り.code) || '') === 'auth/user-token-expired') {
+        リンクの知らせを置く(登.リンクの誤りの文(誤り).文);
+        リンクが切れたを置く(true);
+      } else リンクの知らせを置く(誤りの文(誤り));
     } finally {
       処理中を置く(false);
     }

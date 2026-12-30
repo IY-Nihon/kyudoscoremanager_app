@@ -159,8 +159,11 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   const 役の欄 = 持ち主.getByTestId('役を選ぶ欄');
   await expect(役の欄).toBeVisible({ timeout: 20_000 });
   await expect(役の欄.getByTestId('役を選ぶ-jibun')).toHaveAttribute('aria-pressed', 'true');
-  await 役の欄.getByTestId('役を選ぶ-miru').click();
-  await expect(役の欄.getByTestId('役を選ぶ-miru')).toHaveAttribute('aria-pressed', 'true');
+  // 開いたばかりの画面を流しながら押すと、押してから離すまでに札がずれて当たらないことがある（12/30）。選ばれるまで押す
+  await expect(async () => {
+    await 役の欄.getByTestId('役を選ぶ-miru').click();
+    await expect(役の欄.getByTestId('役を選ぶ-miru')).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await 撮る(持ち主, 役の欄, '3-選ぶ', 情報);
 
   // ── 部員の端末（見るだけ） ──

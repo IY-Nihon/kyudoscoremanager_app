@@ -262,3 +262,41 @@ test('別のブラウザでリンクを開いて作る・同じアドレスで�
     await 検証環境の作った団体を片付ける(宛先).catch((e) => console.log('片付けられない', e));
   }
 });
+
+test('パスワードを決めるところで証が切れたら、日本語でわけを言い、送り直したリンクで作れる', async ({ page, browser }) => {
+  test.skip(!CLIの権限がある, 'Firebase CLI の権限が無い（GitHub Actions）');
+  test.setTimeout(240_000);
+  const 宛先 = `touroku-e2e-5-${Date.now()}@example.com`;
+  try {
+    await 案内を止める(page);
+    await page.goto('/');
+    await 画面が出るまで待つ(page);
+    await 入り口が決まるまで待つ(page);
+    const 戻り先 = await 登録のメールを送る(page, 宛先, '途中で切れた部');
+    const 一 = await 別のブラウザで開く(browser, await 検証環境で登録のリンクを作る(宛先, 戻り先));
+    const 窓 = 一.頁.getByTestId('パスワードを決めて作る窓');
+    await expect(窓).toBeVisible({ timeout: 60_000 });
+    await 一.頁.route('**/accounts:update**', (経路) =>
+      経路.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 400, message: 'TOKEN_EXPIRED' } }),
+      })
+    );
+    await 窓.getByPlaceholder('6文字以上').fill('Touroku-2026');
+    await 窓.getByText('団体を作る', { exact: true }).click();
+    await expect(窓.getByText('通信が途中で切れました。', { exact: false })).toBeVisible({ timeout: 60_000 });
+    await expect(窓.getByText('このリンクは使えません', { exact: true })).toBeVisible();
+    await 一.箱.close();
+    // 送り直して届いたリンク。口座はもうできているが、団体はまだ無いので作れる
+    const 二 = await 別のブラウザで開く(browser, await 検証環境で登録のリンクを作る(宛先, 戻り先));
+    const 窓2 = 二.頁.getByTestId('パスワードを決めて作る窓');
+    await expect(窓2).toBeVisible({ timeout: 60_000 });
+    await 窓2.getByPlaceholder('6文字以上').fill('Touroku-2026');
+    await 窓2.getByText('団体を作る', { exact: true }).click();
+    await expect(二.頁.getByText('団体アカウントを作成しました', { exact: false })).toBeVisible({ timeout: 60_000 });
+    await 二.箱.close();
+  } finally {
+    await 検証環境の作った団体を片付ける(宛先).catch((e) => console.log('片付けられない', e));
+  }
+});
