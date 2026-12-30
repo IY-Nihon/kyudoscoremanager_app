@@ -45,6 +45,10 @@ async function 案内を始める(page) {
   await 押す(page.getByText('使い方を見る', { exact: true }));
   await 押す(page.getByTestId('使い方-全部'));
   await expect(page.locator('text=ようこそ')).toBeVisible({ timeout: 30_000 });
+  // 閉じた窓（使い方）の履歴を、アプリが少し遅れて戻す（src/backToClose.js。測ると、案内が出た 35〜73ms あとに 2 回）。
+  // その最中に goto すると net::ERR_ABORTED で落ちる（12/30。GitHub とエミュレーターで 1 回ずつ）。済むまで待つ
+  await page.waitForFunction(() => !(history.state && history.state.__窓), null, { timeout: 10_000 });
+  await page.waitForTimeout(300);
 }
 
 // ログインは下ごしらえ（auth.setup.mjs）で1回だけ済ませ、その控えを使う。
