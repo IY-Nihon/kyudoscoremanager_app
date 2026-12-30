@@ -126,3 +126,17 @@ test('チェック・選択肢・タブは Space で押せる。中のリンク�
   assert.equal(作る({ disabled: true }), null);
   assert.equal(読.押す所の足し物({ onPress: 押す, children: 'あ' }).onKeyDown, undefined);
 });
+
+test('的の読み：矢印キーの無い指の画面では、2回たたいたときのことを言う', () => {
+  const { 的の読み } = require('../src/yomiage');
+  assert.strictEqual(
+    的の読み('○', null, false),
+    '的。矢印キーで点を動かし、Enter で置きます。まだ置いていません'
+  );
+  assert.strictEqual(的の読み('○', null, true), '的。2回たたくと真ん中に置きます。まだ置いていません');
+  assert.strictEqual(
+    的の読み('×', null, true),
+    '的。置かないときは、そのまま完了を押せます。まだ置いていません'
+  );
+  assert.match(的の読み('○', { x: 0, y: -0.5 }, true), /^的。2回たたくと真ん中に置きます。中心から上に/);
+});

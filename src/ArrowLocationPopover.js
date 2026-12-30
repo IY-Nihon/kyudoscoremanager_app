@@ -18,7 +18,7 @@ import {
   useWindowDimensions,
 } from './rn';
 import { Ionicons } from './ionicons-only';
-import { 矢所を言葉に } from './yomiage';
+import { 的の読み, 矢所を言葉に } from './yomiage';
 import { 読み上げの知らせ } from './YomiageBuhin';
 
 import { useストアの一部 } from './storeSlice';
@@ -391,7 +391,7 @@ export const ArrowLocationPopover = ({
         testID="矢所の的"
         tabIndex={0}
         role="application"
-        aria-label={`的。矢印キーで点を動かし、Enter で置きます。${矢所を言葉に(表示する矢所[shotIndex]) || 'まだ置いていません'}`}
+        aria-label={的の読み(currentMark, 表示する矢所[shotIndex])}
         onKeyDown={handleKeyDown}
         style={[styles.touchArea, 倍 !== 1 && { width: touchAreaSize, height: touchAreaSize }]}
         onMouseMove={handleMouseMove}

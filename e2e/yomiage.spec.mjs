@@ -259,3 +259,24 @@ test('記録表は、1射目から順に読み、最後に名前と成績を読�
   );
   expect(絵の字).toBe(0);
 });
+
+test('上のタブは、中の順番でも本文より先にある（読み上げでタブの次へ進むと本文に行く）', async ({ page }) => {
+  test.setTimeout(150_000);
+  await お試しに入る(page);
+  for (const 名 of ['記録', '履歴', '設定']) {
+    await page.getByRole('tab', { name: 名 }).click();
+    await expect(page.getByRole('main', { name: 名 })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          !!(
+            document
+              .querySelector('[role=tablist]')
+              .compareDocumentPosition(document.querySelector('[role=main]')) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          )
+      ),
+      名
+    ).toBe(true);
+  }
+});

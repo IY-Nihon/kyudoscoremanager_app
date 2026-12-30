@@ -375,7 +375,13 @@ const MainNavigator = () => {
       onStateChange={画面が決まった}
       onReady={画面が決まった}
     >
-      <Tab.Navigator tabBar={帯を描く} screenOptions={{ headerShown: false }} screenLayout={画面の包み}>
+      {/* tabBarPosition：帯は上に浮かせてあるので見た目は変わらないが、中の順番も本文より先になる。無いと読み上げで
+      タブの次へ進んでも本文に行けず「次はありません」になった（2026-12-31 本物の TalkBack で見つけた） */}
+      <Tab.Navigator
+        tabBar={帯を描く}
+        screenOptions={{ headerShown: false, tabBarPosition: 'top' }}
+        screenLayout={画面の包み}
+      >
         <Tab.Screen name="記録" component={RecordScreen} />
         {!来客 && <Tab.Screen name="履歴" component={HistoryScreen} />}
         {!来客 && <Tab.Screen name="分析" component={AnalysisScreen} />}
