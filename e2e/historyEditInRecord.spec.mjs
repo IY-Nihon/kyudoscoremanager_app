@@ -229,8 +229,9 @@ test('記録の情報を変える：タグの × は押した 1 つだけを外�
   await expect(正規練習).toHaveCount(1, { timeout: 10_000 });
   await expect(窓.getByText('検証', { exact: true }), '押していないタグまで消えた').toBeVisible();
 
-  // 保存せずに閉じる（見出しの右の ×）。団体には書かない
+  // 保存せずに閉じる（見出しの右の ×）。変えたので、捨ててよいかを聞かれる（2026-12-31）。団体には書かない
   await 窓.getByRole('button', { name: '閉じる' }).click();
+  await page.getByTestId('アプリの窓').getByText('捨てて閉じる', { exact: true }).click();
   await expect(見出し).toHaveCount(0, { timeout: 10_000 });
 });
 
