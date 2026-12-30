@@ -226,7 +226,7 @@ test('数える名前は、下のタブの名前と同じ（食い違うと、�
   assert.deepEqual(タブ, ['記録', '履歴', '分析', 'メンバー', '出欠', '設定']);
   assert.match(読む('src/MainNavigator.js'), /画面を数える\(今の道\.name\)/);
   assert.match(読む('src/AIChatBot.js'), /一つ数える\('AI'\)/);
-  assert.match(読む('src/LoginScreen.js'), /一つ数える\('登録のメール'\)/);
+  assert.match(読む('src/tourokuMail.js'), /一つ数える\('登録のメール'\)/);
 });
 
 test('ポリシー：数える項目・預ける先・消すまでの日数・改定の履歴がある', () => {

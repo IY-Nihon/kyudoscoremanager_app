@@ -204,6 +204,14 @@ test('団体を作る：帳面を断られたら、口座は消さず、英語�
   assert.match(本体('リンクで作る'), /\} catch \(誤り\) \{\s*リンクの知らせを置く\(誤りの文\(誤り\)\);/);
 });
 
+test('送れなかった文：受け付けないアドレスは、送り直しではなく別のアドレスへ。ほかはリンクの誤りの文と同じ', () => {
+  const 文 = 登.送れなかった文({ code: 'auth/invalid-email' });
+  assert.match(文, /別のメールアドレス/);
+  assert.doesNotMatch(文, /リンク|もう一度/);
+  for (const 誤り of [{ code: 'auth/too-many-requests' }, { code: 'auth/network-request-failed' }, { 見せる文: '断り' }, null])
+    assert.equal(登.送れなかった文(誤り), 登.リンクの誤りの文(誤り).文);
+});
+
 test('Google で作ろうとしたらもう団体があった：団体ID と団体名を添えて、作らずに入ったと知らせる（12/13 本人「出す」）', () => {
   const { Googleでもう団体がある文 } = require('../src/touroku');
   assert.equal(

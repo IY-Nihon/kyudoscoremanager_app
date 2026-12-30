@@ -84,9 +84,15 @@ function 送り直しまで(今, 送った時刻) {
  * 知らせる：使う人の側では直せないので、運営者へ便りを送る（下の 登録の不具合を知らせる）
  */
 function リンクの誤りの文(誤り) {
+  // 中継が送らないと決めたもの（src/tourokuMail.js）
+  if (誤り && 誤り.見せる文) return { 期限切れ: false, 文: 誤り.見せる文 };
   const 符号 = String((誤り && 誤り.code) || '');
   if (/invalid-action-code|expired-action-code/.test(符号))
-    return { 期限切れ: true, 文: 'このリンクは使えません。期限が切れたか、もう使われたリンクです。メールを送り直してください。' };
+    // 送り直すと、Firebase は前のリンクを使えなくする（2026-12-28 に検証環境で確かめた）。古いメールを開いた人が送り直しを繰り返さないように
+    return {
+      期限切れ: true,
+      文: '期限が切れたか、もう使われたリンクです。何度か送ったときは、いちばん新しいメールのリンクだけが使えます。',
+    };
   if (符号.includes('network-request-failed')) return { 期限切れ: false, 文: '電波の良い場所でもう一度お試しください。' };
   if (符号.includes('invalid-email'))
     return { 期限切れ: true, 文: 'メールアドレスがリンクと合いません。もう一度、登録の画面からメールを送ってください。' };
@@ -135,6 +141,13 @@ async function 登録の不具合を知らせる({ FirebaseAuth, auth, 送る },
       .then(() => FirebaseAuth.signOut(auth))
       .catch(() => {});
   }
+}
+
+/** 登録のメールを送れなかったときの文。Firebase は、点が続くアドレス・@ のすぐ前が点のアドレス（昔の携帯に多い）を受け付けない */
+function 送れなかった文(誤り) {
+  if (String((誤り && 誤り.code) || '').includes('invalid-email'))
+    return 'このメールアドレスには登録のメールを送れません。入れまちがいがないか確かめてください。点が続くアドレスと、@ のすぐ前が点のアドレスは使えないので、別のメールアドレスをお使いください。';
+  return リンクの誤りの文(誤り).文;
 }
 
 /* ── メールのリンクを押した先（src/MailLinkScreen.js・App.js）── */
@@ -196,5 +209,6 @@ module.exports = {
   送り直しまで,
   リンクの誤りの文,
   登録の不具合を知らせる,
+  送れなかった文,
   Googleでもう団体がある文,
 };

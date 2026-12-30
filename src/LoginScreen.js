@@ -17,9 +17,7 @@ const {
 } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const 登 = require('./touroku');
-const { 使い捨てか確かめる } = require('./suteMail');
-const 使い捨ての断り =
-  '使い捨てのメールアドレスでは団体を作れません。ふだん使っているメールアドレス（学校・部・個人のもの）でお試しください。';
+const { 使い捨てか確かめる, 使い捨ての断り } = require('./suteMail');
 
 const { useストアの一部 } = require('./storeSlice');
 const 学 = require('./gakunen');
@@ -628,11 +626,10 @@ const LoginScreen = () => {
   /** 登録のリンクを送る（宛先と、運ぶ団体名・種類）。送った時刻を控える */
   const リンクを送る = async (宛先, 団体名, 種類) => {
     const 元 = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-    await FirebaseAuth.sendSignInLinkToEmail(auth, 宛先, 登.リンクの設定(元, { 団体名, 種類, メール: 宛先 }));
-    // 1 日に送れる数に近づいたことに、運営が気づけるように（回数だけ。宛先は送らない。src/kaisu.js）
-    const 回数 = require('./kaisu');
-    回数.一つ数える('登録のメール');
-    回数.数えを送る();
+    const { 登録のメールを送る } = require('./tourokuMail');
+    await 登録のメールを送る({ メール: 宛先, 団体名, 種類 }, () =>
+      FirebaseAuth.sendSignInLinkToEmail(auth, 宛先, 登.リンクの設定(元, { 団体名, 種類, メール: 宛先 }))
+    );
     try {
       window.localStorage.setItem(登.送った時刻の鍵, String(Date.now()));
     } catch {
@@ -646,12 +643,13 @@ const LoginScreen = () => {
    */
   const メールを送れなかった = async (誤り, { 窓の中 } = {}) => {
     const 理由 = 登.リンクの誤りの文(誤り);
-    if (窓の中 && !理由.使い切り) リンクの知らせを置く(理由.文);
+    const 文 = 登.送れなかった文(誤り);
+    if (窓の中 && !理由.使い切り) リンクの知らせを置く(文);
     else {
       リンクを送った宛先を置く(null);
       登録のリンクを置く(null);
       リンクが切れたを置く(false);
-      Alert.alert('登録失敗', 理由.文);
+      Alert.alert('登録失敗', 文);
     }
     if (理由.知らせる) await 登.登録の不具合を知らせる({ FirebaseAuth, auth }, 誤り);
   };

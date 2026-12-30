@@ -97,6 +97,43 @@ test('期限切れのリンクを開くと「このリンクは使えません�
   await expect(page.getByText('メールを送り直す（あと', { exact: false })).toBeVisible();
 });
 
+// 登録のメールは、まず中継（窓口の Gmail。src/tourokuMail.js）に頼む。どちらも送れた形の返事だけ返す（12/28）
+for (const { 結果, 状態 = 200, 文, 前の道 = 0 } of [
+  { 結果: '送った' },
+  { 結果: '送れない', 状態: 503, 前の道: 1 },
+  { 結果: '今日はもう', 状態: 429, 文: 'このメールアドレスには、今日はもう送れません' },
+  { 結果: '続けすぎ', 状態: 429, 文: '続けて送りすぎました' },
+  { 結果: '使い捨て', 状態: 403, 文: '使い捨てのメールアドレスでは団体を作れません' },
+  { 結果: '止め', 状態: 503, 文: 'いまは、新しい団体の登録を止めています' },
+]) {
+  test(`登録のメール：中継の返事が「${結果}」のとき`, async ({ page }) => {
+    await 案内を止める(page);
+    const 頼まれた = [];
+    let Firebaseから = 0;
+    await page.route(/\/touroku$/, (経路) => {
+      const 頭 = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+      if (経路.request().method() === 'OPTIONS') return 経路.fulfill({ status: 204, headers: 頭 });
+      頼まれた.push(JSON.parse(経路.request().postData()));
+      return 経路.fulfill({ status: 状態, headers: 頭, contentType: 'application/json', body: JSON.stringify({ 結果 }) });
+    });
+    await page.route('**/accounts:sendOobCode**', (経路) => {
+      Firebaseから++;
+      return 経路.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email: 'x@example.com' }) });
+    });
+    await page.goto('/');
+    await 画面が出るまで待つ(page);
+    await 入り口が決まるまで待つ(page);
+    await 登録の欄を入れて送る(page, ' Chukei-Bu@Example.com', '中継の弓道部');
+    if (文) await expect(page.getByText(文, { exact: false })).toBeVisible({ timeout: 30_000 });
+    else await expect(page.getByTestId('登録のリンクを送った窓')).toBeVisible({ timeout: 30_000 });
+    expect(頼まれた).toHaveLength(1);
+    expect(頼まれた[0]).toMatchObject({ メール: 'chukei-bu@example.com', 団体名: '中継の弓道部' });
+    expect(頼まれた[0].種類).toBeTruthy();
+    expect(Firebaseから).toBe(前の道);
+    if (文) await expect(page.getByTestId('登録のリンクを送った窓')).toHaveCount(0);
+  });
+}
+
 // ── ここから下は検証環境に本当に団体を作る（Firebase CLI の権限が要る。GitHub Actions では流さない） ──
 import fs from 'node:fs';
 import os from 'node:os';
