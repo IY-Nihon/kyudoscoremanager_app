@@ -582,7 +582,6 @@ const AttendanceScreen = () => {
   );
   const 予定表の読み取り = (
     <>
-      {' '}
       <View style={[styles.aiSection, 横長 && styles.横の札]}>
         <View>
           <Text style={styles.aiTitle}>AIで予定表をスキャンして自動入力</Text>
