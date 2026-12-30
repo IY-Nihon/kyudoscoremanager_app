@@ -105,6 +105,7 @@ test('団体を離れると、期・進級した年・順位の基準も初め�
   }
 });
 
+const 読む口 = 'getDocs';
 /** 雲の読みを 1 つ止めておき、止まっている間に 間に を走らせてから進める */
 async function 読んでいる間に(雲, 名, 走らせる, 間に, 当たり = () => true) {
   const 元 = 雲.api[名];
@@ -155,6 +156,43 @@ for (const 道 of ['fetchAndOverwriteFromCloud', 'syncSessions'])
     );
     assert.deepEqual(store.getState().sessions, [], 'ほかの人の記録が部員の端末に入った');
   });
+
+for (const 道 of ['ensurePersonalIds', 'syncMemberLookup'])
+  test(`入れ替わり：${道} の途中で部員に入り直したら、全員の個人ID の表を部員の端末に置かない（2026-12-31）`, async () => {
+    const { store, 雲 } = await 用意();
+    雲.置く(`groups/${団体}/members`, 'mem-9', { id: 'mem-9', name: 'ほかの人', lastModified: 1000 });
+    雲.置く(`groups/${団体}/member_lookup`, 'K7MP3X', { memberId: 'mem-9', 形: 2 });
+    store.getState().setAuth(団体, 'group', null, 'a@example.com');
+    await 待つ(50);
+    store.setState({ members: [{ id: 'mem-9', name: 'ほかの人' }], 個人IDの表: {} });
+    await 読んでいる間に(
+      雲,
+      読む口,
+      () => store.getState()[道](),
+      () => {
+        store.getState().setAuth(null);
+        store.getState().setAuth(団体, 'member', 'mem-1', null, 団体, 'テスト団体', '部員1');
+      },
+      (参照) => /member_lookup/.test(JSON.stringify(参照))
+    );
+    assert.deepEqual(store.getState().個人IDの表, {}, 'ほかの人の個人ID が部員の端末に入った');
+  });
+
+test('管理者モードを切ったあとに読み終わった個人ID の表は置かない（2026-12-31）', async () => {
+  const { store, 雲 } = await 用意();
+  雲.置く(`groups/${団体}/member_lookup`, 'K7MP3X', { memberId: 'mem-9', 形: 2 });
+  store.getState().setAuth(団体, 'member', 'mem-1', null, 団体, 'テスト団体', '部員1');
+  await 待つ(50);
+  store.setState({ 役の設定: { 役: {}, 割り当て: { 'mem-1': 'unei' } }, isAdminMode: true, 個人IDの表: {} });
+  await 読んでいる間に(
+    雲,
+    読む口,
+    () => store.getState().個人IDの表を読む(),
+    () => store.setState({ isAdminMode: false, 個人IDの表: {} }),
+    (参照) => /member_lookup/.test(JSON.stringify(参照))
+  );
+  assert.deepEqual(store.getState().個人IDの表, {});
+});
 
 test('入れ替わり：設定を読んでいる間に別の団体へ替わったら、前の団体の設定を書かない（2026-12-31）', async () => {
   const { store, 雲 } = await 用意();
