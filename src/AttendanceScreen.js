@@ -135,6 +135,16 @@ const AttendanceScreen = () => {
     予定表を読んでいるを置く(null);
     待ち.預けた読み取りを置く(false, '予定表');
   };
+  // ログアウトで画面が外れたら、読み取りをやめて帯も消す（次に入った人に出さない。記録表の読み取りと同じ。2026-12-31）
+  React.useEffect(
+    () => () => {
+      予定表の回.current += 1;
+      if (予定表の止め.current) 予定表の止め.current.abort();
+      待ち.預けた読み取りを置く(false, '予定表');
+      if (useScoreStore.getState().予定表の帯) useScoreStore.setState({ 予定表の帯: null });
+    },
+    []
+  );
   // 残した赤い字も、帯と同じ 15 分で消す（出しっぱなしにしない）
   React.useEffect(() => {
     if (!予定表の誤り) return undefined;

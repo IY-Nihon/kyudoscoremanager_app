@@ -1244,6 +1244,8 @@ const useScoreStore = zustand.create()(
             // 「進級した年が無い」と決めて今年を書き（その年の進級の窓が出なくなる）、項目の書き足しで
             // ほかの端末が切った進級の確認を入れ直した。手元の値は前に雲から読んだものなので、そのまま使う
             if (設定の帳面.metadata && 設定の帳面.metadata.fromCache) return;
+            // 読んでいる間に別の団体へ入り直した。前の団体の設定を書かない（2026-12-31）
+            if (状態().activeGroupId !== 団体) return;
             if (設定の帳面.exists()) {
               設定 = 設定の帳面.data();
               const 取り込む = Object.assign({}, 学.設定から読む(設定));
@@ -1407,6 +1409,8 @@ const useScoreStore = zustand.create()(
             不具合を控える('進級の書き込み', 誤り);
             return { 誤り: 'クラウドに保存できませんでした。時間をおいて、もう一度押してください。' };
           }
+          // 書いている間に別の団体へ入り直した。雲には書けているので、手元には書かない
+          if (状態().activeGroupId !== 団体) return { 済んだ: true, 人数: 変更たち.length };
           const 変更の表 = new Map(変更たち.map(({ id, 変更 }) => [id, 変更]));
           書く({
             members: (状態().members || []).map((部員) =>

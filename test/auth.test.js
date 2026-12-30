@@ -105,6 +105,104 @@ test('団体を離れると、期・進級した年・順位の基準も初め�
   }
 });
 
+/** 雲の読みを 1 つ止めておき、止まっている間に 間に を走らせてから進める */
+async function 読んでいる間に(雲, 名, 走らせる, 間に, 当たり = () => true) {
+  const 元 = 雲.api[名];
+  let 進める;
+  const 止め = new Promise((解く) => (進める = 解く));
+  let 止まった = false;
+  雲.api[名] = async (参照) => {
+    const 返り = await 元(参照);
+    if (!止まった && 当たり(参照)) {
+      止まった = true;
+      await 止め;
+    }
+    return 返り;
+  };
+  try {
+    const 走り = 走らせる();
+    await 待つ(20);
+    assert.ok(止まった, '読みが止まっていない');
+    雲.api[名] = 元;
+    await 間に();
+    進める();
+    await 走り;
+    await 待つ(30);
+  } finally {
+    雲.api[名] = 元;
+  }
+}
+
+for (const 道 of ['fetchAndOverwriteFromCloud', 'syncSessions'])
+  test(`入れ替わり：${道} の途中で、同じ団体に部員（自分）で入り直したら、前の人の読んだ記録を入れない（2026-12-31）`, async () => {
+    const { store, 雲 } = await 用意();
+    雲.置く(
+      記録の道,
+      'ses-1',
+      記録({ archers: [{ id: 'a', name: 'ほかの人', memberId: 'other', marks: ['○'] }] })
+    );
+    store.getState().setAuth(団体, 'group', null, 'a@example.com');
+    await 待つ(30);
+    store.setState({ sessions: [] });
+    await 読んでいる間に(
+      雲,
+      'getDocs',
+      () => store.getState()[道](),
+      () => {
+        store.getState().setAuth(null);
+        store.getState().setAuth(団体, 'member', 'mem-1', null, 団体, 'テスト団体', '部員1');
+      }
+    );
+    assert.deepEqual(store.getState().sessions, [], 'ほかの人の記録が部員の端末に入った');
+  });
+
+test('入れ替わり：設定を読んでいる間に別の団体へ替わったら、前の団体の設定を書かない（2026-12-31）', async () => {
+  const { store, 雲 } = await 用意();
+  雲.置く(`groups/${団体}/config`, 'app_settings', {
+    currentFreshmanTerm: 55,
+    lastPromotionYear: 2020,
+    useTerm: true,
+  });
+  store.getState().setAuth(団体, 'group', null, 'a@example.com');
+  await 待つ(30);
+  await 読んでいる間に(
+    雲,
+    'getDoc',
+    () => store.getState().checkAndAutoIncrementGrades(),
+    () => {
+      store.getState().setAuth(null);
+      store.getState().setAuth('999999', 'group', null, 'b@example.com');
+    }
+  );
+  assert.equal(store.getState().currentFreshmanTerm, 1);
+  assert.equal(store.getState().useTerm, false);
+});
+
+test('入れ替わり：同期の途中でログアウトして断られても、入り直しの窓も同期の誤りも出さない（2026-12-31）', async () => {
+  for (const 道 of ['fetchAndOverwriteFromCloud', 'syncSessions']) {
+    const { store, 雲 } = await 用意();
+    store.getState().setAuth(団体, 'group', null, 'a@example.com');
+    await 待つ(30);
+    const 元 = 雲.api.getDocs;
+    雲.api.getDocs = async () => {
+      await 待つ(30);
+      throw Object.assign(new Error('断り'), { code: 'permission-denied' });
+    };
+    try {
+      const 走り = store.getState()[道]();
+      await 待つ(10);
+      store.getState().setAuth(null);
+      store.getState().setAuth('999999', 'group', null, 'b@example.com');
+      store.setState({ syncStatus: '同期済み' });
+      await 走り;
+    } finally {
+      雲.api.getDocs = 元;
+    }
+    assert.ok(!store.getState().入り直しが要る, `${道}：次の人に入り直しの窓が出た`);
+    assert.notEqual(store.getState().syncStatus, '同期エラー', 道);
+  }
+});
+
 test('ログアウト：管理者モードが必ず切れる', async () => {
   const { store } = await 用意();
   store.getState().setAuth(団体, 'group', null, 'a@example.com');

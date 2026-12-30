@@ -50,6 +50,15 @@ async function 中継から読む(頼み) {
   return 答え;
 }
 
+/**
+ * いま入っている人（団体・入り方・部員）。読み始めと読み終わりで比べ、替わっていたら読んだ物を捨てる。団体だけを比べると、
+ * 同じ団体に団体ログインから部員で入り直したとき、前の人の読んだほかの人の記録が部員（自分）の端末に入った（2026-12-31）
+ */
+const いまの人 = (状態) => {
+  const { activeGroupId, activeRole, myMemberId } = 状態();
+  return [activeGroupId, activeRole, myMemberId].map((値) => 値 || '').join('|');
+};
+
 /** 記録が変わった印やアプリに戻ったことで中継から取り直すのは、続いても 10 秒に 1 回まで（3 段目） */
 const 取り直しの間 = 10 * 1000;
 /** 中継から取り直す（記録を直接読めない役の端末だけ）。続けて呼ばれたら 1 回にまとめ、間を空ける */
@@ -137,11 +146,13 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       return;
     }
     await 状態().checkAndAutoIncrementGrades();
+    if (!状態().activeGroupId) return; // 待っている間にログアウトした
     if (場.同期している) {
       console.log('[syncSessions] Already syncing, skipping...');
       return;
     }
     場.同期している = true;
+    const 始めた人 = いまの人(状態);
     const 前回の同期時刻 = 状態().lastSyncTime || 0;
     // 差分で取れるのは、この団体で全件をそろえたあと（境目がある）ときだけ
     const 始めの境目 = 状態().雲の境目;
@@ -254,10 +265,10 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           Firestore.getDocs(卒業生の置き場),
         ]);
       }
-      // 読んでいるあいだに別の団体へ入り直していたら（電波の弱い所で読みが遅れた）、この同期は捨てる。
+      // 読んでいるあいだに別の団体・別の人で入り直していたら（電波の弱い所で読みが遅れた）、この同期は捨てる。
       // 進めると、前の団体の記録を新しい団体の履歴に混ぜ、送れていない記録を新しい団体の置き場へ書いた（A6）
-      if (状態().activeGroupId !== 団体ID) {
-        console.warn('[syncSessions] 同期の途中で団体が変わったので、この同期は捨てます');
+      if (いまの人(状態) !== 始めた人) {
+        console.warn('[syncSessions] 同期の途中で入っている人が変わったので、この同期は捨てます');
         return;
       }
       let 最新の時刻 = 前回の同期時刻;
@@ -707,6 +718,8 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         }, 2000);
       }
     } catch (誤り) {
+      // 前の人の読みが断られただけ。次の人に誤りや入り直しの窓を出さない
+      if (いまの人(状態) !== 始めた人) return;
       console.error('[syncSessions] Error:', 誤り);
       不具合を控える('記録の同期', 誤り);
       書く({ syncStatus: '同期エラー' });
@@ -808,6 +821,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
   },
   fetchAndOverwriteFromCloud: async () => {
     console.log('[Store] Loading:', 'クラウドからの取得を開始...');
+    const 始めた人 = いまの人(状態);
     書く({ syncStatus: '同期中' });
     const _fetchDb = await waitForDb();
     if (!_fetchDb) {
@@ -847,8 +861,8 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       const 設定の帳面 = await Firestore.getDoc(
         Firestore.doc(Firebaseの器.db, `groups/${始めた団体}/config`, 'app_settings')
       );
-      if (状態().activeGroupId !== 始めた団体) {
-        console.warn('[Store] 取り込みの途中で団体が変わったので、取り込んだものは捨てます');
+      if (いまの人(状態) !== 始めた人) {
+        console.warn('[Store] 取り込みの途中で入っている人が変わったので、取り込んだものは捨てます');
         return;
       }
       let currentFreshmanTerm = 状態().currentFreshmanTerm;
@@ -1024,6 +1038,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       });
       console.log('[Store] Loading:', '同期が完了しました');
     } catch (誤り) {
+      if (いまの人(状態) !== 始めた人) return; // 前の人の読みが断られただけ（syncSessions と同じ）
       console.error('Fetch Overwrite Error:', 誤り);
       不具合を控える('クラウドから取得', 誤り);
       書く({ syncStatus: '同期エラー' });

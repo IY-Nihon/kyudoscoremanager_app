@@ -260,7 +260,20 @@ const RecordScreen = () => {
   const 読み取りの帯 = useScoreStore((状態) => 状態.読み取りの帯);
   const 読み取りを捨てる合図 = useScoreStore((状態) => 状態.読み取りを捨てる合図);
   const 読み取りの窓を開く合図 = useScoreStore((状態) => 状態.読み取りの窓を開く合図);
-  const 読み取りの帯を置く = (届いた) => useScoreStore.setState({ 読み取りの帯: 届いた });
+  // ログアウトで記録画面が外れると、預けた結果も消える。帯を消し、そのあとに届いても出さない（次に入った人に、中身の無い
+  // 「読み取りが完了しました」を見せない。2026-12-31）
+  const 外れた = React.useRef(false);
+  const 読み取りの帯を置く = (届いた) => {
+    if (!外れた.current) useScoreStore.setState({ 読み取りの帯: 届いた });
+  };
+  React.useEffect(() => {
+    外れた.current = false;
+    return () => {
+      外れた.current = true;
+      if (useScoreStore.getState().読み取りの帯) useScoreStore.setState({ 読み取りの帯: null });
+      require('./ocrMatsu').預けた読み取りを置く(false);
+    };
+  }, []);
   React.useEffect(() => {
     if (!読み取りの帯) return undefined;
     const 時計 = setTimeout(
