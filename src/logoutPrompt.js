@@ -20,15 +20,30 @@ const 送信中 = '送信中';
 const 送信済み = '送信済み';
 const 失敗 = '失敗';
 
-/** 確認に出す本文 */
-function logoutMessage(段階, 残り) {
+/**
+ * 記録画面に、保存していない記録（○×が 1 つでも入った盤面）が残っているか。ログアウトすると盤面は片付く
+ * （setAuth(null)）。ライブの途中の盤面は雲のライブに残り、入り直せば続きから開けるので数えない
+ */
+function 保存していない記録があるか({ archers, isLiveActive } = {}) {
+  if (isLiveActive) return false;
+  return (archers || []).some(
+    (射手) => 射手 && !射手.isSeparator && !射手.isTotalCalculator && (射手.marks || []).some(Boolean)
+  );
+}
+
+/** 確認に出す本文。盤面が残る … 上の 保存していない記録があるか（2026-12-30 本人） */
+function logoutMessage(段階, 残り, 盤面が残る = false) {
   if (段階 === 送信中) return '送信しています...';
   if (段階 === 送信済み) return '送信できました。ログアウトします。';
   if (段階 === 失敗)
     return `送れなかった${残り}件は、この端末に残しました。次に同じ団体でログインすると送られます。ログアウトします。`;
-  return 残り > 0
-    ? `送れていない記録が${残り}件あります。この端末に残しておき、次に同じ団体でログインすると送られます。`
-    : 'ログアウトしますか？';
+  const 盤面の断り = '保存していない記録があります。ログアウトすると消えます。';
+  if (残り > 0)
+    return (
+      `送れていない記録が${残り}件あります。この端末に残しておき、次に同じ団体でログインすると送られます。` +
+      (盤面が残る ? `\n\n${盤面の断り}` : '')
+    );
+  return 盤面が残る ? 盤面の断り : 'ログアウトしますか？';
 }
 
 /** 右側のボタンの名前 */
@@ -48,6 +63,7 @@ function shouldTrySendFirst(段階, 残り) {
 }
 
 module.exports = {
+  保存していない記録があるか,
   logoutMessage,
   logoutButtonLabel,
   logoutButtonsDisabled,

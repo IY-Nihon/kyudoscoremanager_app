@@ -28,6 +28,11 @@ const idの数 = 5;
  */
 const 送り直しの上限 = 6;
 const 送り直しの待ち = 15 * 1000;
+/**
+ * 1 回の頼みの返事を待つ長さ（ミリ秒）。無いと、電波が弱くて返事が来ないとき、ブラウザが諦めるまで同期が終わらず、
+ * 次の同期も始まらなかった（2026-12-30）
+ */
+const 返事を待つ長さ = 30 * 1000;
 
 /**
  * App Check の印が取れていないままか（src/setupAppCheck.js が印の取り直しの失敗を数えている）。
@@ -75,17 +80,26 @@ async function 呼ぶ(中継, 体, 道具 = {}) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(体),
+      ...(typeof AbortSignal !== 'undefined' &&
+        AbortSignal.timeout && { signal: AbortSignal.timeout(道具.待つ長さ || 返事を待つ長さ) }),
     });
   } catch {
     // 届かない（電波が無い・中継が落ちている）。通信が切れていただけの形にする（不具合の便りに送らない。storeShared の 不具合を控える）
     throw 中継の誤り(0, { error: '通信できませんでした。電波の良い場所で引いて更新してください' });
   }
   if (!返り) throw 中継が無い誤り();
+  let 読めた = true;
   const 中身 = await Promise.resolve()
     .then(() => 返り.json())
-    .catch(() => ({}));
+    .catch(() => {
+      読めた = false;
+      return {};
+    });
   if (!返り.ok) throw 中継の誤り(返り.status, 中身, 道具);
-  return 中身 || {};
+  // 途中で切れた答えは、空の答えとして受け取らない。全部を取るときに「記録はもう無い」と読んで、手元の記録を外してしまう
+  if (!読めた || !中身)
+    throw 中継の誤り(0, { error: '通信が途中で切れました。電波の良い場所で引いて更新してください' });
+  return 中身;
 }
 
 /** 呼びすぎで断られたら待って送り直す（ほかの誤りはそのまま投げる） */

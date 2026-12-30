@@ -12,6 +12,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const {
+  保存していない記録があるか,
   logoutMessage,
   logoutButtonLabel,
   logoutButtonsDisabled,
@@ -33,6 +34,29 @@ test('未送信があれば、件数と「端末に残す・次に送る」を�
   assert.doesNotMatch(文, /失われ|削除/, '消える言い方をしない');
   assert.equal(logoutButtonLabel(段階.確認), 'ログアウト');
   assert.equal(shouldTrySendFirst(段階.確認, 3), true, 'まず送信を試す');
+});
+
+test('記録画面に保存していない記録があれば、消えることを言う（2026-12-30 本人）', () => {
+  const 断り = '保存していない記録があります。ログアウトすると消えます。';
+  assert.equal(logoutMessage(段階.確認, 0, true), 断り);
+  const 両方 = logoutMessage(段階.確認, 3, true);
+  assert.match(両方, /3件.*この端末に残/, '送れていない記録は残ることも言う');
+  assert.ok(両方.endsWith(断り));
+  assert.equal(logoutMessage(段階.送信中, 3, true), '送信しています...');
+});
+
+test('保存していない記録：○×が 1 つでもあれば。名前だけ・空・計の列・ライブの途中は数えない', () => {
+  const 射手 = (marks, 足す = {}) => ({ id: 'a', name: '部員1', marks, ...足す });
+  assert.equal(保存していない記録があるか({ archers: [射手(['', '○'])] }), true);
+  assert.equal(保存していない記録があるか({ archers: [射手(['', ''])] }), false, '名前だけ');
+  assert.equal(保存していない記録があるか({ archers: [] }), false);
+  assert.equal(保存していない記録があるか({}), false);
+  assert.equal(保存していない記録があるか({ archers: [射手(['○'], { isSeparator: true })] }), false);
+  assert.equal(
+    保存していない記録があるか({ archers: [射手(['○'])], isLiveActive: true }),
+    false,
+    'ライブの盤面は雲に残る'
+  );
 });
 
 test('送信中は、押せないようにする', () => {

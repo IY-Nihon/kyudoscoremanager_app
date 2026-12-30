@@ -792,6 +792,61 @@ test('進級：同じ年に二度は動かない（ほかの端末で先に押�
   assert.equal(store.getState().進級待ちの年, null, '窓を閉じる');
 });
 
+test('進級：名簿を読んでいるあいだに、ほかの端末が進級を済ませたら書かない（2026-12-30）', async () => {
+  // 前は、設定を読んだあと・名簿を読む前にほかの端末が済ませると、上がったあとの学年をもう 1 つ上げた
+  const { store, 雲 } = 用意();
+  名簿を置く(store, 雲, [1]);
+  雲.置く(設定の道, 'app_settings', {
+    lastPromotionYear: 今年度 - 1,
+    useTerm: true,
+    currentFreshmanTerm: 50,
+  });
+  const 元 = 雲.api.getDocsFromServer;
+  雲.api.getDocsFromServer = (集まり) => {
+    雲.置く(メンバーの道, 'mem-1', Object.assign({}, 部員(雲, 'mem-1'), { grade: 2 }));
+    雲.置く(設定の道, 'app_settings', {
+      lastPromotionYear: 今年度,
+      useTerm: true,
+      currentFreshmanTerm: 51,
+    });
+    return 元(集まり);
+  };
+  try {
+    assert.deepEqual(await store.getState().進級する([]), { 済んでいた: true });
+  } finally {
+    雲.api.getDocsFromServer = 元;
+  }
+  assert.equal(学年(雲, 'mem-1'), 2, '2 学年上がらない');
+  assert.equal(雲.値(設定の道, 'app_settings').currentFreshmanTerm, 51, '期も 2 つ進まない');
+  assert.equal(store.getState().進級待ちの年, null);
+});
+
+test('進級：500 人を超えても、全員と「済んだ」の印を 1 回でまとめて書く（途中まで上がった形を作らない）', async () => {
+  const { store, 雲 } = 用意();
+  名簿を置く(store, 雲, Array(650).fill(1));
+  const 前の数 = 雲.記録.length;
+  assert.deepEqual(await store.getState().進級する([]), { 済んだ: true, 人数: 650 });
+  const 書いた = 雲.記録.slice(前の数).filter((一件) => /transaction|commit|batch/i.test(一件.種別));
+  assert.equal(書いた.length, 1, '1 回で書く');
+  assert.equal(書いた[0].操作.length, 651);
+  assert.equal(学年(雲, 'mem-650'), 2);
+});
+
+test('設定：電波が無いときに変えた期と順位の基準も送り待ちに積む（前は手元だけ変え、雲の値に戻された。2026-12-30）', async () => {
+  const { store, 雲 } = 用意();
+  雲.置く(設定の道, 'app_settings', { currentFreshmanTerm: 50 });
+  雲.状態.オフライン = true;
+  store.setState({ isNetworkOnline: false, currentFreshmanTerm: 50 });
+  const 前の数 = 雲.記録.length;
+  store.getState().updateCurrentFreshmanTerm(51);
+  store.getState().setAnalysisRankingSetting('month', { type: 'count', value: 20 });
+  await 待つ(20);
+  const 積んだ = 雲.記録.slice(前の数).filter((一件) => 一件.種別 === 'setDoc');
+  assert.equal(積んだ.length, 2, '送り待ちに積んでいない');
+  assert.equal(積んだ[0].操作[0].値.currentFreshmanTerm, 51);
+  assert.deepEqual(積んだ[1].操作[0].値.analysisRankingSettings.month, { type: 'count', value: 20 });
+});
+
 test('進級の確かめ：記録が無いときは基準年を控えるだけで、窓も出さない', async () => {
   // これが無いと、初めて使う団体がいきなり進級の窓を出してしまう
   const { store, 雲 } = 用意();

@@ -636,3 +636,31 @@ test('取り込みの途中（中継が答えたあと、取り込みが終わ�
     戻す();
   }
 });
+
+test('中継の返事が来なければ、待ちきって通信の誤りにする（前は時間切れが無く、同期が止まった。2026-12-30）', async () => {
+  const 中継 = {
+    中継がある: () => true,
+    中継へfetch: (道, 頼み) =>
+      new Promise((_, 断る) => 頼み.signal.addEventListener('abort', () => 断る(頼み.signal.reason))),
+  };
+  const 生かす = setTimeout(() => {}, 5000); // AbortSignal.timeout だけでは node が先に終わる
+  try {
+    await assert.rejects(
+      自分の記録.中継から取る({ 団体, 形: '差分' }, { 中継, 待つ長さ: 20 }),
+      (誤り) => 誤り.code === 'unavailable'
+    );
+  } finally {
+    clearTimeout(生かす);
+  }
+});
+
+test('途中で切れた答えは、空の答えとして受け取らない（全部を取るときに手元の記録を外さない。2026-12-30）', async () => {
+  const 中継 = {
+    中継がある: () => true,
+    中継へfetch: async () => new Response('{"記録":[{"id":"s1"', { status: 200 }),
+  };
+  await assert.rejects(
+    自分の記録.中継から取る({ 団体, 形: '全部' }, { 中継 }),
+    (誤り) => 誤り.code === 'unavailable'
+  );
+});

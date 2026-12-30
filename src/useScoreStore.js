@@ -695,22 +695,27 @@ const useScoreStore = zustand.create()(
             }),
           }),
         比較のひな型を消す: (id) => 書く({ 比較のひな型: ひ.ひな型を消す(状態().比較のひな型, id) }),
-        setAnalysisRankingSetting: async (鍵, 値) => {
+        // 電波が無くても送り待ちに積む（Firestore が端末に残し、つながったら送る。目印の候補を置く と同じ）。前は送らずに
+        // 手元だけ変え、つながると雲の値に戻されて消えた（2026-12-30）。完了は待たない（電波が無いと終わらない）
+        setAnalysisRankingSetting: (鍵, 値) => {
           const 今 = Date.now();
           const 今の設定 = 状態().analysisRankingSettings || {};
           const 新しい設定 = Object.assign({}, 今の設定, { [鍵]: 値 });
           書く({ analysisRankingSettings: 新しい設定, lastLocalChange: 今 });
-          const { activeGroupId, isNetworkOnline } = 状態();
+          const { activeGroupId } = 状態();
+          const 誤りを控える = (誤り) => console.error('[Store] setAnalysisRankingSetting sync error:', 誤り);
           // 順位の基準は団体の設定。団体の設定を変えられない人の端末では手元だけ変える（決まりも書かせない）
-          if (isNetworkOnline && activeGroupId && 役の決まり.できるか(状態(), '団体の設定'))
+          if (activeGroupId && 役の決まり.できるか(状態(), '団体の設定'))
             try {
-              await Firestore.setDoc(
-                Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
-                { analysisRankingSettings: 新しい設定, lastModified: Firestore.serverTimestamp() },
-                { merge: true }
-              );
+              Promise.resolve(
+                Firestore.setDoc(
+                  Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
+                  { analysisRankingSettings: 新しい設定, lastModified: Firestore.serverTimestamp() },
+                  { merge: true }
+                )
+              ).catch(誤りを控える);
             } catch (誤り) {
-              console.error('[Store] setAnalysisRankingSetting sync error:', 誤り);
+              誤りを控える(誤り);
             }
         },
         setHistorySelectedTags: (タグたち) => 書く({ historySelectedTags: タグたち }),
@@ -1297,6 +1302,9 @@ const useScoreStore = zustand.create()(
          * 選んだ人 … 部員の id → '残す'（上げない・卒業しない）か '院へ'（院生もいる部の 4 年 → M1）。
          * id の並び（配列）を渡したときは、みな '残す'（段 1 の形）。
          * 書く前に雲で今年の進級が済んでいないかを確かめる（ほかの端末で先に押されていたら何もしない）。
+         * 書くときは 1 つの取引（runTransaction）で設定をもう一度確かめ、全員の学年と「済んだ」の印をまとめて書く。
+         * 前は 400 件ずつ分けて書き、途中で失敗してやり直すと先に書けた人が 2 学年上がった。設定を読んでから名簿を読むまでに
+         * ほかの端末が進級を済ませたときも 2 学年上がった（2026-12-30）。1 回に書ける数の上限（500 件）は 2023 年に無くなった
          * 設定も名簿も雲に聞く（getDocFromServer・getDocsFromServer）。getDoc・getDocs は雲に届かないと端末の控えで答え、
          * ほかの端末で済んだばかりの進級を見落として、もう一度上げうった（12/13 の点検。電波の札がつながっていても、
          * Firestore がまだつながり直していないことがある）
@@ -1341,7 +1349,7 @@ const useScoreStore = zustand.create()(
             if (変更) 変更たち.push({ id: 部員.id, 変更 });
           });
           // 運営の役の人を卒業にできるのは、団体アカウントと運営の役の人だけ（2026-12-03 本人。決まりも断る）。
-          // 書く前に見て分かる言葉で止める（400 件ずつの書き込みの途中で断られると、進級が半分だけ済む）
+          // 書く前に見て、分かる言葉で止める
           if (
             変更たち.some(
               ({ id, 変更 }) =>
@@ -1353,30 +1361,43 @@ const useScoreStore = zustand.create()(
             return {
               誤り: '運営の役の人が卒業します。進級は、団体アカウントか運営の役の人が行ってください。',
             };
-          // 期は使う団体だけ進める（使わない団体の値を動かすと、使っているように見える）
-          const 期を使う = 学.設定から読む(設定).useTerm;
-          const 次の期 = (Number(設定.currentFreshmanTerm) || 状態().currentFreshmanTerm || 0) + 1;
+          let 期を使う = false;
+          let 次の期 = 0;
           try {
-            const 書き込み = 変更たち.map(({ id, 変更 }) => ({
-              道: Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, id),
-              中身: Object.assign({}, 変更, { lastModified: Firestore.serverTimestamp() }),
-            }));
-            // 設定は最後の束に入れる。途中で失敗したときに「済んだ」と書き留めないように
-            書き込み.push({
-              道: 設定の道,
-              中身: Object.assign(
-                {
-                  lastPromotionYear: 今年,
-                  autoPromotionEnabled: false,
-                  lastModified: Firestore.serverTimestamp(),
-                },
-                期を使う ? { currentFreshmanTerm: 次の期 } : {}
-              ),
+            const 先に済んだ年 = await Firestore.runTransaction(Firebaseの器.db, async (取引) => {
+              // 名簿を読んだあとの設定。ほかの端末が先に済ませていたら書かない（書く直前に済んだら、取引が読み直す）
+              const 帳面 = await 取引.get(設定の道);
+              const 今の設定 = 帳面.exists() ? 帳面.data() : {};
+              if (今の設定.lastPromotionYear && 今の設定.lastPromotionYear >= 今年)
+                return 今の設定.lastPromotionYear;
+              // 期は使う団体だけ進める（使わない団体の値を動かすと、使っているように見える）
+              期を使う = 学.設定から読む(今の設定).useTerm;
+              次の期 = (Number(今の設定.currentFreshmanTerm) || 状態().currentFreshmanTerm || 0) + 1;
+              変更たち.forEach(({ id, 変更 }) =>
+                取引.set(
+                  Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, id),
+                  Object.assign({}, 変更, { lastModified: Firestore.serverTimestamp() }),
+                  { merge: true }
+                )
+              );
+              取引.set(
+                設定の道,
+                Object.assign(
+                  {
+                    lastPromotionYear: 今年,
+                    autoPromotionEnabled: false,
+                    lastModified: Firestore.serverTimestamp(),
+                  },
+                  期を使う ? { currentFreshmanTerm: 次の期 } : {}
+                ),
+                { merge: true }
+              );
+              return null;
             });
-            for (let 頭 = 0; 頭 < 書き込み.length; 頭 += 400) {
-              const 一括 = Firestore.writeBatch(Firebaseの器.db);
-              書き込み.slice(頭, 頭 + 400).forEach((一件) => 一括.set(一件.道, 一件.中身, { merge: true }));
-              await 一括.commit();
+            if (先に済んだ年) {
+              console.log(`[進級] ${今年} 年の進級はほかの端末で済んでいました`);
+              書く({ lastPromotionYear: 先に済んだ年, 進級待ちの年: null });
+              return { 済んでいた: true };
             }
           } catch (誤り) {
             console.error('[進級] 雲へ書けませんでした:', 誤り);
@@ -1401,10 +1422,12 @@ const useScoreStore = zustand.create()(
             状態().ライブの合言葉を作り直す();
           return { 済んだ: true, 人数: 変更たち.length };
         },
+        // 電波が無くても送り待ちに積む（上の setAnalysisRankingSetting と同じ。2026-12-30）。届くまで待つので、
+        // 呼ぶ側はこの約束を待たない
         updateCurrentFreshmanTerm: async (期) => {
-          const { activeGroupId, isNetworkOnline } = 状態();
+          const { activeGroupId } = 状態();
           書く({ currentFreshmanTerm: 期, lastLocalChange: Date.now() });
-          if (isNetworkOnline && activeGroupId)
+          if (activeGroupId)
             try {
               // 期だけ送る。前は端末に残っているタグの候補と「進級した年」も一緒に送っていて、写しの古い端末
               //（ほかの端末で進級した直後・電波が無く送るのが遅れた）が期を直すと、雲の進級した年が去年に戻り、

@@ -49,6 +49,7 @@ const { 団体のパスワードを変える窓 } = require('./GroupPasswordModa
 // 出し分けを検査できるようにするため）
 const {
   logoutMessage: ログアウトの文言,
+  保存していない記録があるか,
   logoutButtonLabel: ログアウトのボタン名,
   logoutButtonsDisabled: ログアウトのボタンを止める,
   shouldTrySendFirst: 先に送信すべきか,
@@ -213,6 +214,7 @@ const SettingsScreen = ({ navigation } = {}) => {
   // ログアウトの確認の段階。'確認' → '送信中' → '送信済み' / '失敗'
   const [ログアウトの段階, ログアウトの段階を設定] = React.useState('確認');
   const [残った未送信, 残った未送信を設定] = React.useState(0);
+  const [ログアウトで消える盤面, ログアウトで消える盤面を設定] = React.useState(false);
   // 続けて押されても 1 回だけ（段階・確かめ中の状態はボタンに効くまで 1 回描き直しが要るので、その間の 2 回目を止める）。
   // 管理者の認証・団体の削除・ログアウトに使う
   const 走っている = React.useRef(new Set());
@@ -804,6 +806,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                     // 何件あるかを先に数えて確認に出す。送信するかどうかは
                     // 利用者が押してから
                     残った未送信を設定(useScoreStore.getState().countUnsynced());
+                    ログアウトで消える盤面を設定(保存していない記録があるか(useScoreStore.getState()));
                     ログアウトの段階を設定('確認');
                     ログアウトの窓を出す(true);
                   },
@@ -1512,7 +1515,9 @@ const SettingsScreen = ({ navigation } = {}) => {
           />
           <流せる窓 style={styles.modalContent}>
             <Text style={styles.modalTitle}>ログアウト</Text>
-            <Text style={styles.modalMessage}>{ログアウトの文言(ログアウトの段階, 残った未送信)}</Text>
+            <Text style={styles.modalMessage}>
+              {ログアウトの文言(ログアウトの段階, 残った未送信, ログアウトで消える盤面)}
+            </Text>
             <View style={styles.modalButtonsRow}>
               <Pressable
                 style={({ hovered }) => [
