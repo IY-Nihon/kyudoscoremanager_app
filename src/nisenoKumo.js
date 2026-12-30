@@ -320,7 +320,9 @@ function 偽Firestore() {
         commit: () => 送る({ 種別: 'batch', 操作 }),
       };
     },
-    onSnapshot: (対象, 受け取る, 誤りを受ける) => {
+    onSnapshot: (対象, ...手) => {
+      // 本物と同じく、2 つ目に選び（includeMetadataChanges など）をはさんでもよい
+      const [受け取る, 誤りを受ける] = typeof 手[0] === 'function' ? 手 : 手.slice(1);
       // 決まりに断られた見張り（見張りを断る(道) が真）。本物と同じく誤りを 1 回渡して止まる（何も届かない）
       if (状態.見張りを断る && 状態.見張りを断る(対象 && 対象.道)) {
         const 誤り = Object.assign(new Error('Missing or insufficient permissions.'), {
@@ -543,6 +545,11 @@ function 偽RTDB() {
 
   // 端末ごとに分かれる操作。書いた端末と見張りの端末を結ぶ
   const 端末ごと = {
+    // 本物と同じく、外れるのはその端末の見張りだけ（ほかの端末の分まで外すと、1 台が抜けただけで全員に届かなくなる）
+    off: (端末, 参照) => {
+      for (let i = 見張り.length - 1; i >= 0; i--)
+        if (見張り[i].道 === 参照.道 && 見張り[i].端末 === 端末) 見張り.splice(i, 1);
+    },
     runTransaction: (端末, 参照, 決める) => api.runTransaction(参照, 決める, 端末),
     set: (端末, 参照, 値) =>
       送る(
@@ -631,9 +638,7 @@ function 偽RTDB() {
     update: (参照, 値) => 端末ごと.update(undefined, 参照, 値),
     onValue: (参照, 受け取る, 弾かれたら) => 端末ごと.onValue(undefined, 参照, 受け取る, 弾かれたら),
     /** 本物と同じく、その道に付いた見張りを全部外す */
-    off: (参照) => {
-      for (let i = 見張り.length - 1; i >= 0; i--) if (見張り[i].道 === 参照.道) 見張り.splice(i, 1);
-    },
+    off: (参照) => 端末ごと.off(undefined, 参照),
     /**
      * 回線が切れたときに、サーバー側でやってもらう約束。
      * ライブの在席（src/livePresence.js）が使う。

@@ -121,6 +121,16 @@ test('保存の窓：タグの打ちかけ（後ろの空白・「#」だけ）�
   await page.getByText('キャンセル', { exact: true }).last().click();
 });
 
+test('ライブの名前の窓：「キャンセル」と「決定」は同じ幅で、1 行に収まる', async ({ page }) => {
+  await 記録画面へ(page);
+  await page.getByText('ライブ', { exact: true }).first().click();
+  await page.getByText('ライブ記録を開始', { exact: true }).click();
+  await expect(page.getByLabel('セッション名')).toBeVisible({ timeout: 10_000 });
+  const 高さ = async (字) => (await page.getByText(字, { exact: true }).last().boundingBox()).height;
+  expect(await 高さ('キャンセル')).toBe(await 高さ('決定'));
+  await page.getByText('キャンセル', { exact: true }).last().click();
+});
+
 test('窓の中を押しても閉じない。外側（幕）を押すと閉じる（射数・ライブの選び・履歴の年度）', async ({
   page,
 }) => {

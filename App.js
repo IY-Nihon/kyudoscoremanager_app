@@ -30,8 +30,10 @@ import { 招待の窓 } from './src/InviteModal';
 import { 入り直しの窓 } from './src/ReloginModal';
 import { URLから招待を取る } from './src/memberInvite';
 import { UpdateBar } from './src/UpdateBar';
+import { お知らせの帯 } from './src/ShiraseObi';
 import { URLから荷を取る } from './src/liveShare';
 import { 見張りを作る } from './src/backgroundSaver';
+import { 見張りを始める as 回数の見張りを始める } from './src/kaisu';
 import { アイコンの字体を読んでおく } from './src/iconFont';
 // 部員の認証方式の版（上げると、古い方式でログイン中の部員は次に開いたときにログアウトされる）
 import { 部員のログインの版 } from './src/groupLogin';
@@ -131,6 +133,9 @@ export default function App() {
       見張り.片付ける();
     };
   }, []);
+
+  // どの画面が使われているかを、回数だけ数えて送る（src/kaisu.js）
+  useEffect(() => 回数の見張りを始める(), []);
 
   // 招待リンクで開かれたかを、起動のときに一度だけ見る。合言葉は「#」の後ろにあるので、
   // サーバーの記録や Referer には流れない。読んだら URL から消し、タブの控えへ移す
@@ -285,38 +290,39 @@ export default function App() {
     );
   }, [isHydrated, activeGroupId]);
 
-  // 入っている団体が消えていたら（持ち主が削除した・運営が消した）、ログイン画面に戻す（2026-11-03 本人）。
-  // 戻さないと、ログインし直しの窓（赤い帯とパスワード）が出続け、入り直す先も無い。
-  // 雲に問い合わせて「無い」と返ったときだけ。電波が無いときは何もしない。送れていない記録は setAuth(null) が控えへ移す
+  // 入っている団体が消えた（持ち主が削除した・運営が消した。2026-11-03 本人）・運営がログインを止めた（2026-12-24）ら、
+  // ログイン画面に戻す。戻さないと、ログインし直しの窓（赤い帯とパスワード）が出続け、入り直す先も無い。
+  // 送れていない記録は setAuth(null) が控えへ移し、また入れたときに送る。この端末で削除・ログアウトしているあいだ
+  // （出ている途中）は見ない（自分で消した団体を「見つかりません」と言わない）。
+  // 見張りそのものが断られていた（App Check の印が無いあいだに開いた）ときのために、雲に断られたら付け直す
+  const 雲に断られた = useScoreStore((e) => e.入り直しが要る || e.syncStatus === '同期エラー');
   useEffect(() => {
     if (!isHydrated || !authReady || !activeGroupId || 共有の来客) return undefined;
-    let 外した = false;
-    (async () => {
-      const 確 = require('./src/mailKakunin');
-      const 状 = useScoreStore.getState();
-      const 在る = await 確.団体はまだ在るか(
-        require('./src/db').雲の道具(),
-        状.publicGroupId || activeGroupId
-      );
-      if (外した || 在る !== false) return;
-      await FirebaseAuth.signOut(auth).catch(() => {});
-      useScoreStore.getState().setAuth(null, null, null, null);
-      // 少し待ってから出す（先に開いていた入り直しの窓が閉じるとき、戻るの履歴を 1 つ戻す。src/backToClose.js）。
-      // 2 行にして、自動で消える帯でなく、押して閉じる窓で出す（src/dialogRules.js の 窓で止めるか）
-      setTimeout(
-        () =>
-          出す(
-            '団体が見つかりません',
-            '団体が見つからなかったため、ログイン画面に戻りました。\n新しく使うときは、団体アカウントを作り直してください。',
-            [{ text: 'OK' }]
-          ),
-        800
-      );
-    })();
-    return () => {
-      外した = true;
-    };
-  }, [isHydrated, authReady, activeGroupId, 共有の来客]);
+    let 戻した = false;
+    return require('./src/mailKakunin').団体の帳面を見張る(
+      require('./src/db').雲の道具(),
+      useScoreStore.getState().publicGroupId || activeGroupId,
+      async (わけ) => {
+        if (戻した || useScoreStore.getState().出ている途中) return;
+        戻した = true;
+        await FirebaseAuth.signOut(auth).catch(() => {});
+        useScoreStore.getState().setAuth(null, null, null, null);
+        const [題, 文] =
+          わけ === '止めている'
+            ? [
+                'ログインが止められました',
+                `${require('./src/groupLogin').止められている文}。\n送れていない記録があるときは、この端末に残っています。`,
+              ]
+            : [
+                '団体が見つかりません',
+                '団体が見つからなかったため、ログイン画面に戻りました。\n新しく使うときは、団体アカウントを作り直してください。',
+              ];
+        // 少し待ってから出す（先に開いていた入り直しの窓が閉じるとき、戻るの履歴を 1 つ戻す。src/backToClose.js）。
+        // 2 行にして、自動で消える帯でなく、押して閉じる窓で出す（src/dialogRules.js の 窓で止めるか）
+        setTimeout(() => 出す(題, 文, [{ text: 'OK' }]), 800);
+      }
+    );
+  }, [isHydrated, authReady, activeGroupId, 共有の来客, 雲に断られた]);
 
   // 登録メールアドレスの確認（2026-11-03 本人：確認が済むまで団体は何もできない）。
   // 持ち主はログインのメールが確認済みか、部員は団体の帳面の verified を見る。止めるのは決まりで、ここは画面を替えるだけ
@@ -479,6 +485,8 @@ export default function App() {
                 ままの端末が別の枝を見て「相手の○×が出ない」形になる。
                 ログインの前後どちらでも出す（気づけないのは同じく困る） */}
             <UpdateBar />
+            {/* 運営からの急ぎの知らせ（障害など。src/shirase.js）。ログインの前にも出す */}
+            <お知らせの帯 />
             {メールのリンク ? (
               <MailLinkScreen リンク={メールのリンク} 閉じる={メールのリンクを閉じる} />
             ) : activeGroupId &&

@@ -66,10 +66,7 @@ test('決まり：持ち主は確認済み、部員は団体が確認済み、�
   const 決まり = fs
     .readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8')
     .replace(/\r\n/g, '\n');
-  assert.match(
-    決まり,
-    /function isGroupOwner\(groupId\) \{\n\s+return verifiedEmail\(\)/
-  );
+  assert.match(決まり, /function isGroupOwner\(groupId\) \{\n\s+return verifiedEmail\(\)/);
   assert.match(決まり, /&& groupVerified\(groupId\);/);
   const 作る = 決まり.slice(決まり.indexOf('allow create: if verifiedEmail()'));
   assert.ok(決まり.includes('allow create: if verifiedEmail()'), '団体の帳面を確認済みでなくても作れる');
@@ -93,21 +90,55 @@ test('戻り先の頁が登録されていないときは、戻り先なしで�
   assert.deepStrictEqual(送った, ['戻り先なし']);
 });
 
-test('団体はまだ在るか：雲が「無い」と返したときだけ false。読めないときは null', async () => {
-  const 道具 = (返事) => ({
+test('団体の帳面を見張る：雲が「無い」「止めている」と返したときだけ知らせる。端末の控えの答え・読めないときは黙る', () => {
+  let 受け取る;
+  let 誤りを受ける;
+  let 止めた = 0;
+  const 見た = [];
+  const 道具 = {
     db: {},
     Firestore: {
-      doc: () => ({}),
-      getDocFromServer: async () => {
-        if (返事 === '誤り') throw new Error('offline');
-        return { exists: () => 返事 };
+      doc: (_, 集まり, 番号) => `${集まり}/${番号}`,
+      onSnapshot: (場所, 選び, 受, 誤) => {
+        assert.equal(場所, 'group_accounts/100001');
+        // 控えの「無い」のあと、雲も「無い」と返したとき、中身が同じでも知らせてもらう
+        assert.deepStrictEqual(選び, { includeMetadataChanges: true });
+        [受け取る, 誤りを受ける] = [受, 誤];
+        return () => void 止めた++;
       },
     },
-  });
-  assert.equal(await 確.団体はまだ在るか(道具(true), '100001'), true);
-  assert.equal(await 確.団体はまだ在るか(道具(false), '100001'), false);
-  assert.equal(await 確.団体はまだ在るか(道具('誤り'), '100001'), null);
-  assert.equal(await 確.団体はまだ在るか(道具(false), ''), null);
+  };
+  const 止める = 確.団体の帳面を見張る(道具, '100001', (わけ) => 見た.push(わけ));
+  const 届く = (中身, 控えから = false) =>
+    受け取る({
+      exists: () => 中身 !== null,
+      data: () => 中身 || undefined,
+      metadata: { fromCache: 控えから },
+    });
+  届く({ id: '100001', email: 'a@example.jp' });
+  届く(null, true);
+  届く({ stopped: true }, true);
+  届く({ stopped: false });
+  誤りを受ける(new Error('offline'));
+  assert.deepStrictEqual(見た, []);
+  届く({ id: '100001', stopped: true });
+  届く(null);
+  assert.deepStrictEqual(見た, ['止めている', '無い']);
+  止める();
+  assert.equal(止めた, 1);
+  // 団体IDが無い・見張れない道具（お試しなど）では、何もしない手を返す
+  assert.doesNotThrow(() => 確.団体の帳面を見張る(道具, '', () => assert.fail())());
+  assert.doesNotThrow(() => 確.団体の帳面を見張る({ db: {}, Firestore: {} }, '1', () => assert.fail())());
+});
+
+test('団体の帳面を見張る：お試しモードの作り物の雲でも、落ちずに、何も言わない', () => {
+  const { お試しの雲を作る } = require('../src/otameshiNoKumo');
+  const { Firestore, 部 } = お試しの雲を作る('高校');
+  const 止める = 確.団体の帳面を見張る({ db: {}, Firestore }, 部.公開ID, () =>
+    assert.fail('お試しで追い出した')
+  );
+  assert.equal(typeof 止める, 'function');
+  止める();
 });
 
 test('持ち主の確認の様子：ログインが外れていたら（証が取り消された）確認の画面でなく入り直し', async () => {

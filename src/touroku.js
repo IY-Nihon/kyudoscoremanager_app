@@ -79,7 +79,10 @@ function 送り直しまで(今, 送った時刻) {
   return Math.max(0, Math.ceil(送り直しの秒 - 経った));
 }
 
-/** リンクで入れなかった理由を、見せてよい日本語にする */
+/**
+ * リンクのメールを送れなかった・リンクで入れなかった理由を、見せてよい日本語にする。
+ * 知らせる：使う人の側では直せないので、運営者へ便りを送る（下の 登録の不具合を知らせる）
+ */
 function リンクの誤りの文(誤り) {
   const 符号 = String((誤り && 誤り.code) || '');
   if (/invalid-action-code|expired-action-code/.test(符号))
@@ -89,7 +92,49 @@ function リンクの誤りの文(誤り) {
     return { 期限切れ: true, 文: 'メールアドレスがリンクと合いません。もう一度、登録の画面からメールを送ってください。' };
   if (符号.includes('too-many-requests'))
     return { 期限切れ: false, 文: '続けて送りすぎました。しばらく待ってから、もう一度お試しください。' };
-  return { 期限切れ: false, 文: '登録を続けられませんでした。時間を置いてもう一度お試しください。' };
+  // 1 日に送れるメールを使い切った（Firebase の無料のプランは 1 日 5 通）。文は本人が選んだもの（2026-12-23）
+  if (符号.includes('quota-exceeded'))
+    return {
+      期限切れ: false,
+      使い切り: true,
+      知らせる: true,
+      文: '今日はもうメールを送れません。「Google で作る」なら、いますぐ作れます。メールで作るときは、明日もう一度お試しください。',
+    };
+  return { 期限切れ: false, 知らせる: true, 文: '登録を続けられませんでした。時間を置いてもう一度お試しください。' };
+}
+
+/**
+ * 登録のメールを送れなかったことを、不具合の便りで運営者に知らせる（2026-12-23。1 日 5 通を使い切っても、だれも気づけなかった）。
+ *
+ * 便りの決まり（firestore.rules の errorReports）は、ログインしていない人を断る。断られた便りは端末に貯まり、入れたときに
+ * 出し直すが（App.js）、登録をあきらめた人は二度と入らない。匿名で入って送り、その口座をすぐ消す
+ *（片付け方は src/groupLogin.js の 部員として入る と同じ。ほかの人に変わっていたら触らない）。どこで転んでも投げない。
+ *
+ * @param {{ FirebaseAuth: any, auth: any, 送る?: Function }} 道具 送る は検査用
+ */
+async function 登録の不具合を知らせる({ FirebaseAuth, auth, 送る }, 誤り) {
+  let 匿名の人 = null;
+  try {
+    if (!auth.currentUser) {
+      await FirebaseAuth.signInAnonymously(auth);
+      匿名の人 = auth.currentUser;
+    }
+  } catch {
+    /* 入れなくても下で送る（端末に貯まる） */
+  }
+  try {
+    await (送る || require('./errorReporter').不具合を送る)('登録のメール', 誤り);
+  } catch {
+    /* 知らせられなくても、登録の画面は止めない */
+  }
+  if (!匿名の人 || auth.currentUser !== 匿名の人) return;
+  try {
+    await FirebaseAuth.deleteUser(匿名の人);
+  } catch {
+    await Promise.resolve()
+      .then(() => FirebaseAuth.signOut(auth))
+      .catch(() => {});
+  }
 }
 
 /* ── メールのリンクを押した先（src/MailLinkScreen.js・App.js）── */
@@ -150,5 +195,6 @@ module.exports = {
   印を外した住所,
   送り直しまで,
   リンクの誤りの文,
+  登録の不具合を知らせる,
   Googleでもう団体がある文,
 };

@@ -77,6 +77,14 @@ service cloud.firestore {
       return signedIn();
     }
 
+    // 運営者が新しい団体の登録を止めているか（unei/tome の touroku … 止めの終わりの時刻。2026-12-24 本人）。firestore.rules と同じ
+    function registrationStopped() {
+      let p = /databases/$(database)/documents/unei/tome;
+      return exists(p)
+        && get(p).data.get('touroku', null) is timestamp
+        && get(p).data.touroku > request.time;
+    }
+
     // 通常のルールとまったく同じにしておく（緩めない）
     match /group_accounts/{groupId} {
       allow get: if true;                        // ログインは認証前に参照する
@@ -85,6 +93,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && callerEmail() != ''
         && request.auth.token.email_verified == true
+        && !registrationStopped()
         && request.resource.data.email == callerEmail()
         && request.resource.data.id == groupId
         && request.resource.data.keys().hasOnly(['id', 'email', 'verified']);

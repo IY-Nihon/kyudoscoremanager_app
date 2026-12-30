@@ -6,7 +6,7 @@
  *
  * 見たいのは4つ。
  *   1. 未認証でも公開の帳面は読める（ログインが認証前にここを引くため）
- *   2. 公開の帳面に入っているのは id と email だけ
+ *   2. 公開の帳面に入っているのは、ログインと登録メールアドレスの切り替えに要る欄だけ
  *   3. **未認証では private を読めない**（ここが今回の目的）
  *   4. **匿名で入っても private を読めない**
  *      ——このアプリは部員向けに匿名ログインを開けているので、
@@ -16,6 +16,7 @@
  * 誰のものでもない口座が溜まる。scripts/prune-anonymous-users.mjs）。
  */
 import { configFor, signInAnonymously } from './fb-rest.mjs';
+import { 帳面の欄 } from './group-doc-fields.mjs';
 
 const 対象 = process.argv[2] || 'stg';
 if (!['stg', 'prod'].includes(対象)) {
@@ -48,14 +49,12 @@ console.log(`${projectId} / 団体${団体} の決まりを確かめます（読
 const 公開 = await 読む(`group_accounts/${団体}`);
 見る('未認証でも公開の帳面は読める（ログインに要る）', 公開.ok, `HTTP ${公開.status}`);
 
-// ② 中身はログインに要る2つだけか
+// ② 中身は、いまの版が置く欄だけか
 if (公開.ok) {
   const 鍵 = Object.keys((await 公開.json()).fields || {}).sort();
-  // pendingEmail はメールアドレスの切り替え中だけ、previousEmail・ownerUid は切り替えて
-  // 30 日だけ在る（src/groupLogin.js）
-  const 余計 = 鍵.filter((k) => !['id', 'email', 'pendingEmail', 'previousEmail', 'ownerUid'].includes(k));
+  const 余計 = 鍵.filter((k) => !帳面の欄.includes(k));
   見る(
-    '公開の帳面は id と email だけ（メールアドレスの切り替えの前後は、それに要るものも）',
+    '公開の帳面は、いまの版が置く欄だけ（学校名や同意の記録は無い）',
     余計.length === 0,
     余計.length ? `まだ ${余計.join('・')} が入っている` : 鍵.join('・')
   );

@@ -10,6 +10,9 @@
  * サービスアカウントの証は取りに行かない（その場で作った鍵で署名し、取りに行く先を横取りして owner を返す）。
  * ログインの証（ID トークン）は、エミュレーターのものは署名が無いので中身だけ読む。
  *
+ * 運営からの印（GET /shirase）は「何も出していない・止めていない」を返す。変えて試す検査は、自分の頁だけ答えを
+ * すり替える（この中継はほかの検査と共用）。画面ごとの回数（POST /kaisu）は届いた体をためるだけで、GET /__kaisu で見る。
+ *
  * AI（Gemini）は流さない（503 を返す。AI の E2E は検証環境で流す）。回数の上限も掛けない。
  * 中継の倉庫は ../chukei に置く（CHUKEI_DIR で替えられる）。
  */
@@ -90,6 +93,14 @@ const 頭 = {
   'Content-Type': 'application/json; charset=utf-8',
 };
 
+/** 届いた画面ごとの回数（POST /kaisu の体そのまま） */
+const 届いた回数 = [];
+const 全部読む = async (受) => {
+  let 体 = '';
+  for await (const かけら of 受) 体 += かけら;
+  return 体;
+};
+
 http
   .createServer(async (受, 返) => {
     const 答える = (状態, 中身) => {
@@ -98,16 +109,21 @@ http
     };
     if (受.method === 'OPTIONS') return 答える(204, {});
     const 道 = (受.url || '').split('?')[0];
+    if (道 === '/shirase')
+      return 答える(200, { 今: Date.now(), 帯: null, 止め: { チャット: null, 写真: null }, お知らせ: [] });
+    if (道 === '/kaisu') {
+      届いた回数.push(await 全部読む(受));
+      return 答える(204, {});
+    }
+    if (道 === '/__kaisu') return 答える(200, 届いた回数);
     if (道 !== '/kojin' && 道 !== '/kanri' && 道 !== '/jibun' && 道 !== '/enchou' && 道 !== '/akashi')
       return 答える(503, { error: 'エミュレーターでは AI を使えません（検証環境で試してください）' });
     const 本人 = 証を読む(受.headers.authorization);
     if (!本人) return 答える(401, { error: 'ログインの証がありません' });
-    let 体 = '';
-    for await (const かけら of 受) 体 += かけら;
     const 頼み = new Request('http://emu' + 道, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: 体,
+      body: await 全部読む(受),
     });
     try {
       if (道 === '/jibun') {

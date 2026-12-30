@@ -3,12 +3,20 @@
 const { 色 } = require('./iro.js');
 const { View, StyleSheet, Text, Modal, Pressable, TouchableOpacity } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
+const { useScoreStore } = require('./useScoreStore');
+const { 止めの札 } = require('./ShiraseObi');
 
 /**
  * 記録画面のライブの入り口の窓（2026-10-05 に RecordScreen.js から切り出した。動きは変えていない）。
  * ・ライブを始めるか、入るかを選ぶ ・入るときに、記録する側か見るだけかを選ぶ
  * 状態と処理は記録画面が持ち、ここは描くだけ
  */
+/** 運営者がライブ記録を止めているときの札（全部の団体でも、この団体だけでも）。始める・入る窓に出す */
+const ライブの止めの札 = ({ style }) => {
+  const 団体だけ = useScoreStore((状態) => 状態.団体のライブ停止);
+  return <止めの札 何="ライブ" 団体だけ={団体だけ} style={style} />;
+};
+
 /** ライブを始めるか、入るかを選ぶ */
 // 付けられる … 役で記録を付けられない人（見るだけの役。src/yaku.js・2026-11-19）には、始める・記録用を出さない
 const ライブを始めるか入るかの窓 = ({
@@ -47,6 +55,7 @@ const ライブを始めるか入るかの窓 = ({
           overflow: 'hidden',
         }}
       >
+        <ライブの止めの札 style={{ margin: 12 }} />
         {付けられる ? (
           <TouchableOpacity
             style={{
@@ -190,4 +199,4 @@ const 参加のしかたの窓 = ({
   </Modal>
 );
 
-module.exports = { ライブを始めるか入るかの窓, 参加のしかたの窓 };
+module.exports = { ライブの止めの札, ライブを始めるか入るかの窓, 参加のしかたの窓 };

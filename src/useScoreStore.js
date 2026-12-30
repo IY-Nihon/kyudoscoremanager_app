@@ -332,6 +332,12 @@ const useScoreStore = zustand.create()(
         ライブの作り直し待ち: false,
         // 作り直すかの見直しに使う団体の文書の様子（{団体, liveSecret, liveSecretOut, 待ち}。端末には残さない。2026-11-28）
         ライブの合言葉の様子: null,
+        // 運営者がこの団体のライブ記録を止めているか（団体の文書に liveStopped があるか。2026-12-24）。端末には残さない
+        団体のライブ停止: false,
+        // いま続いているライブも終わらせる止めか（liveCut。2026-12-25）
+        団体のライブを切る: false,
+        // 運営者からこの団体だけへのお知らせ（団体の文書の notice。無ければ null。2026-12-25）。端末には残さない
+        団体のお知らせ: null,
         // ライブにつないでいる台数。端末には残さない（開き直せば数え直す）
         ライブの接続台数: 0,
         // 共有のライブに入っているときの、そのライブ専用の枝。
@@ -474,6 +480,9 @@ const useScoreStore = zustand.create()(
               ライブの合言葉: null,
               ライブの作り直し待ち: false,
               ライブの合言葉の様子: null,
+              団体のライブ停止: false,
+              団体のライブを切る: false,
+              団体のお知らせ: null,
               // 抜けたライブの続きも捨てる（共有の枝の名前は団体の秘密と同じ）
               ライブの続きたち: {},
               activeGroupId: null,
@@ -559,6 +568,9 @@ const useScoreStore = zustand.create()(
                 ライブの合言葉: null,
                 ライブの作り直し待ち: false,
                 ライブの合言葉の様子: null,
+                団体のライブ停止: false,
+                団体のライブを切る: false,
+                団体のお知らせ: null,
                 ライブの続き: null,
               });
             }
@@ -1046,6 +1058,7 @@ const useScoreStore = zustand.create()(
               { db: Firebaseの器.db, a: Firestore, auth: Firebaseの器.auth, o: FirebaseAuth },
               { 団体ID, email: 宛先, 合言葉, 進み, 本人確認のあと: 見張りを止める }
             );
+            require('./kaisu').届いたと伝える('団体の削除');
             return { ok: true, 件数: 結果.件数 };
           } catch (誤り) {
             見張りを戻す();
@@ -1457,11 +1470,12 @@ const useScoreStore = zustand.create()(
           const { activeGroupId: 団体 } = 状態();
           if (!団体) return;
           /**
-           * 団体の文書のライブの合言葉を受ける（2026-11-26。卒業・退部・削除にしたら作り直す）。
+           * 団体の文書のライブの合言葉と、運営者の印（ライブの停止・この団体だけへのお知らせ）を受ける
+           * （2026-11-26。卒業・退部・削除にしたら作り直す）。
            * 作り直されていたら、端末の控えを新しい合言葉に替える（このあと始めるライブは新しい枝。今入っているライブは
            * いまのライブの枝 で続く）。作り直し待ち（ライブの途中だった）なら、メンバーを管理できる端末が作り直す
            */
-          const ライブの合言葉の便りを受ける = (この団体, 団体の中身) => {
+          const 団体の文書を受ける = (この団体, 団体の中身) => {
             if (状態().activeGroupId !== この団体) return;
             const 新しい = 秘.ライブの枝(団体の中身.liveSecret);
             const 控え = 状態().ライブの合言葉;
@@ -1471,8 +1485,14 @@ const useScoreStore = zustand.create()(
             }
             const 待ち = 団体の中身.liveSecretRenew === true;
             if (待ち !== !!状態().ライブの作り直し待ち) 書く({ ライブの作り直し待ち: 待ち });
-            // 作り直すかの見直しに使う様子を控える（名簿が届いたあとの見直しでも使う。src/aikotobaMinaoshi.js）
+            const 停止 = !!団体の中身.liveStopped;
+            const 切る = 停止 && 団体の中身.liveCut === true;
+            if (停止 !== 状態().団体のライブ停止 || 切る !== 状態().団体のライブを切る)
+              書く({ 団体のライブ停止: 停止, 団体のライブを切る: 切る });
+            if (切る) 状態().この団体の止めを見る();
             書く({
+              団体のお知らせ: 団体の中身.notice || null,
+              // 作り直すかの見直しに使う様子を控える（名簿が届いたあとの見直しでも使う。src/aikotobaMinaoshi.js）
               ライブの合言葉の様子: {
                 団体: この団体,
                 liveSecret: 新しい || null,
@@ -1507,7 +1527,7 @@ const useScoreStore = zustand.create()(
             if (団体の帳面.exists()) {
               const 団体の中身 = 団体の帳面.data();
               if (団体の中身.groupName) 書く({ activeGroupName: 団体の中身.groupName });
-              ライブの合言葉の便りを受ける(団体, 団体の中身);
+              団体の文書を受ける(団体, 団体の中身);
             }
           } catch (誤り) {
             console.warn('[Store] Initial config fetch failed (offline?), falling back to local.', 誤り);
@@ -1570,7 +1590,7 @@ const useScoreStore = zustand.create()(
               if (返り.exists()) {
                 const 団体の中身 = 返り.data();
                 if (団体の中身.groupName) 書く({ activeGroupName: 団体の中身.groupName });
-                ライブの合言葉の便りを受ける(団体, 団体の中身);
+                団体の文書を受ける(団体, 団体の中身);
               }
             },
             (誤り) => {

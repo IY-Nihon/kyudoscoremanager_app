@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import {
   書く,
   作る,
@@ -63,6 +64,68 @@ test('ふだんの手順は通る：持ち主の読み書き・部員の読み�
   assert.ok((await 作る(部員, `groups/${団体}/sessions/s2`, { id: 's2', archers: [{ name: 'a' }] })).通った);
   assert.ok((await 読む(部員, `member_claims/${部員.uid}`)).通った, '部員が自分の証を読めない');
   assert.equal((await 読む(よその人, `groups/${団体}`)).通った, false);
+});
+
+test('運営者が止めた団体（stopped。12/24 本人）：開いたままの団体の端末も部員の端末も、その場で読み書きできない。印は自分では外せず、外れたら元どおり', async () => {
+  await 団体を用意する();
+  const 帳面 = `group_accounts/${団体}`;
+  let 番 = 10;
+  const 通るもの = {
+    '団体の文書を読む': () => 読む(持ち主, `groups/${団体}`),
+    '記録を読む': () => 読む(持ち主, `groups/${団体}/sessions/s1`),
+    '名簿を読む': () => 読む(持ち主, `groups/${団体}/members/m1`),
+    '記録を書く': () => 書く(持ち主, `groups/${団体}/sessions/s1`, { note: 'x' }, { merge: true }),
+    '内緒（団体名・同意）を読む': () => 読む(持ち主, `${帳面}/private/consent`),
+    '切り替えを頼む': () =>
+      書く(持ち主, 帳面, { pendingEmail: 'new@example.jp', pendingUid: 'owner-1' }, { merge: true }),
+    '部員が名簿を読む': () => 読む(部員, `groups/${団体}/members/m1`),
+    '部員が記録を作る': () => 作る(部員, `groups/${団体}/sessions/s${++番}`, { archers: [{ name: 'a' }] }),
+  };
+  for (const [名, する] of Object.entries(通るもの)) assert.ok((await する()).通った, `止める前：${名}`);
+
+  await 書く('owner', 帳面, { stopped: true }, { merge: true });
+  for (const [名, する] of Object.entries(通るもの))
+    assert.equal((await する()).通った, false, `止めたあとも通った：${名}`);
+  // 印を自分で外す・帳面ごと消す・団体を消すのも、止めているあいだはできない
+  assert.equal((await 欄を消す(持ち主, 帳面, ['stopped'])).通った, false, '印を自分で外せた');
+  assert.equal(
+    (await 書く(持ち主, 帳面, { id: 団体, email: 持ち主.email, verified: true })).通った,
+    false,
+    '印の無い形で書き直せた'
+  );
+  assert.equal((await 消す(持ち主, 帳面)).通った, false, '帳面を消せた');
+  assert.equal(
+    (await 時刻を書く(持ち主, `deleted_accounts/${団体}`, 'deletedAt', 控えの形())).通った,
+    false,
+    '消す前の写しを書けた'
+  );
+
+  await 欄を消す('owner', 帳面, ['stopped']);
+  for (const [名, する] of Object.entries(通るもの)) assert.ok((await する()).通った, `戻したあと：${名}`);
+});
+
+test('運営者が止めた団体（stopped）：メールアドレスの切り替えの仕上げ・元に戻すでも、印は外せない', async () => {
+  // 切り替えの途中で止めた。新しいアドレスの確認を済ませても、仕上げられない
+  await 団体を用意する({ 帳面: { pendingEmail: 'new@example.jp', pendingUid: 'owner-1', stopped: true } });
+  const 仕上げ = () =>
+    書く({ uid: 'owner-1', email: 'new@example.jp', verified: true }, `group_accounts/${団体}`, {
+      id: 団体,
+      email: 'new@example.jp',
+      previousEmail: 持ち主.email,
+      ownerUid: 'owner-1',
+      verified: true,
+    });
+  assert.equal((await 仕上げ()).通った, false, '仕上げで印を外せた');
+  await 欄を消す('owner', `group_accounts/${団体}`, ['stopped']);
+  assert.ok((await 仕上げ()).通った, '戻したあとは仕上げられる');
+
+  // 切り替えたあとに止めた。「元に戻す」のリンクで前のアドレスに戻っても、帳面は戻せない
+  await 書く('owner', `group_accounts/${団体}`, { stopped: true }, { merge: true });
+  const 元に戻す = () =>
+    書く(持ち主, `group_accounts/${団体}`, { id: 団体, email: 持ち主.email, verified: true });
+  assert.equal((await 元に戻す()).通った, false, '元に戻すで印を外せた');
+  await 欄を消す('owner', `group_accounts/${団体}`, ['stopped']);
+  assert.ok((await 元に戻す()).通った, '戻したあとは元に戻せる');
 });
 
 test('B1 乗っ取り：切り替えの途中に、空いたアドレスで作った口座は持ち主になれない', async () => {
@@ -521,6 +584,82 @@ test('卒業・退部にした部員は、団体も記録も読めない。在�
   assert.ok((await 消す(部員, `member_claims/${部員.uid}`)).通った, '退部した人が自分の証を消せない');
 });
 
+for (const [名, ファイル] of [
+  ['', null],
+  ['切り戻し用の決まりでも、', 'rules/rollback.rules'],
+])
+  test(`${名}運営者が新しい団体の登録を止めているあいだ（unei/tome。12/24 本人）は、だれも団体を作れない。終わりを過ぎたら作れる`, async (t) => {
+    if (ファイル) {
+      await 決まりを置く(readFileSync(new URL(`../../${ファイル}`, import.meta.url), 'utf8'));
+      t.after(() => 決まりを置く());
+    }
+    await 片付ける();
+    const 新しい人 = { uid: 'new-1', email: 'club@example.jp', verified: true };
+    let 番号 = 300000;
+    const 作ってみる = async () => {
+      const id = String(++番号);
+      return (await 作る(新しい人, `group_accounts/${id}`, { id, email: 新しい人.email, verified: true }))
+        .通った;
+    };
+    assert.ok(await 作ってみる(), '印が無ければ作れる');
+    const 決める = (touroku) => 書く('owner', 'unei/tome', { touroku });
+    await 決める(new Date(Date.now() + 60 * 1000));
+    assert.equal(await 作ってみる(), false, '止めているのに作れた');
+    // 終わりを決めない停止は、いちばん先の日時で書く
+    await 決める(new Date('9999-12-31T23:59:59Z'));
+    assert.equal(await 作ってみる(), false, '消すまで止めているのに作れた');
+    // 終わりを過ぎた・外した・形が違う（運営者が書き間違えた）ときは、作れる
+    for (const 値 of [new Date(Date.now() - 1000), null, 'きょう', 5]) {
+      await 決める(値);
+      assert.ok(await 作ってみる(), String(値));
+    }
+    await 欄を消す('owner', 'unei/tome', ['touroku']);
+    assert.ok(await 作ってみる(), '欄が無い');
+  });
+
+test('運営者の印（unei/tome）は、端末からは読めも書けもしない', async () => {
+  await 団体を用意する();
+  await 書く('owner', 'unei/tome', { touroku: new Date('9999-12-31T23:59:59Z') });
+  for (const 人 of [null, 部員, 持ち主]) {
+    assert.equal((await 読む(人, 'unei/tome')).通った, false);
+    assert.equal((await 書く(人, 'unei/tome', { touroku: null })).通った, false);
+    assert.equal((await 消す(人, 'unei/tome')).通った, false);
+  }
+});
+
+test('運営者だけが書く欄（groups の liveStopped・liveCut・notice。12/24・12/25 本人）：ふだんの手順は通り、団体の持ち主も部員も、付けられない・外せない', async () => {
+  await 団体を用意する();
+  const 道 = `groups/${団体}`;
+  await 書く('owner', `${道}/config/roles`, { 割り当て: { m1: 'unei' } });
+  // 自分で付けることもできない（付けても困るのは自分だけだが、運営者の印と見分けが付かなくなる）
+  const 印 = {
+    liveStopped: new Date(),
+    liveCut: true,
+    notice: { id: 'a', text: 'お知らせ', to: 'all', at: 1, until: null },
+  };
+  for (const 名 of Object.keys(印))
+    assert.equal((await 書く(持ち主, 道, { [名]: 印[名] }, { merge: true })).通った, false, 名);
+  await 書く('owner', 道, 印, { merge: true });
+
+  for (const 人 of [持ち主, 部員]) {
+    const { fields } = (await 読む(人, 道)).中身;
+    for (const 名 of Object.keys(印)) assert.ok(名 in fields, `団体の端末から、${名} を読めない`);
+    assert.ok(
+      (await 書く(人, 道, { groupName: '新しい名前' }, { merge: true })).通った,
+      '団体名を変えられる'
+    );
+    assert.ok(
+      (await 書く(人, 道, { liveSecret: 'h'.repeat(32), liveSecretRenew: false }, { merge: true })).通った,
+      '合言葉を作り直せる'
+    );
+    for (const 名 of Object.keys(印)) {
+      assert.equal((await 欄を消す(人, 道, [名])).通った, false, `${名} を外せた`);
+      assert.equal((await 書く(人, 道, { [名]: false }, { merge: true })).通った, false, `${名} を倒せた`);
+    }
+    assert.equal((await 書く(人, 道, { groupName: '弓道部' })).通った, false, '印の無い形で書き直せた');
+  }
+});
+
 test('ライブの合言葉の作り直し（11/26 本人）：メンバーを管理できる部員と持ち主だけ。合言葉と待ちの印のほかは変えられない', async () => {
   await 団体を用意する();
   const 道 = `groups/${団体}`;
@@ -775,7 +914,9 @@ test('管理者の印は端末ごと（11/19 本人）：同じ団体のアカ�
     '別の端末で役を決められた'
   );
   // ログインの時刻の無い（前の形の）印は効かない
-  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`, { expiresAt: new Date(Date.now() + 3600000) });
+  await 書く('owner', `admin_sessions/${団体}_${持ち主.uid}_${ログインの時刻}`, {
+    expiresAt: new Date(Date.now() + 3600000),
+  });
   assert.equal(
     (await 書く(持ち主, `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } })).通った,
     false,

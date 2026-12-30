@@ -344,6 +344,17 @@ export function 入り口が決まるまで待つ(page, 上限 = 60000) {
   );
 }
 
+/**
+ * 窓が、自分の積んだ履歴を消し終わるまで待つ。窓を × や OK で閉じたすぐあとに読み込み直すときに使う。
+ * 窓は一息おいて history.back する（src/backToClose.js）。戻り終わる前に page.reload を呼ぶと、
+ * 読み込み直しのほうが ERR_ABORTED でやめになる（8 回に 1 回ほど。12/24）
+ */
+export async function 窓の履歴が消えるまで待つ(page) {
+  await expect
+    .poll(() => page.evaluate(() => !(window.history.state && window.history.state.__窓)))
+    .toBe(true);
+}
+
 /** ますが指定の数だけ出るまで待つ。射手を立てたあとに使う */
 export function ますが増えるまで待つ(page, 数 = 1, 上限 = 20000) {
   return こうなるまで待つ(

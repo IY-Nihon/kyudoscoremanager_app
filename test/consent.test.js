@@ -195,7 +195,9 @@ test('新規登録で書く項目が、決まりの許す項目に収まって�
   assert.ok(私用のsetDoc > 0, 'private へ書いている setDoc が見つからない');
   const 公開のsetDoc = 最後のsetDoc(画面.slice(0, 私用のsetDoc));
   assert.ok(公開のsetDoc > 0, '公開の帳面へ書いている setDoc が見つからない');
-  const 帳面へ = 画面.slice(公開のsetDoc, 私用のsetDoc);
+  // その 1 文だけを見る（あとに続く、断られたときの始末の字まで、書く項目と取り違えない）
+  const 帳面へ = 画面.slice(公開のsetDoc, 画面.indexOf(');', 公開のsetDoc));
+  assert.match(帳面へ, /^setDoc\(帳面, \{.*\}$/s);
   const 直書き = [...帳面へ.matchAll(/([a-zA-Z]+):\s/g)].map((m) => m[1]);
   assert.ok(直書き.length > 0, '公開の帳面へ書いている所を読み取れない');
 

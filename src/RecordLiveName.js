@@ -4,6 +4,7 @@ const { 色 } = require('./iro.js');
 const React = require('react');
 const { View, ScrollView, Text, Modal, TextInput, Alert, TouchableOpacity } = require('./rn');
 const { useScoreStore, ライブ名に使えない字 } = require('./useScoreStore');
+const { ライブの止めの札 } = require('./RecordLiveJoin');
 const 役の決まり = require('./yaku');
 const ExpoHaptics = require('expo-haptics');
 const Icons = require('./ionicons-only');
@@ -60,6 +61,7 @@ const ライブ名を決める窓 = ({
           <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 12 }}>
             {ライブの種類 === 'host' ? 'ライブを開始' : 'ライブに参加'}
           </Text>
+          <ライブの止めの札 style={{ marginBottom: 16 }} />
           {ライブの種類 === 'host' ? (
             <>
               <Text style={{ fontSize: 14, color: 色.墨_66, marginBottom: 16 }}>
@@ -179,7 +181,7 @@ const ライブ名を決める窓 = ({
               {ライブ名の注意}
             </Text>
           )}
-          <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 12, width: '100%' }}>
             <TouchableOpacity
               style={{
                 flex: 1,
@@ -214,6 +216,12 @@ const ライブ名を決める窓 = ({
                   return;
                 }
                 ライブ名の注意を置く(null);
+                // 運営者が止めている。わけは、上の札に出ている
+                if (await useScoreStore.getState().ライブの止めを確かめる()) {
+                  ライブ名の注意を置く(ライブの種類 === 'host' ? 'いまは始められません。' : 'いまは参加できません。');
+                  ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Heavy);
+                  return;
+                }
                 if (ライブの種類 === 'host') {
                   if (始めている.current) return;
                   始めている.current = true;
@@ -233,7 +241,9 @@ const ライブ名を決める窓 = ({
                         ? `'${名前}' は既に使用されています。別の名前を入力してください。`
                         : 結果 === '付けられない'
                           ? 'いまの役では記録を付けられないため、ライブを始められません。'
-                          : '通信が不安定なため開始できませんでした。電波の良い場所でもう一度お試しください。'
+                          : 結果 === '止めている'
+                            ? 'いまは始められません。'
+                            : '通信が不安定なため開始できませんでした。電波の良い場所でもう一度お試しください。'
                     );
                     ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Heavy);
                     return;
