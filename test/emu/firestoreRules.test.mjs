@@ -1545,3 +1545,20 @@ test('切り替え途中の団体は、頼んだ口座だけが番号（pendingU
   );
   assert.equal((await 絞って引く(null, '', 'group_accounts', 'pendingUid', 'owner-1')).通った, false);
 });
+
+test('進級：600 人の学年と「済んだ」の印を 1 回で書ける（団体の口座・運営の役の人。500 件の上限は 2023 年に無くなった。12/30）', async () => {
+  await 団体を用意する();
+  await 書く('owner', `groups/${団体}/config/roles`, { 割り当て: { m1: 'unei' } });
+  const 名簿 = Array.from({ length: 600 }, (_, 番) => ({
+    道: `groups/${団体}/members/p${番}`,
+    中身: { id: 'p' + 番, name: '部員' + 番, grade: 1 },
+  }));
+  assert.ok((await 一括で書く(持ち主, 名簿)).通った, '600 人の名簿を置けない');
+  const 進級 = (学年) => [
+    ...名簿.map(({ 道, 中身 }) => ({ 道, 中身: { ...中身, grade: 学年 } })),
+    { 道: `groups/${団体}/config/app_settings`, 中身: { lastPromotionYear: 2020 + 学年 } },
+  ];
+  assert.ok((await 一括で書く(持ち主, 進級(2))).通った, '団体の口座で書けない');
+  const 運営の = await 一括で書く(部員, 進級(3));
+  assert.ok(運営の.通った, '運営の役の人で書けない：' + JSON.stringify(運営の).slice(0, 300));
+});
