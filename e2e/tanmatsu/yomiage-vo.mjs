@@ -143,12 +143,22 @@ try {
   console.log('\n== 矢印で置いたときの知らせ');
   await 頁.getByTestId('矢所の的').focus();
   await 待つ(1000);
-  await 頁.keyboard.press('ArrowRight');
-  await 待つ(1500);
-  await 頁.keyboard.press('Enter');
-  await 待つ(2500);
-  const 知らせ = await voiceOver.lastSpokenPhrase();
-  console.log('  ', 知らせ);
+  await voiceOver.clearSpokenPhraseLog();
+  // 声の控えは、VoiceOver の命令のあいだだけ残る。キーも VoiceOver を通して押す
+  await voiceOver.press('ArrowRight', { capture: true });
+  await 待つ(1000);
+  await voiceOver.press('Enter', { capture: true });
+  for (let 回 = 0; 回 < 3; 回++) {
+    await 待つ(700);
+    await voiceOver.lastSpokenPhrase();
+  }
+  const 知らせ = (await voiceOver.spokenPhraseLog()).join(' ／ ');
+  console.log('   声：', 知らせ);
+  console.log(
+    '   画面：',
+    await 頁.evaluate(() => [...document.querySelectorAll('[role=status]')].map((e) => e.textContent)),
+    await 頁.getByTestId('矢所の的').getAttribute('aria-label')
+  );
   確かめる(知らせ, [/置きました。中心から右に10%/]);
   await 頁.keyboard.press('Escape');
   await 待つ(800);
