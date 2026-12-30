@@ -17,9 +17,12 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   設定の中を開く,
+  残った端末を閉じる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 検査の団体を作る } from './emu-dantai.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 test.skip(process.env.FB_EMULATOR !== '1', 'パスワードを本当に変えるので、手元のエミュレーターだけ');
 

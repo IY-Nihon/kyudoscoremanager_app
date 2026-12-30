@@ -16,6 +16,7 @@ const {
   Modal,
 } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
+const { 流せる窓 } = require('./NagaseruMado');
 const 登 = require('./touroku');
 const { 使い捨てか確かめる, 使い捨ての断り } = require('./suteMail');
 
@@ -789,7 +790,7 @@ const LoginScreen = () => {
         onRequestClose={() => リンクを送った宛先を置く(null)}
       >
         <View style={styles.確認の外}>
-          <View style={styles.確認の箱} testID="登録のリンクを送った窓">
+          <流せる窓 style={styles.確認の箱} testID="登録のリンクを送った窓">
             <Text style={styles.確認の見出し}>メールを送りました</Text>
             <Text style={styles.確認の文}>
               {`${リンクを送った宛先 || ''} に届いたメールのリンクを押すと、続きの画面が開きます。`}
@@ -820,13 +821,13 @@ const LoginScreen = () => {
             >
               <Text style={styles.確認の副}>団体IDでログインする</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       {/* リンクを押して開いた。パスワードを決めて団体を作る（団体名・種類はリンクが運んできた） */}
       <Modal visible={!!登録のリンク} transparent animationType="fade" onRequestClose={() => 登録のリンクを置く(null)}>
         <View style={styles.確認の外}>
-          <View style={styles.確認の箱} testID="パスワードを決めて作る窓">
+          <流せる窓 style={styles.確認の箱} testID="パスワードを決めて作る窓">
             <Text style={styles.確認の見出し}>{リンクが切れた ? 'このリンクは使えません' : 'パスワードを決める'}</Text>
             {リンクが切れた ? null : (
               <>
@@ -882,7 +883,7 @@ const LoginScreen = () => {
             >
               <Text style={styles.確認の副}>キャンセル</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       {/* Google で選んだメールの団体がもうあるが、口座にパスワードが無い（Firebase が外した）。その場で決めて入る（A27） */}
@@ -896,7 +897,7 @@ const LoginScreen = () => {
         }}
       >
         <View style={styles.確認の外}>
-          <View style={styles.確認の箱} testID="パスワードを決め直す窓">
+          <流せる窓 style={styles.確認の箱} testID="パスワードを決め直す窓">
             <Text style={styles.確認の見出し}>パスワードを決めてください</Text>
             <Text style={styles.確認の文}>
               {`${(パスワードを決め直す && パスワードを決め直す.メール) || ''} の団体（団体ID ${(パスワードを決め直す && パスワードを決め直す.公開の団体ID) || ''}）に入ります。団体ログインに使うパスワードが無くなっていたので、新しく決めてください（団体IDとパスワードで入るときに使います）。`}
@@ -905,6 +906,7 @@ const LoginScreen = () => {
               accessibilityLabel="新しいパスワード"
               style={styles.決め直しの欄}
               value={決め直すパスワード}
+              autoComplete="new-password"
               onChangeText={(字) => {
                 決め直すパスワードを置く(字);
                 決め直しの難点を置く('');
@@ -960,7 +962,7 @@ const LoginScreen = () => {
             >
               <Text style={styles.確認の副}>キャンセル</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       <KeyboardAvoidingView behavior={IS_IOS ? 'padding' : 'height'} style={styles.keyboardView}>

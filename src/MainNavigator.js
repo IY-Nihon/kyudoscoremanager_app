@@ -170,6 +170,26 @@ function ホームバーの余白() {
 ホームバーの余白();
 横向きのずれを戻す();
 
+/**
+ * 見えていないタブの画面へ、Tab キーで入らないようにする（2026-12-31）。一度開いたタブの画面は残していて、読み上げからは
+ * 隠れている（aria-hidden）が、中のボタンや欄にはキーボードで移れた（記録から Tab を 150 回押すと 130 回が見えない所）。
+ * inert を付けると、中身と流した位置はそのままで、焦点も押すことも受けなくなる。React Native Web の View は inert を
+ * 渡さないので、DOM に直に付ける
+ */
+const 見えないと触れない箱 = ({ children }) => {
+  const 今ここ = Navigation.useIsFocused();
+  const 箱 = React.useRef(null);
+  React.useLayoutEffect(() => {
+    if (IS_WEB && 箱.current) 箱.current.inert = !今ここ;
+  }, [今ここ]);
+  return (
+    <View ref={箱} style={{ flex: 1 }}>
+      {children}
+    </View>
+  );
+};
+const 画面の包み = ({ children }) => <見えないと触れない箱>{children}</見えないと触れない箱>;
+
 const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
   // 帯の幅で並べ方を決める。どのタブも「絵＋名前」にすると、団体の 6 タブは 340〜360px、
   // 個人の 5 タブは 305px ほど要る（最近の携帯の 360px 以上は収まる）。収まらない狭い端末だけ、
@@ -344,7 +364,7 @@ const MainNavigator = () => {
       onStateChange={画面が決まった}
       onReady={画面が決まった}
     >
-      <Tab.Navigator tabBar={帯を描く} screenOptions={{ headerShown: false }}>
+      <Tab.Navigator tabBar={帯を描く} screenOptions={{ headerShown: false }} screenLayout={画面の包み}>
         <Tab.Screen name="記録" component={RecordScreen} />
         {!来客 && <Tab.Screen name="履歴" component={HistoryScreen} />}
         {!来客 && <Tab.Screen name="分析" component={AnalysisScreen} />}

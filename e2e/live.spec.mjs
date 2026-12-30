@@ -19,10 +19,14 @@ import {
   入り口が決まるまで待つ,
   こうなるまで待つ,
   確かに打つ,
+  残った端末を閉じる,
+  低い画面でも収まるか,
 } from './helpers.mjs';
 // 共有リンクから枝を割り出して、あとで片付けるために使う
 import { URLから荷を取る, 共有の荷を解く, 枝を導く } from '../src/liveShare.js';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 const 団体 = '100006';
 
@@ -372,6 +376,8 @@ async function ライブを始める(page, ライブ名) {
  * 空のまま押しにいく。一覧に名前が出るまで待つ。
  * 名前を押したあとは、名前の欄に入るのを待つ（決定はその欄が空だと効かない）
  */
+// 参加のしかたの窓が低い画面に収まるかは、はじめの 1 回だけ見る（毎回見ると遅い）
+let 参加の窓を測った = false;
 async function ライブに参加する(page, ライブ名, 役 = '記録用') {
   await page.getByText('ライブ', { exact: true }).first().click();
   const 参加 = page.getByText('ライブ記録に参加', { exact: true });
@@ -385,6 +391,10 @@ async function ライブに参加する(page, ライブ名, 役 = '記録用') {
   await page.getByText('決定', { exact: true }).click();
   const 選ぶ = page.getByText(役, { exact: true });
   await expect(選ぶ, '参加のしかたを選ぶ窓が出ない').toBeVisible({ timeout: 20_000 });
+  if (!参加の窓を測った) {
+    参加の窓を測った = true;
+    await 低い画面でも収まるか(page, page.getByTestId('参加のしかたの窓'), 'キャンセル');
+  }
   await 選ぶ.click();
   await expect(page.getByText(new RegExp('ライブ中')), 'ライブに入れていない').toBeVisible({
     timeout: 20_000,

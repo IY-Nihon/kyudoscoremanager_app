@@ -6,11 +6,20 @@ const { 色 } = iroの組;
  * 閉じるのは「完了」か外を押したとき。矢所はその人の列の arrowLocations に、的の中心を 0・半径を 1 とした座標で入る
  */
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, Pressable, Alert, StyleSheet, useWindowDimensions } from './rn';
+import {
+  View,
+  Text,
+  Modal,
+  TouchableOpacity,
+  Pressable,
+  ScrollView,
+  Alert,
+  StyleSheet,
+  useWindowDimensions,
+} from './rn';
 import { Ionicons } from './ionicons-only';
 
 import { useストアの一部 } from './storeSlice';
-
 
 // 的の種類と、選ぶボタンの名前
 const 的の種類たち = [
@@ -59,11 +68,19 @@ export const ArrowLocationPopover = ({
 
   // タップを検知するタッチエリア（親View）は 320x320。狭い画面（340px 以下）では窓からはみ出すので、
   // 窓の余白を詰めてタッチエリアと的を同じ割合で縮める（2026-12-03 本人。広い画面は前のまま）
-  const { width: 画面の幅 } = useWindowDimensions();
-  const 狭い = 画面の幅 <= 340;
-  const 窓の幅 = Math.min(360, 画面の幅 * 0.88);
-  const 窓の余白 = 狭い ? 10 : 16;
-  const 倍 = 狭い ? Math.min(1, (窓の幅 - 窓の余白 * 2) / 320) : 1;
+  // 横向きのスマホ（高さが足りない）では、左に的・右に題とボタンを並べる。前は縦に並べたままで、題・×・「完了」が
+  // 画面の外に出て流せなかった（2026-12-31 本人）。高さが 356px に満たなければ、的を高さに合わせて縮める
+  const { width: 画面の幅, height: 画面の高さ } = useWindowDimensions();
+  const 横並び = 画面の高さ < 560 && 画面の幅 >= 480 && 画面の幅 > 画面の高さ;
+  const 狭い = !横並び && 画面の幅 <= 340;
+  const 窓の余白 = 横並び ? 12 : 狭い ? 10 : 16;
+  const 縦の窓の幅 = Math.min(360, 画面の幅 * 0.88);
+  const 倍 = 横並び
+    ? Math.min(1, Math.max(160, 画面の高さ - 窓の余白 * 2 - 12) / 320)
+    : 狭い
+      ? Math.min(1, (縦の窓の幅 - 窓の余白 * 2) / 320)
+      : 1;
+  const 窓の幅 = 横並び ? Math.min(640, 画面の幅 - 24) : 縦の窓の幅;
   const touchAreaSize = Math.round(320 * 倍);
   const touchAreaRadius = touchAreaSize / 2;
 
@@ -282,145 +299,187 @@ export const ArrowLocationPopover = ({
     }
   };
 
+  // ヘッダー
+  const 頭の行 = (
+    <View style={[styles.header, 横並び && { marginBottom: 8 }]}>
+      <Text style={styles.headerTitle}>矢所の記録 ({`${題の射番 + 1}射目`})</Text>
+      <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+        <Ionicons name="close" size={24} color={色.灰} />
+      </TouchableOpacity>
+    </View>
+  );
+  // ガイドメッセージ
+  const 手引き = (
+    <View style={[styles.guideContainer, 横並び && { marginBottom: 8 }]}>
+      <Text style={[styles.guideText, currentMark === '○' ? styles.guideHit : styles.guideMiss]}>
+        {currentMark === '○'
+          ? '【的中 ○】的の内側を押してください'
+          : '【外れ ×】的の外側（グレーの領域）を押してください'}
+      </Text>
+    </View>
+  );
+  // 的種類のクイック切り替え
+  const 種類の選び = (
+    <View style={[styles.targetTypeSelector, 横並び && styles.横の種類]}>
+      {的の種類たち.map(([種類, 名]) => (
+        <TouchableOpacity
+          key={種類}
+          onPress={() => setArrowTargetType(種類)}
+          style={[
+            styles.typeBtn,
+            横並び && styles.横の種類のボタン,
+            arrowTargetType === 種類 && styles.typeBtnActive,
+          ]}
+        >
+          <Text style={[styles.typeBtnText, arrowTargetType === 種類 && styles.typeBtnTextActive]}>{名}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+  // 的と入力エリア
+  const 的の欄 = (
+    <View
+      style={[
+        styles.targetWrapper,
+        倍 !== 1 && { width: touchAreaSize, height: touchAreaSize },
+        横並び && { marginTop: 0 },
+      ]}
+    >
+      {/* タッチ可能な入力コンテナ (的より広い領域をタップ可能にする) */}
+      <View
+        ref={touchAreaRef}
+        testID="矢所の的"
+        style={[styles.touchArea, 倍 !== 1 && { width: touchAreaSize, height: touchAreaSize }]}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        onMouseUp={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
+      >
+        {/* 的グラフィック */}
+        {renderTargetVisual()}
+
+        {/* 登録済みの矢所をプレビュー（現在の的種類と一致するものだけ表示） */}
+        {表示する矢所.map((loc, idx) => {
+          // 座標が数でない矢所（壊れた控え・古い版の形）は描かない（NaN の位置に点を置こうとして崩れる）
+          if (!loc || !Number.isFinite(loc.x) || !Number.isFinite(loc.y)) return null;
+
+          // 的の種類が異なる矢所は表示しない
+          // loc.targetType がない古いデータはデフォルトの 'kasumi36' とみなす
+          const locTargetType = loc.targetType || 'kasumi36';
+          if (locTargetType !== arrowTargetType) return null;
+
+          const isHit = archerMarks[idx] === '○';
+          const isCurrent = idx === shotIndex;
+
+          // 正規化座標からピクセル座標へ逆変換
+          const posX = touchAreaRadius + loc.x * targetRadius;
+          const posY = touchAreaRadius + loc.y * targetRadius;
+
+          // 的中は緑系、外れは赤・オレンジ系にする
+          const markerBgColor = isHit
+            ? isCurrent
+              ? 色.緑
+              : 'rgba(52, 199, 89, 0.75)'
+            : isCurrent
+              ? 色.赤
+              : 'rgba(255, 149, 0, 0.75)';
+
+          return (
+            <View
+              key={`marker-${idx}`}
+              pointerEvents="none"
+              style={[
+                styles.arrowMarker,
+                {
+                  left: posX - 12,
+                  top: posY - 12,
+                  backgroundColor: markerBgColor,
+                  borderColor: 色.白,
+                  borderWidth: 1.5,
+                  zIndex: isCurrent ? 10 : 5,
+                  transform: [{ scale: isCurrent ? 1.2 : 1.0 }],
+                },
+              ]}
+            >
+              {/* 射の番号はふつうの数字（見せる図と同じ） */}
+              <Text style={styles.markerText}>{idx + 1}</Text>
+            </View>
+          );
+        })}
+
+        {/* ドラッグ／ホバー中のプレビュー矢所（未確定・色で的中/外れ判定が分かる） */}
+        {previewPos && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.previewMarker,
+              {
+                left: touchAreaRadius + previewPos.normalizedX * targetRadius - 14,
+                top: touchAreaRadius + previewPos.normalizedY * targetRadius - 14,
+                backgroundColor: previewPos.isInside ? 'rgba(52, 199, 89, 0.55)' : 'rgba(255, 59, 48, 0.55)',
+                borderColor: previewPos.isInside ? 色.緑 : 色.赤,
+              },
+            ]}
+          />
+        )}
+      </View>
+    </View>
+  );
+  // フッター操作ボタン
+  const 足の行 = (
+    <View style={[styles.footer, 横並び && { marginTop: 8 }]}>
+      <TouchableOpacity
+        onPress={() => {
+          updateArrowLocation(archerId, shotIndex, null);
+          onClose();
+        }}
+        style={styles.deleteBtn}
+      >
+        <Text style={styles.deleteBtnText}>記録を削除</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={onClose} style={styles.saveBtn}>
+        <Text style={styles.saveBtnText}>完了</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         <Pressable style={styles.backdropTouch} onPress={onClose} />
 
-        <View style={[styles.popoverContainer, { width: 窓の幅, padding: 窓の余白 }]}>
-          {/* ヘッダー */}
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>矢所の記録 ({`${題の射番 + 1}射目`})</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={24} color={色.灰} />
-            </TouchableOpacity>
-          </View>
-
-          {/* ガイドメッセージ */}
-          <View style={styles.guideContainer}>
-            <Text style={[styles.guideText, currentMark === '○' ? styles.guideHit : styles.guideMiss]}>
-              {currentMark === '○'
-                ? '【的中 ○】的の内側を押してください'
-                : '【外れ ×】的の外側（グレーの領域）を押してください'}
-            </Text>
-          </View>
-
-          {/* 的種類のクイック切り替え */}
-          <View style={styles.targetTypeSelector}>
-            {的の種類たち.map(([種類, 名]) => (
-              <TouchableOpacity
-                key={種類}
-                onPress={() => setArrowTargetType(種類)}
-                style={[styles.typeBtn, arrowTargetType === 種類 && styles.typeBtnActive]}
-              >
-                <Text style={[styles.typeBtnText, arrowTargetType === 種類 && styles.typeBtnTextActive]}>
-                  {名}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* 的と入力エリア */}
-          <View style={[styles.targetWrapper, 狭い && { width: touchAreaSize, height: touchAreaSize }]}>
-            {/* タッチ可能な入力コンテナ (的より広い領域をタップ可能にする) */}
-            <View
-              ref={touchAreaRef}
-              style={[styles.touchArea, 狭い && { width: touchAreaSize, height: touchAreaSize }]}
-              onMouseMove={handleMouseMove}
-              onMouseLeave={handleMouseLeave}
-              onMouseUp={handleMouseUp}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              onTouchCancel={handleTouchCancel}
-            >
-              {/* 的グラフィック */}
-              {renderTargetVisual()}
-
-              {/* 登録済みの矢所をプレビュー（現在の的種類と一致するものだけ表示） */}
-              {表示する矢所.map((loc, idx) => {
-                // 座標が数でない矢所（壊れた控え・古い版の形）は描かない（NaN の位置に点を置こうとして崩れる）
-                if (!loc || !Number.isFinite(loc.x) || !Number.isFinite(loc.y)) return null;
-
-                // 的の種類が異なる矢所は表示しない
-                // loc.targetType がない古いデータはデフォルトの 'kasumi36' とみなす
-                const locTargetType = loc.targetType || 'kasumi36';
-                if (locTargetType !== arrowTargetType) return null;
-
-                const isHit = archerMarks[idx] === '○';
-                const isCurrent = idx === shotIndex;
-
-                // 正規化座標からピクセル座標へ逆変換
-                const posX = touchAreaRadius + loc.x * targetRadius;
-                const posY = touchAreaRadius + loc.y * targetRadius;
-
-                // 的中は緑系、外れは赤・オレンジ系にする
-                const markerBgColor = isHit
-                  ? isCurrent
-                    ? 色.緑
-                    : 'rgba(52, 199, 89, 0.75)'
-                  : isCurrent
-                    ? 色.赤
-                    : 'rgba(255, 149, 0, 0.75)';
-
-                return (
-                  <View
-                    key={`marker-${idx}`}
-                    pointerEvents="none"
-                    style={[
-                      styles.arrowMarker,
-                      {
-                        left: posX - 12,
-                        top: posY - 12,
-                        backgroundColor: markerBgColor,
-                        borderColor: 色.白,
-                        borderWidth: 1.5,
-                        zIndex: isCurrent ? 10 : 5,
-                        transform: [{ scale: isCurrent ? 1.2 : 1.0 }],
-                      },
-                    ]}
-                  >
-                    {/* 射の番号はふつうの数字（見せる図と同じ） */}
-                    <Text style={styles.markerText}>{idx + 1}</Text>
-                  </View>
-                );
-              })}
-
-              {/* ドラッグ／ホバー中のプレビュー矢所（未確定・色で的中/外れ判定が分かる） */}
-              {previewPos && (
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.previewMarker,
-                    {
-                      left: touchAreaRadius + previewPos.normalizedX * targetRadius - 14,
-                      top: touchAreaRadius + previewPos.normalizedY * targetRadius - 14,
-                      backgroundColor: previewPos.isInside
-                        ? 'rgba(52, 199, 89, 0.55)'
-                        : 'rgba(255, 59, 48, 0.55)',
-                      borderColor: previewPos.isInside ? 色.緑 : 色.赤,
-                    },
-                  ]}
-                />
-              )}
-            </View>
-          </View>
-
-          {/* フッター操作ボタン */}
-          <View style={styles.footer}>
-            <TouchableOpacity
-              onPress={() => {
-                updateArrowLocation(archerId, shotIndex, null);
-                onClose();
-              }}
-              style={styles.deleteBtn}
-            >
-              <Text style={styles.deleteBtnText}>記録を削除</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={onClose} style={styles.saveBtn}>
-              <Text style={styles.saveBtnText}>完了</Text>
-            </TouchableOpacity>
-          </View>
+        <View
+          style={[
+            styles.popoverContainer,
+            { width: 窓の幅, padding: 窓の余白 },
+            横並び && { maxWidth: 640, flexDirection: 'row' },
+          ]}
+        >
+          {横並び ? (
+            <>
+              {的の欄}
+              <View style={{ flex: 1, minWidth: 0, marginLeft: 16, height: touchAreaSize }}>
+                {頭の行}
+                {/* とても低い画面では、手引きと的の種類だけが流れる。題と「完了」はいつも見える */}
+                <ScrollView style={{ flex: 1 }}>
+                  {手引き}
+                  {種類の選び}
+                </ScrollView>
+                {足の行}
+              </View>
+            </>
+          ) : (
+            <>
+              {頭の行}
+              {手引き}
+              {種類の選び}
+              {的の欄}
+              {足の行}
+            </>
+          )}
         </View>
       </View>
     </Modal>
@@ -590,6 +649,9 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: 8,
   },
+  // 横向きのスマホ：的の種類を縦に並べる
+  横の種類: { flexDirection: 'column', marginBottom: 0 },
+  横の種類のボタン: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   typeBtn: {
     flex: 1,
     paddingVertical: 8,

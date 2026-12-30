@@ -100,6 +100,7 @@ function 型の節の部品({ 成績, 期間の名, 誰の }) {
         testID="的中の型の見出し"
         accessibilityRole="button"
         accessibilityState={{ expanded: 開いている }}
+        aria-expanded={開いている}
         accessibilityLabel={(開いている ? '的中の型を畳む' : '的中の型を開く') + (誰の ? `（${誰の}）` : '')}
         onPress={() => set開いている(!開いている)}
         style={styles.型の見出しの行}

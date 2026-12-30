@@ -188,6 +188,7 @@ const 使い方の選び窓 = ({ 見える, 閉じる }) => {
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: 開 }}
+                    aria-expanded={開}
                     testID={'使い方の組-' + 組.名}
                   >
                     <View style={styles.組の絵}>
@@ -207,6 +208,7 @@ const 使い方の選び窓 = ({ 見える, 閉じる }) => {
                             onPress={() => 項目を置く(項目が開 ? null : 項.名)}
                             accessibilityRole="button"
                             accessibilityState={{ expanded: 項目が開 }}
+                            aria-expanded={項目が開}
                             testID={'使い方の項目-' + 項.名}
                           >
                             <Text style={[styles.項目の名, 項目が開 && { color: 色.青, fontWeight: 'bold' }]}>

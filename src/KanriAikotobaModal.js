@@ -21,7 +21,9 @@ const { IS_WEB } = require('./IS_WEB');
 const 合 = require('./kanriAikotoba');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 
-function 入れ物({ ラベル, 値, 置く, 隠す = true, 初めに = false, 決める }) {
+// 自動 … ログインのパスワードの欄だけ current-password。合言葉の欄は off（保存した団体のパスワードを入れたり、
+// 合言葉で団体のパスワードの控えを上書きしたりしないように。2026-12-31）
+function 入れ物({ ラベル, 値, 置く, 隠す = true, 初めに = false, 決める, 自動 = 'off' }) {
   return (
     <伏せ字の欄
       aria-label={ラベル}
@@ -33,6 +35,7 @@ function 入れ物({ ラベル, 値, 置く, 隠す = true, 初めに = false, �
       value={値}
       onChangeText={置く}
       autoFocus={初めに}
+      autoComplete={自動}
       autoCapitalize="none"
       autoCorrect={false}
       onSubmitEditing={決める}
@@ -244,6 +247,7 @@ function KanriAikotobaModal({
           <Text style={形.文}>まず本人の確認のため、ログインのパスワードを入力してください。</Text>
           {入れ物({
             ラベル: 'ログインのパスワード',
+            自動: 'current-password',
             値: 字1,
             置く: 字1を置く,
             初めに: true,
@@ -263,6 +267,7 @@ function KanriAikotobaModal({
           </Text>
           {入れ物({
             ラベル: 'ログインのパスワード',
+            自動: 'current-password',
             値: 字1,
             置く: 字1を置く,
             初めに: true,

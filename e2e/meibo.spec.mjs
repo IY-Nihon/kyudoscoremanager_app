@@ -13,8 +13,11 @@ import {
   同意の窓なら同意する,
   設定の中を開く,
   個人で入る,
+  残った端末を閉じる,
 } from './helpers.mjs';
 import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 const 名簿 = '1年\n山田 太郎 男\n佐藤花子\n林 蓮 退部\n鈴木 一郎 090-0000-0001';
 const 答え = {

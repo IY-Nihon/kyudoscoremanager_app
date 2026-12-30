@@ -442,3 +442,35 @@ export async function 管理者の窓で入る(page, 合言葉) {
   }
   await expect(窓).toHaveCount(0, { timeout: 30_000 });
 }
+
+/**
+ * 検査が自分で開いた端末（browser.newContext）を閉じる。閉じ忘れると、同じブラウザを使う次の検査まで通信をつないだまま残る。
+ * iPhone の形（WebKit）は同じ宛先へ 6 本までなので、残った端末が接続を取り合い、あとの検査（60 人の登録・団体の登録など）が
+ * 1 分を過ぎても進まなかった（2026-12-31 に全件で 2 回続けて起きた）。afterEach で呼ぶ
+ */
+export async function 残った端末を閉じる(browser, page) {
+  const 元 = page ? page.context() : null;
+  for (const 箱 of browser.contexts()) if (箱 !== 元) await 箱.close().catch(() => {});
+}
+
+/**
+ * 開いている窓が、横向きの低い画面（667×280）でも画面からはみ出さず、いちばん下のボタンまで流して押せるか（2026-12-31）。
+ * 見終わったら画面の大きさを元へ戻す
+ * @param 窓 窓の箱（画面からはみ出さない・中が流れる）
+ * @param {string} 下のボタン いちばん下のボタンの字
+ */
+export async function 低い画面でも収まるか(page, 窓, 下のボタン) {
+  const 元 = page.viewportSize();
+  await page.setViewportSize({ width: 667, height: 280 });
+  await page.waitForTimeout(400);
+  const 箱 = await 窓.boundingBox();
+  expect(箱.y, '窓の上が画面の外').toBeGreaterThanOrEqual(0);
+  expect(箱.y + 箱.height, '窓の下が画面の外').toBeLessThanOrEqual(280.5);
+  const 押す所 = page.getByText(下のボタン, { exact: true }).last();
+  await 押す所.scrollIntoViewIfNeeded();
+  const 所 = await 押す所.boundingBox();
+  expect(所.y, `「${下のボタン}」が上に隠れる`).toBeGreaterThanOrEqual(0);
+  expect(所.y + 所.height, `「${下のボタン}」が下に隠れる`).toBeLessThanOrEqual(280.5);
+  await page.setViewportSize(元);
+  await page.waitForTimeout(300);
+}

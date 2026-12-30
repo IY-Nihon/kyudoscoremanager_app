@@ -12,6 +12,7 @@ const { 色 } = require('./iro.js');
 
 const React = require('react');
 const { Alert, Modal, Pressable, Text, View, StyleSheet } = require('./rn');
+const { 流せる窓 } = require('./NagaseruMado');
 const { useScoreStore } = require('./useScoreStore');
 const 招 = require('./memberInvite');
 const 写 = require('./clipboard_bridge');
@@ -93,7 +94,7 @@ const 招待の窓 = ({ 招待, onClose }) => {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => onClose(false)}>
       <View style={styles.外}>
-        <View style={styles.箱} testID="招待の窓">
+        <流せる窓 style={styles.箱} testID="招待の窓">
           <Text style={styles.見出し}>招待リンク</Text>
           {入っている ? (
             <Text style={styles.説明}>
@@ -111,7 +112,7 @@ const 招待の窓 = ({ 招待, onClose }) => {
           <Pressable style={styles.閉じる} onPress={() => onClose(false)}>
             <Text style={styles.閉じるの字}>{入っている ? '閉じる' : 'キャンセル'}</Text>
           </Pressable>
-        </View>
+        </流せる窓>
       </View>
     </Modal>
   );

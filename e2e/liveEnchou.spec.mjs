@@ -17,9 +17,13 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   確かに打つ,
+  残った端末を閉じる,
+  低い画面でも収まるか,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る } from './emu-dantai.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 test.skip(
   process.env.FB_EMULATOR !== '1',
@@ -61,6 +65,7 @@ test('配ったライブの期限が近づくと下に帯が出て、延ばす�
   await page.getByRole('tab', { name: '記録' }).first().click();
   await page.locator('[aria-label="射手を追加"]').first().click();
   await page.getByText('ライブ', { exact: true }).first().click();
+  await 低い画面でも収まるか(page, page.getByTestId('ライブの選びの窓'), 'キャンセル');
   await page.getByText('ライブ記録を開始', { exact: true }).click();
   const 名欄 = page.getByPlaceholder('session_name_123');
   await expect(名欄).toBeVisible({ timeout: 20_000 });

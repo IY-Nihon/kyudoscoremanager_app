@@ -25,8 +25,12 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   管理者の窓で入る,
+  残った端末を閉じる,
+  低い画面でも収まるか,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 const 団体 = '100002';
 const 合言葉 = 検証のパスワード();
@@ -131,6 +135,7 @@ test('持ち主が作った招待リンクを別の端末で開くと、その�
   await 案内を止める(前で開く);
   await 前で開く.goto(前のリンク.replace(/^https?:\/\/[^/]+/, ''));
   await expect(前で開く.getByTestId('招待の窓')).toBeVisible({ timeout: 30_000 });
+  await 低い画面でも収まるか(前で開く, 前で開く.getByTestId('招待の窓'), 'キャンセル');
   await 前で開く.getByTestId('招待の窓').getByText('入る', { exact: true }).click();
   await expect(前で開く.getByText(/この招待リンクは使えません/)).toBeVisible({ timeout: 30_000 });
   await 前の端末.close();

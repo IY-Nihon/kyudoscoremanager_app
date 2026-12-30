@@ -19,9 +19,12 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   個人で入る,
+  残った端末を閉じる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 test.skip(
   process.env.FB_EMULATOR !== '1',

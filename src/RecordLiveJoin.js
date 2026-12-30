@@ -3,6 +3,7 @@
 const { 色 } = require('./iro.js');
 const { View, StyleSheet, Text, Modal, Pressable, TouchableOpacity } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
+const { 流せる窓 } = require('./NagaseruMado');
 const { useScoreStore } = require('./useScoreStore');
 const { 止めの札 } = require('./ShiraseObi');
 
@@ -38,6 +39,7 @@ const ライブを始めるか入るかの窓 = ({
         justifyContent: 'flex-end',
         alignItems: 'center',
         paddingBottom: 40,
+        paddingTop: 12,
       }}
     >
       {/* 外側を押すと閉じる面は窓の後ろに分ける。窓を包むと、ボタンの間など窓の中を押しても閉じた */}
@@ -46,7 +48,8 @@ const ライブを始めるか入るかの窓 = ({
         style={StyleSheet.absoluteFill}
         onPress={() => ライブの選び窓を出す(false)}
       />
-      <View
+      <流せる窓
+        testID="ライブの選びの窓"
         style={{
           width: '90%',
           maxWidth: 400,
@@ -75,7 +78,7 @@ const ライブを始めるか入るかの窓 = ({
         >
           <Text style={{ fontSize: 20, color: 色.青 }}>ライブ記録に参加</Text>
         </TouchableOpacity>
-      </View>
+      </流せる窓>
       <TouchableOpacity
         style={{
           width: '90%',
@@ -114,6 +117,7 @@ const 参加のしかたの窓 = ({
         justifyContent: 'flex-end',
         alignItems: 'center',
         paddingBottom: 40,
+        paddingTop: 12,
       }}
     >
       {/* 外側を押すと閉じる面は窓の後ろに分ける。窓を包むと、見出しなど窓の中を押しても閉じた */}
@@ -122,7 +126,8 @@ const 参加のしかたの窓 = ({
         style={StyleSheet.absoluteFill}
         onPress={() => 参加のしかたを聞くを置く(null)}
       />
-      <View
+      <流せる窓
+        testID="参加のしかたの窓"
         style={{
           width: '90%',
           maxWidth: 400,
@@ -177,7 +182,7 @@ const 参加のしかたの窓 = ({
           <Text style={{ fontSize: 20, color: 色.青, fontWeight: 'bold' }}>閲覧用</Text>
           <Text style={{ fontSize: 13, color: 色.灰, marginTop: 2 }}>画面を見るだけ。○×は入力できません</Text>
         </Pressable>
-      </View>
+      </流せる窓>
       <Pressable
         style={({ hovered }) => [
           {

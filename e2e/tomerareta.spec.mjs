@@ -15,9 +15,12 @@ import {
   団体で入る,
   個人で入る,
   窓の履歴が消えるまで待つ,
+  残った端末を閉じる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 検査の団体を作る, 管理, 文書の根 } from './emu-dantai.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 test.skip(process.env.FB_EMULATOR !== '1', '毎回団体を作るので、手元のエミュレーターだけで流す');
 test.use({ storageState: { cookies: [], origins: [] } });

@@ -24,9 +24,12 @@ import {
   個人で入る,
   管理者の窓で入る,
   設定の中を開く,
+  残った端末を閉じる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 const 合言葉 = 検証のパスワード();
 test.skip(
@@ -162,7 +165,9 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   // 開いたばかりの画面を流しながら押すと、押してから離すまでに札がずれて当たらないことがある（12/30）。選ばれるまで押す
   await expect(async () => {
     await 役の欄.getByTestId('役を選ぶ-miru').click();
-    await expect(役の欄.getByTestId('役を選ぶ-miru')).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+    await expect(役の欄.getByTestId('役を選ぶ-miru')).toHaveAttribute('aria-pressed', 'true', {
+      timeout: 1000,
+    });
   }).toPass({ timeout: 15_000 });
   await 撮る(持ち主, 役の欄, '3-選ぶ', 情報);
 

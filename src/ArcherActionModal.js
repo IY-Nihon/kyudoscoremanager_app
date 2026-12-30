@@ -395,6 +395,7 @@ const ArcherActionModal = ({
                       onPress={() => set男女の絞り(名)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: 男女の絞り === 名 }}
+                      aria-pressed={男女の絞り === 名}
                     >
                       <Text style={[styles.男女の絞りの字, 男女の絞り === 名 && styles.男女の絞りの字選択中]}>
                         {名 === '全員' ? 名 : 学.性別の名前(名, 決まり)}

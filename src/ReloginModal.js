@@ -19,15 +19,7 @@ const { 色 } = require('./iro.js');
  */
 
 const React = require('react');
-const {
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  StyleSheet,
-  useWindowDimensions,
-} = require('./rn');
+const { Modal, Pressable, ScrollView, Text, View, StyleSheet, useWindowDimensions } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
 const { 団体で入る, 同じ部員で入り直す, 部員のログインの版, 止められている文 } = require('./groupLogin');
@@ -175,6 +167,8 @@ const 入り直しの窓 = () => {
                 }
               }}
               隠す={!部員}
+              // ログインの画面と同じ（保存したパスワード・個人ID を候補に出す）
+              autoComplete="current-password"
               autoCapitalize={部員 ? 'characters' : 'none'}
               autoCorrect={false}
               placeholder={部員 ? '例: K7MP3X' : ''}

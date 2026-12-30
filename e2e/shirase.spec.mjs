@@ -26,10 +26,13 @@ import {
   団体で入る,
   確かに打つ,
   窓の履歴が消えるまで待つ,
+  残った端末を閉じる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { リンクを作る, 共有の荷を組む, 共有の種を作る } from '../src/liveShare.js';
 import { 検査の団体を作る, 管理, 文書の根 } from './emu-dantai.mjs';
+
+test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
 test.skip(process.env.FB_EMULATOR !== '1', '団体を作るので、手元のエミュレーターだけで流す');
 
