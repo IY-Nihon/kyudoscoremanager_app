@@ -145,7 +145,8 @@ const ずれを測る = async () => {
 const 九か所 = async (向き) => {
   端 = await 機.端の大きさ();
   const 出 = [];
-  for (const fy of [0.12, 0.45, 0.9])
+  // Safari の下の帯を叩くと、ページメニューから印刷の画面が開いてアプリを覆う（12/30・16e）。帯の無いホーム画面からのときだけ下の端まで見る
+  for (const fy of [0.12, 0.45, process.env.HOME_KARA ? 0.9 : 0.7])
     for (const fx of [0.15, 0.5, 0.85]) {
       await js('window.__測.測る = true; window.__測.当 = null;');
       const [x, y] = [Math.round(端.width * fx), Math.round(端.height * fy)];
