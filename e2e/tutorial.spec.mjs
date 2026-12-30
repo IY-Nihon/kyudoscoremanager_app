@@ -330,6 +330,40 @@ test('案内：最後まで踏んでも、行き止まりも画面外もはみ�
   expect(await いまの手順(page), '最後まで行っても案内が消えない').toBeNull();
 });
 
+// 案内の途中で端末を横に回すと、青い枠が前の位置に残り、「次へ」が画面の下に切れていた（12/30）。
+// 横向きでは、ロックの説明の吹き出しが記録表を隠していた（同じ日・本人の案B で右の端の縦長の札に）
+test('案内：途中で横に回しても、記録表を隠さず「次へ」が押せる（スマホの側だけ）', async ({ page }) => {
+  test.skip(!指の端末.includes(test.info().project.name), 'スマホの側で見る');
+  test.setTimeout(120_000);
+  const 題 = page.getByText('入力したマスはロックされます', { exact: true });
+  for (let i = 0; i < 40 && !(await 題.isVisible().catch(() => false)); i++) {
+    for (const 文字 of ['続きを見る', '次へ', 'とばす']) {
+      const b = page.getByText(文字, { exact: true }).first();
+      if (await b.isVisible().catch(() => false)) {
+        await 押す(b).catch(() => {});
+        break;
+      }
+    }
+    await page.waitForTimeout(700);
+  }
+  await expect(題).toBeVisible();
+  await page.setViewportSize({ width: 750, height: 340 });
+  await expect
+    .poll(
+      async () => {
+        const [先, 箱] = [await 指す先の枠(page), await 吹き出しの枠(page)];
+        if (!先 || !箱) return '出ていない';
+        if (先.y + 先.h > 340 || 箱.y + 箱.h > 341)
+          return `画面の下に出ている（枠 ${先.y + 先.h}・札 ${箱.y + 箱.h}）`;
+        return 残っている割合(先, 箱) > 0.95 ? '良い' : `隠れている（残り ${残っている割合(先, 箱)}）`;
+      },
+      { timeout: 10_000 }
+    )
+    .toBe('良い');
+  await 押す(page.getByText('次へ', { exact: true }).first());
+  await expect(題).toHaveCount(0);
+});
+
 test('案内：終わると記録表が元に戻り、控えも残らない', async ({ page }) => {
   const 前 = await page.evaluate(() => {
     const o = JSON.parse(
