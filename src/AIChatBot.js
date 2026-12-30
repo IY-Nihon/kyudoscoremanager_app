@@ -20,6 +20,8 @@ const {
   PanResponder,
 } = require('./rn');
 
+const { 読み上げの知らせ } = require('./YomiageBuhin');
+
 const { Ionicons } = require('./ionicons-only');
 const { AIMascot } = require('./AIMascot');
 const 学 = require('./gakunen');
@@ -2178,6 +2180,7 @@ const AIChatBot = () => {
       </Animated.View>
 
       <Modal
+        aria-label="AIアシスタント"
         visible={modalVisible}
         animationType="slide"
         transparent
@@ -2371,6 +2374,9 @@ const AIChatBot = () => {
                   </Text>
                 </View>
               )}
+              <読み上げの知らせ
+                字={isLoading ? 道具の様子 || '考え中' : messages.length > 1 ? '答えが届きました' : ''}
+              />
               {isLoading && (
                 <View
                   style={[

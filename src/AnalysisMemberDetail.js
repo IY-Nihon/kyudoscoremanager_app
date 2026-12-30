@@ -4,6 +4,9 @@ const { 色: 基本色 } = require('./iro.js');
 const React = require('react');
 const { View, Text, ScrollView, TouchableOpacity, Modal, TextInput } = require('./rn');
 
+const { 推移を言葉に } = require('./yomiage');
+const { 図の箱 } = require('./YomiageBuhin');
+
 const { use入れ替える組 } = require('./useIrekae');
 // 比べる相手を学年でまとめる（記録表の人の選択と同じ分け方）
 const { 学年でまとめる } = require('./syncRules');
@@ -207,79 +210,93 @@ const 部員の詳細の窓 = ({
             ))}
           </View>
         </View>
-        <Svg width="100%" height={hHeight} viewBox="0 0 300 150">
-          {目盛たち.map((目盛) => (
-            <React.Fragment key={`grid-compare-${目盛}`}>
-              <Svgの部品.Line
-                x1={paddingX}
-                y1={縦(目盛)}
-                x2={280}
-                y2={縦(目盛)}
-                stroke={基本色.地_濃い}
-                strokeWidth="1"
+        <図の箱
+          印="的中率の比較の図"
+          言葉={推移を言葉に(
+            '的中率の推移の比較',
+            datasetsWithPoints.map((組) => ({
+              名: 組.name,
+              点たち: 組.points.map((点) => ({ 名: 点.label, 値: 点.rate })),
+            }))
+          )}
+          名たち={allLabels}
+          選んだ名={selectedLabel}
+          選ぶ={onSelectLabel}
+        >
+          <Svg width="100%" height={hHeight} viewBox="0 0 300 150">
+            {目盛たち.map((目盛) => (
+              <React.Fragment key={`grid-compare-${目盛}`}>
+                <Svgの部品.Line
+                  x1={paddingX}
+                  y1={縦(目盛)}
+                  x2={280}
+                  y2={縦(目盛)}
+                  stroke={基本色.地_濃い}
+                  strokeWidth="1"
+                />
+                <Svgの部品.Text x={20} y={縦(目盛) + 3} fontSize="8" fill={基本色.灰} textAnchor="end">
+                  {目盛}
+                </Svgの部品.Text>
+              </React.Fragment>
+            ))}
+            {datasetsWithPoints.map((組, idx) => (
+              <Svgの部品.Path
+                key={`path-${idx}`}
+                d={組.path}
+                fill="none"
+                stroke={組.color}
+                strokeWidth={組.isBase ? '2.5' : '2.0'}
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
-              <Svgの部品.Text x={20} y={縦(目盛) + 3} fontSize="8" fill={基本色.灰} textAnchor="end">
-                {目盛}
-              </Svgの部品.Text>
-            </React.Fragment>
-          ))}
-          {datasetsWithPoints.map((組, idx) => (
-            <Svgの部品.Path
-              key={`path-${idx}`}
-              d={組.path}
-              fill="none"
-              stroke={組.color}
-              strokeWidth={組.isBase ? '2.5' : '2.0'}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
-          {/* 押した期間の目印。線が何本も重なるので、縦の帯で示す */}
-          {selectedLabel && allLabels.indexOf(selectedLabel) >= 0 ? (
-            <Svgの部品.Line
-              x1={
-                paddingX +
-                (allLabels.indexOf(selectedLabel) / (allLabels.length > 1 ? allLabels.length - 1 : 1)) *
-                  usableWidth
-              }
-              y1={hHeight - paddingY - usableHeight}
-              x2={
-                paddingX +
-                (allLabels.indexOf(selectedLabel) / (allLabels.length > 1 ? allLabels.length - 1 : 1)) *
-                  usableWidth
-              }
-              y2={hHeight - paddingY}
-              stroke={基本色.橙}
-              strokeWidth="2"
-              strokeDasharray="3 3"
-            />
-          ) : null}
-          {datasetsWithPoints.flatMap((組, dsIdx) =>
-            組.points.map((点, idx) => (
+            ))}
+            {/* 押した期間の目印。線が何本も重なるので、縦の帯で示す */}
+            {selectedLabel && allLabels.indexOf(selectedLabel) >= 0 ? (
+              <Svgの部品.Line
+                x1={
+                  paddingX +
+                  (allLabels.indexOf(selectedLabel) / (allLabels.length > 1 ? allLabels.length - 1 : 1)) *
+                    usableWidth
+                }
+                y1={hHeight - paddingY - usableHeight}
+                x2={
+                  paddingX +
+                  (allLabels.indexOf(selectedLabel) / (allLabels.length > 1 ? allLabels.length - 1 : 1)) *
+                    usableWidth
+                }
+                y2={hHeight - paddingY}
+                stroke={基本色.橙}
+                strokeWidth="2"
+                strokeDasharray="3 3"
+              />
+            ) : null}
+            {datasetsWithPoints.flatMap((組, dsIdx) =>
+              組.points.map((点, idx) => (
+                <Svgの部品.Circle
+                  key={`pt-${dsIdx}-${idx}`}
+                  cx={点.x}
+                  cy={点.y}
+                  // 選んでいる期間の点は大きくする。押せることが伝わるよう、
+                  // 押す的も見た目より広く取る（下の透明な丸）
+                  r={点.label === selectedLabel ? (組.isBase ? '5.5' : '5.0') : 組.isBase ? '3.5' : '3.0'}
+                  fill={組.color}
+                  onPress={() => onSelectLabel && onSelectLabel(点.label === selectedLabel ? null : 点.label)}
+                />
+              ))
+            )}
+            {/* 指で押しやすいよう、見えない広い的を重ねる（本人の線のぶんだけ） */}
+            {(datasetsWithPoints[0] ? datasetsWithPoints[0].points : []).map((点, idx) => (
               <Svgの部品.Circle
-                key={`pt-${dsIdx}-${idx}`}
+                key={`hit-${idx}`}
                 cx={点.x}
                 cy={点.y}
-                // 選んでいる期間の点は大きくする。押せることが伝わるよう、
-                // 押す的も見た目より広く取る（下の透明な丸）
-                r={点.label === selectedLabel ? (組.isBase ? '5.5' : '5.0') : 組.isBase ? '3.5' : '3.0'}
-                fill={組.color}
+                r="11"
+                fill="transparent"
                 onPress={() => onSelectLabel && onSelectLabel(点.label === selectedLabel ? null : 点.label)}
               />
-            ))
-          )}
-          {/* 指で押しやすいよう、見えない広い的を重ねる（本人の線のぶんだけ） */}
-          {(datasetsWithPoints[0] ? datasetsWithPoints[0].points : []).map((点, idx) => (
-            <Svgの部品.Circle
-              key={`hit-${idx}`}
-              cx={点.x}
-              cy={点.y}
-              r="11"
-              fill="transparent"
-              onPress={() => onSelectLabel && onSelectLabel(点.label === selectedLabel ? null : 点.label)}
-            />
-          ))}
-        </Svg>
+            ))}
+          </Svg>
+        </図の箱>
         {拡大を置く ? (
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 2 }}>
             <TouchableOpacity
@@ -314,6 +331,7 @@ const 部員の詳細の窓 = ({
   };
   return (
     <Modal
+      aria-label={詳細の部員 ? `${詳細の部員.name}の分析詳細` : '分析詳細'}
       visible={!!詳細の部員}
       transparent
       animationType="fade"
@@ -715,19 +733,19 @@ const 部員の詳細の窓 = ({
               ) : null}
               {compareMembers.length > 0 ? (
                 <View>
-                  <CompareGraph
-                    baseData={詳細の推移}
-                    baseName={詳細の部員.name}
-                    compareTargets={compareMembers.map((相手) => ({
+                  {CompareGraph({
+                    baseData: 詳細の推移,
+                    baseName: 詳細の部員.name,
+                    compareTargets: compareMembers.map((相手) => ({
                       id: 相手.id,
                       name: 相手.name,
                       data: 推移を数える(相手.id),
-                    }))}
-                    selectedLabel={selectedModalTrendLabel}
-                    onSelectLabel={setSelectedModalTrendLabel}
-                    拡大={推移を拡大}
-                    拡大を置く={推移を拡大を置く}
-                  />
+                    })),
+                    selectedLabel: selectedModalTrendLabel,
+                    onSelectLabel: setSelectedModalTrendLabel,
+                    拡大: 推移を拡大,
+                    拡大を置く: 推移を拡大を置く,
+                  })}
                   <View style={{ marginBottom: 20, marginTop: 20, alignItems: 'center' }}>
                     <Text
                       style={{
@@ -1104,15 +1122,15 @@ const 部員の詳細の窓 = ({
               ) : (
                 <View>
                   <View style={{ marginBottom: 20 }}>
-                    <推移の図
-                      data={詳細の推移}
-                      selectedLabel={selectedModalTrendLabel}
-                      onSelectLabel={setSelectedModalTrendLabel}
-                      onJumpToRecord={(sessionId) => {
+                    {推移の図({
+                      data: 詳細の推移,
+                      selectedLabel: selectedModalTrendLabel,
+                      onSelectLabel: setSelectedModalTrendLabel,
+                      onJumpToRecord: (sessionId) => {
                         詳細の部員を置く(null);
                         goToHistoryRecord(sessionId, 詳細の部員?.id);
-                      }}
-                    />
+                      },
+                    })}
                   </View>
                   <View style={{ marginBottom: 20, alignItems: 'center' }}>
                     <Text

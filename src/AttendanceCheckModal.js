@@ -125,7 +125,14 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
     </View>
   );
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
+    <Modal
+      aria-label="出欠の最終確認"
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      onDismiss={onDismiss}
+    >
       <View style={[styles.overlay, 低い && { padding: 8 }]}>
         <View style={[styles.container, 低い && styles.低い窓]}>
           <View style={[styles.header, 低い && { marginBottom: 4 }]}>

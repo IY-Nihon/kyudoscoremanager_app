@@ -94,7 +94,13 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
     統計を聞いているを置く(false);
   };
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      aria-label="記録の保存"
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={Keyboard.dismiss} />
         <KeyboardAvoidingView behavior={IS_IOS ? 'padding' : undefined} style={styles.窓の置き場}>

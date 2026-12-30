@@ -32,7 +32,7 @@ const ライブ名を決める窓 = ({
   // 続けて押されても 1 回だけ始める（窓が閉じる描き直しの前に 2 回目が届くと、startLiveSync が 2 本重なる）
   const 始めている = React.useRef(false);
   return (
-    <Modal
+    <Modal aria-label={ライブの種類 === 'host' ? 'ライブを開始' : 'ライブに参加'}
       visible={ライブ名の窓}
       transparent
       animationType="fade"
@@ -101,7 +101,7 @@ const ライブ名を決める窓 = ({
                 }}
               >
                 <Text style={{ fontSize: 14, color: 色.墨_66 }}>アクティブなセッション一覧</Text>
-                <TouchableOpacity
+                <TouchableOpacity aria-label="一覧を更新"
                   onPress={() => {
                     useScoreStore.getState().fetchActiveLiveSessions();
                     知らせる('更新しました');

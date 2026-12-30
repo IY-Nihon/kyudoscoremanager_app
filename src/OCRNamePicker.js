@@ -65,7 +65,13 @@ const 名前を割り当てる窓 = ({
     );
   };
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => setPickerTarget(null)}>
+    <Modal
+      aria-label="メンバーを選択"
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={() => setPickerTarget(null)}
+    >
       <View style={styles.pickerOverlay}>
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -91,6 +97,7 @@ const 名前を割り当てる窓 = ({
                 <Text style={styles.guestSubmitBtnText}>決定</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                aria-label="ゲストの入力をやめる"
                 onPress={() => {
                   setIsEnteringGuest(false);
                   setGuestNameInput('');

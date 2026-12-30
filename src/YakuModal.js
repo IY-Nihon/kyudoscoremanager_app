@@ -206,6 +206,7 @@ function YakuModal({ 見える, 閉じる }) {
 
   return (
     <Modal
+      aria-label="部員の役"
       visible={見える}
       transparent
       animationType="fade"

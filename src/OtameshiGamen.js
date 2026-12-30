@@ -56,7 +56,13 @@ function お試しの入口() {
         <Text style={styles.入口の字}>登録せずに試す</Text>
       </Pressable>
       <Text style={styles.入口の説明}>架空の部で、記録・分析・出欠などの機能を触れます</Text>
-      <Modal visible={開いている} transparent animationType="slide" onRequestClose={() => 開くを置く(false)}>
+      <Modal
+        aria-label="どんな部で試しますか"
+        visible={開いている}
+        transparent
+        animationType="slide"
+        onRequestClose={() => 開くを置く(false)}
+      >
         <View style={styles.幕}>
           <流せる窓 style={styles.選ぶ窓} testID="お試しの部を選ぶ">
             <View style={styles.窓の頭}>

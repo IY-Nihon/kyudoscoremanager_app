@@ -598,6 +598,7 @@ const HistoryScreen = () => {
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Pressable
+                aria-label="前の記録"
                 onPress={() => 前後へ('prev')}
                 style={({ hovered }) => [
                   { padding: 4, borderRadius: 20 },
@@ -607,6 +608,7 @@ const HistoryScreen = () => {
                 <Icons.Ionicons name="chevron-back" size={24} color={基本色.青} />
               </Pressable>
               <Pressable
+                aria-label="次の記録"
                 onPress={() => 前後へ('next')}
                 style={({ hovered }) => [
                   { padding: 4, borderRadius: 20 },
@@ -1329,7 +1331,9 @@ const HistoryScreen = () => {
               }}
             >
               <View style={横長 ? null : { flex: 1 }}>
-                <Text style={[styles.listMainTitle, 横長 && styles.横の題]}>過去の記録表</Text>
+                <Text role="heading" aria-level={1} style={[styles.listMainTitle, 横長 && styles.横の題]}>
+                  過去の記録表
+                </Text>
               </View>
               {横長 && 検索の欄}
               {操作たち}
@@ -1576,7 +1580,13 @@ const HistoryScreen = () => {
           />
         </View>
       )}
-      <Modal visible={年度の窓} transparent animationType="fade" onRequestClose={() => 年度の窓を出す(false)}>
+      <Modal
+        aria-label="年度を選択"
+        visible={年度の窓}
+        transparent
+        animationType="fade"
+        onRequestClose={() => 年度の窓を出す(false)}
+      >
         <View style={styles.modalOverlay}>
           {/* 外側を押すと閉じる面は窓の後ろに分ける。窓を包むと、見出しなど窓の中を押しても閉じた */}
           <TouchableOpacity
@@ -1620,6 +1630,7 @@ const HistoryScreen = () => {
         ゴミ箱の選択を切り替える={ゴミ箱の選択を切り替える}
       />
       <Modal
+        aria-label="記録を削除"
         visible={削除の確認}
         transparent
         animationType="fade"
@@ -1664,6 +1675,7 @@ const HistoryScreen = () => {
         </View>
       </Modal>
       <Modal
+        aria-label="記録の編集"
         visible={管理者の品書き}
         transparent
         animationType="fade"

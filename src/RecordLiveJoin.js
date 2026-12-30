@@ -27,6 +27,7 @@ const ライブを始めるか入るかの窓 = ({
   付けられる = true,
 }) => (
   <Modal
+    aria-label="ライブ記録"
     visible={ライブの選び窓}
     transparent
     animationType="fade"
@@ -105,6 +106,7 @@ const 参加のしかたの窓 = ({
   付けられる = true,
 }) => (
   <Modal
+    aria-label="参加のしかた"
     visible={参加のしかたを聞く !== null}
     transparent
     animationType="fade"

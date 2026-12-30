@@ -82,7 +82,27 @@ const Modal = React.forwardRef(function Modal(props, ref) {
 });
 Modal.displayName = 'Modal';
 
-const 差し替え = { Text, TextInput, StyleSheet, Modal, Alert: require('./alertBridge').default };
+/** 押す部品。読み上げの役割（ボタン）と状態を足す（src/yomiage.js・2026-12-31） */
+const { 押す所の足し物 } = require('./yomiage');
+const 押す部品 = (名) => {
+  const 部品 = React.forwardRef(function 押す(props, ref) {
+    return React.createElement(RN[名], Object.assign({ ref }, props, 押す所の足し物(props)));
+  });
+  部品.displayName = 名;
+  return 部品;
+};
+const Pressable = 押す部品('Pressable');
+const TouchableOpacity = 押す部品('TouchableOpacity');
+
+const 差し替え = {
+  Text,
+  TextInput,
+  StyleSheet,
+  Modal,
+  Pressable,
+  TouchableOpacity,
+  Alert: require('./alertBridge').default,
+};
 
 for (const 名 of Object.keys(RN)) {
   if (名 in 差し替え) continue;

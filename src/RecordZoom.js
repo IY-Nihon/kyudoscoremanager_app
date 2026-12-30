@@ -30,7 +30,13 @@ const 拡大率の窓 = ({ setViewScale, 倍率, 拡大選択中, 拡大を選�
   };
   return (
     <>
-      <Modal visible={拡大選択中} transparent animationType="fade" onRequestClose={() => 拡大を選ぶ(false)}>
+      <Modal
+        aria-label="表示の大きさ"
+        visible={拡大選択中}
+        transparent
+        animationType="fade"
+        onRequestClose={() => 拡大を選ぶ(false)}
+      >
         <View
           style={{
             flex: 1,

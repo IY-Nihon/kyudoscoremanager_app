@@ -157,7 +157,7 @@ const 使い方の選び窓 = ({ 見える, 閉じる }) => {
     ) : null;
 
   return (
-    <Modal visible={見える} transparent animationType="fade" onRequestClose={閉じる}>
+    <Modal aria-label="使い方" visible={見える} transparent animationType="fade" onRequestClose={閉じる}>
       <View style={styles.幕}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={閉じる} />
         <View style={styles.窓} testID="使い方の選び窓">

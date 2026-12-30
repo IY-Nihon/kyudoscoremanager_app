@@ -35,7 +35,7 @@ const ゴミ箱の中身の窓 = ({
     ゴミ箱で選んだを置く(new Set());
   };
   return (
-    <Modal visible={ゴミ箱の窓} transparent animationType="slide" onRequestClose={閉じる}>
+    <Modal aria-label="ゴミ箱" visible={ゴミ箱の窓} transparent animationType="slide" onRequestClose={閉じる}>
       <View
         style={{
           flex: 1,
@@ -160,7 +160,7 @@ const ゴミ箱の中身の窓 = ({
                     すべて削除
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={押しやすく} onPress={閉じる}>
+                <TouchableOpacity aria-label="閉じる" style={押しやすく} onPress={閉じる}>
                   <Icons.Ionicons name="close" size={24} color={色.黒} />
                 </TouchableOpacity>
               </View>
@@ -224,6 +224,7 @@ const ゴミ箱の中身の窓 = ({
                     >
                       {ゴミ箱を編集中 && (
                         <TouchableOpacity
+                          aria-label={ゴミ箱で選んだ.has(記録.id) ? '選ぶのをやめる' : '選ぶ'}
                           onPress={() => ゴミ箱の選択を切り替える(記録.id)}
                           style={{ marginRight: 12, paddingVertical: 4 }}
                         >

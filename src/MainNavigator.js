@@ -176,19 +176,30 @@ function ホームバーの余白() {
  * inert を付けると、中身と流した位置はそのままで、焦点も押すことも受けなくなる。React Native Web の View は inert を
  * 渡さないので、DOM に直に付ける
  */
-const 見えないと触れない箱 = ({ children }) => {
+const 見えないと触れない箱 = ({ 名, children }) => {
   const 今ここ = Navigation.useIsFocused();
   const 箱 = React.useRef(null);
   React.useLayoutEffect(() => {
-    if (IS_WEB && 箱.current) 箱.current.inert = !今ここ;
-  }, [今ここ]);
+    if (!IS_WEB || !箱.current) return;
+    箱.current.inert = !今ここ;
+    // 見えている画面を、読み上げの目印（main）にする。上のタブを飛ばして中身へ行ける
+    if (今ここ) {
+      箱.current.setAttribute('role', 'main');
+      箱.current.setAttribute('aria-label', 名);
+    } else {
+      箱.current.removeAttribute('role');
+      箱.current.removeAttribute('aria-label');
+    }
+  }, [今ここ, 名]);
   return (
     <View ref={箱} style={{ flex: 1 }}>
       {children}
     </View>
   );
 };
-const 画面の包み = ({ children }) => <見えないと触れない箱>{children}</見えないと触れない箱>;
+const 画面の包み = ({ children, route: 道 }) => (
+  <見えないと触れない箱 名={道.name}>{children}</見えないと触れない箱>
+);
 
 const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
   // 帯の幅で並べ方を決める。どのタブも「絵＋名前」にすると、団体の 6 タブは 340〜360px、

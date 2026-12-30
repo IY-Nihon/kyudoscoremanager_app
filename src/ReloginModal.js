@@ -131,7 +131,13 @@ const 入り直しの窓 = () => {
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={あとで}>
+    <Modal
+      aria-label="ログインし直してください"
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={あとで}
+    >
       <View style={styles.外}>
         {/* 横向きのスマホや、キーボードが出て高さが足りないときは流せるように（窓が画面からはみ出さない） */}
         <ScrollView

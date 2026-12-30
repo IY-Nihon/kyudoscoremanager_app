@@ -15,6 +15,7 @@ const {
   Image,
   Modal,
 } = require('./rn');
+const { 誤りの結び付け } = require('./yomiage');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { 流せる窓 } = require('./NagaseruMado');
 const 登 = require('./touroku');
@@ -182,6 +183,7 @@ const 誤りの文 = (誤り) => {
  */
 function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り, 誤りを消す, onChangeText, ...入力 }) {
   const 合言葉 = typeof 見せるを置く === 'function';
+  const 誤りの印 = React.useId();
   return (
     <View style={styles.inputGroup}>
       <Text style={styles.label}>{名}</Text>
@@ -189,6 +191,7 @@ function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り,
         {絵 ? <Icons.Ionicons name={絵} size={20} color={色.灰} style={styles.inputIcon} /> : null}
         <TextInput
           aria-label={名}
+          {...誤りの結び付け(誤りの印, 誤り)}
           style={styles.input}
           placeholderTextColor={色.灰}
           {...(合言葉 ? { secureTextEntry: !見せる } : null)}
@@ -212,7 +215,7 @@ function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り,
         ) : null}
       </View>
       {誤り ? (
-        <Text style={styles.入力の注意} testID={`入力の誤り-${名}`} accessibilityLiveRegion="polite">
+        <Text nativeID={誤りの印} style={styles.入力の注意} testID={`入力の誤り-${名}`} accessibilityLiveRegion="polite">
           {誤り}
         </Text>
       ) : 注意 ? (
@@ -783,7 +786,7 @@ const LoginScreen = () => {
     <View style={styles.container}>
       <KyudoBackgroundAnimation />
       {/* メールのリンクを送った。届いたリンクを押すと続きが開く（同じブラウザなら、この画面も自動で進む） */}
-      <Modal
+      <Modal aria-label="メールを送りました"
         visible={!!リンクを送った宛先 && !登録のリンク}
         transparent
         animationType="fade"
@@ -825,7 +828,7 @@ const LoginScreen = () => {
         </View>
       </Modal>
       {/* リンクを押して開いた。パスワードを決めて団体を作る（団体名・種類はリンクが運んできた） */}
-      <Modal visible={!!登録のリンク} transparent animationType="fade" onRequestClose={() => 登録のリンクを置く(null)}>
+      <Modal aria-label={リンクが切れた ? 'このリンクは使えません' : 'パスワードを決める'} visible={!!登録のリンク} transparent animationType="fade" onRequestClose={() => 登録のリンクを置く(null)}>
         <View style={styles.確認の外}>
           <流せる窓 style={styles.確認の箱} testID="パスワードを決めて作る窓">
             <Text style={styles.確認の見出し}>{リンクが切れた ? 'このリンクは使えません' : 'パスワードを決める'}</Text>
@@ -887,7 +890,7 @@ const LoginScreen = () => {
         </View>
       </Modal>
       {/* Google で選んだメールの団体がもうあるが、口座にパスワードが無い（Firebase が外した）。その場で決めて入る（A27） */}
-      <Modal
+      <Modal aria-label="パスワードを決めてください"
         visible={!!パスワードを決め直す}
         transparent
         animationType="fade"

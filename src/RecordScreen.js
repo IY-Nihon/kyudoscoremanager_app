@@ -13,6 +13,7 @@ const {
   Animated,
   PanResponder,
 } = require('./rn');
+const { 読み上げの知らせ } = require('./YomiageBuhin');
 const { IS_WEB } = require('./IS_WEB');
 const { use横流し } = require('./yokoNagashi');
 const { useScoreStore } = require('./useScoreStore');
@@ -2113,8 +2114,9 @@ const RecordScreen = () => {
         付けられる={!役で付けられない}
       />
       <アプリ内の確認の窓 確認={確認} 確認を置く={確認を置く} />
+      <読み上げの知らせ 字={知らせ} testID="記録の知らせの読み上げ" />
       {知らせ ? (
-        <View style={styles.feedbackOverlay}>
+        <View style={styles.feedbackOverlay} aria-hidden>
           <Text style={styles.feedbackText}>{知らせ}</Text>
         </View>
       ) : null}

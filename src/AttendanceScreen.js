@@ -762,7 +762,9 @@ const AttendanceScreen = () => {
       ) : (
         <>
           <View style={styles.header}>
-            <Text style={styles.title}>出欠管理</Text>
+            <Text role="heading" aria-level={1} style={styles.title}>
+              出欠管理
+            </Text>
             {切り替え}
           </View>
           {範囲}
@@ -877,6 +879,7 @@ const AttendanceScreen = () => {
       )}
       {selectedMember && (
         <Modal
+          aria-label={selectedMember ? `${selectedMember.name}の出欠` : '出欠'}
           visible
           transparent
           animationType="slide"

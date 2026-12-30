@@ -2111,7 +2111,11 @@ const OCRRecordModal = ({
           <Text style={styles.recordScoreText}>
             {hits}/{shots || 合わせる射数}
           </Text>
-          <TouchableOpacity onPress={() => removeRecordRow(rIdx)} style={styles.recordRemoveBtn}>
+          <TouchableOpacity
+            aria-label={`${rIdx + 1}行目を消す`}
+            onPress={() => removeRecordRow(rIdx)}
+            style={styles.recordRemoveBtn}
+          >
             <Ionicons name="trash-outline" size={18} color={色.赤} />
           </TouchableOpacity>
         </View>
@@ -2239,6 +2243,7 @@ const OCRRecordModal = ({
 
   return (
     <Modal
+      aria-label={mode === 'record' ? '画像から記録を読み取る' : '画像から立ち順を登録'}
       visible={visible}
       animationType="slide"
       transparent
@@ -2337,7 +2342,11 @@ const OCRRecordModal = ({
                   {images.map((img, idx) => (
                     <View key={idx} style={styles.thumbWrap}>
                       <Image source={{ uri: img.uri }} style={styles.thumb} />
-                      <TouchableOpacity style={styles.thumbRemove} onPress={() => removeImage(idx)}>
+                      <TouchableOpacity
+                        aria-label={`${idx + 1}枚目の画像を外す`}
+                        style={styles.thumbRemove}
+                        onPress={() => removeImage(idx)}
+                      >
                         <Ionicons name="close-circle" size={20} color={色.赤} />
                       </TouchableOpacity>
                       <Text style={styles.thumbLabel}>{idx + 1}枚目</Text>

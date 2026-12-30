@@ -18,6 +18,8 @@ import {
   useWindowDimensions,
 } from './rn';
 import { Ionicons } from './ionicons-only';
+import { 矢所を言葉に } from './yomiage';
+import { 読み上げの知らせ } from './YomiageBuhin';
 
 import { useストアの一部 } from './storeSlice';
 
@@ -96,9 +98,12 @@ export const ArrowLocationPopover = ({
   const [previewPos, setPreviewPos] = useState(null);
   // タッチ操作中はマウスの合成イベント（ゴーストクリック等）を無視するためのフラグ
   const isTouchDraggingRef = useRef(false);
+  // キーボードで置いたときの読み上げ
+  const [置いた知らせ, 置いた知らせを置く] = useState('');
   // 開き直したとき・別のますで開いたときは、前の仮の点（指でなぞっていた下絵）を残さない
   useEffect(() => {
     setPreviewPos(null);
+    置いた知らせを置く('');
     isTouchDraggingRef.current = false;
   }, [visible, archerId, shotIndex]);
 
@@ -160,6 +165,40 @@ export const ArrowLocationPopover = ({
 
     // 的の種類も一緒に残す（あとで的ごとに分けて見られるように）
     updateArrowLocation(archerId, shotIndex, { x: normalizedX, y: normalizedY, targetType: arrowTargetType });
+  };
+
+  // --- キーボード操作: 矢印で仮の点を動かし（Shift で細かく）、Enter か Space で置く（2026-12-31） ---
+  const handleKeyDown = (event) => {
+    const 鍵 = event.key || (event.nativeEvent && event.nativeEvent.key);
+    const 向き = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[鍵];
+    const 置いてある = 表示する矢所[shotIndex];
+    const 今 =
+      previewPos ||
+      (置いてある && Number.isFinite(置いてある.x) && Number.isFinite(置いてある.y)
+        ? { normalizedX: 置いてある.x, normalizedY: 置いてある.y }
+        : // ×は的の外から始める
+          { normalizedX: 0, normalizedY: currentMark === '×' ? -1.15 : 0 });
+    const 端 = touchAreaRadius / targetRadius;
+    const 置ける形 = (x, y) => {
+      const 収める = (数) => Math.max(-端, Math.min(端, Math.round(数 * 100) / 100));
+      const [横, 縦] = [収める(x), 収める(y)];
+      return { normalizedX: 横, normalizedY: 縦, isInside: Math.hypot(横, 縦) <= 1 };
+    };
+    if (向き) {
+      event.preventDefault();
+      const 幅 = event.shiftKey ? 0.02 : 0.1;
+      setPreviewPos(置ける形(今.normalizedX + 向き[0] * 幅, 今.normalizedY + 向き[1] * 幅));
+    } else if (鍵 === 'Enter' || 鍵 === ' ') {
+      event.preventDefault();
+      const 所 = 置ける形(今.normalizedX, 今.normalizedY);
+      commitPosition(所.normalizedX, 所.normalizedY, 所.isInside);
+      置いた知らせを置く(
+        (currentMark === '○') === 所.isInside
+          ? `置きました。${矢所を言葉に({ x: 所.normalizedX, y: 所.normalizedY })}`
+          : ''
+      );
+      setPreviewPos(null);
+    }
   };
 
   // --- マウス操作: 動かすたびに追従プレビュー、マウスを離した位置で確定 ---
@@ -303,7 +342,7 @@ export const ArrowLocationPopover = ({
   const 頭の行 = (
     <View style={[styles.header, 横並び && { marginBottom: 8 }]}>
       <Text style={styles.headerTitle}>矢所の記録 ({`${題の射番 + 1}射目`})</Text>
-      <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+      <TouchableOpacity onPress={onClose} aria-label="閉じる" style={styles.closeBtn}>
         <Ionicons name="close" size={24} color={色.灰} />
       </TouchableOpacity>
     </View>
@@ -349,6 +388,10 @@ export const ArrowLocationPopover = ({
       <View
         ref={touchAreaRef}
         testID="矢所の的"
+        tabIndex={0}
+        role="application"
+        aria-label={`的。矢印キーで点を動かし、Enter で置きます。${矢所を言葉に(表示する矢所[shotIndex]) || 'まだ置いていません'}`}
+        onKeyDown={handleKeyDown}
         style={[styles.touchArea, 倍 !== 1 && { width: touchAreaSize, height: touchAreaSize }]}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
@@ -447,9 +490,20 @@ export const ArrowLocationPopover = ({
   );
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      aria-label="矢所の記録"
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={styles.modalOverlay}>
         <Pressable style={styles.backdropTouch} onPress={onClose} />
+        <読み上げの知らせ
+          字={
+            previewPos ? 矢所を言葉に({ x: previewPos.normalizedX, y: previewPos.normalizedY }) : 置いた知らせ
+          }
+        />
 
         <View
           style={[

@@ -224,7 +224,13 @@ const ArcherActionModal = ({
   );
   const 画面の高さ = Dimensions.get('window').height;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      aria-label="射手の操作"
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={styles.fullScreen}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
         <View style={[styles.menuContainer, { maxHeight: 0.7 * 画面の高さ }]}>
@@ -291,6 +297,7 @@ const ArcherActionModal = ({
                         <Text style={styles.guestConfirmText}>決定</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
+                        aria-label="ゲストの入力をやめる"
                         onPress={() => {
                           客名の入力中を置く(false);
                           客名の下書きを置く('');
@@ -378,7 +385,7 @@ const ArcherActionModal = ({
                     placeholderTextColor={色.灰}
                   />
                   {検索の文 !== '' && (
-                    <TouchableOpacity onPress={() => 検索の文を置く('')}>
+                    <TouchableOpacity aria-label="検索の字を消す" onPress={() => 検索の文を置く('')}>
                       <Icons.Ionicons name="close-circle" size={18} color={色.区切り} />
                     </TouchableOpacity>
                   )}

@@ -4,6 +4,8 @@ const { 色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
 const React = require('react');
 const { View, Text, ScrollView, TouchableOpacity, TextInput, useWindowDimensions } = require('./rn');
+const { 推移を言葉に } = require('./yomiage');
+const { 図の箱 } = require('./YomiageBuhin');
 const 案内 = require('./TutorialGuide');
 // 「自分が写っているか」の判定。履歴画面・案内の見本と同じものを使う
 const { 自分の記録か } = require('./syncRules');
@@ -559,47 +561,55 @@ const AnalysisScreen = ({ navigation }) => {
             </View>
           )}
         </View>
-        <Svg width="100%" height={高さ} viewBox="0 0 300 150">
-          {[0, 25, 50, 75, 100].map((目盛) => (
-            <React.Fragment key={`grid-${目盛}`}>
-              <Svgの部品.Line
-                x1={余白}
-                y1={高さ - (余白 + (目盛 / 100) * 描く高さ)}
-                x2={280}
-                y2={高さ - (余白 + (目盛 / 100) * 描く高さ)}
-                stroke={色.地_濃い}
-                strokeWidth="1"
-              />
-              <Svgの部品.Text
-                x={15}
-                y={高さ - (余白 + (目盛 / 100) * 描く高さ) + 4}
-                fontSize="8"
-                fill={色.灰}
-                textAnchor="end"
-              >
-                {目盛}
-              </Svgの部品.Text>
-            </React.Fragment>
-          ))}
-          <Svgの部品.Path
-            d={線}
-            fill="none"
-            stroke={色.青}
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {点たち.map((点, 番) => (
-            <Svgの部品.Circle
-              key={`point-${番}`}
-              cx={点.x}
-              cy={点.y}
-              r={選んだ番 === 番 ? '6' : '4'}
-              fill={選んだ番 === 番 ? 色.橙 : 色.青}
-              onPress={() => 点を選ぶ(番)}
+        <図の箱
+          印="的中率の推移の図"
+          言葉={推移を言葉に('的中率の推移', [{ 点たち: data.map((点) => ({ 名: 点.label, 値: 点.rate })) }])}
+          名たち={data.map((点) => 点.label)}
+          選んだ名={selectedLabel}
+          選ぶ={onSelectLabel}
+        >
+          <Svg width="100%" height={高さ} viewBox="0 0 300 150">
+            {[0, 25, 50, 75, 100].map((目盛) => (
+              <React.Fragment key={`grid-${目盛}`}>
+                <Svgの部品.Line
+                  x1={余白}
+                  y1={高さ - (余白 + (目盛 / 100) * 描く高さ)}
+                  x2={280}
+                  y2={高さ - (余白 + (目盛 / 100) * 描く高さ)}
+                  stroke={色.地_濃い}
+                  strokeWidth="1"
+                />
+                <Svgの部品.Text
+                  x={15}
+                  y={高さ - (余白 + (目盛 / 100) * 描く高さ) + 4}
+                  fontSize="8"
+                  fill={色.灰}
+                  textAnchor="end"
+                >
+                  {目盛}
+                </Svgの部品.Text>
+              </React.Fragment>
+            ))}
+            <Svgの部品.Path
+              d={線}
+              fill="none"
+              stroke={色.青}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
-          ))}
-        </Svg>
+            {点たち.map((点, 番) => (
+              <Svgの部品.Circle
+                key={`point-${番}`}
+                cx={点.x}
+                cy={点.y}
+                r={選んだ番 === 番 ? '6' : '4'}
+                fill={選んだ番 === 番 ? 色.橙 : 色.青}
+                onPress={() => 点を選ぶ(番)}
+              />
+            ))}
+          </Svg>
+        </図の箱>
         {選んだ番 !== null && data[選んだ番] && (
           <View style={styles.pointDetailCard}>
             <View
@@ -614,7 +624,7 @@ const AnalysisScreen = ({ navigation }) => {
                 {data[選んだ番].label}
                 {' の詳細'}
               </Text>
-              <TouchableOpacity onPress={() => 点を選ぶ(null)}>
+              <TouchableOpacity aria-label="詳細を閉じる" onPress={() => 点を選ぶ(null)}>
                 <Icons.Ionicons name="close-circle" size={20} color={色.灰_薄い} />
               </TouchableOpacity>
             </View>
@@ -692,7 +702,9 @@ const AnalysisScreen = ({ navigation }) => {
   );
   const 題とふりかえり = (
     <>
-      <Text style={[styles.title, 横長 && styles.横の題]}>的中分析</Text>
+      <Text role="heading" aria-level={1} style={[styles.title, 横長 && styles.横の題]}>
+        的中分析
+      </Text>
       {自分の分だけ || !振返の年 ? null : (
         <TouchableOpacity
           testID="振返を開く"
@@ -837,24 +849,32 @@ const AnalysisScreen = ({ navigation }) => {
           )}
           {期間の種類 === '月ごと' && (
             <View style={styles.monthNav}>
-              <TouchableOpacity style={styles.monthNavBtn} onPress={() => 月を動かす(-1)}>
+              <TouchableOpacity aria-label="前の月" style={styles.monthNavBtn} onPress={() => 月を動かす(-1)}>
                 <Icons.Ionicons name="chevron-back" size={20} color={色.青} />
               </TouchableOpacity>
               <Text style={styles.monthNavText}>
                 {`${学.年度(new Date(見ている年, 見ている月 - 1, 1))}年度`} {見ている月}月
               </Text>
-              <TouchableOpacity style={styles.monthNavBtn} onPress={() => 月を動かす(1)}>
+              <TouchableOpacity aria-label="次の月" style={styles.monthNavBtn} onPress={() => 月を動かす(1)}>
                 <Icons.Ionicons name="chevron-forward" size={20} color={色.青} />
               </TouchableOpacity>
             </View>
           )}
           {期間の種類 === '年度' && (
             <View style={styles.monthNav}>
-              <TouchableOpacity style={styles.monthNavBtn} onPress={() => 年度を動かす(-1)}>
+              <TouchableOpacity
+                aria-label="前の年度"
+                style={styles.monthNavBtn}
+                onPress={() => 年度を動かす(-1)}
+              >
                 <Icons.Ionicons name="chevron-back" size={20} color={色.青} />
               </TouchableOpacity>
               <Text style={styles.monthNavText}>{見ている年度}年度</Text>
-              <TouchableOpacity style={styles.monthNavBtn} onPress={() => 年度を動かす(1)}>
+              <TouchableOpacity
+                aria-label="次の年度"
+                style={styles.monthNavBtn}
+                onPress={() => 年度を動かす(1)}
+              >
                 <Icons.Ionicons name="chevron-forward" size={20} color={色.青} />
               </TouchableOpacity>
             </View>
@@ -1017,12 +1037,12 @@ const AnalysisScreen = ({ navigation }) => {
                 </Text>
               </View>
             </View>
-            <推移の図
-              data={自分の推移}
-              selectedLabel={selectedTrendLabel}
-              onSelectLabel={setSelectedTrendLabel}
-              onJumpToRecord={(sessionId) => goToHistoryRecord(sessionId, myMemberId)}
-            />
+            {推移の図({
+              data: 自分の推移,
+              selectedLabel: selectedTrendLabel,
+              onSelectLabel: setSelectedTrendLabel,
+              onJumpToRecord: (sessionId) => goToHistoryRecord(sessionId, myMemberId),
+            })}
             <View style={{ marginTop: 20, alignItems: 'center' }}>
               <Text style={[styles.sectionSubTitle, { alignSelf: 'flex-start' }]}>
                 {selectedTrendLabel ? `矢所の傾向 (${selectedTrendLabel})` : '矢所の傾向 (集計)'}
@@ -1101,7 +1121,11 @@ const AnalysisScreen = ({ navigation }) => {
                 onChangeText={名前の検索を置く}
               />
               {!!名前の検索 && (
-                <TouchableOpacity onPress={() => 名前の検索を置く('')} style={{ padding: 4 }}>
+                <TouchableOpacity
+                  aria-label="検索の字を消す"
+                  onPress={() => 名前の検索を置く('')}
+                  style={{ padding: 4 }}
+                >
                   <Icons.Ionicons name="close-circle" size={18} color={色.灰_薄い} />
                 </TouchableOpacity>
               )}

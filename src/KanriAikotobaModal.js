@@ -306,7 +306,7 @@ function KanriAikotobaModal({
   }
 
   return (
-    <Modal visible={見える} transparent animationType="fade" onRequestClose={閉じる}>
+    <Modal aria-label={題} visible={見える} transparent animationType="fade" onRequestClose={閉じる}>
       <View style={形.地}>
         <流せる窓 style={形.窓} testID="管理者の合言葉の窓">
           <Text style={形.題}>{題}</Text>

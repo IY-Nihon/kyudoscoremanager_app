@@ -241,7 +241,13 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
   };
   return (
     <>
-      <Modal visible={見える} transparent animationType="fade" onRequestClose={() => 閉じる()}>
+      <Modal
+        aria-label="Excel形式で書き出し"
+        visible={見える}
+        transparent
+        animationType="fade"
+        onRequestClose={() => 閉じる()}
+      >
         <View style={styles.modalBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => 閉じる()} />
           <流せる窓 style={[styles.modalContent, { maxHeight: '94%' }]}>

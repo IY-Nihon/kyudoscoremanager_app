@@ -392,7 +392,9 @@ const SettingsScreen = ({ navigation } = {}) => {
       <ScrollView style={styles.container} ref={流す}>
         {中の画面 === null ? (
           <>
-            <Text style={styles.headerTitle}>設定</Text>
+            <Text role="heading" aria-level={1} style={styles.headerTitle}>
+              設定
+            </Text>
             {/* いちばん上の札：団体ID / 団体名・ログインの種類・役（名前は今のまま。ログイン画面と使い方の一覧が引いている） */}
             {節(
               null,
@@ -864,7 +866,9 @@ const SettingsScreen = ({ navigation } = {}) => {
               <Icons.Ionicons name="chevron-back" size={22} color={基本色.青} />
               <Text style={{ fontSize: 17, color: 基本色.青 }}>設定</Text>
             </Pressable>
-            <Text style={[styles.headerTitle, { marginTop: 4 }]}>{中の画面の題[中の画面]}</Text>
+            <Text role="heading" aria-level={1} style={[styles.headerTitle, { marginTop: 4 }]}>
+              {中の画面の題[中の画面]}
+            </Text>
             {中の画面 === '団体の設定' && (
               <>
                 {節(
@@ -1358,6 +1362,7 @@ const SettingsScreen = ({ navigation } = {}) => {
       </ScrollView>
       <データの書き出し窓 見える={書き出しの窓} 閉じる={() => 書き出しの窓を出す(false)} />
       <Modal
+        aria-label="アカウントを削除する"
         visible={削除の窓}
         transparent
         animationType="fade"
@@ -1502,6 +1507,7 @@ const SettingsScreen = ({ navigation } = {}) => {
         }}
       />
       <Modal
+        aria-label="ログアウト"
         visible={ログアウトの窓}
         transparent
         animationType="fade"
@@ -1587,7 +1593,13 @@ const SettingsScreen = ({ navigation } = {}) => {
         </View>
       </Modal>
       <使い方の選び窓 見える={使い方の窓} 閉じる={() => 使い方の窓を出す(false)} />
-      <Modal visible={外観の窓} transparent animationType="fade" onRequestClose={() => 外観の窓を出す(false)}>
+      <Modal
+        aria-label="外観"
+        visible={外観の窓}
+        transparent
+        animationType="fade"
+        onRequestClose={() => 外観の窓を出す(false)}
+      >
         <View style={styles.modalBackdrop}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
@@ -1644,6 +1656,7 @@ const SettingsScreen = ({ navigation } = {}) => {
         </View>
       </Modal>
       <Modal
+        aria-label="運用ガイド"
         visible={ガイドの窓}
         transparent
         animationType="fade"
@@ -1695,7 +1708,13 @@ const SettingsScreen = ({ navigation } = {}) => {
           </流せる窓>
         </View>
       </Modal>
-      <Modal visible={種類の窓} transparent animationType="fade" onRequestClose={() => 種類の窓を出す(false)}>
+      <Modal
+        aria-label="団体の種類"
+        visible={種類の窓}
+        transparent
+        animationType="fade"
+        onRequestClose={() => 種類の窓を出す(false)}
+      >
         <View style={styles.modalBackdrop}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
@@ -1724,7 +1743,13 @@ const SettingsScreen = ({ navigation } = {}) => {
           </流せる窓>
         </View>
       </Modal>
-      <Modal visible={月の窓} transparent animationType="fade" onRequestClose={() => 月の窓を出す(false)}>
+      <Modal
+        aria-label="年度の始まり"
+        visible={月の窓}
+        transparent
+        animationType="fade"
+        onRequestClose={() => 月の窓を出す(false)}
+      >
         <View style={styles.modalBackdrop}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}

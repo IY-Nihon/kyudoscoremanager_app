@@ -53,7 +53,7 @@ const 部のふりかえりの窓 = ({ 年, 閉じる }) => {
     [sessions, members, alumni, 年]
   );
   return (
-    <Modal visible animationType="slide" onRequestClose={閉じる}>
+    <Modal aria-label={`${年}年のふりかえり`} visible animationType="slide" onRequestClose={閉じる}>
       <View style={styles.地} testID="振返の窓">
         <View style={styles.頭}>
           <View style={styles.幅}>

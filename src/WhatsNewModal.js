@@ -1506,7 +1506,7 @@ const WhatsNewModal = () => {
   if (!checkedStorage || !visible) return null;
 
   return (
-    <Modal visible animationType="fade" transparent onRequestClose={handleClose}>
+    <Modal aria-label="お知らせ" visible animationType="fade" transparent onRequestClose={handleClose}>
       <View style={styles.overlay}>
         {/*
           背景を押しても閉じられるようにする。読むだけの窓なので、

@@ -7,6 +7,8 @@
 
 const React = require('react');
 const { View, Text, TouchableOpacity, ScrollView, Modal, StyleSheet, useWindowDimensions } = require('./rn');
+const { 図を言葉に } = require('./yomiage');
+const { 図の箱 } = require('./YomiageBuhin');
 const Svgの部品 = require('react-native-svg');
 const Svg = Svgの部品.default ?? Svgの部品;
 const { ArrowLocationView } = require('./ArrowLocationView');
@@ -278,127 +280,142 @@ function 折れ線({ 図, 大きく, 零を選ぶ, 零を選ぶを置く }) {
     <View>
       <View style={[styles.図の箱, { height: H }]} onLayout={測る}>
         {W > 0 ? (
-          <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-            {目盛り.map((v) => (
-              <React.Fragment key={`目盛り-${v}`}>
-                <Svgの部品.Line x1={左} x2={W - 右} y1={y(v)} y2={y(v)} stroke={色.地_濃い} strokeWidth="1" />
-                <Svgの部品.Text
-                  fontFamily={図の字体}
-                  x={左 - 4}
-                  y={y(v) + 字 * 0.35}
-                  fontSize={字}
-                  fill={色.灰}
-                  textAnchor="end"
-                >
-                  {`${v}${図.単位}`}
-                </Svgの部品.Text>
-              </React.Fragment>
-            ))}
-            {通算 != null ? (
-              <Svgの部品.Line
-                x1={左}
-                x2={W - 右}
-                y1={y(通算)}
-                y2={y(通算)}
-                stroke={色.灰}
-                strokeWidth="1.2"
-                strokeDasharray="4 3"
-                testID="通算の線"
-              />
-            ) : null}
-            {名たち.map((名, i) =>
-              i % 間 === 0 || (i === 名たち.length - 1 && ((i % 間) * 内の幅) / 数 >= 名の幅) ? (
-                <Svgの部品.Text
-                  fontFamily={図の字体}
-                  key={`名-${i}`}
-                  x={x(i)}
-                  y={H - 6}
-                  fontSize={字}
-                  fill={色.灰}
-                  textAnchor={i === 名たち.length - 1 && 名たち.length > 1 ? 'end' : 'middle'}
-                >
-                  {短い名(名)}
-                </Svgの部品.Text>
-              ) : null
-            )}
-            {図.系列.map((系列, 番) => {
-              const 線の色 = 系列の色[番 % 系列の色.length];
-              const 位置 = (点) => 名たち.indexOf(点.x);
-              const 道 = 系列.点
-                .filter((点) => 位置(点) >= 0)
-                .map((点, i) => `${i ? 'L' : 'M'}${x(位置(点))},${y(点.y)}`)
-                .join(' ');
-              return (
-                <React.Fragment key={`系列-${番}`}>
-                  {一本 && 名たち.length > 1 && 道 ? (
-                    // 線が 1 本のときは、線の下をうすく塗る（推移が目で追いやすい）
-                    <Svgの部品.Path
-                      d={`${道} L${x(位置(系列.点.filter((点) => 位置(点) >= 0).slice(-1)[0]))},${y(低)} L${x(位置(系列.点.find((点) => 位置(点) >= 0)))},${y(低)} Z`}
-                      fill={線の色}
-                      fillOpacity={0.07}
-                    />
-                  ) : null}
-                  <Svgの部品.Path d={道} fill="none" stroke={線の色} strokeWidth="2" strokeLinejoin="round" />
-                  {系列.点.map((点, i) => {
-                    if (位置(点) < 0) return null;
-                    const 数を付ける = 番 === 0 && 数の置き場.has(i);
-                    return (
-                      <React.Fragment key={`点-${番}-${i}`}>
-                        {丸を描く || 数を付ける ? (
-                          <Svgの部品.Circle
-                            cx={x(位置(点))}
-                            cy={y(点.y)}
-                            r={丸の半径}
-                            fill={線の色}
-                            stroke={色.白}
-                            strokeWidth="1.5"
-                          />
-                        ) : null}
-                      </React.Fragment>
-                    );
-                  })}
+          <図の箱 言葉={図を言葉に(図)}>
+            <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+              {目盛り.map((v) => (
+                <React.Fragment key={`目盛り-${v}`}>
+                  <Svgの部品.Line
+                    x1={左}
+                    x2={W - 右}
+                    y1={y(v)}
+                    y2={y(v)}
+                    stroke={色.地_濃い}
+                    strokeWidth="1"
+                  />
+                  <Svgの部品.Text
+                    fontFamily={図の字体}
+                    x={左 - 4}
+                    y={y(v) + 字 * 0.35}
+                    fontSize={字}
+                    fill={色.灰}
+                    textAnchor="end"
+                  >
+                    {`${v}${図.単位}`}
+                  </Svgの部品.Text>
                 </React.Fragment>
-              );
-            })}
-            {端の名の置き場.map((置き場) => (
-              <Svgの部品.Text
-                key={`端の名-${置き場.番}`}
-                fontFamily={図の字体}
-                x={W - 右 + 6}
-                y={置き場.y + 字 * 0.35}
-                fontSize={字}
-                fontWeight="bold"
-                fill={系列の色[置き場.番 % 系列の色.length]}
-                textAnchor="start"
-              >
-                {端の名(図.系列[置き場.番].名)}
-              </Svgの部品.Text>
-            ))}
-            {選んだ点 && 大きく ? (
-              <Svgの部品.Circle
-                cx={点の座標[選んだ点[0]][選んだ点[1]].x}
-                cy={点の座標[選んだ点[0]][選んだ点[1]].y}
-                r={丸の半径 + 3}
-                fill="none"
-                stroke={系列の色[選んだ点[0] % 系列の色.length]}
-                strokeWidth="2"
-              />
-            ) : null}
-            {[...数の置き場].map(([i, 置き場]) => (
-              <Svgの部品.Text
-                key={`数-${i}`}
-                fontFamily={図の字体}
-                x={置き場.x}
-                y={置き場.y}
-                fontSize={値の字}
-                fontWeight="bold"
-                fill={色.文字}
-                textAnchor="middle"
-              >
-                {置き場.字}
-              </Svgの部品.Text>
-            ))}
-          </Svg>
+              ))}
+              {通算 != null ? (
+                <Svgの部品.Line
+                  x1={左}
+                  x2={W - 右}
+                  y1={y(通算)}
+                  y2={y(通算)}
+                  stroke={色.灰}
+                  strokeWidth="1.2"
+                  strokeDasharray="4 3"
+                  testID="通算の線"
+                />
+              ) : null}
+              {名たち.map((名, i) =>
+                i % 間 === 0 || (i === 名たち.length - 1 && ((i % 間) * 内の幅) / 数 >= 名の幅) ? (
+                  <Svgの部品.Text
+                    fontFamily={図の字体}
+                    key={`名-${i}`}
+                    x={x(i)}
+                    y={H - 6}
+                    fontSize={字}
+                    fill={色.灰}
+                    textAnchor={i === 名たち.length - 1 && 名たち.length > 1 ? 'end' : 'middle'}
+                  >
+                    {短い名(名)}
+                  </Svgの部品.Text>
+                ) : null
+              )}
+              {図.系列.map((系列, 番) => {
+                const 線の色 = 系列の色[番 % 系列の色.length];
+                const 位置 = (点) => 名たち.indexOf(点.x);
+                const 道 = 系列.点
+                  .filter((点) => 位置(点) >= 0)
+                  .map((点, i) => `${i ? 'L' : 'M'}${x(位置(点))},${y(点.y)}`)
+                  .join(' ');
+                return (
+                  <React.Fragment key={`系列-${番}`}>
+                    {一本 && 名たち.length > 1 && 道 ? (
+                      // 線が 1 本のときは、線の下をうすく塗る（推移が目で追いやすい）
+                      <Svgの部品.Path
+                        d={`${道} L${x(位置(系列.点.filter((点) => 位置(点) >= 0).slice(-1)[0]))},${y(低)} L${x(位置(系列.点.find((点) => 位置(点) >= 0)))},${y(低)} Z`}
+                        fill={線の色}
+                        fillOpacity={0.07}
+                      />
+                    ) : null}
+                    <Svgの部品.Path
+                      d={道}
+                      fill="none"
+                      stroke={線の色}
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    />
+                    {系列.点.map((点, i) => {
+                      if (位置(点) < 0) return null;
+                      const 数を付ける = 番 === 0 && 数の置き場.has(i);
+                      return (
+                        <React.Fragment key={`点-${番}-${i}`}>
+                          {丸を描く || 数を付ける ? (
+                            <Svgの部品.Circle
+                              cx={x(位置(点))}
+                              cy={y(点.y)}
+                              r={丸の半径}
+                              fill={線の色}
+                              stroke={色.白}
+                              strokeWidth="1.5"
+                            />
+                          ) : null}
+                        </React.Fragment>
+                      );
+                    })}
+                  </React.Fragment>
+                );
+              })}
+              {端の名の置き場.map((置き場) => (
+                <Svgの部品.Text
+                  key={`端の名-${置き場.番}`}
+                  fontFamily={図の字体}
+                  x={W - 右 + 6}
+                  y={置き場.y + 字 * 0.35}
+                  fontSize={字}
+                  fontWeight="bold"
+                  fill={系列の色[置き場.番 % 系列の色.length]}
+                  textAnchor="start"
+                >
+                  {端の名(図.系列[置き場.番].名)}
+                </Svgの部品.Text>
+              ))}
+              {選んだ点 && 大きく ? (
+                <Svgの部品.Circle
+                  cx={点の座標[選んだ点[0]][選んだ点[1]].x}
+                  cy={点の座標[選んだ点[0]][選んだ点[1]].y}
+                  r={丸の半径 + 3}
+                  fill="none"
+                  stroke={系列の色[選んだ点[0] % 系列の色.length]}
+                  strokeWidth="2"
+                />
+              ) : null}
+              {[...数の置き場].map(([i, 置き場]) => (
+                <Svgの部品.Text
+                  key={`数-${i}`}
+                  fontFamily={図の字体}
+                  x={置き場.x}
+                  y={置き場.y}
+                  fontSize={値の字}
+                  fontWeight="bold"
+                  fill={色.文字}
+                  textAnchor="middle"
+                >
+                  {置き場.字}
+                </Svgの部品.Text>
+              ))}
+            </Svg>
+          </図の箱>
         ) : null}
         {/* 大きく出したときだけ、点を押せる（押すとその点の日付・率・射数） */}
         {大きく && W > 0 ? (
@@ -519,78 +536,80 @@ function 縦の棒({ 図, 大きく }) {
   return (
     <View style={[styles.図の箱, { height: H }]} onLayout={測る}>
       {W > 0 ? (
-        <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-          {/* 通算の点線は棒の後ろに引き、数の字の下には白い札を敷く（点線が数を横切っていた） */}
-          {通算のy != null ? (
-            <Svgの部品.Line
-              x1={4}
-              x2={W - 4}
-              y1={通算のy}
-              y2={通算のy}
-              stroke={色.灰_濃い}
-              strokeWidth="1.2"
-              strokeDasharray="4 3"
-            />
-          ) : null}
-          {図.並び.map((項, i) => {
-            // 棒は 0 から（差を大きく見せない）
-            // 負の値（差の図など）は 0 の高さにする（負の高さの棒は下へ突き抜けて、名の字に重なる）
-            const h = ((H - 上 - 下) * Math.max(0, 項.値)) / 高;
-            const 濃い = 濃いか(項);
-            const 名 = String(項.名);
-            return (
-              <React.Fragment key={`棒-${i}`}>
-                <Svgの部品.Rect
-                  x={4 + i * 幅 + 幅 * 0.15}
-                  y={H - 下 - h}
-                  width={幅 * 0.7}
-                  height={項.値 > 0 ? Math.max(h, 1) : 0}
-                  rx="3"
-                  fill={色.青}
-                  fillOpacity={濃い ? 1 : 0.35}
-                />
-                {(値を全部 || i === 高い番 || i === 低い番) && 通算のy != null ? (
+        <図の箱 言葉={図を言葉に(図)}>
+          <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+            {/* 通算の点線は棒の後ろに引き、数の字の下には白い札を敷く（点線が数を横切っていた） */}
+            {通算のy != null ? (
+              <Svgの部品.Line
+                x1={4}
+                x2={W - 4}
+                y1={通算のy}
+                y2={通算のy}
+                stroke={色.灰_濃い}
+                strokeWidth="1.2"
+                strokeDasharray="4 3"
+              />
+            ) : null}
+            {図.並び.map((項, i) => {
+              // 棒は 0 から（差を大きく見せない）
+              // 負の値（差の図など）は 0 の高さにする（負の高さの棒は下へ突き抜けて、名の字に重なる）
+              const h = ((H - 上 - 下) * Math.max(0, 項.値)) / 高;
+              const 濃い = 濃いか(項);
+              const 名 = String(項.名);
+              return (
+                <React.Fragment key={`棒-${i}`}>
                   <Svgの部品.Rect
-                    x={
-                      Math.min(W - 16, Math.max(16, 4 + i * 幅 + 幅 / 2)) -
-                      字の幅(単位が率 ? Number(項.値).toFixed(1) : `${項.値}`, 値の字) / 2 -
-                      2
-                    }
-                    y={H - 下 - h - 4 - 値の字}
-                    width={字の幅(単位が率 ? Number(項.値).toFixed(1) : `${項.値}`, 値の字) + 4}
-                    height={値の字 + 3}
-                    fill={色.白}
+                    x={4 + i * 幅 + 幅 * 0.15}
+                    y={H - 下 - h}
+                    width={幅 * 0.7}
+                    height={項.値 > 0 ? Math.max(h, 1) : 0}
+                    rx="3"
+                    fill={色.青}
+                    fillOpacity={濃い ? 1 : 0.35}
                   />
-                ) : null}
-                {値を全部 || i === 高い番 || i === 低い番 ? (
-                  <Svgの部品.Text
-                    fontFamily={図の字体}
-                    x={Math.min(W - 16, Math.max(16, 4 + i * 幅 + 幅 / 2))}
-                    y={H - 下 - h - 4}
-                    fontSize={値の字}
-                    fontWeight="bold"
-                    fill={濃い ? 色.青 : 色.文字_二}
-                    textAnchor="middle"
-                  >
-                    {単位が率 ? Number(項.値).toFixed(1) : `${項.値}`}
-                  </Svgの部品.Text>
-                ) : null}
-                {i % 名の間 === 0 ? (
-                  <Svgの部品.Text
-                    fontFamily={図の字体}
-                    x={4 + i * 幅 + 幅 / 2}
-                    y={H - 6}
-                    fontSize={字}
-                    fill={色.灰}
-                    textAnchor="middle"
-                  >
-                    {名}
-                  </Svgの部品.Text>
-                ) : null}
-              </React.Fragment>
-            );
-          })}
-        </Svg>
+                  {(値を全部 || i === 高い番 || i === 低い番) && 通算のy != null ? (
+                    <Svgの部品.Rect
+                      x={
+                        Math.min(W - 16, Math.max(16, 4 + i * 幅 + 幅 / 2)) -
+                        字の幅(単位が率 ? Number(項.値).toFixed(1) : `${項.値}`, 値の字) / 2 -
+                        2
+                      }
+                      y={H - 下 - h - 4 - 値の字}
+                      width={字の幅(単位が率 ? Number(項.値).toFixed(1) : `${項.値}`, 値の字) + 4}
+                      height={値の字 + 3}
+                      fill={色.白}
+                    />
+                  ) : null}
+                  {値を全部 || i === 高い番 || i === 低い番 ? (
+                    <Svgの部品.Text
+                      fontFamily={図の字体}
+                      x={Math.min(W - 16, Math.max(16, 4 + i * 幅 + 幅 / 2))}
+                      y={H - 下 - h - 4}
+                      fontSize={値の字}
+                      fontWeight="bold"
+                      fill={濃い ? 色.青 : 色.文字_二}
+                      textAnchor="middle"
+                    >
+                      {単位が率 ? Number(項.値).toFixed(1) : `${項.値}`}
+                    </Svgの部品.Text>
+                  ) : null}
+                  {i % 名の間 === 0 ? (
+                    <Svgの部品.Text
+                      fontFamily={図の字体}
+                      x={4 + i * 幅 + 幅 / 2}
+                      y={H - 6}
+                      fontSize={字}
+                      fill={色.灰}
+                      textAnchor="middle"
+                    >
+                      {名}
+                    </Svgの部品.Text>
+                  ) : null}
+                </React.Fragment>
+              );
+            })}
+          </Svg>
+        </図の箱>
       ) : null}
     </View>
   );
@@ -870,7 +889,13 @@ function 図の本体({ 図 }) {
         <中身 図={図} 大きく={false} 零を選ぶ={零を選ぶ} 零を選ぶを置く={零を選ぶを置く} />
         {図.注 ? <Text style={styles.注}>{図.注}</Text> : null}
       </TouchableOpacity>
-      <Modal visible={大きく} transparent animationType="fade" onRequestClose={() => 大きくを置く(false)}>
+      <Modal
+        aria-label={図.題 || 'グラフ'}
+        visible={大きく}
+        transparent
+        animationType="fade"
+        onRequestClose={() => 大きくを置く(false)}
+      >
         <View style={styles.窓の地}>
           <View style={styles.窓} testID="AIの図の窓">
             <View style={styles.題の行}>

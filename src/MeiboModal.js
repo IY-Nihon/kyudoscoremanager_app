@@ -406,7 +406,13 @@ const MeiboModal = () => {
     </View>
   );
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={閉じる}>
+    <Modal
+      aria-label="名簿からまとめて登録"
+      visible
+      animationType="slide"
+      transparent
+      onRequestClose={閉じる}
+    >
       <View style={styles.幕}>
         <View style={[styles.窓, 結果 && { height: '92%' }]} testID="名簿の窓">
           <View style={styles.頭}>
@@ -438,7 +444,9 @@ const MeiboModal = () => {
             // 低い画面（横向き）でも「キャンセル」に届くように、入りきらない分は流す
             <流せる窓 style={styles.読み中} testID="名簿の読み取り中">
               <ActivityIndicator size="large" color={色.青} />
-              <Text style={styles.読み中の題}>名簿を読み取っています</Text>
+              <Text style={styles.読み中の題} role="status" aria-live="polite">
+                名簿を読み取っています
+              </Text>
               <Text style={[styles.添え, { textAlign: 'center' }]}>
                 {秒 >= 待ち.説明を出す秒
                   ? `${秒} 秒\n混んでいる日は 1〜3 分かかります。\nこの画面のままお待ちください。`

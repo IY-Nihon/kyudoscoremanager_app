@@ -80,7 +80,13 @@ const LiveShareModal = ({ visible, onClose }) => {
     );
   };
   return (
-    <Modal visible={!!visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      aria-label="ライブをリンクで共有"
+      visible={!!visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={styles.外}>
         <View style={styles.箱}>
           <Text style={styles.見出し}>ライブをリンクで共有</Text>
@@ -397,7 +403,7 @@ const 来客の窓 = ({ 荷, onClose }) => {
     }
   };
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal aria-label="ライブに参加します" visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.外}>
         <View style={styles.箱}>
           <Text style={styles.見出し}>ライブに参加します</Text>

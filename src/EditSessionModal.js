@@ -212,7 +212,13 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
   );
   return (
     <>
-      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Modal
+        aria-label="記録の情報を変える"
+        visible={visible}
+        transparent
+        animationType="slide"
+        onRequestClose={onClose}
+      >
         <View style={styles.backdrop}>
           <View style={styles.container}>
             <View style={styles.header}>
@@ -453,6 +459,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
         onClose={() => 暦を出すを置く(false)}
       />
       <Modal
+        aria-label="射数の変更"
         visible={射数の確認}
         transparent
         animationType="fade"

@@ -126,7 +126,13 @@ function 進級の窓({ 見える, 知らせる }) {
   };
 
   return (
-    <Modal visible={!!見える && !!待ちの年} transparent animationType="fade" onRequestClose={後にする}>
+    <Modal
+      aria-label="年度の進級"
+      visible={!!見える && !!待ちの年}
+      transparent
+      animationType="fade"
+      onRequestClose={後にする}
+    >
       <View style={styles.幕}>
         <View style={styles.窓} accessibilityViewIsModal aria-modal testID="進級の窓">
           <Text style={styles.題} accessibilityRole="header">{`${年}年度の進級`}</Text>

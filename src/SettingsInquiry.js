@@ -15,6 +15,7 @@ const {
   KeyboardAvoidingView,
   Image,
 } = require('./rn');
+const { 誤りの結び付け } = require('./yomiage');
 const { IS_IOS, IS_WEB } = require('./IS_WEB');
 // 見た目の決まりは設定画面と同じ
 const { styles } = require('./settingsStyles');
@@ -174,6 +175,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
   };
   return (
     <Modal
+      aria-label="お問い合わせ"
       visible={見える}
       transparent
       animationType="fade"
@@ -205,6 +207,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
             </Text>
             <TextInput
               aria-label="メールアドレス（任意）"
+              {...誤りの結び付け('ayamari-meru', 欄の誤り.メール)}
               autoComplete="email"
               style={[
                 styles.filterInput,
@@ -222,12 +225,19 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
               editable={!inquirySending}
             />
             {欄の誤り.メール ? (
-              <Text style={誤りの字} testID="入力の誤り-メールアドレス" accessibilityLiveRegion="polite">
+              <Text
+                style={誤りの字}
+                nativeID="ayamari-meru"
+                testID="入力の誤り-メールアドレス"
+                accessibilityLiveRegion="polite"
+              >
                 {欄の誤り.メール}
               </Text>
             ) : null}
             <TextInput
               aria-label="お問い合わせ内容"
+              aria-required
+              {...誤りの結び付け('ayamari-naiyou', 欄の誤り.内容)}
               style={[
                 styles.filterInput,
                 {
@@ -250,6 +260,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
             {欄の誤り.内容 ? (
               <Text
                 style={[誤りの字, { marginBottom: 12 }]}
+                nativeID="ayamari-naiyou"
                 testID="入力の誤り-お問い合わせ内容"
                 accessibilityLiveRegion="polite"
               >
@@ -272,6 +283,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
                       resizeMode="cover"
                     />
                     <Pressable
+                      aria-label={`${idx + 1}枚目の画像を外す`}
                       onPress={() => setInquiryImages((prev) => prev.filter((_, 番) => 番 !== idx))}
                       disabled={inquirySending}
                       style={{

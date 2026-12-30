@@ -16,6 +16,7 @@ const ExpoHaptics = require('expo-haptics');
 /** 記録表のリセットの確認 */
 const リセットの確認の窓 = ({ resetCurrentSession, リセットの窓, リセットの窓を出す, 知らせる }) => (
   <Modal
+    aria-label="すべての記録をリセット"
     visible={リセットの窓}
     transparent
     animationType="fade"
@@ -66,7 +67,13 @@ const リセットの確認の窓 = ({ resetCurrentSession, リセットの窓, 
 
 /** アプリ内の確認（{ 文, 実行 }。ブラウザの確認窓は使わない） */
 const アプリ内の確認の窓 = ({ 確認, 確認を置く }) => (
-  <Modal visible={確認 !== null} transparent animationType="fade" onRequestClose={() => 確認を置く(null)}>
+  <Modal
+    aria-label="確認"
+    visible={確認 !== null}
+    transparent
+    animationType="fade"
+    onRequestClose={() => 確認を置く(null)}
+  >
     <View
       style={{
         flex: 1,
@@ -140,6 +147,7 @@ const チーム名の窓 = ({
   setチーム名の下書き,
 }) => (
   <Modal
+    aria-label="チーム名"
     visible={!!チーム名を付ける区切り}
     transparent
     animationType="fade"

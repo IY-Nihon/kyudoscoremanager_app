@@ -92,7 +92,13 @@ const 招待の窓 = ({ 招待, onClose }) => {
     }
   };
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => onClose(false)}>
+    <Modal
+      aria-label="招待リンク"
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={() => onClose(false)}
+    >
       <View style={styles.外}>
         <流せる窓 style={styles.箱} testID="招待の窓">
           <Text style={styles.見出し}>招待リンク</Text>

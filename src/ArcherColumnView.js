@@ -333,6 +333,8 @@ const ArcherColumnView = React.memo(
             ]}
             // 押せるのは、計の列（見せ方が次へ進む）と、交代のある射手（表全体の内訳の見せ方が次へ進む）だけ
             disabled={!(archer.isTotalCalculator || 内訳.length > 0)}
+            // 押せない見出しは、ただの字として読む（ボタンと言わない・Tab で止まらない）
+            {...(archer.isTotalCalculator || 内訳.length > 0 ? null : { role: 'presentation', tabIndex: -1 })}
             onPress={() =>
               archer.isTotalCalculator
                 ? 計の見せ方を次へ()

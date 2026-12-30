@@ -121,7 +121,13 @@ function 期限を延ばす窓({ 見える, 閉じる }) {
     if (見える) 済んだを置く(false);
   }, [見える]);
   return (
-    <Modal visible={!!見える} transparent animationType="fade" onRequestClose={閉じる}>
+    <Modal
+      aria-label="リンクの期限を延ばす"
+      visible={!!見える}
+      transparent
+      animationType="fade"
+      onRequestClose={閉じる}
+    >
       <View style={styles.外}>
         <ScrollView
           style={styles.流し}

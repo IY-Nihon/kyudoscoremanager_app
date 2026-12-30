@@ -11,6 +11,8 @@
 
 const React = require('react');
 const { View, Text, ScrollView, StyleSheet } = require('./rn');
+const { 図を言葉に, 並びを言葉に } = require('./yomiage');
+const { 図の箱 } = require('./YomiageBuhin');
 const Svgの部品 = require('react-native-svg');
 const Svg = Svgの部品.default ?? Svgの部品;
 const { 色 } = require('./iro');
@@ -246,71 +248,73 @@ function 帯({ 図, 大きく }) {
   return (
     <View onLayout={測る} style={{ width: '100%' }}>
       {幅 > 0 ? (
-        <Svg width={W} height={H}>
-          {目盛.map((v) => (
-            <React.Fragment key={v}>
-              <Svgの部品.Line x1={左} x2={W - 4} y1={y(v)} y2={y(v)} stroke={色.地_濃い} strokeWidth="1" />
-              <Svgの部品.Text x={左 - 4} y={y(v) + 3} fontSize="10" fill={色.灰} textAnchor="end">
-                {v}
-              </Svgの部品.Text>
-            </React.Fragment>
-          ))}
-          {図.区切り.map((区, i) => {
-            const x0 = 左 + i * 一つ;
-            const 中 = x0 + 一つ / 2;
-            return (
-              <React.Fragment key={i}>
-                {i > 0 ? (
-                  <Svgの部品.Line
-                    x1={x0}
-                    x2={x0}
-                    y1={上}
-                    y2={H - 下}
-                    stroke={色.灰_薄い}
-                    strokeDasharray="3 3"
-                    strokeWidth="1"
-                  />
-                ) : null}
-                {区.値 != null ? (
-                  <>
-                    <Svgの部品.Rect
-                      x={x0 + 3}
-                      y={y(区.値)}
-                      width={一つ - 6}
-                      height={H - 下 - y(区.値)}
-                      fill={色.青}
-                      opacity={0.15}
-                    />
-                    <Svgの部品.Line
-                      x1={x0 + 3}
-                      x2={x0 + 一つ - 3}
-                      y1={y(区.値)}
-                      y2={y(区.値)}
-                      stroke={色.青}
-                      strokeWidth="2.5"
-                    />
-                    <Svgの部品.Text
-                      x={中}
-                      y={y(区.値) - 4}
-                      fontSize="11"
-                      fontWeight="bold"
-                      fill={色.文字}
-                      textAnchor="middle"
-                    >
-                      {`${Math.round(区.値 * 10) / 10}%`}
-                    </Svgの部品.Text>
-                  </>
-                ) : null}
-                <Svgの部品.Text x={中} y={H - 下 + 13} fontSize="10" fill={色.灰} textAnchor="middle">
-                  {`${区.始め}〜`}
-                </Svgの部品.Text>
-                <Svgの部品.Text x={中} y={H - 下 + 26} fontSize="10" fill={色.文字} textAnchor="middle">
-                  {String(区.名 || '').slice(0, 8)}
+        <図の箱 言葉={図を言葉に(図)}>
+          <Svg width={W} height={H}>
+            {目盛.map((v) => (
+              <React.Fragment key={v}>
+                <Svgの部品.Line x1={左} x2={W - 4} y1={y(v)} y2={y(v)} stroke={色.地_濃い} strokeWidth="1" />
+                <Svgの部品.Text x={左 - 4} y={y(v) + 3} fontSize="10" fill={色.灰} textAnchor="end">
+                  {v}
                 </Svgの部品.Text>
               </React.Fragment>
-            );
-          })}
-        </Svg>
+            ))}
+            {図.区切り.map((区, i) => {
+              const x0 = 左 + i * 一つ;
+              const 中 = x0 + 一つ / 2;
+              return (
+                <React.Fragment key={i}>
+                  {i > 0 ? (
+                    <Svgの部品.Line
+                      x1={x0}
+                      x2={x0}
+                      y1={上}
+                      y2={H - 下}
+                      stroke={色.灰_薄い}
+                      strokeDasharray="3 3"
+                      strokeWidth="1"
+                    />
+                  ) : null}
+                  {区.値 != null ? (
+                    <>
+                      <Svgの部品.Rect
+                        x={x0 + 3}
+                        y={y(区.値)}
+                        width={一つ - 6}
+                        height={H - 下 - y(区.値)}
+                        fill={色.青}
+                        opacity={0.15}
+                      />
+                      <Svgの部品.Line
+                        x1={x0 + 3}
+                        x2={x0 + 一つ - 3}
+                        y1={y(区.値)}
+                        y2={y(区.値)}
+                        stroke={色.青}
+                        strokeWidth="2.5"
+                      />
+                      <Svgの部品.Text
+                        x={中}
+                        y={y(区.値) - 4}
+                        fontSize="11"
+                        fontWeight="bold"
+                        fill={色.文字}
+                        textAnchor="middle"
+                      >
+                        {`${Math.round(区.値 * 10) / 10}%`}
+                      </Svgの部品.Text>
+                    </>
+                  ) : null}
+                  <Svgの部品.Text x={中} y={H - 下 + 13} fontSize="10" fill={色.灰} textAnchor="middle">
+                    {`${区.始め}〜`}
+                  </Svgの部品.Text>
+                  <Svgの部品.Text x={中} y={H - 下 + 26} fontSize="10" fill={色.文字} textAnchor="middle">
+                    {String(区.名 || '').slice(0, 8)}
+                  </Svgの部品.Text>
+                </React.Fragment>
+              );
+            })}
+          </Svg>
+        </図の箱>
       ) : null}
     </View>
   );
@@ -358,25 +362,34 @@ function 小さな折れ線({ 図, 大きく }) {
               {系.名}
             </Text>
             {幅 > 0 ? (
-              <Svg width={線の幅} height={高さ}>
-                <Svgの部品.Line
-                  x1={0}
-                  x2={線の幅}
-                  y1={高さ - 1}
-                  y2={高さ - 1}
-                  stroke={色.地_濃い}
-                  strokeWidth="1"
-                />
-                <Svgの部品.Path
-                  d={道}
-                  fill="none"
-                  stroke={色.青}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                {最後 != null ? <Svgの部品.Circle cx={x(最後の番)} cy={y(最後)} r="3" fill={色.青} /> : null}
-              </Svg>
+              <図の箱
+                言葉={並びを言葉に(
+                  値たち.map((値, i) => ({ 名: 図.名たち[i] || `${i + 1}番目`, 値 })),
+                  '%'
+                )}
+              >
+                <Svg width={線の幅} height={高さ}>
+                  <Svgの部品.Line
+                    x1={0}
+                    x2={線の幅}
+                    y1={高さ - 1}
+                    y2={高さ - 1}
+                    stroke={色.地_濃い}
+                    strokeWidth="1"
+                  />
+                  <Svgの部品.Path
+                    d={道}
+                    fill="none"
+                    stroke={色.青}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {最後 != null ? (
+                    <Svgの部品.Circle cx={x(最後の番)} cy={y(最後)} r="3" fill={色.青} />
+                  ) : null}
+                </Svg>
+              </図の箱>
             ) : (
               <View style={{ width: 線の幅 }} />
             )}

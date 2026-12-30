@@ -17,6 +17,7 @@ const {
   Alert,
   Pressable,
 } = require('./rn');
+const { 誤りの結び付け } = require('./yomiage');
 const { IS_WEB, SAFE_TOP_PADDING, WEB_TOP_PADDING } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
 const 役の決まり = require('./yaku');
@@ -336,6 +337,7 @@ const MemberScreen = () => {
           <View style={styles.eqModalHeader}>
             <Text style={styles.modalTitle}>弓具変更履歴 ({部員.name})</Text>
             <TouchableOpacity
+              aria-label="閉じる"
               onPress={() => {
                 弓具の窓を出す(false);
                 setCalVis(false);
@@ -515,6 +517,8 @@ const MemberScreen = () => {
             <Text style={styles.label}>名前</Text>
             <TextInput
               aria-label="名前"
+              aria-required
+              {...誤りの結び付け('ayamari-namae', 名前の誤り)}
               style={[styles.input, 名前の誤り ? styles.名前の誤りの枠 : null]}
               value={名前の下書き}
               onChangeText={(字) => {
@@ -525,7 +529,12 @@ const MemberScreen = () => {
               placeholderTextColor={色.灰_薄い}
             />
             {名前の誤り ? (
-              <Text style={styles.名前の誤り} testID="入力の誤り-名前" accessibilityLiveRegion="polite">
+              <Text
+                style={styles.名前の誤り}
+                nativeID="ayamari-namae"
+                testID="入力の誤り-名前"
+                accessibilityLiveRegion="polite"
+              >
                 {名前の誤り}
               </Text>
             ) : null}
@@ -879,7 +888,9 @@ const MemberScreen = () => {
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
           <View>
-            <Text style={styles.title}>自分の情報</Text>
+            <Text role="heading" aria-level={1} style={styles.title}>
+              自分の情報
+            </Text>
             {(publicGroupId || activeGroupId) && (
               <View style={styles.headerGroupIdBadge}>
                 <Text style={styles.headerGroupIdText}>
@@ -946,7 +957,9 @@ const MemberScreen = () => {
     <SafeAreaView style={styles.safeArea}>
       <View style={[styles.header, 横長 && styles.横の頭]}>
         <View>
-          <Text style={[styles.title, 横長 && { fontSize: 18 }]}>メンバー管理</Text>
+          <Text role="heading" aria-level={1} style={[styles.title, 横長 && { fontSize: 18 }]}>
+            メンバー管理
+          </Text>
           {(publicGroupId || activeGroupId) && (
             <View style={styles.headerGroupIdBadge}>
               <Text style={styles.headerGroupIdText}>
@@ -1083,6 +1096,7 @@ const MemberScreen = () => {
         }
       />
       <Modal
+        aria-label="メンバーの編集"
         visible={編集の窓}
         animationType="slide"
         transparent
@@ -1091,6 +1105,7 @@ const MemberScreen = () => {
         <View style={styles.modalOverlay}>{編集の中身(true)}</View>
       </Modal>
       <Modal
+        aria-label="弓具"
         visible={弓具の窓}
         animationType="slide"
         transparent

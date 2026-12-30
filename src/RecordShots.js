@@ -22,7 +22,13 @@ const 射数の一覧の窓 = ({
   射数の窓を閉じる,
   射数を変える,
 }) => (
-  <Modal visible={射数の窓} transparent animationType="fade" onRequestClose={射数の窓を閉じる}>
+  <Modal
+    aria-label="射数の設定"
+    visible={射数の窓}
+    transparent
+    animationType="fade"
+    onRequestClose={射数の窓を閉じる}
+  >
     <View
       style={{
         flex: 1,
@@ -124,6 +130,7 @@ const 射数を減らす確認の窓 = ({
   減らす先の射数,
 }) => (
   <Modal
+    aria-label="射数を減らしますか？"
     visible={射数を減らす確認}
     transparent
     animationType="fade"
@@ -172,6 +179,7 @@ const 射数の自由入力の窓 = ({
   入力した射数で決める,
 }) => (
   <Modal
+    aria-label="射数の詳細設定"
     visible={射数の入力窓}
     transparent
     animationType="fade"

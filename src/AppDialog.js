@@ -169,6 +169,7 @@ const アプリの窓 = () => {
       ) : null}
       {いま ? (
         <Modal
+          aria-label={いま ? いま.題 : 'お知らせ'}
           visible
           transparent
           animationType="fade"

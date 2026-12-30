@@ -11,6 +11,7 @@
 
 const React = require('react');
 const { Modal, Pressable, ScrollView, Text, View, StyleSheet } = require('./rn');
+const { 誤りの結び付け } = require('./yomiage');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { 色 } = require('./iro.js');
 const { useScoreStore } = require('./useScoreStore');
@@ -70,6 +71,7 @@ const 団体のパスワードを変える窓 = ({ 見える, 閉じる }) => {
 
   return (
     <Modal
+      aria-label="団体のパスワードを変える"
       visible={!!見える}
       transparent
       animationType="fade"
@@ -110,6 +112,8 @@ const 団体のパスワードを変える窓 = ({ 見える, 閉じる }) => {
                       testID={`団体のパスワード-${欄.鍵}`}
                       accessibilityLabel={欄.名}
                       aria-label={欄.名}
+                      aria-required
+                      {...誤りの結び付け(`ayamari-${欄.鍵}`, 誤り[欄.鍵])}
                       style={[styles.欄, 誤り[欄.鍵] ? styles.誤りの枠 : null]}
                       value={字[欄.鍵]}
                       onChangeText={(値) => {
@@ -125,6 +129,7 @@ const 団体のパスワードを変える窓 = ({ 見える, 閉じる }) => {
                     {誤り[欄.鍵] ? (
                       <Text
                         style={styles.誤り}
+                        nativeID={`ayamari-${欄.鍵}`}
                         testID={`入力の誤り-${欄.名}`}
                         accessibilityLiveRegion="polite"
                       >

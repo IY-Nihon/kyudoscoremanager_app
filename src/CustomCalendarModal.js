@@ -128,7 +128,13 @@ const CustomCalendarModal = ({ visible, onClose, selectedDate, onSelectDate, tit
     return Array.from({ length: 日数 }, (_, 番) => 番 + 1);
   }, [DateFns.getYear(選んでいる日), DateFns.getMonth(選んでいる日)]);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      aria-label={title || '日付を選ぶ'}
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.dismissOverlay} activeOpacity={1} onPress={onClose} />
         <View style={styles.container}>
