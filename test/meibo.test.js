@@ -453,3 +453,18 @@ test('確かめる画面の並び：足りない人を上に集め、学年ご�
   assert.deepEqual(並び([人('a', 0), 人('b', null)], 決まりを作る('club', {})), [['全員', 'ab']]);
   assert.deepEqual(並び([人('a', 6)], 大学), [['学年', 'a']], '学年が無くなっても落ちない');
 });
+
+test('Excel：空の字を <si/> と書くファイルでも、あとの名前がずれない（12/30 の読み直しで見つけた）', () => {
+  const { zipSync, strToU8 } = require('fflate');
+  const 字 = {
+    'xl/workbook.xml': '<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':
+      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/sharedStrings.xml': '<sst><si><t>氏名</t></si><si/><si ><t/></si><si><t>山田 太郎</t></si></sst>',
+    'xl/worksheets/sheet1.xml':
+      '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>' +
+      '<c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c></row></sheetData></worksheet>',
+  };
+  const 中身 = zipSync(Object.fromEntries(Object.entries(字).map(([道, 値]) => [道, strToU8(値)])));
+  assert.deepEqual(require('../src/meiboMoji').xlsxを開く(中身)[0].表, [['氏名', '', '', '山田 太郎']]);
+});

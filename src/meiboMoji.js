@@ -98,8 +98,8 @@ function xlsxを開く(中身) {
       ) && 一つ.originalSize <= 中身の上限,
   });
   const 読む = (道) => (袋[道] ? strFromU8(袋[道]) : '');
-  const 共有の字 = [...読む('xl/sharedStrings.xml').matchAll(/<si(?:\s[^>]*)?>([\s\S]*?)<\/si>/g)].map(
-    (一つ) => 字をつなぐ(一つ[1])
+  const 共有の字 = [...読む('xl/sharedStrings.xml').matchAll(/<si(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(
+    (一つ) => 字をつなぐ(一つ[1] || '')
   );
   const 行き先 = new Map(
     [...読む('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\s([^>]*)>/g)].map((一つ) => [
