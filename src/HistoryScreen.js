@@ -799,12 +799,7 @@ const HistoryScreen = () => {
                     showsHorizontalScrollIndicator
                     style={{ flexGrow: 0, flexShrink: 1 }}
                   >
-                    <View
-                      style={{
-                        flexDirection: 'column',
-                        width: UIConfig.cellWidth * (本数 + 1) * viewScale,
-                      }}
-                    >
+                    <View style={{ flexDirection: 'column' }}>
                       <LabelColumn shots={本数} 横並び 内訳の枠={見立て[0]?.内訳の枠} />
                       {射手たち.map((射手, 順) => (
                         <ArcherColumnView

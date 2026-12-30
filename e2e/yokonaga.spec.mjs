@@ -114,3 +114,30 @@ for (const [タブ, 題, 欄] of [
     await expect(page.getByLabel(欄)).toBeFocused();
   });
 }
+
+// 途中交代があると計の欄が広がる。前は外側の箱が昔の幅のままで、左右が空いていても表の端が隠れていた（12/30）
+test('履歴の横並び：途中交代で計の欄が広がっても、入る画面では表が全部見える', async ({ page }) => {
+  await 開く(page, { width: 1000, height: 763 }, '設定', '管理者モード');
+  await page.getByLabel('管理者モード').click();
+  await page.getByRole('tab', { name: '履歴' }).click();
+  await page.getByText('13人').first().click();
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  await page.getByRole('button', { name: '記録画面で編集' }).click();
+  await page.locator('[data-testid^="名の欄-射手-"]').first().click();
+  await page.getByText('途中交代', { exact: true }).click();
+  await page.getByText('2立目', { exact: true }).click();
+  await page.getByPlaceholder('ゲスト名を入力').fill('交代太郎');
+  await page.getByText('確定', { exact: true }).click();
+  await page.getByText('保存して戻る', { exact: true }).first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('横に並べる').click();
+  const 内訳 = page.locator('[data-testid^="交代の内訳-"]').filter({ visible: true }).first();
+  await expect(内訳).toContainText('交代太郎');
+  const 隠れた幅 = () =>
+    内訳.evaluate((箱) => {
+      let 流す箱 = 箱.parentElement;
+      while (!/auto|scroll/.test(getComputedStyle(流す箱).overflowX)) 流す箱 = 流す箱.parentElement;
+      return 流す箱.scrollWidth - 流す箱.clientWidth;
+    });
+  await expect.poll(隠れた幅, '左右が空いているのに、表の端が隠れる').toBeLessThanOrEqual(1);
+});
