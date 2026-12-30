@@ -97,7 +97,11 @@ const 頭 = {
 const 届いた回数 = [];
 const 全部読む = async (受) => {
   let 体 = '';
-  for await (const かけら of 受) 体 += かけら;
+  try {
+    for await (const かけら of 受) 体 += かけら;
+  } catch {
+    // 画面が閉じて途中で切れた。投げると受け口ごと落ちる
+  }
   return 体;
 };
 

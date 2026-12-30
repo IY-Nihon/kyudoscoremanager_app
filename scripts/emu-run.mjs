@@ -2,9 +2,20 @@
  * scripts/e2e-emu.mjs が firebase emulators:exec の中で呼ぶ。中継の代わり（scripts/emu-chukei.mjs）を立ててから
  * Playwright を流し、終わったら中継の代わりを止める
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
-const 中継 = spawn(process.execPath, ['scripts/emu-chukei.mjs'], { stdio: 'inherit' });
+// 途中で落ちたら、わけを書いて立て直す（12/31：黙って消え、中継に聞く検査だけが 18 件続けて落ちた）
+let 中継;
+let 終わり = false;
+const 中継を立てる = () => {
+  中継 = spawn(process.execPath, ['scripts/emu-chukei.mjs'], { stdio: 'inherit' });
+  中継.on('exit', (番号, 合図) => {
+    if (終わり) return;
+    console.log(`[emu-run] 中継の代わりが止まったので立て直します（終わりの番号 ${番号}・合図 ${合図}）`);
+    setTimeout(() => 終わり || 中継を立てる(), 500);
+  });
+};
+中継を立てる();
 // 立ち上がるのを待つ（/kojin 以外は 503 を返す）
 for (let 回 = 0; 回 < 50; 回++) {
   try {
@@ -25,10 +36,15 @@ for (const [道, 頭] of [
   await fetch(`${倉}/${道}`, { headers: 頭, signal: AbortSignal.timeout(30000) })
     .then((r) => r.text())
     .catch((e) => console.log('[emu-run] 温めの問い合わせに返事が無い：', 道, e.name));
-const 結果 = spawnSync('npx', ['playwright', 'test', ...process.argv.slice(2)], {
-  stdio: 'inherit',
-  env: { ...process.env, FB_EMULATOR: '1', PW_DIST: 'dist-emu' },
-  shell: true,
-});
+const 結果 = await new Promise((解く) =>
+  spawn('npx', ['playwright', 'test', ...process.argv.slice(2)], {
+    stdio: 'inherit',
+    env: { ...process.env, FB_EMULATOR: '1', PW_DIST: 'dist-emu' },
+    shell: true,
+  })
+    .on('exit', 解く)
+    .on('error', () => 解く(1))
+);
+終わり = true;
 中継.kill();
-process.exit(結果.status ?? 1);
+process.exit(結果 ?? 1);
