@@ -74,7 +74,9 @@ test('矢所の窓：横向き・縦向きのどの大きさでも、題と「�
   await page.mouse.click(的.x + 的.width / 2 + 半径 * 0.5, 的.y + 的.height / 2);
   const 矢所 = () =>
     page.evaluate(() => {
-      const 状 = JSON.parse(globalThis.__弓道の控え?.() || '{}').state || {};
+      const 状 =
+        JSON.parse(globalThis.__弓道の控え?.() || localStorage.getItem('archery-score-storage') || '{}')
+          .state || {};
       return (状.archers || []).flatMap((人) => (人.arrowLocations || []).filter(Boolean))[0] || null;
     });
   await expect.poll(async () => (await 矢所())?.x ?? null).not.toBe(null);
