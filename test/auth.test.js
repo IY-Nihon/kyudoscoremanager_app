@@ -157,6 +157,26 @@ for (const 道 of ['fetchAndOverwriteFromCloud', 'syncSessions'])
     assert.deepEqual(store.getState().sessions, [], 'ほかの人の記録が部員の端末に入った');
   });
 
+test('入れ替わり：前の人の同期の途中で入った人の、送れていない記録も送る（飛ばしたままにしない。2026-12-31）', async () => {
+  const { store, 雲 } = await 用意();
+  store.getState().setAuth(団体, 'group', null, 'a@example.com');
+  await 待つ(30);
+  await 読んでいる間に(
+    雲,
+    'getDocs',
+    () => store.getState().syncSessions(),
+    async () => {
+      store.getState().setAuth(null);
+      store.getState().setAuth('999999', 'group', null, 'b@example.com');
+      store.setState({ sessions: [記録({ id: 'ses-9', syncStatus: '未同期' })], isNetworkOnline: true });
+      // 起動の取り込みのあとの送り直し（startPeriodicSync）。前の人の同期の途中なので飛ばされる
+      await store.getState().syncSessions({ 取りに行かない: true });
+    }
+  );
+  await 待つ(200);
+  assert.ok(雲.値('groups/999999/sessions', 'ses-9'), '送れていない');
+});
+
 for (const 道 of ['ensurePersonalIds', 'syncMemberLookup'])
   test(`入れ替わり：${道} の途中で部員に入り直したら、全員の個人ID の表を部員の端末に置かない（2026-12-31）`, async () => {
     const { store, 雲 } = await 用意();

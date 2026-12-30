@@ -6,6 +6,15 @@
 import * as 端 from './ios.mjs';
 
 const 待つ = (ms) => new Promise((r) => setTimeout(r, ms));
+const まで = async (何, 見る, 秒 = 30) => {
+  const 終わり = Date.now() + 秒 * 1000;
+  for (;;) {
+    const 値 = await 見る().catch(() => null);
+    if (値) return 値;
+    if (Date.now() > 終わり) throw new Error(`待っても来ない：${何}`);
+    await 待つ(500);
+  }
+};
 let 悪い = 0;
 const 直す = (字) =>
   字
@@ -59,7 +68,7 @@ const 字の = (字) =>
   `[...document.querySelectorAll('[role=button],button')].find(e=>e.textContent==='${字}')`;
 
 try {
-  await 端.始める('http://127.0.0.1:8090/');
+  await 端.始める('http://127.0.0.1:8090/', まで);
   console.log(端.名, 端.版);
   await 端.js("localStorage.setItem('whatsNewDismissedVersion','9999')");
   await 端.開き直す('http://127.0.0.1:8090/');

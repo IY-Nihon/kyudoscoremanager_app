@@ -873,6 +873,49 @@ test('全部の取り込み：読んでいる間に届いた記録を外さず�
   assert.deepEqual(題, { 直した: '新しい版', 届いた: 'いま保存' }, '始めから在って雲に無い物だけを外す');
 });
 
+for (const 道 of ['fetchAndOverwriteFromCloud', 'syncSessions'])
+  test(`${道}：読んでいる間にほかの端末が戻した記録・消したメンバーを、古い答えで元に戻さない（2026-12-31）`, async () => {
+    const { store, 雲 } = 用意();
+    const 団体の道 = `groups/${store.getState().activeGroupId}`;
+    const 時 = Date.now() - 60000;
+    const 戻した = {
+      id: '戻した',
+      title: 'ゴミ箱から戻した',
+      date: 時,
+      lastModified: 時,
+      trashedAt: 時,
+      archers: [],
+      syncStatus: '同期済み',
+    };
+    const 消えた人 = { id: '消えた人', name: '消した人', lastModified: 時, syncStatus: '同期済み' };
+    雲.置く(`${団体の道}/trash`, '戻した', 戻した);
+    雲.置く(`${団体の道}/members`, '消えた人', 消えた人);
+    store.setState({ trash: [戻した], members: [消えた人], sessions: [] });
+    const 元 = 雲.api.getDocs;
+    雲.api.getDocs = async (問い) => {
+      const 返り = await 元(問い);
+      // 読み終えるたびに、見張りがほかの端末の「戻す」「消す」を手元へ入れた形
+      store.setState({
+        trash: [],
+        members: [],
+        sessions: [Object.assign({}, 戻した, { trashedAt: undefined, lastModified: Date.now() })],
+      });
+      return 返り;
+    };
+    try {
+      await store.getState()[道]();
+    } finally {
+      雲.api.getDocs = 元;
+    }
+    const s = store.getState();
+    assert.ok(
+      s.sessions.some((記) => 記.id === '戻した'),
+      '戻した記録が履歴から消えた'
+    );
+    assert.ok(!s.trash.some((記) => 記.id === '戻した'), 'ゴミ箱に入れ直した');
+    assert.ok(!s.members.some((人) => 人.id === '消えた人'), '消したメンバーが戻った');
+  });
+
 test('設定：電波が無いときに変えた期と順位の基準も送り待ちに積む（前は手元だけ変え、雲の値に戻された。2026-12-30）', async () => {
   const { store, 雲 } = 用意();
   雲.置く(設定の道, 'app_settings', { currentFreshmanTerm: 50 });

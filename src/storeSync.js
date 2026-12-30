@@ -153,6 +153,8 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
     }
     場.同期している = true;
     const 始めた人 = いまの人(状態);
+    // 読み始めたときの手元。読んでいる間に消えた・替わった物を、古い答えで元に戻さない（mergeById の 始めの手元）
+    const 始めの手元 = 状態();
     const 前回の同期時刻 = 状態().lastSyncTime || 0;
     // 差分で取れるのは、この団体で全件をそろえたあと（境目がある）ときだけ
     const 始めの境目 = 状態().雲の境目;
@@ -333,7 +335,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       console.log(
         `[syncSessions] Fetched counts: S=${雲の記録.length}, M=${雲の部員.length}, T=${雲のごみ箱.length}, A=${雲の卒業生.length}`
       );
-      let 記録の合流 = mergeById(状態().sessions, 雲の記録, false, false);
+      let 記録の合流 = mergeById(状態().sessions, 雲の記録, false, false, 始めの手元.sessions);
       // 中継の答えで、写っていない記録とゴミ箱へ移った記録を手元から外す（送れていない記録は残す）
       if (中継の答え) 記録の合流 = 自分の記録.外すものを外す(記録の合流, 中継の答え);
       // 消したのにまだ雲へ届いていないメンバーは、雲に残っていても戻さない（見張り・全件の取り直しと同じ。A4）
@@ -342,11 +344,14 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         状態().members,
         雲の部員.filter((部員1人) => !消したメンバー.has(部員1人.id)),
         false,
-        false
+        false,
+        始めの手元.members
       );
       // 記録を直接読めない役は、ゴミ箱を持たない（ほかの人の記録が入っている）
-      const ごみ箱の合流 = 中継の答え ? [] : mergeById(状態().trash, 雲のごみ箱, false, false);
-      const 卒業生の合流 = mergeById(状態().alumni, 雲の卒業生, false, false);
+      const ごみ箱の合流 = 中継の答え
+        ? []
+        : mergeById(状態().trash, 雲のごみ箱, false, false, 始めの手元.trash);
+      const 卒業生の合流 = mergeById(状態().alumni, 雲の卒業生, false, false, 始めの手元.alumni);
       const 卒業生のID = new Set(卒業生の合流.map((卒業生1人) => 卒業生1人.id));
       const 部員 = 部員の合流.filter((部員1人) => !卒業生のID.has(部員1人.id));
       const 部員のID = new Set(部員.map((部員1人) => 部員1人.id));
@@ -727,6 +732,15 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       if (入り直せば直るか(誤り)) 入り直しを頼む(書く, 状態);
     } finally {
       場.同期している = false;
+      // 前の人の同期が終わるまで、入り直した人の送り直しは飛ばされている（場.同期している）。代わりに今走らせる。
+      // 取るのは起動の取り込みがしている（2026-12-31。前は次の定時の同期まで最長 5 分、送れていない記録が残った）
+      if (いまの人(状態) !== 始めた人 && 状態().activeGroupId)
+        setTimeout(() => {
+          if (!状態().activeGroupId) return;
+          Promise.resolve(状態().syncSessions({ 取りに行かない: true })).catch((誤り) =>
+            console.warn('[Store] 入り直したあとの送り直しに失敗:', 誤り)
+          );
+        }, 0);
     }
   },
   /** まだ送れていないものの数を数える */

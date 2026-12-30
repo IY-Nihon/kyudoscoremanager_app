@@ -162,7 +162,8 @@ function trashedAtMillis(item) {
  *
  * 始めの手元 … 雲を読み始めたときの手元の一覧（読むのに時間のかかる全件の取り込みが渡す）。読んでいる間に手元へ届いた物は、
  * 雲の答えのほうが古い。答えに無くても外さず、答えのほうが古ければ手元を残す（2026-12-30。開いてすぐの取り込みと
- * 同期が重なり、ほかの端末が保存したばかりの記録を「雲で消えた」と見て外していた）
+ * 同期が重なり、ほかの端末が保存したばかりの記録を「雲で消えた」と見て外していた）。読んでいる間に手元から無くなった物も
+ * 入れ直さない（2026-12-31。ほかの端末がゴミ箱から戻した記録を、古い答えでゴミ箱に入れ直し、履歴から消していた）
  */
 function mergeById(localList, cloudList, force = false, purge = false, 始めの手元 = null) {
   const 始め = 始めの手元 && new Map(始めの手元.filter(Boolean).map((item) => [item.id, item]));
@@ -178,6 +179,8 @@ function mergeById(localList, cloudList, force = false, purge = false, 始めの
 
     const localItem = byId.get(cloudItem.id);
     if (!localItem) {
+      // 読み始めには手元に在り、読んでいる間に無くなった（消した・戻した・卒業にした）。古い答えで入れ直さない
+      if (始め && 始め.has(cloudItem.id)) return;
       byId.set(cloudItem.id, cloudItem);
       return;
     }
