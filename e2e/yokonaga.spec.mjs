@@ -141,3 +141,41 @@ test('履歴の横並び：途中交代で計の欄が広がっても、入る�
     });
   await expect.poll(隠れた幅, '左右が空いているのに、表の端が隠れる').toBeLessThanOrEqual(1);
 });
+
+test('縦向きの履歴：開いたとき、選んでいる月が見える', async ({ page }) => {
+  await 開く(page, { width: 390, height: 763 }, '履歴', '過去の記録表');
+  const 今月 = await page
+    .getByText(/^\d{4}\/\d{2}\/\d{2}$/)
+    .first()
+    .textContent();
+  await expect(
+    page.getByText(`${今月.split('/')[1]}月`, { exact: true }),
+    '選んでいる月が右に隠れている'
+  ).toBeInViewport({ ratio: 1 });
+  // 送っても、左の「すべて」は押せる（見える所まで流れる）
+  await page.getByTestId('月すべて').click();
+  await expect(page.getByText(/^矢数: /).first()).toBeVisible();
+});
+
+for (const 大きさ of [
+  { width: 844, height: 390 },
+  { width: 640, height: 300 },
+]) {
+  test(`横向きの履歴の詳細：日付と題が 1 段に収まり、表が広く見える（${大きさ.width}×${大きさ.height}）`, async ({
+    page,
+  }) => {
+    await 開く(page, 大きさ, '履歴', '過去の記録表');
+    await page.getByText('34人').first().click();
+    const 題 = page.getByTestId('記録詳細の題');
+    await expect(題).toContainText(/^\d{4}\/\d{2}\/\d{2}/);
+    // 表の上の端（計の見出し）が、題のすぐ下から始まる
+    const 題の枠 = await 題.boundingBox();
+    const 表 = await page.getByText('計', { exact: true }).filter({ visible: true }).first().boundingBox();
+    expect(表.y - 題の枠.y, '題と表の間が空いている').toBeLessThan(75);
+    // 道具と戻るは使える
+    await page.getByLabel('横に並べる').click();
+    await expect(page.getByLabel('縦に並べる')).toBeVisible();
+    await page.getByText('戻る', { exact: true }).click();
+    await expect(page.getByText('過去の記録表', { exact: true })).toBeVisible();
+  });
+}

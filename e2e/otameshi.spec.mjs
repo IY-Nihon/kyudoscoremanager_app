@@ -173,6 +173,11 @@ test('AI は質問例だけ、架空の部の記録から答えと図を返す�
   });
   await expect(page.getByText('1組', { exact: true })).toBeVisible();
   // 話し始めたあとは「質問例から選ぶ」で開く
+  // 部員の追加は、見本の人の確かめのカードが出る（前は「回答を生成できませんでした」と出ていた。12/30）
+  await page.getByTestId('お試しの質問例を開く').click();
+  await page.locator('[aria-label^="操作の質問例："]').filter({ hasText: '新しい部員を追加して' }).click();
+  await page.getByTestId('AIに送る').click();
+  await expect(page.getByText('中川 陽菜').first()).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('お試しの質問例を開く').click();
   await page.locator('[aria-label^="使い方の質問例："]').filter({ hasText: '横向き' }).click();
   await page.getByTestId('AIに送る').click();

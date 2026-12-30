@@ -140,10 +140,10 @@ const HistoryScreen = () => {
   // タグと月の並びは横に流す。パソコンの車の動きは横に読み替える
   const タグの横流し = use横流し();
   const 月の横流し = use横流し();
-  // 横向きでは年度と月を 1 段に並べるので、選んでいる月（今の月）が右に隠れる。見える所まで送る（12/30 本人「うん」）
+  // 選んでいる月（今の月）が右に隠れるときは、見える所まで送る（12/30 本人「うん」。縦向きも）
   const 月の札 = React.useCallback(
     (札) => {
-      if (!横長 || !札 || typeof requestAnimationFrame !== 'function') return;
+      if (!札 || typeof requestAnimationFrame !== 'function') return;
       requestAnimationFrame(() => {
         let 列 = 札.parentElement;
         while (列 && 列.scrollWidth <= 列.clientWidth + 1) 列 = 列.parentElement;
@@ -489,6 +489,69 @@ const HistoryScreen = () => {
         else if (向き === 'next' && 位置 > 0) setSelectedHistorySessionId(絞った記録[位置 - 1].id);
       }
     };
+    const 詳細の道具 = (
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {/* 縦横の切り替え。見るだけの人にも要るので、 */
+        /* 消す・直すの権限とは別に、いつでも出す */}
+        <Pressable
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={横に並べる ? '縦に並べる' : '横に並べる'}
+          aria-label={横に並べる ? '縦に並べる' : '横に並べる'}
+          onPress={() => set横に並べる && set横に並べる(!横に並べる)}
+          style={({ hovered }) => [
+            { padding: 4, borderRadius: 20, alignItems: 'center', marginRight: 8 },
+            hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
+          ]}
+        >
+          <Icons.Ionicons
+            name={横に並べる ? 'phone-portrait-outline' : 'phone-landscape-outline'}
+            size={20}
+            color={基本色.灰}
+          />
+          <Text style={{ fontSize: 9, color: 基本色.灰, marginTop: 1 }}>{横に並べる ? '縦へ' : '横へ'}</Text>
+        </Pressable>
+        {/* 削除（消す）と記録の道具（直す・管理者モード）は別々に出す。「直す」だけの役にも ≡ を出す（2026-12-03 本人） */}
+        {!ゴミ箱を見ている && (
+          <>
+            {消せる && (
+              <Pressable // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel="この記録を削除"
+                aria-label="この記録を削除"
+                onPress={() => {
+                  消す記録IDを置く(見ている記録.id);
+                  削除の確認を出す(true);
+                }}
+                style={({ hovered }) => [
+                  { padding: 4, borderRadius: 20 },
+                  hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
+                ]}
+              >
+                <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
+              </Pressable>
+            )}
+            {直せる && (
+              <Pressable
+                onPress={() => 管理者の品書きを出す(true)}
+                // 絵だけのボタン。読み上げと検査のために名前を付ける
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel="記録の道具"
+                aria-label="記録の道具"
+                style={({ hovered }) => [
+                  { marginLeft: 消せる ? 16 : 0, padding: 4, borderRadius: 20 },
+                  hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
+                ]}
+              >
+                <Icons.Ionicons name="menu" size={26} color={基本色.青} />
+              </Pressable>
+            )}
+          </>
+        )}
+      </View>
+    );
     return (
       <View style={styles.detailContainer}>
         <View
@@ -497,7 +560,7 @@ const HistoryScreen = () => {
             alignItems: 'center',
             paddingHorizontal: 16,
             paddingTop: IS_WEB ? 0 : 12,
-            paddingBottom: 12,
+            paddingBottom: 横長 ? 4 : 12,
             backgroundColor: 基本色.白,
             borderBottomWidth: 1,
             borderBottomColor: 基本色.地,
@@ -513,12 +576,25 @@ const HistoryScreen = () => {
             <Icons.Ionicons name="chevron-back" size={24} color={基本色.青} />
             <Text style={{ fontSize: 17, color: 基本色.青 }}>戻る</Text>
           </Pressable>
-          <Text style={{ fontSize: 17, fontWeight: 'bold', color: 基本色.黒, flex: 1, textAlign: 'center' }}>
-            {ゴミ箱を見ている ? 'ゴミ箱の記録' : '記録詳細'}
+          {/* 横向きでは「記録詳細」の代わりに日付と題を出し、下の段を無くす。表が 2 行しか見えなかった（12/30 本人「うん」） */}
+          <Text
+            testID="記録詳細の題"
+            numberOfLines={横長 ? 2 : undefined}
+            style={[
+              { fontSize: 17, fontWeight: 'bold', color: 基本色.黒, flex: 1, textAlign: 'center' },
+              横長 && { fontSize: 16, textAlign: 'left', marginLeft: 8 },
+            ]}
+          >
+            {横長
+              ? [日付の文, 見ている記録.title].filter(Boolean).join('　')
+              : ゴミ箱を見ている
+                ? 'ゴミ箱の記録'
+                : '記録詳細'}
           </Text>
+          {横長 && <View style={{ marginHorizontal: 16 }}>{詳細の道具}</View>}
           {/* 前後へ送るのは一覧の並び。ゴミ箱の中では出さない（幅だけ残して題を中央に保つ） */}
           {ゴミ箱を見ている ? (
-            <View style={{ width: 72 }} />
+            <View style={{ width: 横長 ? 0 : 72 }} />
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Pressable
@@ -602,96 +678,46 @@ const HistoryScreen = () => {
             )}
           </View>
         )}
-        <View style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: 基本色.地_F9F9F9 }}>
+        {(!横長 || !!見ている記録.note) && (
           <View
             style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 6,
+              paddingHorizontal: 16,
+              paddingVertical: 横長 ? 4 : 12,
+              backgroundColor: 基本色.地_F9F9F9,
             }}
           >
-            <Text style={styles.detailDate}>{日付の文}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {/* 縦横の切り替え。見るだけの人にも要るので、 */
-              /* 消す・直すの権限とは別に、いつでも出す */}
-              <Pressable
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={横に並べる ? '縦に並べる' : '横に並べる'}
-                aria-label={横に並べる ? '縦に並べる' : '横に並べる'}
-                onPress={() => set横に並べる && set横に並べる(!横に並べる)}
-                style={({ hovered }) => [
-                  { padding: 4, borderRadius: 20, alignItems: 'center', marginRight: 8 },
-                  hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
-                ]}
+            {!横長 && (
+              <>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 6,
+                  }}
+                >
+                  <Text style={styles.detailDate}>{日付の文}</Text>
+                  {詳細の道具}
+                </View>
+                {!!見ている記録.title && <Text style={styles.detailTitle}>{見ている記録.title}</Text>}
+              </>
+            )}
+            {!!見ている記録.note && (
+              <View
+                style={{
+                  marginTop: 横長 ? 0 : 8,
+                  padding: 横長 ? 4 : 8,
+                  backgroundColor: 基本色.白,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 基本色.地_濃い,
+                }}
               >
-                <Icons.Ionicons
-                  name={横に並べる ? 'phone-portrait-outline' : 'phone-landscape-outline'}
-                  size={20}
-                  color={基本色.灰}
-                />
-                <Text style={{ fontSize: 9, color: 基本色.灰, marginTop: 1 }}>
-                  {横に並べる ? '縦へ' : '横へ'}
-                </Text>
-              </Pressable>
-              {/* 削除（消す）と記録の道具（直す・管理者モード）は別々に出す。「直す」だけの役にも ≡ を出す（2026-12-03 本人） */}
-              {!ゴミ箱を見ている && (
-                <>
-                  {消せる && (
-                    <Pressable // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-                      accessible
-                      accessibilityRole="button"
-                      accessibilityLabel="この記録を削除"
-                      aria-label="この記録を削除"
-                      onPress={() => {
-                        消す記録IDを置く(見ている記録.id);
-                        削除の確認を出す(true);
-                      }}
-                      style={({ hovered }) => [
-                        { padding: 4, borderRadius: 20 },
-                        hovered && { backgroundColor: 'rgba(255,59,48,0.05)' },
-                      ]}
-                    >
-                      <Icons.Ionicons name="trash-outline" size={22} color={基本色.赤} />
-                    </Pressable>
-                  )}
-                  {直せる && (
-                    <Pressable
-                      onPress={() => 管理者の品書きを出す(true)}
-                      // 絵だけのボタン。読み上げと検査のために名前を付ける
-                      accessible
-                      accessibilityRole="button"
-                      accessibilityLabel="記録の道具"
-                      aria-label="記録の道具"
-                      style={({ hovered }) => [
-                        { marginLeft: 消せる ? 16 : 0, padding: 4, borderRadius: 20 },
-                        hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
-                      ]}
-                    >
-                      <Icons.Ionicons name="menu" size={26} color={基本色.青} />
-                    </Pressable>
-                  )}
-                </>
-              )}
-            </View>
+                <Text style={{ fontSize: 13, color: 基本色.文字_二 }}>{見ている記録.note}</Text>
+              </View>
+            )}
           </View>
-          {!!見ている記録.title && <Text style={styles.detailTitle}>{見ている記録.title}</Text>}
-          {!!見ている記録.note && (
-            <View
-              style={{
-                marginTop: 8,
-                padding: 8,
-                backgroundColor: 基本色.白,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: 基本色.地_濃い,
-              }}
-            >
-              <Text style={{ fontSize: 13, color: 基本色.文字_二 }}>{見ている記録.note}</Text>
-            </View>
-          )}
-        </View>
+        )}
         <View style={[styles.detailTableArea, { justifyContent: 'center', alignItems: 'center' }]}>
           <View style={{ flexDirection: 'column', maxWidth: '100%', maxHeight: '100%' }}>
             {横に並べる ? (
