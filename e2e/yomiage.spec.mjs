@@ -48,6 +48,8 @@ const 足りない所 = (page) =>
     const 全部 = [...根.querySelectorAll('[tabindex="0"],button,input,textarea')].filter(見える);
     return {
       窓の名前が無い: !!窓 && !窓.getAttribute('aria-label'),
+      // 窓の外の「押すと閉じる幕」に焦点が当たると、TalkBack が名前の無い物として読む
+      焦点が隠れた所: !!document.activeElement.closest('[aria-hidden=true]'),
       役割なし: 全部
         .filter((部) => !部.getAttribute('role') && !/^(BUTTON|INPUT|TEXTAREA)$/.test(部.tagName))
         .map(所),
@@ -59,7 +61,7 @@ const 足りない所 = (page) =>
         .map(所),
     };
   });
-const 良い = { 窓の名前が無い: false, 役割なし: [], 名前なし: [], 入れ子: [] };
+const 良い = { 窓の名前が無い: false, 焦点が隠れた所: false, 役割なし: [], 名前なし: [], 入れ子: [] };
 
 test('どの画面・窓でも、押す所に役割と名前があり、画面に目印と見出しがある', async ({ page }) => {
   test.setTimeout(150_000);
@@ -171,13 +173,22 @@ test('閉じたマスは、Enter を押さえたままにすると開いて直�
   await page.keyboard.press('Enter');
   await expect(マス).toHaveAttribute('aria-label', /的中$/);
   await expect(page.getByTestId('矢所の的')).toBeVisible({ timeout: 15_000 });
+  // 開いた窓で続けて Enter を押しても閉じない（窓の外の幕に焦点が当たっていて、閉じていた。12/31）
+  await expect(page.getByRole('dialog')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await expect(page.getByTestId('矢所の的')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // 閉じるまで待つ（押しても変わらず、知らせが出る）
+  // 閉じるまで待つ（押しても変わらず、知らせが出る）。押すと入れた時刻が新しくなるので、閉じる秒数より長く間をあける
   await expect(async () => {
+    // まだ閉じていなければ矢所の窓が開くので、先に閉じる（開いたままの Enter では、窓は閉じない）
+    if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 2_000 });
+    await page.waitForTimeout(11_000);
     await マス.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/このマスはロックされています/)).toBeVisible({ timeout: 500 });
+    await expect(page.getByText(/このマスはロックされています/)).toBeVisible({ timeout: 1_500 });
   }).toPass({ timeout: 60_000 });
   const 前 = await マス.getAttribute('aria-label');
   await マス.focus();
