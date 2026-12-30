@@ -796,10 +796,10 @@ const LoginScreen = () => {
             <Pressable
               accessibilityRole="button"
               onPress={() => リンクを送り直す(リンクを送った宛先, 団体名の入力, 種類の入力)}
-              disabled={送り直しまで > 0}
+              disabled={処理中 || 送り直しまで > 0}
             >
               <Text style={styles.確認の副}>
-                {送り直しまで > 0 ? `メールを送り直す（あと ${送り直しまで} 秒）` : 'メールを送り直す'}
+                {処理中 ? '送っています…' : 送り直しまで > 0 ? `メールを送り直す（あと ${送り直しまで} 秒）` : 'メールを送り直す'}
               </Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => リンクを送った宛先を置く(null)}>
@@ -853,7 +853,7 @@ const LoginScreen = () => {
                 }}
               >
                 <Text style={styles.submitBtnText}>
-                  {送り直しまで > 0 ? `あと ${送り直しまで} 秒で送り直せます` : 'メールを送り直す'}
+                  {処理中 ? '送っています…' : 送り直しまで > 0 ? `あと ${送り直しまで} 秒で送り直せます` : 'メールを送り直す'}
                 </Text>
               </Pressable>
             ) : (

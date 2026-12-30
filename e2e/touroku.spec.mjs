@@ -75,8 +75,9 @@ test('期限切れのリンクを開くと「このリンクは使えません�
   test.setTimeout(180_000);
   await 案内を止める(page);
   let 送った = 0;
-  await page.route('**/accounts:sendOobCode**', (経路) => {
+  await page.route('**/accounts:sendOobCode**', async (経路) => {
     送った++;
+    await new Promise((r) => setTimeout(r, 1500));
     return 経路.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email: 'kigire@example.com' }) });
   });
   const 印 = new URLSearchParams({ touroku: '1', d: '期限切れの部', s: '大学', e: 'kigire@example.com', mode: 'signIn', oobCode: 'tsukawarenai-code', apiKey: configFor('stg').apiKey || 'k', lang: 'ja' });
@@ -91,6 +92,8 @@ test('期限切れのリンクを開くと「このリンクは使えません�
   await 窓.getByText('団体を作る', { exact: true }).click();
   await expect(窓.getByText('このリンクは使えません', { exact: true })).toBeVisible({ timeout: 30_000 });
   await 窓.getByText('メールを送り直す', { exact: true }).click();
+  // 窓口の Gmail から送ると数秒かかる。押せたことが分かるように
+  await expect(窓.getByText('送っています…', { exact: true })).toBeVisible();
   await expect(page.getByTestId('登録のリンクを送った窓')).toBeVisible({ timeout: 30_000 });
   expect(送った).toBe(1);
   // 続けては送れない（60 秒あける）
