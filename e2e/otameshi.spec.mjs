@@ -304,7 +304,8 @@ test('横向きのスマホの出欠：一覧が 4 人以上見え、暦とフ�
   await page.addStyleTag({ content: '[data-testid="お試しの帯"]{display:none!important}' });
   await page.getByRole('tab', { name: '出欠' }).click();
   const 率 = page.getByText(/^\d+\.\d%$/);
-  for (const 番 of [0, 1, 2, 3]) await expect(率.nth(番)).toBeInViewport({ ratio: 1 });
+  // ちょうど 1 にすると、GitHub の iPhone（Linux の WebKit）で端数の丸め（0.9997）だけで落ちる（12/30）
+  for (const 番 of [0, 1, 2, 3]) await expect(率.nth(番)).toBeInViewport({ ratio: 0.99 });
   await page.getByText('練習日設定', { exact: true }).click();
   await page.getByText('28', { exact: true }).click({ trial: true });
   await page.getByText('ファイルを選択', { exact: true }).click({ trial: true });
