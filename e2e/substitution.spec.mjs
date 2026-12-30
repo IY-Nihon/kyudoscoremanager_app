@@ -356,3 +356,21 @@ test('途中交代：計に合計と一人ずつの的中が出て、押すと�
   await 内訳.click();
   await expect(内訳).toHaveText(/次郎/);
 });
+
+// スマホの縦向きでも、キーボードが出ると見える高さが 540 を切る。そこで窓の中身が作り直されると、
+// 1 字打ったところで欄から外れて打てなくなる（12/29 に配ったあと、12/30 に見つけた）
+test('途中交代：検索とゲスト名は、キーボードで低くなっても打ち続けられる', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 763 });
+  await 交代の画面を開く(page);
+  for (const 欄 of ['メンバーを名前で検索', 'ゲスト名']) {
+    const 所 = page.getByLabel(欄, { exact: true });
+    await 所.click();
+    await page.keyboard.type('山');
+    await page.setViewportSize({ width: 390, height: 427 });
+    await page.waitForTimeout(500);
+    await page.keyboard.type('田');
+    await expect(所, `${欄}：キーボードが出たあと、打った字が入らない`).toHaveValue('山田');
+    await page.setViewportSize({ width: 390, height: 763 });
+    await page.waitForTimeout(300);
+  }
+});

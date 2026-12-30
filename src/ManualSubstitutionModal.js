@@ -12,8 +12,8 @@ const {
   KeyboardAvoidingView,
   TouchableWithoutFeedback,
   ScrollView,
-  useWindowDimensions,
 } = require('./rn');
+const { use並べる窓 } = require('./yokonaga');
 
 const 学 = require('./gakunen');
 
@@ -27,7 +27,7 @@ const { 立の数, 立の頭の射, 学年でまとめる } = require('./syncRul
  * 本数・交代を書く … 履歴の詳細から開くときに渡す。渡さなければ記録画面の盤面に書く
  */
 const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を書く }) => {
-  const 低い = useWindowDimensions().height < 540;
+  const 低い = use並べる窓().高さ < 540;
   const {
     members,
     alumni,
