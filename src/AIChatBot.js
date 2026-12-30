@@ -36,7 +36,7 @@ const { useNavigation } = require('@react-navigation/native');
 const 案内 = require('./TutorialGuide');
 // 鍵はアプリに無い。中継（Cloudflare Workers）へログインの証を付けて呼ぶ
 const 中継 = require('./geminiChukei');
-const { AIの側を知らせる } = require('./aiNoKado');
+const { AIの置き場を知らせる } = require('./aiNoKado');
 // 運営が AI を止めているときの案内
 const 運営の印 = require('./shirase');
 const { 止めの札 } = require('./ShiraseObi');
@@ -424,10 +424,12 @@ const AIChatBot = () => {
   const snapXRef = useRef(savedButtonPos?.x || 'right');
   const snapYRef = useRef(savedButtonPos?.y || 'bottom');
   const isDragging = useRef(false);
-  // 置いてある側を、横向きの出欠（端を空ける）へ知らせる
+  // 置いてある角と、ボタンが出ているかを、一覧（ボタンの場所を空ける）へ知らせる
+  const ボタンを出す = activeRole === 'group' || (個人ログイン && !!myMemberId);
   useEffect(() => {
-    AIの側を知らせる(snapXRef.current);
-  }, []);
+    AIの置き場を知らせる({ 横: snapXRef.current, 縦: snapYRef.current, 出ている: ボタンを出す });
+    return () => AIの置き場を知らせる({ 出ている: false });
+  }, [ボタンを出す]);
 
   // 画面リサイズ時に現在のスナップ状態を維持したまま正しい位置へ追従
   useEffect(() => {
@@ -517,7 +519,7 @@ const AIChatBot = () => {
           snapXRef.current = isLeft ? 'left' : 'right';
           snapYRef.current = isTop ? 'top' : 'bottom';
           saveButtonPos({ x: snapXRef.current, y: snapYRef.current });
-          AIの側を知らせる(snapXRef.current);
+          AIの置き場を知らせる({ 横: snapXRef.current, 縦: snapYRef.current });
 
           const snapTopY = 60;
 
@@ -532,11 +534,7 @@ const AIChatBot = () => {
     })
   ).current;
 
-  if (
-    (activeRole !== 'group' && !(個人ログイン && myMemberId)) ||
-    currentRouteName === '記録' ||
-    入れ替え中
-  ) {
+  if (!ボタンを出す || currentRouteName === '記録' || 入れ替え中) {
     return null;
   }
 

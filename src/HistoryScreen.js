@@ -39,6 +39,7 @@ const { 計の見せ方の帯 } = require('./keiNoMisekataObi');
 const { styles } = require('./historyStyles');
 // ゴミ箱の窓（戻す・まとめて消す・中身を見る）は別のファイル（2026-10-05）
 const { ゴミ箱の中身の窓 } = require('./HistoryTrash');
+const { useAIの下の余白 } = require('./aiNoKado');
 const 仕切り線 = () => <View style={{ height: 1, backgroundColor: 基本色.地_濃い, marginLeft: 16 }} />;
 /** 記録の archers を並びにする（古い記録は配列でなく、番号を鍵にした入れ物のことがある）。空きは落とす */
 const 並びにする = (値) =>
@@ -55,6 +56,8 @@ const 月すべて = 'すべて';
 const HistoryScreen = () => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
+  // いちばん下の人が AI のボタンに隠れないよう、一覧の下を空ける（ボタンが下にあるときだけ）
+  const 下の余白 = useAIの下の余白();
   const 位置の控え = use位置の控え('履歴の位置', 引く.ref);
   const {
     members,
@@ -1515,7 +1518,7 @@ const HistoryScreen = () => {
               )
             }
             keyExtractor={(記録, idx) => (typeof 記録.id === 'string' ? 記録.id : `history-item-${idx}`)}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingBottom: 下の余白 }]}
             ItemSeparatorComponent={仕切り線}
             ListEmptyComponent={<Text style={styles.emptyText}>記録がありません</Text>}
           />

@@ -35,6 +35,7 @@ const { CustomCalendarModal } = require('./CustomCalendarModal');
 const { はじめの名簿, use部員がまだ } = require('./MeiboHajime');
 // 端末の日付で「YYYY-MM-DD」。toISOString は世界標準時なので、日本では朝 9 時より前だと前の日になる
 const { 日付の文字 } = require('./attendanceRules');
+const { useAIの下の余白 } = require('./aiNoKado');
 /**
  * メンバーの編集の本文の入れ物。窓のときだけ流す。
  *
@@ -59,6 +60,8 @@ function 本文の入れ物({ 流す, children }) {
 const MemberScreen = () => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
+  // いちばん下の人が AI のボタンに隠れないよう、一覧の下を空ける（ボタンが下にあるときだけ）
+  const 下の余白 = useAIの下の余白();
   const {
     members = [],
     addMember,
@@ -1007,7 +1010,7 @@ const MemberScreen = () => {
               }))
         }
         keyExtractor={(項目) => 項目.鍵}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 12 + 下の余白 }]}
         ListEmptyComponent={
           activeMembers.length === 0 && graduateMembers.length === 0 && 退部した人たち.length === 0 ? (
             部員がまだ ? (

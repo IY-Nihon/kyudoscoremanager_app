@@ -31,7 +31,7 @@ const { 日付の文字, その日の出欠, 練習日で数える, その年度
 const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
 const 待ち = require('./ocrMatsu');
-const { useAIの側 } = require('./aiNoKado');
+const { useAIの側, useAIの下の余白 } = require('./aiNoKado');
 // 運営が写真・予定表の読み取りを止めているときの案内
 const 運営の印 = require('./shirase');
 const { 止めの札 } = require('./ShiraseObi');
@@ -58,6 +58,7 @@ const AttendanceScreen = () => {
   const 窓 = useWindowDimensions();
   const 横長 = 窓.height < 480 && 窓.width >= 560;
   const AIは左 = useAIの側() === 'left';
+  const 下の余白 = useAIの下の余白();
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
   const 引く予定 = use引いて更新(() => useScoreStore.getState().雲から取り直す());
@@ -799,7 +800,9 @@ const AttendanceScreen = () => {
               部員.id && typeof 部員.id === 'string' ? 部員.id : `attendance-member-${idx}`
             }
             contentContainerStyle={
-              横長 ? [styles.横の一覧, AIは左 && styles.横の一覧_左を空ける] : styles.listContent
+              横長
+                ? [styles.横の一覧, AIは左 && styles.横の一覧_左を空ける]
+                : [styles.listContent, { paddingBottom: 16 + 下の余白 }]
             }
             renderItem={({ item: 部員 }) => (
               <TouchableOpacity

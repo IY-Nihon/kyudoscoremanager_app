@@ -30,10 +30,13 @@ const { 型の節, 立ちの結果の棒たち, 的の選び } = require('./anal
 const { 部員の詳細の窓 } = require('./AnalysisMemberDetail');
 const { 部のふりかえりの窓 } = require('./FurikaeriBuModal');
 const { ふりかえる年 } = require('./furikaeriBu');
+const { useAIの下の余白 } = require('./aiNoKado');
 
 const AnalysisScreen = ({ navigation }) => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
+  // いちばん下の人が AI のボタンに隠れないよう、一覧の下を空ける（ボタンが下にあるときだけ）
+  const 下の余白 = useAIの下の余白();
   const 位置の控え = use位置の控え('分析の位置', 引く.ref);
   // 個人ログインで「全員を見る」の無い役（部員（自分）など）は、自分の分だけ（src/yaku.js・2026-11-19）。
   // 全員を見る役は団体と同じ順位・絞り込みを出す
@@ -694,7 +697,14 @@ const AnalysisScreen = ({ navigation }) => {
             testID="振返を開く"
             accessibilityRole="button"
             onPress={() => ふりかえるを置く(true)}
-            style={{ minHeight: 44, marginTop: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 色.地 }}
+            style={{
+              minHeight: 44,
+              marginTop: 8,
+              borderRadius: 10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 色.地,
+            }}
           >
             <Text style={{ color: 色.青, fontSize: 15, fontWeight: 'bold' }}>{振返の年}年のふりかえり</Text>
           </TouchableOpacity>
@@ -704,7 +714,11 @@ const AnalysisScreen = ({ navigation }) => {
         ) : null}
       </View>
       {引く.しるし}
-      <ScrollView ref={引く.ref} contentContainerStyle={styles.content} {...位置の控え}>
+      <ScrollView
+        ref={引く.ref}
+        contentContainerStyle={[styles.content, { paddingBottom: 16 + 下の余白 }]}
+        {...位置の控え}
+      >
         <View style={styles.filtersCard}>
           <View style={{ marginBottom: 16 }}>
             <View
