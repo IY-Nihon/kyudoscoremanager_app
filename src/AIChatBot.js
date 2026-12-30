@@ -2375,7 +2375,7 @@ const AIChatBot = () => {
                 </View>
               )}
               <読み上げの知らせ
-                字={isLoading ? 道具の様子 || '考え中' : messages.length > 1 ? '答えが届きました' : ''}
+                字={isLoading ? '考え中' : messages.length > 1 ? '答えが届きました' : ''}
               />
               {isLoading && (
                 <View

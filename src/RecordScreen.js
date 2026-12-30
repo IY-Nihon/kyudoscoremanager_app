@@ -13,7 +13,6 @@ const {
   Animated,
   PanResponder,
 } = require('./rn');
-const { 読み上げの知らせ } = require('./YomiageBuhin');
 const { IS_WEB } = require('./IS_WEB');
 const { use横流し } = require('./yokoNagashi');
 const { useScoreStore } = require('./useScoreStore');
@@ -2114,12 +2113,15 @@ const RecordScreen = () => {
         付けられる={!役で付けられない}
       />
       <アプリ内の確認の窓 確認={確認} 確認を置く={確認を置く} />
-      <読み上げの知らせ 字={知らせ} testID="記録の知らせの読み上げ" />
-      {知らせ ? (
-        <View style={styles.feedbackOverlay} aria-hidden>
-          <Text style={styles.feedbackText}>{知らせ}</Text>
-        </View>
-      ) : null}
+      {/* 入れ物はいつも置く（字と一緒に作ると、読み上げが読まない） */}
+      <View
+        role="status"
+        aria-live="polite"
+        pointerEvents={知らせ ? undefined : 'none'}
+        style={知らせ ? styles.feedbackOverlay : null}
+      >
+        {知らせ ? <Text style={styles.feedbackText}>{知らせ}</Text> : null}
+      </View>
       <掲載の札
         見える={!!掲載の札を出す && !案内中}
         閉じる={() => useScoreStore.getState().掲載の札を閉じる()}
