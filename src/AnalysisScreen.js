@@ -40,7 +40,7 @@ const AnalysisScreen = ({ navigation }) => {
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
   // いちばん下の人が AI のボタンに隠れないよう、一覧の下を空ける（ボタンが下にあるときだけ）
   const 下の余白 = useAIの下の余白();
-  const 位置の控え = use位置の控え('分析の位置', 引く.ref);
+  const 位置の控え = use位置の控え('分析の位置', 引く.ref, undefined, 下の余白);
   // 個人ログインで「全員を見る」の無い役（部員（自分）など）は、自分の分だけ（src/yaku.js・2026-11-19）。
   // 全員を見る役は団体と同じ順位・絞り込みを出す
   const 自分の分だけ = useScoreStore((状態) => 役の決まり.自分の分だけか(状態));

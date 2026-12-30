@@ -118,8 +118,11 @@ const 高さの遊び = 2;
  * @param {string} 名
  * @param {{current: any}} ref 一覧の ref（FlatList は scrollToOffset、ScrollView は scrollTo で戻す）
  * @param {Storage|null} [場] 検査で差し替える置き場
+ * @param {number} [下の余白] 一覧の下に足している余白。AI のボタンが出たあとに 80 足される。
+ *   余白だけの変化は onContentSizeChange に乗らないので（ResizeObserver は中身の箱しか見ない）、
+ *   一番下の近くを見ていた人だけ、ときどき先頭に戻っていた（2026-12-31）。変わったら確かめ直す
  */
-function use位置の控え(名, ref, 場 = 置き場()) {
+function use位置の控え(名, ref, 場 = 置き場(), 下の余白 = 0) {
   const 持ち物 = React.useRef(
     /** @type {{戻す位置: number, 戻した: boolean, 中身の高さ: number, 枠の高さ: number, 最後の位置: number, 時計: any}|null} */ (
       null
@@ -146,14 +149,20 @@ function use位置の控え(名, ref, 場 = 置き場()) {
   const 戻せるなら戻す = React.useCallback(() => {
     const 今 = 持ち物.current;
     if (!今 || 今.戻した || !(今.枠の高さ > 0)) return;
-    if (今.中身の高さ - 今.枠の高さ < 今.戻す位置 - 高さの遊び) return;
-    今.戻した = true;
     const 相手 = ref && ref.current;
+    // 知らせの高さには余白の変化が入らないことがある。実際の箱が分かるなら、そちらの高さも見る
+    const 節 = 相手 && typeof 相手.getScrollableNode === 'function' ? 相手.getScrollableNode() : null;
+    const 流せる量 = Math.max(今.中身の高さ - 今.枠の高さ, 節 ? 節.scrollHeight - 節.clientHeight || 0 : 0);
+    if (流せる量 < 今.戻す位置 - 高さの遊び) return;
+    今.戻した = true;
     if (!相手) return;
     if (typeof 相手.scrollToOffset === 'function')
       相手.scrollToOffset({ offset: 今.戻す位置, animated: false });
     else if (typeof 相手.scrollTo === 'function') 相手.scrollTo({ y: 今.戻す位置, animated: false });
   }, [ref]);
+  React.useEffect(() => {
+    戻せるなら戻す();
+  }, [下の余白, 戻せるなら戻す]);
   const onScroll = React.useCallback(
     (/** @type {any} */ 出来事) => {
       const 今 = 持ち物.current;

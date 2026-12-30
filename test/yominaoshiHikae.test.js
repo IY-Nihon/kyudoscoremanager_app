@@ -173,6 +173,28 @@ test('位置：中身が控えた位置まで流せる高さになってから 1
   assert.strictEqual(呼んだ.length, 1, '戻すのは 1 回だけ');
 });
 
+test('位置：余白だけが増えて知らせが来ないときも、実際の箱の高さを見て戻す（12/31：一番下で読み込み直すと先頭に戻っていた）', () => {
+  const 場 = 偽の置き場();
+  控.控えを書く('履歴の位置', { y: 298 }, /** @type {any} */ (場));
+  const 呼んだ = [];
+  const 節 = { scrollHeight: 720, clientHeight: 502 };
+  const ref = {
+    current: { scrollToOffset: (/** @type {any} */ o) => 呼んだ.push(o), getScrollableNode: () => 節 },
+  };
+  /** @type {Array<() => void>} */
+  const 後で = [];
+  const 元 = 偽React.useEffect;
+  偽React.useEffect = /** @type {any} */ ((/** @type {any} */ 手) => 後で.push(手));
+  const 渡す = 控.use位置の控え('履歴の位置', ref, /** @type {any} */ (場), 80);
+  偽React.useEffect = 元;
+  渡す.onContentSizeChange(390, 720);
+  渡す.onLayout(枠(502));
+  assert.deepStrictEqual(呼んだ, [], '余白が付く前は 218 までしか流せない');
+  節.scrollHeight = 800;
+  後で.forEach((手) => 手());
+  assert.deepStrictEqual(呼んだ, [{ offset: 298, animated: false }]);
+});
+
 test('位置：ScrollView は scrollTo で戻す・枠の高さが分かる前は戻さない', () => {
   const 場 = 偽の置き場();
   控.控えを書く('分析の位置', { y: 500 }, /** @type {any} */ (場));

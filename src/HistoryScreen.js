@@ -61,7 +61,7 @@ const HistoryScreen = () => {
   // いちばん下の人が AI のボタンに隠れないよう、一覧の下を空ける（ボタンが下にあるときだけ）
   const 下の余白 = useAIの下の余白();
   const 横長 = use横長();
-  const 位置の控え = use位置の控え('履歴の位置', 引く.ref);
+  const 位置の控え = use位置の控え('履歴の位置', 引く.ref, undefined, 下の余白);
   const {
     members,
     myMemberId,
