@@ -17,6 +17,7 @@ const {
 const { useストアの一部 } = require('./storeSlice');
 const { useScoreStore } = require('./useScoreStore');
 const { IS_IOS } = require('./IS_WEB');
+const { 流せる窓 } = require('./NagaseruMado');
 const { getShadowStyle } = require('./shadowStyle');
 const { normalizeTag, タグの見た目, cleanUpTagsArray } = require('./syncRules');
 
@@ -96,111 +97,113 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={Keyboard.dismiss} />
-        <KeyboardAvoidingView behavior={IS_IOS ? 'padding' : undefined} style={styles.container}>
-          {統計を聞いている ? (
-            <View>
-              <Text style={styles.headerTitle}>統計の除外確認</Text>
-              <Text style={styles.subTitle}>
-                この記録を統計（分析画面）に含めずに保存しますか？{'\n'}
-                （特定の練習などを除外したい場合に利用します）
-              </Text>
-              <View style={styles.separator} />
-              <TouchableOpacity
-                style={[styles.mainSaveBtn, { backgroundColor: 色.赤 }]}
-                onPress={() => 保存する(false)}
-              >
-                <Text style={styles.mainSaveTxt}>統計に含めず保存</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => 統計を聞いているを置く(false)}>
-                <Text style={styles.cancelTxt}>戻る</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View>
-              <Text style={styles.headerTitle}>練習記録の保存</Text>
-              <Text style={styles.subTitle}>保存内容を入力してください。</Text>
-              <View style={styles.inputContainer}>
-                <TextInput
-                  aria-label="大会名・練習名"
-                  style={styles.input}
-                  placeholder="大会名・練習名（例: ○○大会）"
-                  placeholderTextColor={色.灰_薄い}
-                  value={題}
-                  onChangeText={題を置く}
-                  returnKeyType="next"
-                />
-              </View>
-              <View style={styles.inputContainer}>
-                <TextInput
-                  aria-label="練習メモ"
-                  style={styles.input}
-                  placeholder="練習メモ（例: 合宿1日目）"
-                  placeholderTextColor={色.灰_薄い}
-                  value={覚え書き}
-                  onChangeText={覚え書きを置く}
-                  returnKeyType="done"
-                />
-              </View>
-              <View style={styles.tagsAreaContainer}>
-                <TextInput
-                  aria-label="タグ"
-                  style={styles.input}
-                  placeholder="タグ（例: 審査前 雨天）"
-                  placeholderTextColor={色.灰_薄い}
-                  value={タグの文}
-                  onChangeText={(文) => {
-                    const タグたち = 欄のタグ(文);
-                    欄から置いたタグ.current = タグたち;
-                    タグの文を置く(文);
-                    setCurrentSessionTags(タグたち);
-                  }}
-                  returnKeyType="done"
-                />
-                <ScrollView
-                  ref={定型文の横流し}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.presetTagsScroll}
-                  contentContainerStyle={styles.presetTagsContainer}
+        <KeyboardAvoidingView behavior={IS_IOS ? 'padding' : undefined} style={styles.窓の置き場}>
+          <流せる窓 style={styles.container}>
+            {統計を聞いている ? (
+              <View>
+                <Text style={styles.headerTitle}>統計の除外確認</Text>
+                <Text style={styles.subTitle}>
+                  この記録を統計（分析画面）に含めずに保存しますか？{'\n'}
+                  （特定の練習などを除外したい場合に利用します）
+                </Text>
+                <View style={styles.separator} />
+                <TouchableOpacity
+                  style={[styles.mainSaveBtn, { backgroundColor: 色.赤 }]}
+                  onPress={() => 保存する(false)}
                 >
-                  {出すタグ.map((タグ) => {
-                    const 整えた = normalizeTag(タグ);
-                    const 選択中 = currentSessionTags.map(normalizeTag).includes(整えた);
-                    return (
-                      <TouchableOpacity
-                        key={タグ}
-                        style={[styles.presetTagBtn, 選択中 && styles.presetTagBtnActive]}
-                        onPress={() => toggleCurrentSessionTag(整えた)}
-                      >
-                        <Text style={[styles.presetTagTxt, 選択中 && styles.presetTagTxtActive]}>
-                          {タグの見た目(整えた)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+                  <Text style={styles.mainSaveTxt}>統計に含めず保存</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.cancelBtn} onPress={() => 統計を聞いているを置く(false)}>
+                  <Text style={styles.cancelTxt}>戻る</Text>
+                </TouchableOpacity>
               </View>
-              <View style={styles.separator} />
-              <TouchableOpacity style={styles.mainSaveBtn} onPress={() => 保存する(true)}>
-                <Text style={styles.mainSaveTxt}>保存</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={() => 統計を聞いているを置く(true)}>
-                <Text style={styles.secondaryTxt}>統計に含めないで保存</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => {
-                  題を置く('');
-                  覚え書きを置く('');
-                  タグの文を置く('');
-                  統計を聞いているを置く(false);
-                  onClose();
-                }}
-              >
-                <Text style={styles.cancelTxt}>キャンセル</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            ) : (
+              <View>
+                <Text style={styles.headerTitle}>練習記録の保存</Text>
+                <Text style={styles.subTitle}>保存内容を入力してください。</Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    aria-label="大会名・練習名"
+                    style={styles.input}
+                    placeholder="大会名・練習名（例: ○○大会）"
+                    placeholderTextColor={色.灰_薄い}
+                    value={題}
+                    onChangeText={題を置く}
+                    returnKeyType="next"
+                  />
+                </View>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    aria-label="練習メモ"
+                    style={styles.input}
+                    placeholder="練習メモ（例: 合宿1日目）"
+                    placeholderTextColor={色.灰_薄い}
+                    value={覚え書き}
+                    onChangeText={覚え書きを置く}
+                    returnKeyType="done"
+                  />
+                </View>
+                <View style={styles.tagsAreaContainer}>
+                  <TextInput
+                    aria-label="タグ"
+                    style={styles.input}
+                    placeholder="タグ（例: 審査前 雨天）"
+                    placeholderTextColor={色.灰_薄い}
+                    value={タグの文}
+                    onChangeText={(文) => {
+                      const タグたち = 欄のタグ(文);
+                      欄から置いたタグ.current = タグたち;
+                      タグの文を置く(文);
+                      setCurrentSessionTags(タグたち);
+                    }}
+                    returnKeyType="done"
+                  />
+                  <ScrollView
+                    ref={定型文の横流し}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.presetTagsScroll}
+                    contentContainerStyle={styles.presetTagsContainer}
+                  >
+                    {出すタグ.map((タグ) => {
+                      const 整えた = normalizeTag(タグ);
+                      const 選択中 = currentSessionTags.map(normalizeTag).includes(整えた);
+                      return (
+                        <TouchableOpacity
+                          key={タグ}
+                          style={[styles.presetTagBtn, 選択中 && styles.presetTagBtnActive]}
+                          onPress={() => toggleCurrentSessionTag(整えた)}
+                        >
+                          <Text style={[styles.presetTagTxt, 選択中 && styles.presetTagTxtActive]}>
+                            {タグの見た目(整えた)}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+                <View style={styles.separator} />
+                <TouchableOpacity style={styles.mainSaveBtn} onPress={() => 保存する(true)}>
+                  <Text style={styles.mainSaveTxt}>保存</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.secondaryBtn} onPress={() => 統計を聞いているを置く(true)}>
+                  <Text style={styles.secondaryTxt}>統計に含めないで保存</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => {
+                    題を置く('');
+                    覚え書きを置く('');
+                    タグの文を置く('');
+                    統計を聞いているを置く(false);
+                    onClose();
+                  }}
+                >
+                  <Text style={styles.cancelTxt}>キャンセル</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </流せる窓>
         </KeyboardAvoidingView>
       </View>
     </Modal>
@@ -214,6 +217,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
+  窓の置き場: { width: '100%', maxWidth: 400, maxHeight: '100%' },
   container: Object.assign(
     { width: '100%', maxWidth: 400, backgroundColor: 色.白, borderRadius: 14, padding: 20 },
     getShadowStyle({ shadowColor: 色.黒, shadowOpacity: 0.15, shadowRadius: 20, elevation: 10 })

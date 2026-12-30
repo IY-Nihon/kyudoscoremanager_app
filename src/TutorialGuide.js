@@ -333,6 +333,8 @@ function 達成した(種類, 基準, 現在) {
 // ─────────────────────────────────────────
 const 既定の吹き出しの幅 = 340;
 const 余白 = 12;
+/** 「戻る・次へ」の行の高さ（余白つき）。行を中身の外へ出したときも、吹き出しの自然な高さを同じに測るため */
+const 足の高さ = 58;
 const TutorialOverlay = ({ navRef }) => {
   const 進行中 = use案内((状態) => 状態.進行中);
   const 番号 = use案内((状態) => 状態.番号);
@@ -368,6 +370,7 @@ const TutorialOverlay = ({ navRef }) => {
   // 幕の中に置く。広い画面ではアプリが中央寄せになり、この2つがずれる
   const 根ref = useRef(null);
   const 済み確認 = useRef(false);
+  const [まだ見ていない, まだ見ていないを置く] = useState(false);
   const 基準 = useRef(null);
   // 「まだ1人も登録されていません」のような案内は、実際に空のときだけ出す。
   // あとから設定の「使い方を見る」で開いた人には、事実と違って見えてしまう
@@ -407,6 +410,31 @@ const TutorialOverlay = ({ navRef }) => {
     const 購読 = Dimensions.addEventListener('change', ({ window: 窓 }) => 大きさを置く(窓));
     return () => 購読 && 購読.remove && 購読.remove();
   }, []);
+  // 案内の途中で端末を回すと、指す先の位置も変わる。測り直さないと、青い枠が前の位置に残り、「次へ」が画面の下に切れていた（12/30）。
+  // 手順を始め直すと「押してみましょう」の基準まで取り直してしまうので、位置だけ測る。回したあと画面が落ち着くまでに間があるので 2 度
+  useEffect(() => {
+    if (!いまの手順) return;
+    let 札たち = [];
+    const 測り直す = async () => {
+      const 目印 = いまの手順.目印;
+      if (目印) 見えるところへ(目印);
+      const いまの札たち = 札たち;
+      const 位置 = 目印 ? await 位置を測る(目印) : null;
+      const 幕 = await 節を測る(根ref.current);
+      if (いまの札たち !== 札たち || !幕) return;
+      大きさが変わったら置く(幕.幅, 幕.高さ);
+      if (位置) 枠を置く({ x: 位置.x - 幕.x, y: 位置.y - 幕.y, 幅: 位置.幅, 高さ: 位置.高さ });
+    };
+    const 購読 = Dimensions.addEventListener('change', () => {
+      札たち.forEach(clearTimeout);
+      札たち = [setTimeout(測り直す, 300), setTimeout(測り直す, 1000)];
+    });
+    return () => {
+      札たち.forEach(clearTimeout);
+      札たち = [];
+      if (購読 && 購読.remove) 購読.remove();
+    };
+  }, [いまの手順, 大きさが変わったら置く]);
   // 初めての人には自動で出す
   useEffect(() => {
     if (済み確認.current || !役割) return;
@@ -425,14 +453,23 @@ const TutorialOverlay = ({ navRef }) => {
           await AsyncStorage.removeItem(控えキー);
         }
         const 済み = await AsyncStorage.getItem(保存キー);
-        // startTutorial の中でライブ中かを見て、始めないこともある
-        if (済み !== TUTORIAL_VERSION) startTutorial();
+        if (済み !== TUTORIAL_VERSION) まだ見ていないを置く(true);
       } catch (誤り) {
         // 読めなくても勝手に出すほどではない。設定からいつでも見られる
         console.error('[TutorialGuide] 保存領域を読めませんでした:', 誤り);
       }
     })();
   }, [役割]);
+  // 部員が 0 人の団体には、まず記録画面でメンバーの登録をすすめる（src/MeiboHajime.js）。案内は、登録して記録画面に
+  // いるときに始める（2026-12-29 本人。前は 0 人でも始まり、9 つの手順の途中で AI に話しかけて登録させていた）
+  const 始めてよい = 役割 === 'member' || (部員数 > 0 && いまの画面 === '記録');
+  useEffect(() => {
+    if (!まだ見ていない || !(始めてよい || 進行中)) return;
+    まだ見ていないを置く(false);
+    // 自分で「使い方を見る」から始めていたら、重ねて始めない。0 人のうちに見終えた人にも、登録のあとにもう一度出さない。
+    // ライブ中も始めない（startTutorial の中で見る）
+    if (!進行中) startTutorial();
+  }, [まだ見ていない, 始めてよい, 進行中]);
   // 手順が変わるたび、必要なら画面を移動してから位置を測る
   useEffect(() => {
     if (!いまの手順) return;
@@ -575,13 +612,17 @@ const TutorialOverlay = ({ navRef }) => {
   // 中で送れるようにする。
   // 説明だけの手順では読みやすさを優先し、上下に入らなければ真ん中へ大きく
   // 出す。指す先に重なるが、押す必要は無いので困らない。
-  const 吹き出しの幅 = Math.min(既定の吹き出しの幅, 画面幅 - 余白 * 2);
+  let 吹き出しの幅 = Math.min(既定の吹き出しの幅, 画面幅 - 余白 * 2);
   // 高さの上限は掛けない。掛けると、その上限を測り直して判断に使ってしまい、
   // 「上限あり／なし」を行き来して落ち着かなくなる。中身が収まる置き場所を
   // 選ぶだけにして、説明は常に丸ごと出す
   const 読める高さ = 自然高さ || Math.round(画面高 * 0.3);
   let 置き場 = { top: Math.max(余白, (画面高 - 読める高さ) / 2) };
   let 吹き出しの左 = (画面幅 - 吹き出しの幅) / 2;
+  // 押してもらう手順で、どこにも丸ごとは入らないときの高さの上限。0 なら上限なし
+  let 詰めた高さ = 0;
+  // スマホの横向きで、読んでもらう手順の吹き出しの置き場が無いとき。右の端に縦長の札で出し、記録表を隠さない（12/30 本人・案B）
+  let 縦長の札 = false;
   if (いまの手順.見本) {
     // 見本の手順では上端へ寄せる。真ん中に置くと見本の上に乗ってしまう。
     // 履歴も分析も、見せたいもの（一覧・順位）は下のほうにあり、
@@ -604,7 +645,66 @@ const TutorialOverlay = ({ navRef }) => {
       Math.max(余白, 枠.x + 枠.幅 / 2 - 吹き出しの幅 / 2),
       Math.max(余白, 画面幅 - 吹き出しの幅 - 余白)
     );
+    // 横向きのスマホでは上にも下にも入らず、端に寄せても指す先を全部隠していた（12/29）。横が空いていれば、横に並べる
+    if (下の空き < 読める高さ && 上の空き < 読める高さ && (触ってもらう || いまの手順.覆わない)) {
+      const 右の空き = 画面幅 - (枠.x + 枠.幅) - 余白 * 2;
+      const 左の空き = 枠.x - 余白 * 2;
+      if (Math.max(右の空き, 左の空き) >= 吹き出しの幅) {
+        置き場 = { top: Math.max(余白, (画面高 - 読める高さ) / 2) };
+        吹き出しの左 = 右の空き >= 左の空き ? 枠.x + 枠.幅 + 余白 : 枠.x - 余白 - 吹き出しの幅;
+      } else if (触ってもらう && Math.max(下の空き, 上の空き) >= 170) {
+        // 横にも入らない。縦向きの iPhone で「どこかのマスを押してみましょう」の吹き出しがマスを隠していた（12/29）。
+        // 広いほうの空きに収め、入りきらない説明は中で流す。何を押すかは題のすぐ下に出す（高さは変わらない）
+        詰めた高さ = Math.max(下の空き, 上の空き);
+        置き場 = 下の空き >= 上の空き ? 下へ : 上へ;
+      } else if (!触ってもらう && 画面幅 > 画面高 && 画面高 < 500) {
+        縦長の札 = true;
+        吹き出しの幅 = 250;
+        詰めた高さ = 画面高 - 余白 * 2;
+        置き場 = { top: 余白 };
+        吹き出しの左 =
+          右の空き < 吹き出しの幅 && 左の空き >= 吹き出しの幅 ? 余白 : 画面幅 - 吹き出しの幅 - 余白;
+      } else {
+        // 小さい iPhone では表が縦いっぱいにあり、上にも下にも空きが無い。端に寄せた吹き出しがマスの 7 割を隠していた（12/29）。
+        // 題と「押してみましょう」が見える高さまで低くして、重なりを減らす。続きは中で流す。
+        // 読んでもらう手順（ロックの説明）は「次へ」を下に留めるので、そのぶん高い
+        詰めた高さ = 触ってもらう ? Math.min(185, Math.round(画面高 * 0.52)) : 215;
+      }
+    }
   }
+  // 低くした吹き出しで「次へ」が流さないと見えないと、進み方が分からない。押せば進む手順（触ってもらう）は中に置いたままでよい
+  const 足を下に留める = !!詰めた高さ && !触ってもらう;
+  const 操作行 = (
+    <View style={[styles.操作行, 縦長の札 && styles.札の操作行]}>
+      {番号 > 0 ? (
+        <TouchableOpacity onPress={() => 進める(番号 - 1)} style={styles.戻るボタン}>
+          <Ionicons name="chevron-back" size={16} color={色.青} />
+          <Text style={styles.戻る文字}>戻る</Text>
+        </TouchableOpacity>
+      ) : (
+        <View />
+      )}
+      {いまの手順.分かれ道 ? (
+        <View style={styles.分かれ道行}>
+          <TouchableOpacity onPress={閉じる} style={styles.とばすボタン}>
+            <Text style={styles.とばす文字}>あとで</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => 続きへ(基本.length)} style={styles.次へボタン}>
+            <Text style={styles.次へ文字}>続きを見る</Text>
+          </TouchableOpacity>
+        </View>
+      ) : 触ってもらう ? (
+        // 押せない事情があっても行き止まりにならないよう、控えめな逃げ道を置く
+        <TouchableOpacity onPress={() => 進める(番号 + 1)} style={styles.とばすボタン}>
+          <Text style={styles.とばす文字}>とばす</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity onPress={() => (最後 ? 閉じる() : 進める(番号 + 1))} style={styles.次へボタン}>
+          <Text style={styles.次へ文字}>{最後 ? (選んだ題 ? '終わる' : '始める') : '次へ'}</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
   // 穴あきの暗幕は、指す先の周り4枚の帯で作る。
   // SVG の切り抜きを使わないので、Web でもアプリでも同じに出る。
   // 穴の部分には何も置かないため、本物のボタンをそのまま押せる
@@ -623,6 +723,12 @@ const TutorialOverlay = ({ navRef }) => {
   } else {
     暗幕.push({ key: '全面', top: 0, left: 0, right: 0, bottom: 0 });
   }
+  const やってみる札 = 触ってもらう && (
+    <View style={styles.やってみる}>
+      <Ionicons name="hand-left-outline" size={16} color={色.橙} />
+      <Text style={styles.やってみる文字}>{いまの手順.操作.案内}</Text>
+    </View>
+  );
   return (
     <View ref={根ref} style={styles.根} pointerEvents="box-none">
       {暗幕.map(({ key, 透明, ...位置 }) => (
@@ -668,82 +774,56 @@ const TutorialOverlay = ({ navRef }) => {
           styles.吹き出し,
           置き場,
           // 画面より高くなる手順（狭い画面での鍵の説明など）でも、下へはみ出さない
-          { left: 吹き出しの左, width: 吹き出しの幅, maxHeight: Math.max(140, 画面高 - 余白 * 2) },
+          {
+            left: 吹き出しの左,
+            width: 吹き出しの幅,
+            maxHeight: 詰めた高さ || Math.max(140, 画面高 - 余白 * 2),
+          },
         ]}
       >
         {/* 高さを測るのは中身側。外枠を測ると、上限で切られた高さを測り直して
             置き場所が振動する。中身は上限の影響を受けないので落ち着く。
             手順ごとに 0 に戻さないのは、同じ高さだと onLayout が呼ばれず
             0 のままになって吹き出しが出なくなるため */}
-        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16 }}>
+        <ScrollView
+          key={番号}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={縦長の札 ? { paddingHorizontal: 14, paddingVertical: 4 } : { padding: 16 }}
+        >
           <View
             onLayout={(出来事) => {
-              const 高さ = Math.ceil(出来事.nativeEvent.layout.height) + 32; // 上下の余白ぶん
+              const 高さ = Math.ceil(出来事.nativeEvent.layout.height) + 32 + (足を下に留める ? 足の高さ : 0); // 上下の余白ぶん
               if (高さ > 0 && Math.abs(高さ - 自然高さ) > 1) 自然高さを置く(高さ);
             }}
           >
-            <View style={styles.見出し行}>
+            <View style={[styles.見出し行, 縦長の札 && styles.札の見出し行]}>
               <Text style={styles.番号}>{`${番号 + 1} / ${手順.length}`}</Text>
               <TouchableOpacity onPress={閉じる} style={styles.閉じるボタン}>
                 <Text style={styles.閉じる文字}>スキップ</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.題}>{いまの手順.題}</Text>
+            <Text style={[styles.題, 縦長の札 && styles.札の題]}>{いまの手順.題}</Text>
+            {詰めた高さ ? やってみる札 : null}
             <View>
               {いまの手順.文.map((一文, 番) => (
-                <Text key={番} style={styles.文}>
+                <Text key={番} style={[styles.文, 縦長の札 && styles.札の文]}>
                   {一文}
                 </Text>
               ))}
             </View>
 
-            {触ってもらう && (
-              <View style={styles.やってみる}>
-                <Ionicons name="hand-left-outline" size={16} color={色.橙} />
-                <Text style={styles.やってみる文字}>{いまの手順.操作.案内}</Text>
-              </View>
-            )}
+            {詰めた高さ ? null : やってみる札}
 
             {/* 案内で記録表を触っても、終わると（スキップでも）元に戻る（盤面を戻す）。そのことをどの手順にも書いておく */}
             <Text style={styles.補足} numberOfLines={1}>
               記録表に触ったぶんは、終わると元に戻ります
             </Text>
 
-            <View style={styles.操作行}>
-              {番号 > 0 ? (
-                <TouchableOpacity onPress={() => 進める(番号 - 1)} style={styles.戻るボタン}>
-                  <Ionicons name="chevron-back" size={16} color={色.青} />
-                  <Text style={styles.戻る文字}>戻る</Text>
-                </TouchableOpacity>
-              ) : (
-                <View />
-              )}
-              {いまの手順.分かれ道 ? (
-                <View style={styles.分かれ道行}>
-                  <TouchableOpacity onPress={閉じる} style={styles.とばすボタン}>
-                    <Text style={styles.とばす文字}>あとで</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => 続きへ(基本.length)} style={styles.次へボタン}>
-                    <Text style={styles.次へ文字}>続きを見る</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : 触ってもらう ? (
-                // 押せない事情があっても行き止まりにならないよう、控えめな逃げ道を置く
-                <TouchableOpacity onPress={() => 進める(番号 + 1)} style={styles.とばすボタン}>
-                  <Text style={styles.とばす文字}>とばす</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  onPress={() => (最後 ? 閉じる() : 進める(番号 + 1))}
-                  style={styles.次へボタン}
-                >
-                  <Text style={styles.次へ文字}>{最後 ? (選んだ題 ? '終わる' : '始める') : '次へ'}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+            {足を下に留める ? null : 操作行}
           </View>
         </ScrollView>
+        {足を下に留める ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>{操作行}</View> : null}
       </View>
     </View>
   );
@@ -761,6 +841,7 @@ const styles = StyleSheet.create({
     ...(IS_WEB ? { boxShadow: '0 6px 24px rgba(0,0,0,0.25)' } : { elevation: 8 }),
   },
   見出し行: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  札の見出し行: { marginBottom: 0 },
   番号: { fontSize: 12, color: 色.灰, fontWeight: '600' },
   // 指で押す目安は44。文字を大きくせずに、押せる範囲だけ広げる
   閉じるボタン: {
@@ -773,6 +854,8 @@ const styles = StyleSheet.create({
   閉じる文字: { fontSize: 13, color: 色.灰 },
   題: { fontSize: 17, fontWeight: 'bold', color: 色.文字, marginBottom: 8 },
   文: { fontSize: 14, color: 色.文字_三, lineHeight: 21, marginBottom: 3 },
+  札の題: { fontSize: 15, marginBottom: 4 },
+  札の文: { fontSize: 13, lineHeight: 19 },
   やってみる: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -795,10 +878,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 8,
-    backgroundColor: 色.橙,
+    backgroundColor: 色.橙_文字,
   },
   見本の帯文字: { fontSize: 12, color: 色.白, fontWeight: 'bold' },
   操作行: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  札の操作行: { marginTop: 6 },
   戻るボタン: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 8 },
   戻る文字: { fontSize: 15, color: 色.青 },
   分かれ道行: { flexDirection: 'row', alignItems: 'center' },

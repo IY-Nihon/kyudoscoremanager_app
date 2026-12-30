@@ -196,7 +196,7 @@ test('団体を作る：帳面を断られたら、口座は消さず、英語�
   const [帳面へ, 同意へ] = ['Firestore.setDoc(帳面,', "'private', 'consent'"].map((字) => 中.indexOf(字));
   assert.ok(帳面へ >= 0 && 帳面へ < 同意へ);
   const 断られたとき = 中.slice(帳面へ, 同意へ);
-  assert.match(断られたとき, /\n {4}\}\n {4}try \{/, '口座を消す始末（書けなかった）の中で、帳面を書いている');
+  assert.match(断られたとき, /\r?\n {4}\}\r?\n {4}try \{/, '口座を消す始末（書けなかった）の中で、帳面を書いている');
   assert.doesNotMatch(断られたとき, /deleteUser/);
   // わけ（止めている）は、印を読み直せば札に出る。同じ文を 2 つ並べない
   assert.match(断られたとき, /await 運営の印\.読む\(\);\s*throw new Error\('いまは団体を作れませんでした。/);

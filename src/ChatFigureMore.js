@@ -55,7 +55,7 @@ function カード({ 図, 大きく }) {
             <Text
               key={j}
               style={{ fontSize: 字, color: 色.文字, lineHeight: 字 + 6 }}
-              numberOfLines={大きく ? undefined : 1}
+              numberOfLines={大きく ? undefined : 2}
             >
               {名}
             </Text>
@@ -119,7 +119,7 @@ function 記録表({ 図, 大きく }) {
             <View key={r} style={[styles.記録表の行, r % 2 === 1 && { backgroundColor: 色.地 }]}>
               <Text
                 style={[styles.記録表の名, { width: 名の幅, fontSize: 字 }]}
-                numberOfLines={大きく ? undefined : 1}
+                numberOfLines={大きく ? undefined : 2}
               >
                 {行.名}
               </Text>
@@ -190,7 +190,7 @@ function マス目({ 図, 大きく }) {
             <View key={r} style={styles.マス目の行}>
               <Text
                 style={[styles.マス目の名, { width: 名の幅, fontSize: 大きく ? 14 : 12.5 }]}
-                numberOfLines={大きく ? undefined : 1}
+                numberOfLines={大きく ? undefined : 2}
               >
                 {行.名}
               </Text>
@@ -353,8 +353,8 @@ function 小さな折れ線({ 図, 大きく }) {
         const 最後 = [...値たち].reverse().find((v) => v != null);
         const 最後の番 = 値たち.lastIndexOf(最後);
         return (
-          <View key={r} style={[styles.小さな行, { height: 高さ + 4 }]}>
-            <Text style={{ width: 名の幅, fontSize: 大きく ? 14 : 12.5, color: 色.文字 }} numberOfLines={1}>
+          <View key={r} style={[styles.小さな行, { minHeight: 高さ + 4 }]}>
+            <Text style={{ width: 名の幅, fontSize: 大きく ? 14 : 12.5, color: 色.文字 }} numberOfLines={2}>
               {系.名}
             </Text>
             {幅 > 0 ? (

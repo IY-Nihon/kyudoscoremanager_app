@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色: 基本色 } = require('./iro.js');
+const { 流せる窓 } = require('./NagaseruMado');
 const themeMod = require('./theme');
 const React = require('react');
 const { HiroiSwitch } = require('./HiroiSwitch');
@@ -1509,7 +1510,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             activeOpacity={1}
             onPress={() => ログアウトの窓を出す(false)}
           />
-          <View style={styles.modalContent}>
+          <流せる窓 style={styles.modalContent}>
             <Text style={styles.modalTitle}>ログアウト</Text>
             <Text style={styles.modalMessage}>{ログアウトの文言(ログアウトの段階, 残った未送信)}</Text>
             <View style={styles.modalButtonsRow}>
@@ -1577,7 +1578,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                 </Text>
               </Pressable>
             </View>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       <使い方の選び窓 見える={使い方の窓} 閉じる={() => 使い方の窓を出す(false)} />
@@ -1588,7 +1589,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             activeOpacity={1}
             onPress={() => 外観の窓を出す(false)}
           />
-          <View style={styles.modalContent} testID="外観の窓">
+          <流せる窓 style={styles.modalContent} testID="外観の窓">
             <Text style={styles.modalTitle}>外観</Text>
             <View
               style={{ alignSelf: 'stretch', marginBottom: 12 }}
@@ -1634,7 +1635,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             >
               <Text style={[styles.modalBtnText, { color: 基本色.青 }]}>閉じる</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       <Modal
@@ -1649,7 +1650,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             activeOpacity={1}
             onPress={() => ガイドの窓を出す(false)}
           />
-          <View style={styles.modalContent}>
+          <流せる窓 style={styles.modalContent}>
             <Text style={styles.modalTitle}>運用ガイド</Text>
             <View
               style={{
@@ -1665,7 +1666,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                 <Icons.Ionicons name="alert-circle" size={18} color={基本色.橙} />
-                <Text style={{ fontSize: 14, fontWeight: 'bold', color: 基本色.橙, marginLeft: 6 }}>
+                <Text style={{ fontSize: 14, fontWeight: 'bold', color: 基本色.橙_文字, marginLeft: 6 }}>
                   セキュリティとログイン
                 </Text>
               </View>
@@ -1686,7 +1687,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             >
               <Text style={[styles.modalBtnText, { color: 基本色.青 }]}>閉じる</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       <Modal visible={種類の窓} transparent animationType="fade" onRequestClose={() => 種類の窓を出す(false)}>
@@ -1696,7 +1697,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             activeOpacity={1}
             onPress={() => 種類の窓を出す(false)}
           />
-          <View style={styles.modalContent} testID="種類の窓">
+          <流せる窓 style={styles.modalContent} testID="種類の窓">
             <Text style={styles.modalTitle}>団体の種類</Text>
             <Text style={{ fontSize: 13, color: 基本色.灰, marginBottom: 12, alignSelf: 'stretch' }}>
               選べる学年と、卒業する学年が変わります
@@ -1715,7 +1716,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             >
               <Text style={[styles.modalBtnText, { color: 基本色.青 }]}>閉じる</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       <Modal visible={月の窓} transparent animationType="fade" onRequestClose={() => 月の窓を出す(false)}>
@@ -1725,7 +1726,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             activeOpacity={1}
             onPress={() => 月の窓を出す(false)}
           />
-          <View style={styles.modalContent} testID="月の窓">
+          <流せる窓 style={styles.modalContent} testID="月の窓">
             <Text style={styles.modalTitle}>年度の始まり</Text>
             <Text style={{ fontSize: 13, color: 基本色.灰, marginBottom: 12, alignSelf: 'stretch' }}>
               選んだ月の 1 日に進級の画面が出て、そこから 1
@@ -1775,7 +1776,7 @@ const SettingsScreen = ({ navigation } = {}) => {
             >
               <Text style={[styles.modalBtnText, { color: 基本色.青 }]}>閉じる</Text>
             </Pressable>
-          </View>
+          </流せる窓>
         </View>
       </Modal>
       <問い合わせの窓 見える={inquiryVisible} 閉じる={() => setInquiryVisible(false)} />

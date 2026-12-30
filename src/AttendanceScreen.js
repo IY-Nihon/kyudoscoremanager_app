@@ -12,6 +12,7 @@ const {
   ActivityIndicator,
   Modal,
   StyleSheet,
+  useWindowDimensions,
 } = require('./rn');
 const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
@@ -30,6 +31,7 @@ const { 日付の文字, その日の出欠, 練習日で数える, その年度
 const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
 const 待ち = require('./ocrMatsu');
+const { useAIの側 } = require('./aiNoKado');
 // 運営が写真・予定表の読み取りを止めているときの案内
 const 運営の印 = require('./shirase');
 const { 止めの札 } = require('./ShiraseObi');
@@ -51,6 +53,11 @@ const docPicker = _docPickerModule || {
 };
 const fs = _fsModule || { readAsStringAsync: () => Promise.resolve(''), EncodingType: { Base64: 'base64' } };
 const AttendanceScreen = () => {
+  // 横向きのスマホ。題と 3 段の切り替えで画面が埋まり、一覧が 1 人も見えなかった（12/29 本人）。
+  // 題を出さず切り替えを 1 段にまとめ、一覧は 2 列、暦は低くして横に並べる
+  const 窓 = useWindowDimensions();
+  const 横長 = 窓.height < 480 && 窓.width >= 560;
+  const AIは左 = useAIの側() === 'left';
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
   const 引く予定 = use引いて更新(() => useScoreStore.getState().雲から取り直す());
@@ -500,70 +507,258 @@ const AttendanceScreen = () => {
       setLoadingMsg(null);
     }
   };
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>出欠管理</Text>
-        <View style={styles.tabRow}>
-          <TouchableOpacity
-            style={[styles.tab, tab === 'stats' && styles.tabActive]}
-            onPress={() => setTab('stats')}
+  const 切り替え = (
+    <View style={[styles.tabRow, 横長 && styles.横の切り替え]}>
+      <TouchableOpacity
+        style={[styles.tab, tab === 'stats' && styles.tabActive]}
+        onPress={() => setTab('stats')}
+      >
+        <Text style={[styles.tabText, tab === 'stats' && styles.tabTextActive]}>出席統計</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.tab, tab === 'days' && styles.tabActive]}
+        onPress={() => setTab('days')}
+      >
+        <Text style={[styles.tabText, tab === 'days' && styles.tabTextActive]}>練習日設定</Text>
+      </TouchableOpacity>
+    </View>
+  );
+  const 範囲 = tab === 'stats' && (
+    <View style={[styles.rangeSelector, 横長 && styles.横の範囲]}>
+      {[
+        ['month', '月間'],
+        ['year', '年度'],
+        ['all', 'すべて'],
+      ].map(([種類, 字]) => (
+        <TouchableOpacity key={種類} style={styles.範囲の押す範囲} onPress={() => setRangeType(種類)}>
+          <View
+            style={[
+              styles.rangeBtn,
+              横長 && styles.横の範囲の札,
+              rangeType === 種類 && (横長 ? styles.tabActive : styles.rangeBtnActive),
+            ]}
           >
-            <Text style={[styles.tabText, tab === 'stats' && styles.tabTextActive]}>出席統計</Text>
-          </TouchableOpacity>
+            <Text
+              style={[
+                styles.rangeBtnText,
+                rangeType === 種類 && (横長 ? styles.tabTextActive : styles.rangeBtnTextActive),
+              ]}
+            >
+              {字}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+  const 月送り = (tab === 'days' || rangeType !== 'all') && (
+    <View style={[styles.monthNav, 横長 && styles.横の月]}>
+      <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel="前の月へ"
+        aria-label="前の月へ"
+        onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(-1) : changeYear(-1))}
+        style={styles.月の矢印}
+      >
+        <Icons.Ionicons name="chevron-back" size={24} color={色.青} />
+      </TouchableOpacity>
+      <Text style={[styles.monthText, 横長 && styles.横の月の字]}>
+        {tab === 'days' || rangeType === 'month'
+          ? `${selectedYear}年 ${selectedMonth}月`
+          : `${currentFiscalYear}年度`}
+      </Text>
+      <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel="次の月へ"
+        aria-label="次の月へ"
+        onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(1) : changeYear(1))}
+        style={styles.月の矢印}
+      >
+        <Icons.Ionicons name="chevron-forward" size={24} color={色.青} />
+      </TouchableOpacity>
+    </View>
+  );
+  const 予定表の読み取り = (
+    <>
+      {' '}
+      <View style={[styles.aiSection, 横長 && styles.横の札]}>
+        <View>
+          <Text style={styles.aiTitle}>AIで予定表をスキャンして自動入力</Text>
+          <Text style={styles.aiDescription}>
+            予定表（PDF/画像）をAIが解析し、カレンダーへ自動的に登録します。
+          </Text>
+        </View>
+        <止めの札 何="予定表" style={{ marginTop: 10 }} />
+        <TouchableOpacity
+          style={[styles.aiActionBtn, 予定表を読んでいる ? { opacity: 0.4 } : null]}
+          disabled={!!予定表を読んでいる}
+          onPress={() => {
+            handlePickPDF();
+          }}
+        >
+          <Text style={styles.aiActionBtnText}>ファイルを選択</Text>
+        </TouchableOpacity>
+      </View>
+      {予定表を読んでいる ? (
+        <View
+          ref={予定表の枠}
+          testID="予定表の読み取り中"
+          style={[styles.aiSection, 横長 && styles.横の札, { alignItems: 'center' }]}
+        >
+          <Text style={[styles.aiTitle, { textAlign: 'center' }]}>予定表を読み取っています</Text>
+          <ActivityIndicator size="large" color={色.青} style={{ marginVertical: 10 }} />
+          {予定表の待った秒 > 0 ? (
+            <Text testID="予定表の待った秒" style={{ fontSize: 13, color: 色.灰 }}>
+              {予定表の待った秒} 秒
+            </Text>
+          ) : null}
+          {予定表の待った秒 >= 待ち.説明を出す秒 ? (
+            <Text
+              testID="予定表の待つ間の説明"
+              style={{ fontSize: 12, color: 色.灰, textAlign: 'center', lineHeight: 18, marginTop: 6 }}
+            >
+              {待ち.待つ間の説明}
+            </Text>
+          ) : null}
           <TouchableOpacity
-            style={[styles.tab, tab === 'days' && styles.tabActive]}
-            onPress={() => setTab('days')}
+            testID="予定表の読み取りをキャンセル"
+            accessibilityRole="button"
+            aria-label="読み取りをキャンセル"
+            onPress={予定表の読み取りをやめる}
+            style={[styles.aiActionBtn, { backgroundColor: 色.灰, marginTop: 12, alignSelf: 'center' }]}
           >
-            <Text style={[styles.tabText, tab === 'days' && styles.tabTextActive]}>練習日設定</Text>
+            <Text style={styles.aiActionBtnText}>キャンセル</Text>
           </TouchableOpacity>
         </View>
-      </View>
-      {tab === 'stats' && (
-        <View style={styles.rangeSelector}>
-          {[
-            ['month', '月間'],
-            ['year', '年度'],
-            ['all', 'すべて'],
-          ].map(([種類, 字]) => (
-            <TouchableOpacity key={種類} style={styles.範囲の押す範囲} onPress={() => setRangeType(種類)}>
-              <View style={[styles.rangeBtn, rangeType === 種類 && styles.rangeBtnActive]}>
-                <Text style={[styles.rangeBtnText, rangeType === 種類 && styles.rangeBtnTextActive]}>
-                  {字}
-                </Text>
-              </View>
-            </TouchableOpacity>
+      ) : null}
+      {予定表の誤り && !予定表を読んでいる ? (
+        <View
+          ref={予定表の枠}
+          testID="予定表の読み取りの誤り"
+          style={[
+            styles.aiSection,
+            横長 && styles.横の札,
+            { flexDirection: 'row', alignItems: 'center', gap: 8 },
+          ]}
+        >
+          <Icons.Ionicons name="warning" size={16} color={色.赤} />
+          <Text style={{ flex: 1, fontSize: 13, color: 色.赤, lineHeight: 19 }}>{予定表の誤り}</Text>
+        </View>
+      ) : null}
+      {aiPreviewItems && (
+        <View
+          ref={予定表を読んでいる || 予定表の誤り ? undefined : 予定表の枠}
+          style={[
+            styles.aiSection,
+            横長 && styles.横の札,
+            { backgroundColor: 色.藍の地, borderLeftWidth: 4, borderLeftColor: 色.藍 },
+          ]}
+        >
+          <Text style={[styles.aiTitle, { color: 色.藍, marginBottom: 10 }]}>解析結果プレビュー</Text>
+          {aiPreviewItems.map((item, idx) => (
+            <View
+              key={idx}
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 5,
+                borderBottomWidth: 0.5,
+                borderBottomColor: 色.罫,
+              }}
+            >
+              <Text style={{ fontSize: 13 }}>{item.date}</Text>
+              <Text style={{ fontSize: 13, color: 色.墨_66 }}>{item.reason || '練習日'}</Text>
+            </View>
           ))}
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 15 }}>
+            <TouchableOpacity
+              style={[styles.aiActionBtn, { flex: 1, backgroundColor: 色.藍 }]}
+              onPress={saveAiDates}
+            >
+              <Text style={styles.aiActionBtnText}>これらを保存する</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.aiActionBtn, { flex: 1, backgroundColor: 色.灰 }]}
+              onPress={() => {
+                setAiPreviewItems(null);
+                予定表のあとを残す({ 段階: 'やめた', 読んだ日の数: aiPreviewItems.length });
+              }}
+            >
+              <Text style={styles.aiActionBtnText}>キャンセル</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
-      {(tab === 'days' || rangeType !== 'all') && (
-        <View style={styles.monthNav}>
-          <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel="前の月へ"
-            aria-label="前の月へ"
-            onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(-1) : changeYear(-1))}
-            style={styles.月の矢印}
-          >
-            <Icons.Ionicons name="chevron-back" size={24} color={色.青} />
-          </TouchableOpacity>
-          <Text style={styles.monthText}>
-            {tab === 'days' || rangeType === 'month'
-              ? `${selectedYear}年 ${selectedMonth}月`
-              : `${currentFiscalYear}年度`}
-          </Text>
-          <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel="次の月へ"
-            aria-label="次の月へ"
-            onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(1) : changeYear(1))}
-            style={styles.月の矢印}
-          >
-            <Icons.Ionicons name="chevron-forward" size={24} color={色.青} />
-          </TouchableOpacity>
+    </>
+  );
+  const 暦 = (
+    <View style={[styles.calendarContainer, 横長 && styles.横の暦]}>
+      <View style={styles.dowRow}>
+        {['日', '月', '火', '水', '木', '金', '土'].map((曜日, 番) => (
+          <View key={番} style={styles.dowCell}>
+            <Text style={styles.dowText}>{曜日}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.calendarGrid}>
+        {Array.from({ length: new Date(selectedYear, selectedMonth - 1, 1).getDay() })
+          .map((_, 番) => <View key={番} style={[styles.calendarCellEmpty, 横長 && styles.横の日]} />)
+          .concat(
+            Array.from({ length: new Date(selectedYear, selectedMonth, 0).getDate() }).map((_, 番) => {
+              const dStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(番 + 1).padStart(2, '0')}`;
+              const isP = !!practiceDays[dStr];
+              return (
+                <TouchableOpacity
+                  key={dStr}
+                  style={[styles.calendarCell, 横長 && styles.横の日]}
+                  onPress={() => togglePracticeDay(dStr)}
+                >
+                  <View // 日ごとに角丸の四角いタイル。すきまを空けて並べる
+                    style={[
+                      styles.calendarTile,
+                      isP && styles.calendarTileActive,
+                      dStr === todayStr && styles.calendarTileToday,
+                    ]}
+                  >
+                    <Text style={[styles.calendarCellText, isP && styles.calendarCellTextActive]}>
+                      {番 + 1}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
+      </View>
+    </View>
+  );
+  const 日数 = (
+    <View style={[styles.summaryCard, 横長 && styles.横の札, 横長 && styles.横の日数]}>
+      <Text style={styles.summaryTitle}>{`${selectedMonth}月の練習日数`}</Text>
+      <Text
+        style={[styles.summaryValue, 横長 && { fontSize: 16 }]}
+      >{`${filteredPracticeDays.length} 日`}</Text>
+    </View>
+  );
+  return (
+    <View style={styles.container}>
+      {横長 ? (
+        <View style={styles.横の帯}>
+          {切り替え}
+          {/* 無いとき（練習日設定の範囲・「すべて」の月）も場所だけ残し、ほかの切り替えが動かないようにする */}
+          {範囲 || <View style={{ flex: 1 }} />}
+          {月送り || <View style={styles.横の月} />}
         </View>
+      ) : (
+        <>
+          <View style={styles.header}>
+            <Text style={styles.title}>出欠管理</Text>
+            {切り替え}
+          </View>
+          {範囲}
+          {月送り}
+        </>
       )}
       {tab === 'stats' ? (
         <View style={{ flex: 1 }}>
@@ -595,13 +790,22 @@ const AttendanceScreen = () => {
           {引く.しるし}
           <FlatList
             ref={引く.ref}
+            // 横向きは 2 列（列の数は途中で変えられないので、key で作り直す）
+            key={横長 ? '2列' : '1列'}
+            numColumns={横長 ? 2 : 1}
+            columnWrapperStyle={横長 ? styles.横の行 : undefined}
             data={stats}
             keyExtractor={(部員, idx) =>
               部員.id && typeof 部員.id === 'string' ? 部員.id : `attendance-member-${idx}`
             }
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={
+              横長 ? [styles.横の一覧, AIは左 && styles.横の一覧_左を空ける] : styles.listContent
+            }
             renderItem={({ item: 部員 }) => (
-              <TouchableOpacity style={styles.memberCard} onPress={() => setSelectedMember(部員)}>
+              <TouchableOpacity
+                style={[styles.memberCard, 横長 && styles.横の人]}
+                onPress={() => setSelectedMember(部員)}
+              >
                 <View style={styles.memberInfoMain}>
                   <View style={styles.nameRow}>
                     <Text
@@ -637,151 +841,21 @@ const AttendanceScreen = () => {
       ) : (
         <ScrollView ref={引く予定.ref} style={styles.scroll}>
           {引く予定.しるし}
-          <View style={styles.aiSection}>
-            <View>
-              <Text style={styles.aiTitle}>AIで予定表をスキャンして自動入力</Text>
-              <Text style={styles.aiDescription}>
-                予定表（PDF/画像）をAIが解析し、カレンダーへ自動的に登録します。
-              </Text>
-            </View>
-            <止めの札 何="予定表" style={{ marginTop: 10 }} />
-            <TouchableOpacity
-              style={[styles.aiActionBtn, 予定表を読んでいる ? { opacity: 0.4 } : null]}
-              disabled={!!予定表を読んでいる}
-              onPress={() => {
-                handlePickPDF();
-              }}
-            >
-              <Text style={styles.aiActionBtnText}>ファイルを選択</Text>
-            </TouchableOpacity>
-          </View>
-          {予定表を読んでいる ? (
-            <View
-              ref={予定表の枠}
-              testID="予定表の読み取り中"
-              style={[styles.aiSection, { alignItems: 'center' }]}
-            >
-              <Text style={[styles.aiTitle, { textAlign: 'center' }]}>予定表を読み取っています</Text>
-              <ActivityIndicator size="large" color={色.青} style={{ marginVertical: 10 }} />
-              {予定表の待った秒 > 0 ? (
-                <Text testID="予定表の待った秒" style={{ fontSize: 13, color: 色.灰 }}>
-                  {予定表の待った秒} 秒
-                </Text>
-              ) : null}
-              {予定表の待った秒 >= 待ち.説明を出す秒 ? (
-                <Text
-                  testID="予定表の待つ間の説明"
-                  style={{ fontSize: 12, color: 色.灰, textAlign: 'center', lineHeight: 18, marginTop: 6 }}
-                >
-                  {待ち.待つ間の説明}
-                </Text>
-              ) : null}
-              <TouchableOpacity
-                testID="予定表の読み取りをキャンセル"
-                accessibilityRole="button"
-                aria-label="読み取りをキャンセル"
-                onPress={予定表の読み取りをやめる}
-                style={[styles.aiActionBtn, { backgroundColor: 色.灰, marginTop: 12, alignSelf: 'center' }]}
-              >
-                <Text style={styles.aiActionBtnText}>キャンセル</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-          {予定表の誤り && !予定表を読んでいる ? (
-            <View
-              ref={予定表の枠}
-              testID="予定表の読み取りの誤り"
-              style={[styles.aiSection, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}
-            >
-              <Icons.Ionicons name="warning" size={16} color={色.赤} />
-              <Text style={{ flex: 1, fontSize: 13, color: 色.赤, lineHeight: 19 }}>{予定表の誤り}</Text>
-            </View>
-          ) : null}
-          {aiPreviewItems && (
-            <View
-              ref={予定表を読んでいる || 予定表の誤り ? undefined : 予定表の枠}
-              style={[
-                styles.aiSection,
-                { backgroundColor: 色.藍の地, borderLeftWidth: 4, borderLeftColor: 色.藍 },
-              ]}
-            >
-              <Text style={[styles.aiTitle, { color: 色.藍, marginBottom: 10 }]}>解析結果プレビュー</Text>
-              {aiPreviewItems.map((item, idx) => (
-                <View
-                  key={idx}
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    paddingVertical: 5,
-                    borderBottomWidth: 0.5,
-                    borderBottomColor: 色.罫,
-                  }}
-                >
-                  <Text style={{ fontSize: 13 }}>{item.date}</Text>
-                  <Text style={{ fontSize: 13, color: 色.墨_66 }}>{item.reason || '練習日'}</Text>
-                </View>
-              ))}
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 15 }}>
-                <TouchableOpacity
-                  style={[styles.aiActionBtn, { flex: 1, backgroundColor: 色.藍 }]}
-                  onPress={saveAiDates}
-                >
-                  <Text style={styles.aiActionBtnText}>これらを保存する</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.aiActionBtn, { flex: 1, backgroundColor: 色.灰 }]}
-                  onPress={() => {
-                    setAiPreviewItems(null);
-                    予定表のあとを残す({ 段階: 'やめた', 読んだ日の数: aiPreviewItems.length });
-                  }}
-                >
-                  <Text style={styles.aiActionBtnText}>キャンセル</Text>
-                </TouchableOpacity>
+          {横長 ? (
+            <View style={styles.横の予定}>
+              {暦}
+              <View style={styles.横の予定の右}>
+                {日数}
+                {予定表の読み取り}
               </View>
             </View>
+          ) : (
+            <>
+              {予定表の読み取り}
+              {暦}
+              {日数}
+            </>
           )}
-          <View style={styles.calendarContainer}>
-            <View style={styles.dowRow}>
-              {['日', '月', '火', '水', '木', '金', '土'].map((曜日, 番) => (
-                <View key={番} style={styles.dowCell}>
-                  <Text style={styles.dowText}>{曜日}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={styles.calendarGrid}>
-              {Array.from({ length: new Date(selectedYear, selectedMonth - 1, 1).getDay() })
-                .map((_, 番) => <View key={番} style={styles.calendarCellEmpty} />)
-                .concat(
-                  Array.from({ length: new Date(selectedYear, selectedMonth, 0).getDate() }).map((_, 番) => {
-                    const dStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(番 + 1).padStart(2, '0')}`;
-                    const isP = !!practiceDays[dStr];
-                    return (
-                      <TouchableOpacity
-                        key={dStr}
-                        style={styles.calendarCell}
-                        onPress={() => togglePracticeDay(dStr)}
-                      >
-                        <View // 日ごとに角丸の四角いタイル。すきまを空けて並べる
-                          style={[
-                            styles.calendarTile,
-                            isP && styles.calendarTileActive,
-                            dStr === todayStr && styles.calendarTileToday,
-                          ]}
-                        >
-                          <Text style={[styles.calendarCellText, isP && styles.calendarCellTextActive]}>
-                            {番 + 1}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })
-                )}
-            </View>
-          </View>
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>{`${selectedMonth}月の練習日数`}</Text>
-            <Text style={styles.summaryValue}>{`${filteredPracticeDays.length} 日`}</Text>
-          </View>
         </ScrollView>
       )}
       {loadingMsg && (
@@ -835,15 +909,19 @@ const AttendanceScreen = () => {
                   <Text style={styles.modalStatLab}>出席率</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.緑 }]}>{selectedMember.presentCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.緑_濃い }]}>
+                    {selectedMember.presentCount}
+                  </Text>
                   <Text style={styles.modalStatLab}>出席</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.橙 }]}>{selectedMember.lateCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>{selectedMember.lateCount}</Text>
                   <Text style={styles.modalStatLab}>遅刻</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.橙 }]}>{selectedMember.earlyCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>
+                    {selectedMember.earlyCount}
+                  </Text>
                   <Text style={styles.modalStatLab}>早退</Text>
                 </View>
                 <View style={styles.modalStatItem}>
@@ -891,11 +969,11 @@ const AttendanceScreen = () => {
                           fontWeight: '600',
                           color:
                             出欠 === 'present'
-                              ? 色.緑
+                              ? 色.緑_濃い
                               : 出欠 === 'late'
-                                ? 色.橙
+                                ? 色.橙_文字
                                 : 出欠 === 'early'
-                                  ? 色.橙
+                                  ? 色.橙_文字
                                   : 出欠 === 'absent'
                                     ? 色.赤
                                     : 色.灰,
@@ -977,6 +1055,32 @@ const styles = StyleSheet.create({
   },
   monthText: { fontSize: 17, fontWeight: 'bold', marginHorizontal: 20 },
   listContent: { padding: 16 },
+  // ここから横向きのスマホ（横長）。88px は AI のボタンの場所（出席率の数字に重ねない。動かしたら左を空ける）
+  横の帯: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 色.白,
+    paddingTop: 58,
+    paddingBottom: 8,
+    paddingHorizontal: 12,
+  },
+  横の切り替え: { flex: 1.15 },
+  横の範囲: { flex: 1, backgroundColor: 色.地, borderRadius: 8, padding: 2, gap: 0 },
+  横の範囲の札: { paddingVertical: 8, borderRadius: 6, backgroundColor: 'transparent' },
+  横の月: { width: 184, paddingVertical: 0, justifyContent: 'space-between', paddingHorizontal: 10 },
+  横の月の字: { fontSize: 15, marginHorizontal: 0 },
+  横の一覧: { paddingLeft: 12, paddingRight: 88, paddingTop: 10, paddingBottom: 12 },
+  横の一覧_左を空ける: { paddingLeft: 88, paddingRight: 12 },
+  横の行: { justifyContent: 'space-between' },
+  横の人: { width: '49.2%', paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 },
+  横の予定: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 10, paddingLeft: 12 },
+  // 下の 80px は AI のボタンの場所。流せば「ファイルを選択」がボタンの上まで来る
+  横の予定の右: { width: 200, gap: 10, paddingBottom: 80 },
+  横の日数: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
+  横の暦: { flex: 1, width: 'auto', maxWidth: 'none', alignSelf: 'auto', marginHorizontal: 0, padding: 8 },
+  横の日: { aspectRatio: 1.7 },
+  横の札: { margin: 0, padding: 12 },
   memberCard: {
     backgroundColor: 色.白,
     borderRadius: 10,

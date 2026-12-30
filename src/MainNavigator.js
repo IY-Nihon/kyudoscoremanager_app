@@ -1,6 +1,7 @@
 'use strict';
 
 const 役の決まり = require('./yaku');
+const { MeiboModal } = require('./MeiboModal');
 const { 色: 基本色 } = require('./iro.js');
 const themeMod = require('./theme');
 const React = require('react');
@@ -10,6 +11,7 @@ const Navigation = require('@react-navigation/native');
 const ReactNativeSafeAreaContext = require('react-native-safe-area-context');
 const { useScoreStore } = require('./useScoreStore');
 const { IS_WEB } = require('./IS_WEB');
+const { 横向きのずれを戻す } = require('./zureModoshi');
 const { getShadowStyle } = require('./shadowStyle');
 const { RecordScreen } = require('./RecordScreen');
 const { HistoryScreen } = require('./HistoryScreen');
@@ -149,6 +151,24 @@ function タブの枠を中へ() {
   document.head.appendChild(型);
 }
 タブの枠を中へ();
+/**
+ * iPhone・iPad のホームバー（下の線）が、記録画面の下の道具の字に重なるのを避ける余白（2026-12-29）。
+ * iOS は、頁を時計の帯と左右の切り欠きからは避けて置くが、下のホームバーは頁の上に重ねる。Safari の下の帯があるとき
+ *（縦の Safari）は重ならないので、ホーム画面から開いたときと横向きだけ。ホームボタンのある iPhone（画面が 9:16）は除く
+ */
+function ホームバーの余白() {
+  if (!IS_WEB || typeof document === 'undefined' || document.getElementById('homebar-yohaku')) return;
+  const 型 = document.createElement('style');
+  型.id = 'homebar-yohaku';
+  型.textContent =
+    '@supports (-webkit-touch-callout:none){' +
+    '@media (max-device-aspect-ratio:1/2) and (display-mode:standalone),' +
+    '(max-device-aspect-ratio:1/2) and (orientation:landscape),' +
+    '(min-device-width:744px) and (display-mode:standalone){:root{--homebar:12px}}}';
+  document.head.appendChild(型);
+}
+ホームバーの余白();
+横向きのずれを戻す();
 
 const 下の帯 = React.memo(({ state, descriptors, navigation: nav }) => {
   // 帯の幅で並べ方を決める。どのタブも「絵＋名前」にすると、団体の 6 タブは 340〜360px、
@@ -340,6 +360,8 @@ const MainNavigator = () => {
       {/* 来客には出さない。相談役は団体の記録を見て答える作りで、 */
       /* 案内は団体の画面を順に指してまわる。どちらも来客には中身が無い */}
       {!来客 && <AIChatBot />}
+      {/* 名簿の貼り付け。記録・メンバーのどちらからも開く（2026-12-29） */}
+      {!来客 && <MeiboModal />}
       {/* 使い方の案内。画面を移動しながら指すので、移動用の ref を渡す */}
       {!来客 && <案内.TutorialOverlay navRef={航路のref} />}
     </Navigation.NavigationContainer>

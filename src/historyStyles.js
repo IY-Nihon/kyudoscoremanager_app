@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
   },
-  countBadgeText: { color: 色.緑, fontSize: 14, fontWeight: 'bold' },
+  countBadgeText: { color: 色.緑_濃い, fontSize: 14, fontWeight: 'bold' },
   emptyText: { textAlign: 'center', color: 色.灰, marginTop: 100, fontSize: 17 },
   modalOverlay: {
     flex: 1,

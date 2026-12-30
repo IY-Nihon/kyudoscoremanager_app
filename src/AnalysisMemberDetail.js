@@ -12,6 +12,7 @@ const 集 = require('./statsRules');
 // 比較のひな型（よく見る組み合わせ）の決まり
 const ひ = require('./comparePresets');
 const { 出す } = require('./AppDialog');
+const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const Svgの部品 = require('react-native-svg');
 const Svg = require('react-native-svg').default ?? require('react-native-svg');
@@ -178,25 +179,30 @@ const 部員の詳細の窓 = ({
             alignItems: 'center',
           }}
         >
-          <Text style={styles.graphTitle}>的中率推移の比較 (%)</Text>
+          <Text style={[styles.graphTitle, { flexShrink: 0 }]}>的中率推移の比較 (%)</Text>
           <View
             style={{
               flexDirection: 'row',
               flexWrap: 'wrap',
               gap: 6,
-              maxWidth: '75%',
+              // 見出しの残りの幅に収める。長い名前は 1 行で「…」にする（前は見出しに重なって左へはみ出した。12/30）
+              flex: 1,
+              minWidth: 0,
+              marginLeft: 12,
               justifyContent: 'flex-end',
             }}
           >
             {datasetsWithPoints.map((組, idx) => (
               <View
                 key={`legend-${idx}`}
-                style={{ flexDirection: 'row', alignItems: 'center', marginRight: 4 }}
+                style={{ flexDirection: 'row', alignItems: 'center', marginRight: 4, maxWidth: '100%' }}
               >
                 <View
                   style={{ width: 8, height: 8, backgroundColor: 組.color, borderRadius: 4, marginRight: 4 }}
                 />
-                <Text style={{ fontSize: 9, color: 基本色.文字_二 }}>{組.name}</Text>
+                <Text style={{ fontSize: 9, color: 基本色.文字_二, flexShrink: 1 }} numberOfLines={1}>
+                  {組.name}
+                </Text>
               </View>
             ))}
           </View>
@@ -388,7 +394,7 @@ const 部員の詳細の窓 = ({
               )}
               <View style={{ marginVertical: 12 }}>
                 {compareMembers.length > 0 ? (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     <TouchableOpacity
                       onPress={() => {
                         setCompareMembers([]);
@@ -492,7 +498,13 @@ const 部員の詳細の窓 = ({
                                 ])
                               }
                               accessibilityLabel={'「' + 型.名前 + '」を削除'}
-                              style={{ paddingVertical: 6, paddingRight: 8, paddingLeft: 2 }}
+                              style={{
+                                paddingVertical: 14,
+                                marginVertical: -8,
+                                paddingRight: 12,
+                                paddingLeft: 10,
+                                marginLeft: -6,
+                              }}
                             >
                               <Text style={{ color: 基本色.灰, fontSize: 13, fontWeight: 'bold' }}>×</Text>
                             </TouchableOpacity>
@@ -591,7 +603,7 @@ const 部員の詳細の窓 = ({
                     <Text style={{ fontSize: 14, fontWeight: 'bold', color: 基本色.文字 }}>
                       比較するメンバーを選択
                     </Text>
-                    <TouchableOpacity onPress={() => setIsSelectingCompareTarget(false)}>
+                    <TouchableOpacity style={押しやすく} onPress={() => setIsSelectingCompareTarget(false)}>
                       <Text style={{ color: 基本色.青, fontSize: 13, fontWeight: 'bold' }}>完了</Text>
                     </TouchableOpacity>
                   </View>
@@ -984,7 +996,13 @@ const 部員の詳細の窓 = ({
                             <View style={{ width: 狭い画面 ? 52 : 64 }} />
                             {区分たち.map((区分) => (
                               <View key={`head-${区分.key}`} style={{ flex: 1, alignItems: 'center' }}>
-                                <Text style={{ fontSize: 10, fontWeight: 'bold', color: 区分.color }}>
+                                <Text
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: 'bold',
+                                    color: 区分.字の色 || 区分.color,
+                                  }}
+                                >
                                   {区分.label}
                                 </Text>
                               </View>

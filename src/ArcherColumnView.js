@@ -11,6 +11,17 @@ const { useShallow } = require('zustand/react/shallow');
 const 読み = require('./a11yLabels');
 const Icons = require('./ionicons-only');
 const { formatMemberName } = require('./formatMemberName');
+const {
+  交代の内訳,
+  出す行,
+  計の枠,
+  行の高さ,
+  二行にする,
+  字数,
+  一行の字数,
+  横の行数,
+  横の一段の幅,
+} = require('./kotaiNoUchiwake');
 /**
  * 記録表の 1 列（射手・区切り・計）の、上の数と ○× のマス。名前の行は各画面が別に描く。
  *
@@ -31,6 +42,8 @@ const ArcherColumnView = React.memo(
     合計の的中 = 0,
     立の的中 = '',
     立の射数 = '',
+    // 途中交代の内訳のぶんの、計の欄の大きさ（全部の列で同じ）
+    内訳の枠 = '',
     埋まった立: 受け持ちの埋まった立 = '',
     // 横に並べる（名前が左、○×が右へ伸びる）。鍵も交代も規則は同じで、置き方だけ変える
     横並び: 横 = false,
@@ -40,20 +53,19 @@ const ArcherColumnView = React.memo(
     onToggleMark,
     onToggleLock,
   }) => {
-    // 途中交代があると、計は「山田 3, 交代太郎 2」と内訳で出る。
-    // 押すと合わせた数（5）に切り替わる。どちらで見たいかは場面による
-    const [合算で見る, 合算を置く] = React.useState(false);
     // 店（zustand）の購読は 1 つにまとめる（ます と同じ理由。列は 30 本ほど並ぶ）。
     // 店の手（toggleLock・立を閉じる）は呼ぶときに getState() から取る
-    const { viewScale, members, 自動ロックする, 自動ロックまでの秒, 計の見せ方 } = useScoreStore(
-      useShallow((状態) => ({
-        viewScale: 状態.viewScale,
-        計の見せ方: 状態.計の見せ方,
-        members: 状態.members,
-        自動ロックする: 状態.自動ロックする,
-        自動ロックまでの秒: 状態.自動ロックまでの秒,
-      }))
-    );
+    const { viewScale, members, 交代の見せ方, 自動ロックする, 自動ロックまでの秒, 計の見せ方 } =
+      useScoreStore(
+        useShallow((状態) => ({
+          viewScale: 状態.viewScale,
+          計の見せ方: 状態.計の見せ方,
+          交代の見せ方: 状態.交代の見せ方,
+          members: 状態.members,
+          自動ロックする: 状態.自動ロックする,
+          自動ロックまでの秒: 状態.自動ロックまでの秒,
+        }))
+      );
     const 鍵を切り替える = (...引) => useScoreStore.getState().toggleLock(...引);
     const 立を閉じる = (...引) => useScoreStore.getState().立を閉じる(...引);
     const 倍率 = typeof viewScale === 'number' && !isNaN(viewScale) && viewScale > 0 ? viewScale : 1;
@@ -78,6 +90,8 @@ const ArcherColumnView = React.memo(
     const 列の幅 = (archer.isSeparator ? UIConfig.separatorWidth : UIConfig.cellWidth) * 倍率;
     // 見るだけで開いていて（管理者でもない）、表に触れないか
     const 触れない = isReadOnly && !isAdminMode;
+    const 見出し = 計の枠(内訳の枠, 交代の見せ方, 横);
+    const 内訳を閉じる = 交代の見せ方 === 2;
     /** その立の鍵がかかっているか（触れないときは出さない） */
     const 立の鍵 = (立) => !触れない && (archer.lockedBlocks?.[立] || false);
     // 間隔と計の列は立ごとに 1 つの箱。縦の表は下から上へ並ぶので、立も逆に並べる
@@ -153,38 +167,83 @@ const ArcherColumnView = React.memo(
     };
     const 名前を整える = (名) => formatMemberName(名, 部員たち);
     const 間隔か合計 = archer.isSeparator || archer.isTotalCalculator;
-    // 射手の列の見出しの数。途中交代があれば、交代のたびに区切った内訳（「山田 3, 交代太郎 2」）
+    // 途中交代の内訳（引いた順）。計の欄に、合計と「名前 数」を出す
+    const 内訳 = 交代の内訳(archer, 部員たち);
     const 見出しの数 = () => {
-      const 交代 = archer.substitutions || {};
-      const 印たち = Array.isArray(archer.marks) ? archer.marks : [];
-      const 中りの数 = (始め, 終わり) => 印たち.slice(始め, 終わり).filter((印) => 印 === '○').length;
-      const 交代の射番 = Object.keys(交代)
-        .map(Number)
-        .sort((甲, 乙) => 甲 - 乙)
-        .filter((射番) => 射番 < 印たち.length);
-      if (交代の射番.length === 0 || 合算で見る) {
-        return <Text style={[styles.hitCount, { fontSize: 22 * 倍率 }]}>{的中の数}</Text>;
-      }
-      const 内訳 = [
-        { name: archer.name ? 名前を整える(archer.name) : '選択', hits: 中りの数(0, 交代の射番[0]) },
-      ];
-      交代の射番.forEach((始め, 番) => {
-        内訳.push({
-          name: 名前を整える(交代[始め] || '?'),
-          hits: 中りの数(始め, 交代の射番[番 + 1] ?? 印たち.length),
-        });
-      });
+      const 合計 = (大きさ) => (
+        <Text style={[styles.hitCount, { fontSize: 大きさ * 倍率, lineHeight: 24 * 倍率 }]}>{的中の数}</Text>
+      );
+      if (!内訳.length) return 合計(22);
+      if (内訳を閉じる)
+        return (
+          <View style={{ alignItems: 'center' }} testID={'交代の内訳-' + archer.id}>
+            {合計(20)}
+            {/* 押すと内訳が出ることの目印 */}
+            <Text style={{ fontSize: 10 * 倍率, lineHeight: 12 * 倍率, color: 色.青, fontWeight: 'bold' }}>
+              交代
+            </Text>
+          </View>
+        );
       return (
-        <Text style={[styles.hitCountSub, { fontSize: 8 * 倍率, paddingHorizontal: 2 * 倍率 }]}>
-          {内訳.map((一人, 番) => (
-            <React.Fragment key={番}>
-              <Text>
-                {一人.name} {一人.hits}
-              </Text>
-              {番 < 内訳.length - 1 ? <Text>{', '}</Text> : null}
-            </React.Fragment>
-          ))}
-        </Text>
+        <View
+          style={{ width: '100%', alignItems: 'center', flexDirection: 横 ? 'row' : 'column' }}
+          testID={'交代の内訳-' + archer.id}
+        >
+          <View style={横 ? { width: 32 * 倍率, alignItems: 'center' } : undefined}>
+            {合計(横 ? 20 : 22)}
+          </View>
+          <View
+            style={
+              横
+                ? { height: 12 * 横の行数 * 倍率, flexWrap: 'wrap', justifyContent: 'center' }
+                : { width: '100%' }
+            }
+          >
+            {(交代の見せ方 === 1 ? 内訳 : 出す行(内訳, 横)).map((一人) => {
+              // 長い名前は、縦では 2 行に折り返す（同じ姓の「(名の頭)」は次の行へ）。数は必ず出す
+              const 折り返す = !横 && 字数(一人.名) > 一行の字数;
+              const 字 = 折り返す
+                ? 9
+                : Math.min(11, ((横 ? 72 : 46.5) - 7.5 * String(一人.的中).length) / 字数(一人.名));
+              return (
+                <View
+                  key={一人.始め}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    height: (横 ? 12 : 行の高さ(一人.名)) * 倍率,
+                    width: 横 ? 横の一段の幅 * 倍率 : '100%',
+                    paddingHorizontal: 4 * 倍率,
+                  }}
+                >
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: Math.max(8, 字) * 倍率,
+                      lineHeight: (折り返す ? 11 : 12) * 倍率,
+                      // 「ほか5人」は、押すと全員分が出る目印に青くする
+                      color: 一人.まとめ ? 色.青 : 色.文字_二,
+                    }}
+                    numberOfLines={折り返す ? 2 : 1}
+                  >
+                    {折り返す ? 二行にする(一人.名) : 一人.名}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 12 * 倍率,
+                      lineHeight: 12 * 倍率,
+                      fontWeight: 'bold',
+                      color: 色.黒,
+                      marginLeft: 2 * 倍率,
+                    }}
+                  >
+                    {一人.的中}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
       );
     };
     const 枠の太さ = 間隔か合計 ? 1.5 : 1;
@@ -239,7 +298,7 @@ const ArcherColumnView = React.memo(
             ? {
                 flexDirection: 'row',
                 flexShrink: 0,
-                width: UIConfig.cellWidth * (shots + 1) * 倍率,
+                width: (UIConfig.cellWidth * shots + 見出し.幅) * 倍率,
                 backgroundColor: 'transparent',
               }
             : { width: 列の幅, backgroundColor: 'transparent' }
@@ -252,7 +311,7 @@ const ArcherColumnView = React.memo(
               styles.header,
               横
                 ? {
-                    width: UIConfig.cellWidth * 倍率,
+                    width: 見出し.幅 * 倍率,
                     height: ます高,
                     backgroundColor: 背景の色,
                     marginBottom: 0,
@@ -263,7 +322,7 @@ const ArcherColumnView = React.memo(
                   }
                 : {
                     width: 列の幅,
-                    height: UIConfig.headerHeight * 倍率,
+                    height: 見出し.高さ * 倍率,
                     backgroundColor: 背景の色,
                     marginBottom: 0,
                     borderRightWidth: 枠の太さ,
@@ -272,14 +331,18 @@ const ArcherColumnView = React.memo(
                     borderLeftColor: 色.黒,
                   },
             ]}
-            // 押せるのは、計の列（見せ方が次へ進む）と、交代のある射手（内訳と合わせた数を行き来する）だけ
-            disabled={
-              !(
-                archer.isTotalCalculator ||
-                (!archer.isSeparator && Object.keys(archer.substitutions || {}).length > 0)
-              )
+            // 押せるのは、計の列（見せ方が次へ進む）と、交代のある射手（表全体の内訳の見せ方が次へ進む）だけ
+            disabled={!(archer.isTotalCalculator || 内訳.length > 0)}
+            onPress={() =>
+              archer.isTotalCalculator
+                ? 計の見せ方を次へ()
+                : useScoreStore.getState().交代の見せ方を次へ(見出し.まとめた列がある)
             }
-            onPress={() => (archer.isTotalCalculator ? 計の見せ方を次へ() : 合算を置く((前) => !前))}
+            accessibilityLabel={
+              内訳.length
+                ? `計 ${的中の数}中。${内訳.map((一人) => `${一人.名} ${一人.的中}`).join('、')}。${内訳を閉じる ? '押すと内訳を出します' : 交代の見せ方 !== 1 && 見出し.まとめた列がある ? '押すと全員分を出します' : '押すと合計だけにします'}`
+                : undefined
+            }
           >
             {間隔か合計 ? null : 見出しの数()}
             {archer.isTotalCalculator ? (
@@ -499,7 +562,6 @@ const styles = StyleSheet.create({
     borderBottomColor: 色.黒,
   },
   hitCount: { fontSize: 22, fontWeight: 'bold' },
-  hitCountSub: { fontSize: 8, fontWeight: 'bold', color: 色.黒, textAlign: 'center', paddingHorizontal: 2 },
   blockTotalText: { fontSize: 24, fontWeight: '900', color: 色.青 },
 });
 Object.defineProperty(exports, '__esModule', { value: true });

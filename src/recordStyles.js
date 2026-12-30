@@ -181,7 +181,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toolbar: {
-    height: IS_WEB ? 70 : 80,
+    // iPhone のホームバーが「人・間隔・計」の字に重なる機種では、下に余白を足す（値は MainNavigator の ホームバーの余白）
+    height: IS_WEB ? 'calc(70px + var(--homebar, 0px))' : 80,
     backgroundColor: 色.白,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 色.区切り,
@@ -189,7 +190,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingTop: 8,
+    paddingBottom: IS_WEB ? 'calc(8px + var(--homebar, 0px))' : 8,
   },
   // はみ出しても隣を覆わないように、この箱の中で切る（念のための二重の備え）
   addBtns: {

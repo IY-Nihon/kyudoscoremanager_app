@@ -1,0 +1,157 @@
+# 本物の iOS の Safari（シミュレーター）と Android の Chrome（エミュレーター）で、画面を指で叩いて確かめる（2026-12-29。e2e/tanmatsu/tashikame.mjs）。
+# 切り欠き・丸角・ホームバー・Safari の帯・画面のキーボードに、ボタンが隠れないかを見る。
+# 公開リポジトリなので台は無料。写真は、検証環境のパスワードで固めてから上げる（ログと成果物は誰でも読める）
+name: 端末の画面
+on:
+  # 手で動かしたときだけ。iPhone の台は混みやすく、始まる前に cancelled になることがある（失敗した分だけ流し直す）
+  workflow_dispatch:
+    inputs:
+      dai:
+        description: どちらを流すか
+        type: choice
+        options: [両方, iOS, Android]
+        default: 両方
+permissions:
+  contents: read
+jobs:
+  ios:
+    if: ${{ inputs.dai != 'Android' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runs: macos-15, name: iPhone 16e, ver: '18.6' }
+          - { runs: macos-15, name: iPhone SE (3rd generation), ver: '18.6' }
+          - { runs: macos-26, name: iPhone 17 Pro Max, ver: '26.5' }
+          - { runs: macos-26, name: iPhone Air, ver: '26.5' }
+          - { runs: macos-26, name: iPad mini (A17 Pro), ver: '26.5' }
+    runs-on: ${{ matrix.runs }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: 検証環境向けに書き出す
+        env:
+          STG_ENV: ${{ secrets.STG_ENV }}
+        run: |
+          printf '%s\n' "$STG_ENV" > .env.development.local
+          echo "::add-mask::$(sed -n 's/^STG_TEST_PASSWORD=//p' .env.development.local | tr -d '\r')"
+          BUILD_OUT=dist-stg-e2e npm run build:stg
+          # 本番の配信と同じ付け足し（viewport-fit=cover・ホーム画面用のタグ・pwa/）。これが無いと、切り欠きとの重なりが本番と違ってしまう
+          rm -rf dist && mv dist-stg-e2e dist && pwsh -File scripts/deploy-web.ps1 && mv dist dist-stg-e2e
+          grep -c 'apple-mobile-web-app-title' dist-stg-e2e/index.html
+      - name: Appium
+        run: |
+          npm i -g appium@4.1.0 --no-audit --no-fund
+          appium driver install --source=npm appium-xcuitest-driver@13.16.1
+          appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$PWD/wda"
+          ls wda
+      - name: 流す
+        env:
+          IOS_NAME: ${{ matrix.name }}
+          IOS_VER: ${{ matrix.ver }}
+        run: |
+          PW_PORT=8090 PW_DIST=dist-stg-e2e node scripts/e2e-server.mjs > /dev/null 2>&1 &
+          mkdir -p ios-shashin
+          appium --log-level info --log-no-colors > ios-shashin/appium.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4723/status > /dev/null && break; sleep 1; done
+          export KARUI=1
+          # 道具のほうがつまずくことがあるので、最後まで行くまで 3 回まで。最後まで行かない・だめがあるときは赤にする
+          warui=0
+          nagasu() {
+            for k in 1 2 3; do
+              KUMI=$1 node e2e/tanmatsu/tashikame.mjs 2>&1 | tee ios-shashin/$1-$k.txt || true
+              grep -q '横・記録画面ぜんぶ' ios-shashin/$1-$k.txt && break
+            done
+            grep -q '横・記録画面ぜんぶ' ios-shashin/$1-$k.txt && grep -q '：だめ 0 件' ios-shashin/$1-$k.txt || warui=1
+          }
+          HOME_KARA=1 nagasu home
+          unset HOME_KARA
+          nagasu safari
+          exit $warui
+      - name: 写真を固める
+        if: always()
+        run: |
+          [ -d ios-shashin ] || exit 0
+          export PASS="$(sed -n 's/^STG_TEST_PASSWORD=//p' .env.development.local | tr -d '\r')"
+          tar cz ios-shashin | openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass env:PASS -out shashin.bin
+          rm -f .env.development.local
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shashin-ios-${{ strategy.job-index }}
+          path: shashin.bin
+          retention-days: 1
+          if-no-files-found: ignore
+
+  android:
+    if: ${{ inputs.dai != 'iOS' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 切り欠き：hole＝左上の穴、tall＝上の真ん中、corner＝右上の角、none＝無し
+          - { api: 36, name: Pixel 9の形, kirikaki: hole, nav: gestural, size: 1080x2424, dpi: 420 }
+          - { api: 36, name: Pixel 9 Pro XLの形, kirikaki: hole, nav: gestural, size: 1344x2992, dpi: 480 }
+          - { api: 35, name: Galaxy S24の形, kirikaki: tall, nav: gestural, size: 1080x2340, dpi: 480 }
+          - { api: 35, name: Galaxy S24 Ultraの形, kirikaki: tall, nav: threebutton, size: 1440x3120, dpi: 600 }
+          - { api: 34, name: Galaxy A・AQUOSの形, kirikaki: tall, nav: threebutton, size: 1080x2408, dpi: 450 }
+          - { api: 34, name: Xperiaの形, kirikaki: none, nav: threebutton, size: 1080x2520, dpi: 480 }
+          - { api: 34, name: 小さい画面と角の切り欠き, kirikaki: corner, nav: threebutton, size: 720x1280, dpi: 320 }
+          - { api: 35, name: Fold 閉じた, kirikaki: hole, nav: gestural, size: 968x2376, dpi: 420 }
+          - { api: 35, name: Fold 開いた, kirikaki: hole, nav: gestural, size: 1856x2160, dpi: 420 }
+          - { api: 34, name: タブレット, kirikaki: none, nav: threebutton, size: 1600x2560, dpi: 320 }
+          - { api: 33, name: 小さいタブレット, kirikaki: none, nav: threebutton, size: 800x1340, dpi: 213 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: 検証環境向けに書き出す
+        env:
+          STG_ENV: ${{ secrets.STG_ENV }}
+        run: |
+          printf '%s\n' "$STG_ENV" > .env.development.local
+          echo "::add-mask::$(sed -n 's/^STG_TEST_PASSWORD=//p' .env.development.local | tr -d '\r')"
+          BUILD_OUT=dist-stg-e2e npm run build:stg
+          # 本番の配信と同じ付け足し（viewport-fit=cover・ホーム画面用のタグ・pwa/）。これが無いと、切り欠きとの重なりが本番と違ってしまう
+          rm -rf dist && mv dist-stg-e2e dist && pwsh -File scripts/deploy-web.ps1 && mv dist dist-stg-e2e
+          grep -c 'apple-mobile-web-app-title' dist-stg-e2e/index.html
+      - name: 仮想化を使えるようにする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TANMATSU: android
+          ANDROID_NAME: ${{ matrix.name }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: false
+          # 画面の大きさは起動のときに決める（あとから wm size で伸ばしても、縦が 1920 で頭打ちになる）
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.size }}
+          script: bash e2e/tanmatsu/android.sh ${{ matrix.kirikaki }} ${{ matrix.nav }} ${{ matrix.size }} ${{ matrix.dpi }}
+      - name: 写真を固める
+        if: always()
+        run: |
+          [ -d ios-shashin ] || exit 0
+          export PASS="$(sed -n 's/^STG_TEST_PASSWORD=//p' .env.development.local | tr -d '\r')"
+          tar cz ios-shashin | openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass env:PASS -out shashin.bin
+          rm -f .env.development.local
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shashin-android-${{ strategy.job-index }}
+          path: shashin.bin
+          retention-days: 1
+          if-no-files-found: ignore

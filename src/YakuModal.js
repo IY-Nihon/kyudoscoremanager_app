@@ -12,7 +12,16 @@
 
 const React = require('react');
 const { HiroiSwitch } = require('./HiroiSwitch');
-const { View, Text, TextInput, Pressable, Modal, StyleSheet, ScrollView } = require('./rn');
+const {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  Modal,
+  StyleSheet,
+  ScrollView,
+  useWindowDimensions,
+} = require('./rn');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
 const 役の決まり = require('./yaku');
@@ -41,6 +50,7 @@ function ボタン({ 字, 押す, 主 = false, 危ない = false, testID }) {
  * @param {{見える: boolean, 閉じる: Function}} props
  */
 function YakuModal({ 見える, 閉じる }) {
+  const { height: 画面の高さ } = useWindowDimensions();
   const 役の設定 = useScoreStore((状態) => 状態.役の設定);
   const members = useScoreStore((状態) => 状態.members);
   const [直す役, 直す役を置く] = React.useState(null); // null＝一覧、{id?, 名, 部品}＝直す
@@ -84,6 +94,14 @@ function YakuModal({ 見える, 閉じる }) {
     直す役を置く(null);
   };
 
+  // 文で確かめる（11/13 本人）。問いを流しても、いつも見えるように流す範囲の外に置く。
+  // 低い画面（横向き・小さい iPhone）では、流す所が残らず「保存」が画面の外に出ていたので、流す中に入れる（12/29）
+  const 低い = 画面の高さ < 600;
+  const 役の文 = 直す役 ? (
+    <View style={形.箱} testID="役の文">
+      <Text style={形.箱の字}>{役の決まり.役の文(直す役.部品)}</Text>
+    </View>
+  ) : null;
   let 中身;
   if (!直す役) {
     中身 = (
@@ -93,7 +111,7 @@ function YakuModal({ 見える, 閉じる }) {
           個人ログインのメンバーが、何をできるかを決めます。役はメンバーの編集で選びます。役の無い人は「
           {役の決まり.役の中身(役の設定, 役の決まり.既定の役).名}」です。
         </Text>
-        <ScrollView style={{ maxHeight: 420 }}>
+        <ScrollView style={形.流す所}>
           {一覧.map((役) => (
             <Pressable
               key={役.id}
@@ -123,7 +141,7 @@ function YakuModal({ 見える, 閉じる }) {
     中身 = (
       <>
         <Text style={形.題}>{直す役.id ? '役を編集' : '役を作る'}</Text>
-        <ScrollView style={{ maxHeight: 360 }}>
+        <ScrollView style={形.流す所}>
           <Text style={形.欄の名}>役の名前</Text>
           <TextInput
             aria-label="役の名前"
@@ -170,11 +188,9 @@ function YakuModal({ 見える, 閉じる }) {
               </Text>
             </Pressable>
           ) : null}
+          {低い ? 役の文 : null}
         </ScrollView>
-        {/* 文で確かめる（11/13 本人）。問いを流しても、いつも見えるように流す範囲の外に置く */}
-        <View style={形.箱} testID="役の文">
-          <Text style={形.箱の字}>{役の決まり.役の文(直す役.部品)}</Text>
-        </View>
+        {低い ? null : 役の文}
         {誤り ? (
           <Text style={形.誤り} testID="役の誤り">
             {誤り}
@@ -258,7 +274,10 @@ const 形 = StyleSheet.create({
     backgroundColor: 色.白,
     borderRadius: 16,
     padding: 20,
+    maxHeight: '100%',
   },
+  // 窓は画面からはみ出さず、入りきらない分はここだけが縮んで流れる（題とボタンはいつも見える）
+  流す所: { flexGrow: 0, flexShrink: 1 },
   題: { fontSize: 18, fontWeight: 'bold', color: 色.文字, marginBottom: 10 },
   文: { fontSize: 14, color: 色.文字_二, lineHeight: 21, marginBottom: 12 },
   札: {

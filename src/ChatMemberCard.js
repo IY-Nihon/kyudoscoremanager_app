@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   名前の枠: { flex: 1, minWidth: 0 },
   名前: { fontSize: 16, fontWeight: '600', color: 色.文字 },
   名前_外した: { textDecorationLine: 'line-through' },
-  注意: { fontSize: 12, color: 色.橙, marginTop: 2 },
+  注意: { fontSize: 12, color: 色.橙_文字, marginTop: 2 },
   札: {
     borderWidth: 1,
     borderColor: 色.区切り,
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   登録の字: { color: 色.白, fontSize: 16, fontWeight: 'bold' },
   やめる: { color: 色.灰, fontSize: 14, marginTop: 10 },
   済みの中: { padding: 16 },
-  済み: { fontSize: 16, fontWeight: 'bold', color: 色.緑, marginBottom: 6 },
+  済み: { fontSize: 16, fontWeight: 'bold', color: 色.緑_濃い, marginBottom: 6 },
   済みの名前: { fontSize: 14, color: 色.文字_二, lineHeight: 22 },
   見る: { fontSize: 14, color: 色.青, marginTop: 10 },
   やめた: { fontSize: 14, color: 色.灰 },

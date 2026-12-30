@@ -83,7 +83,28 @@ function 解く(求め) {
   return null;
 }
 
+// MIHARU=名 のとき、画面の見張り役（e2e/miharu.js）を頁に足し、送られてきた物を .miharu/名/ に貯める
+const 見張り先 = process.env.MIHARU ? path.resolve('.miharu', process.env.MIHARU) : '';
+if (見張り先) fs.mkdirSync(見張り先, { recursive: true });
+const 見張りを受ける = (求め, 返し) => {
+  const 片たち = [];
+  求め.on('data', (片) => 片たち.push(片));
+  求め.on('end', () => {
+    返し.writeHead(204).end();
+    const 中 = JSON.parse(Buffer.concat(片たち).toString('utf8'));
+    if (中.種 === '写し') {
+      const 道 = path.join(見張り先, `${中.印}.json`);
+      if (!fs.existsSync(道)) fs.writeFileSync(道, JSON.stringify(中));
+    } else fs.appendFileSync(path.join(見張り先, 'mitsuketa.jsonl'), JSON.stringify(中) + '\n');
+  });
+};
+
 const 配り口 = http.createServer((求め, 返し) => {
+  if (見張り先 && 求め.url === '/__miharu') return void 見張りを受ける(求め, 返し);
+  if (見張り先 && 求め.url === '/__miharu.js') {
+    返し.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    return void 返し.end(fs.readFileSync('e2e/miharu.js'));
+  }
   const 先 = 解く(求め.url || '/');
   // 見つからない道は index.html を返す（本番の rewrites と同じ）。
   // 転送は挟まない——自分へつなぎ直すと、1つの求めが2つの接続になる
@@ -99,7 +120,10 @@ const 配り口 = http.createServer((求め, 返し) => {
       // 焼き直した束が古いまま返ると、原因を追う時間が丸ごと無駄になる
       'Cache-Control': 'no-store',
     });
-    返し.end(中身);
+    const 頁か = 見張り先 && 出す.endsWith('index.html');
+    返し.end(
+      頁か ? 中身.toString('utf8').replace('</head>', '<script src="/__miharu.js"></script></head>') : 中身
+    );
   });
 });
 

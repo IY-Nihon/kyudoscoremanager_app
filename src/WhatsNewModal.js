@@ -1639,7 +1639,14 @@ const styles = StyleSheet.create({
   読んだ線: { flex: 1, height: 1, backgroundColor: 色.地_濃い },
   読んだ文字: { fontSize: 11, color: 色.灰, marginHorizontal: 8 },
   footer: { padding: 16, borderTopWidth: 1, borderTopColor: 色.罫_薄い },
-  checkboxRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  // 押せる高さは 40px（見た目の間隔は前と同じ）
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginTop: -10,
+    marginBottom: 2,
+  },
   checkbox: {
     width: 20,
     height: 20,

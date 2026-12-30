@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色 } = require('./iro.js');
+const { 流せる窓 } = require('./NagaseruMado');
 /**
  * 「使っている部として、紹介に載せてもよいですか？」の札と、設定でも使う選び（2026-10-09）。
  *
@@ -13,7 +14,8 @@ const { 色 } = require('./iro.js');
  */
 
 const React = require('react');
-const { View, Text, TextInput, Pressable } = require('./rn');
+const { View, Text, TextInput, Pressable, useWindowDimensions } = require('./rn');
+const { IS_WEB, WEB_TOP_PADDING } = require('./IS_WEB');
 const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 const 決まり = require('./listingConsent');
@@ -139,6 +141,7 @@ function 掲載の選び({ 選び, 選びを置く, 置き場 = '掲載' }) {
  * @param {{ 見える: boolean, 閉じる: () => void, 知らせる: (文: string) => void }} props
  */
 function 掲載の札({ 見える, 閉じる, 知らせる }) {
+  const 低い = useWindowDimensions().height < 480;
   const 団体名 = useScoreStore((状態) => 状態.activeGroupName);
   const [選び, 選びを置く] = React.useState(() => 決まり.最初の選び(null, 団体名));
   const [誤り, 誤りを置く] = React.useState('');
@@ -179,13 +182,17 @@ function 掲載の札({ 見える, 閉じる, 知らせる }) {
         position: 'absolute',
         left: 12,
         right: 12,
-        bottom: 88,
+        // 低い画面（横向き）では、上のボタンの下に題が隠れて読めなかった。上の端も決め、入りきらない分は中で流す（12/29）
+        top: IS_WEB ? WEB_TOP_PADDING + 4 : 8,
+        bottom: 低い ? 8 : 88,
+        justifyContent: 'flex-end',
         alignItems: 'center',
-        zIndex: 20,
+        // 記録画面の上の帯は 1 万番台
+        zIndex: 20000,
       }}
       pointerEvents="box-none"
     >
-      <View
+      <流せる窓
         style={{
           width: '100%',
           maxWidth: 480,
@@ -241,7 +248,7 @@ function 掲載の札({ 見える, 閉じる, 知らせる }) {
             <Text style={{ fontSize: 14, fontWeight: 'bold', color: 色.白 }}>決める</Text>
           </Pressable>
         </View>
-      </View>
+      </流せる窓>
     </View>
   );
 }

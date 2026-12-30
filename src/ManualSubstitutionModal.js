@@ -12,6 +12,7 @@ const {
   KeyboardAvoidingView,
   TouchableWithoutFeedback,
   ScrollView,
+  useWindowDimensions,
 } = require('./rn');
 
 const 学 = require('./gakunen');
@@ -26,6 +27,7 @@ const { 立の数, 立の頭の射, 学年でまとめる } = require('./syncRul
  * 本数・交代を書く … 履歴の詳細から開くときに渡す。渡さなければ記録画面の盤面に書く
  */
 const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を書く }) => {
+  const 低い = useWindowDimensions().height < 540;
   const {
     members,
     alumni,
@@ -91,7 +93,7 @@ const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を
         <TouchableWithoutFeedback onPress={片付けて閉じる}>
           <View style={StyleSheet.absoluteFill} />
         </TouchableWithoutFeedback>
-        <View style={styles.container}>
+        <View style={[styles.container, 低い && styles.低い窓]}>
           <View style={styles.header}>
             <TouchableOpacity onPress={片付けて閉じる} style={styles.headerBtn}>
               <Text style={styles.headerBtnTxt}>閉じる</Text>
@@ -102,11 +104,13 @@ const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を
           {/* 中身は窓ごと縦に流す。中に別々の流せる箱を置くと、細い画面で */
           /* 下の相手の一覧が0pxまで潰れ、部員が1人も見えなくなる */}
           <ScrollView
+            key={低い ? '低い' : '高い'}
             style={styles.content}
             contentContainerStyle={styles.中身}
             // 上の「交代するタイミング」は貼り付けたまま、下だけ流す。
             // 細い画面で相手の一覧が潰れるのを避けつつ、選んだ立目を見ながら探せる
-            stickyHeaderIndices={[0]}
+            // 低い画面（横向き）では、貼り付けた所だけで場所が無くなり、相手を 1 人も選べなかった。貼り付けずに全部流す（12/29）
+            stickyHeaderIndices={低い ? undefined : [0]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -223,6 +227,7 @@ const styles = StyleSheet.create({
     height: '80%',
     paddingBottom: 30,
   },
+  低い窓: { height: '94%', paddingBottom: 8 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

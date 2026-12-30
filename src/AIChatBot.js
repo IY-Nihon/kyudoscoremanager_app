@@ -36,6 +36,7 @@ const { useNavigation } = require('@react-navigation/native');
 const 案内 = require('./TutorialGuide');
 // 鍵はアプリに無い。中継（Cloudflare Workers）へログインの証を付けて呼ぶ
 const 中継 = require('./geminiChukei');
+const { AIの側を知らせる } = require('./aiNoKado');
 // 運営が AI を止めているときの案内
 const 運営の印 = require('./shirase');
 const { 止めの札 } = require('./ShiraseObi');
@@ -423,6 +424,10 @@ const AIChatBot = () => {
   const snapXRef = useRef(savedButtonPos?.x || 'right');
   const snapYRef = useRef(savedButtonPos?.y || 'bottom');
   const isDragging = useRef(false);
+  // 置いてある側を、横向きの出欠（端を空ける）へ知らせる
+  useEffect(() => {
+    AIの側を知らせる(snapXRef.current);
+  }, []);
 
   // 画面リサイズ時に現在のスナップ状態を維持したまま正しい位置へ追従
   useEffect(() => {
@@ -512,6 +517,7 @@ const AIChatBot = () => {
           snapXRef.current = isLeft ? 'left' : 'right';
           snapYRef.current = isTop ? 'top' : 'bottom';
           saveButtonPos({ x: snapXRef.current, y: snapYRef.current });
+          AIの側を知らせる(snapXRef.current);
 
           const snapTopY = 60;
 

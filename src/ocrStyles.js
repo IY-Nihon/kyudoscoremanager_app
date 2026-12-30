@@ -76,7 +76,9 @@ const styles = StyleSheet.create({
   analyzeBtnDisabled: { backgroundColor: 色.灰_薄い },
   analyzeBtnText: { color: 色.白, fontSize: 15, fontWeight: 'bold' },
 
-  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+  // 低い画面では待つ間の画面が入りきらず、題に字が重なり「キャンセル」が押せなかったので、流せるようにする（12/29）
+  centerWaku: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
+  centerBox: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
   centerText: { marginTop: 14, fontSize: 14, color: 色.墨_66 },
   // 待つ間の段階（2026-12-04。src/ocrDankai.js）。済んだ段・今の段・まだの段を上から
   段の見出し: { fontSize: 15, fontWeight: '600', color: 色.文字, marginBottom: 14 },

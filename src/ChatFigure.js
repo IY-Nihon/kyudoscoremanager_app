@@ -630,7 +630,7 @@ function 横の棒({ 図, 大きく }) {
                 { width: 名の幅 },
                 少ない(項) && styles.薄い名,
               ]}
-              numberOfLines={大きく ? 2 : 1}
+              numberOfLines={2}
             >
               {項.名}
             </Text>
@@ -931,12 +931,12 @@ const styles = StyleSheet.create({
   縦軸の札: {
     borderWidth: 1,
     borderColor: 色.地_濃い,
-    borderRadius: 10,
-    paddingVertical: 2,
-    paddingHorizontal: 8,
+    borderRadius: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   縦軸の札_入: { backgroundColor: 色.青, borderColor: 色.青 },
-  縦軸の札の字: { fontSize: 11, color: 色.灰 },
+  縦軸の札の字: { fontSize: 12, color: 色.灰_濃い },
   縦軸の札の字_入: { color: 色.白, fontWeight: '600' },
   通算の印: {
     width: 14,
@@ -954,7 +954,7 @@ const styles = StyleSheet.create({
   横の射数: { fontSize: 10, color: 色.灰, lineHeight: 12 },
   // 表の 1 行おきの色
   表の行_縞: { backgroundColor: 色.地 },
-  差_上: { color: 色.緑, fontWeight: 'bold' },
+  差_上: { color: 色.緑_濃い, fontWeight: 'bold' },
   差_下: { color: 色.赤, fontWeight: 'bold' },
   横の地: {
     flex: 1,

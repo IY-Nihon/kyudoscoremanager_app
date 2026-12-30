@@ -29,6 +29,7 @@ if (process.env.FB_EMULATOR !== '1' && ![8090, 8091].includes(港))
     `PW_PORT=${港} は検証環境の中継が通さない港です。個人ログインの下ごしらえが落ちます（8090 か 8091 を使う）`
   );
 const 配り元 = process.env.PW_DIST || 'dist';
+const 画面 = process.env.PW_GAMEN ? process.env.PW_GAMEN.split('x').map(Number) : null;
 
 export default defineConfig({
   testDir: './e2e',
@@ -69,7 +70,12 @@ export default defineConfig({
     // 各検査はそれを読み込むので、ログインの往復を繰り返さない。
     // 認証を短い間に何十回も投げなくなるので、429で落ちる取り合いも減る
     { name: '下ごしらえ', testMatch: /auth.setup.mjs/ },
-    { name: 'スマホ', dependencies: ['下ごしらえ'], use: { ...devices['Pixel 5'] } },
+    {
+      name: 'スマホ',
+      dependencies: ['下ごしらえ'],
+      // PW_GAMEN=320x500 で、画面の大きさを変えて流す（画面の見張り e2e/miharu.js と使う）
+      use: { ...devices['Pixel 5'], ...(画面 ? { viewport: { width: 画面[0], height: 画面[1] } } : {}) },
+    },
     // iPhone(WebKit) も通っている。ここでしか出ない差が実際にあるので外さないこと
     // （例：localStorage のメソッドは WebKit では差し替えられず、検査が
     //  空振りしていた。パソコンだけ見ていると気づけない）

@@ -4,8 +4,11 @@ const { 色 } = require('./iro.js');
 const { View, Text, StyleSheet } = require('./rn');
 const { UIConfig } = require('./uiConfig');
 const { useScoreStore } = require('./useScoreStore');
+const { 計の枠 } = require('./kotaiNoUchiwake');
 /** 記録表の左（横の表は上）の、射番の見出しの列。名前の行の見出しは各画面が描く */
-const LabelColumn = ({ shots, 横並び: 横 = false }) => {
+const LabelColumn = ({ shots, 横並び: 横 = false, 内訳の枠 = '' }) => {
+  const 交代の見せ方 = useScoreStore((状態) => 状態.交代の見せ方);
+  const 見出し = 計の枠(内訳の枠, 交代の見せ方, 横);
   const viewScale = useScoreStore((状態) => 状態.viewScale);
   const 倍率 = typeof viewScale === 'number' && !isNaN(viewScale) && viewScale > 0 ? viewScale : 1;
   const 番号たち = [];
@@ -18,7 +21,7 @@ const LabelColumn = ({ shots, 横並び: 横 = false }) => {
         styles.column,
         横
           ? {
-              width: UIConfig.cellWidth * (shots + 1) * 倍率,
+              width: (UIConfig.cellWidth * shots + 見出し.幅) * 倍率,
               height: UIConfig.cellHeight * 倍率,
               flexDirection: 'row',
               flexShrink: 0,
@@ -35,17 +38,17 @@ const LabelColumn = ({ shots, 横並び: 横 = false }) => {
             styles.header,
             横
               ? {
-                  width: UIConfig.cellWidth * 倍率,
+                  width: 見出し.幅 * 倍率,
                   height: UIConfig.cellHeight * 倍率,
                   borderBottomWidth: 0,
                   borderRightWidth: 0,
                   borderLeftWidth: 1.5,
                   borderLeftColor: 色.黒,
                 }
-              : { height: UIConfig.headerHeight * 倍率 },
+              : { height: 見出し.高さ * 倍率 },
           ]}
         >
-          <Text style={[styles.headerText, { fontSize: 10 * 倍率 }]}>計</Text>
+          <Text style={[styles.headerText, { fontSize: 13 * 倍率 }]}>計</Text>
         </View>
         <View style={横 ? { flexDirection: 'row' } : undefined}>
           {番号たち.map((番号) => {
@@ -71,7 +74,7 @@ const LabelColumn = ({ shots, 横並び: 横 = false }) => {
                       },
                 ]}
               >
-                <Text style={[styles.numText, { fontSize: 10 * 倍率 }]}>{番号}</Text>
+                <Text style={[styles.numText, { fontSize: 13 * 倍率 }]}>{番号}</Text>
               </View>
             );
           })}

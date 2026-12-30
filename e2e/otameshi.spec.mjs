@@ -244,6 +244,11 @@ test('お試しで記録して保存（出欠の確かめ）し、履歴から�
   await expect(page.getByText('画像から記録を読み取る', { exact: true })).toBeHidden();
   await page.getByText('終了・保存', { exact: true }).click();
   await expect(page.getByText('出欠の最終確認', { exact: true })).toBeVisible();
+  // 横向きのスマホ（高さ 280）でも、参加者が見えて出欠を直せる。前は題とボタンで場所が無くなり、1 人も見えなかった（12/29）
+  const 元の大きさ = page.viewportSize();
+  await page.setViewportSize({ width: 640, height: 280 });
+  await page.getByText('遅刻', { exact: true }).first().click({ trial: true, timeout: 10_000 });
+  await page.setViewportSize(元の大きさ);
   await page.getByText('遅刻', { exact: true }).first().click();
   await page.getByText('出欠を確定して次へ', { exact: true }).click();
   await page.getByPlaceholder('大会名・練習名（例: ○○大会）').fill('お試しの記録');
@@ -269,7 +274,9 @@ test('お試しで記録して保存（出欠の確かめ）し、履歴から�
   expect(雲への通信, 'お試しの間に雲へ通信した').toEqual([]);
 });
 
-test('ホームページの「登録せずに試す」（?otameshi）から来ると、部を選ぶ窓が開いて出る。印は住所から消える', async ({ page }) => {
+test('ホームページの「登録せずに試す」（?otameshi）から来ると、部を選ぶ窓が開いて出る。印は住所から消える', async ({
+  page,
+}) => {
   await page.goto('/?otameshi');
   await expect(page.getByTestId('お試しの部を選ぶ')).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => new URL(page.url()).search).toBe('');
@@ -277,8 +284,28 @@ test('ホームページの「登録せずに試す」（?otameshi）から来�
   await page.getByLabel('閉じる').click();
   // × で閉じると、窓が積んだ履歴を自分で戻す（src/backToClose.js の history.back）。戻り終わる前に読み込み直すと、
   // 読み込み直しが ERR_ABORTED で断られる（12/11 に元の束でも 2 回に 1 回落ちた）
-  await expect.poll(() => page.evaluate(() => !(window.history.state && window.history.state.__窓))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => !(window.history.state && window.history.state.__窓)))
+    .toBe(true);
   await page.reload();
   await expect(page.getByTestId('お試しの入口')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('お試しの部を選ぶ')).toHaveCount(0);
+});
+
+test('横向きのスマホの出欠：一覧が 4 人以上見え、暦とファイルを選ぶボタンに届く', async ({ page }) => {
+  // 題と 3 段の切り替えで画面が埋まり、1 人も見えなかった（12/29 本人「うん、UI/UXをもっと良くして」）
+  await page.setViewportSize({ width: 640, height: 280 });
+  await page.goto('/');
+  await page.getByTestId('お試しの入口').click();
+  await page.getByText('大学', { exact: true }).click();
+  await page.getByTestId('お試しを始める').click();
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 30_000 });
+  // お試しの帯は、ふだんの画面には無い。その分の高さを除いて見る
+  await page.addStyleTag({ content: '[data-testid="お試しの帯"]{display:none!important}' });
+  await page.getByRole('tab', { name: '出欠' }).click();
+  const 率 = page.getByText(/^\d+\.\d%$/);
+  for (const 番 of [0, 1, 2, 3]) await expect(率.nth(番)).toBeInViewport({ ratio: 1 });
+  await page.getByText('練習日設定', { exact: true }).click();
+  await page.getByText('28', { exact: true }).click({ trial: true });
+  await page.getByText('ファイルを選択', { exact: true }).click({ trial: true });
 });

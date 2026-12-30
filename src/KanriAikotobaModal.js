@@ -15,6 +15,7 @@
 
 const React = require('react');
 const { View, Text, Pressable, Modal, StyleSheet, ActivityIndicator } = require('./rn');
+const { 流せる窓 } = require('./NagaseruMado');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
 const 合 = require('./kanriAikotoba');
@@ -302,7 +303,7 @@ function KanriAikotobaModal({
   return (
     <Modal visible={見える} transparent animationType="fade" onRequestClose={閉じる}>
       <View style={形.地}>
-        <View style={形.窓} testID="管理者の合言葉の窓">
+        <流せる窓 style={形.窓} testID="管理者の合言葉の窓">
           <Text style={形.題}>{題}</Text>
           {中身}
           {誤り ? (
@@ -322,7 +323,7 @@ function KanriAikotobaModal({
               />
             ) : null}
           </View>
-        </View>
+        </流せる窓>
       </View>
     </Modal>
   );

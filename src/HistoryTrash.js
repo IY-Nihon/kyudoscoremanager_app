@@ -4,6 +4,7 @@ const { 色 } = require('./iro.js');
 const { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, Alert, Pressable } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
+const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
 
@@ -63,6 +64,7 @@ const ゴミ箱の中身の窓 = ({
             }}
           >
             <TouchableOpacity
+              style={押しやすく}
               onPress={() => {
                 ゴミ箱を編集中を置く(!ゴミ箱を編集中);
                 ゴミ箱で選んだを置く(new Set());
@@ -73,8 +75,9 @@ const ゴミ箱の中身の窓 = ({
               </Text>
             </TouchableOpacity>
             {ゴミ箱を編集中 ? (
-              <View style={{ flexDirection: 'row', gap: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                 <TouchableOpacity
+                  style={押しやすく}
                   onPress={() => {
                     if (ゴミ箱で選んだ.size === 0) return;
                     // まとめて戻す。1件ずつ待つと、通信できないときに
@@ -97,7 +100,7 @@ const ゴミ箱の中身の窓 = ({
                 </TouchableOpacity>
                 <TouchableOpacity
                   activeOpacity={0.6}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={押しやすく}
                   onPress={() => {
                     if (ゴミ箱で選んだ.size === 0) return;
                     const 消す = () => {
@@ -125,8 +128,9 @@ const ゴミ箱の中身の窓 = ({
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={{ flexDirection: 'row', gap: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                 <TouchableOpacity
+                  style={押しやすく}
                   onPress={() => {
                     if (trash.length !== 0)
                       Alert.alert(
@@ -156,7 +160,7 @@ const ゴミ箱の中身の窓 = ({
                     すべて削除
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={閉じる}>
+                <TouchableOpacity style={押しやすく} onPress={閉じる}>
                   <Icons.Ionicons name="close" size={24} color={色.黒} />
                 </TouchableOpacity>
               </View>
@@ -241,7 +245,7 @@ const ゴミ箱の中身の窓 = ({
                         )}
                       </View>
                       {!ゴミ箱を編集中 && (
-                        <TouchableOpacity onPress={() => restoreSession(記録.id)}>
+                        <TouchableOpacity style={押しやすく} onPress={() => restoreSession(記録.id)}>
                           <Text style={{ color: 色.青, fontSize: 16, fontWeight: '500' }}>復元</Text>
                         </TouchableOpacity>
                       )}

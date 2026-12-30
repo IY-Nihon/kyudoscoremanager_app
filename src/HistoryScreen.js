@@ -457,7 +457,7 @@ const HistoryScreen = () => {
       })
     );
     // 列ごとの見立て（チームの色・鍵が効くか・射位・計の数）。列には一覧でなくこれを渡す
-    const 見立て = 列の見立てを作る(射手たち, 本数);
+    const 見立て = 列の見立てを作る(射手たち, 本数, useScoreStore.getState().members);
     const 前後へ = (向き) => {
       const 位置 = 絞った記録.findIndex((記録1件) => 記録1件.id === 見ている記録.id);
       if (位置 !== -1) {
@@ -700,7 +700,7 @@ const HistoryScreen = () => {
                         borderRightColor: 基本色.黒,
                       }}
                     >
-                      <Text style={{ fontSize: 10 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
+                      <Text style={{ fontSize: 13 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
                         名
                       </Text>
                     </View>
@@ -783,7 +783,7 @@ const HistoryScreen = () => {
                         width: UIConfig.cellWidth * (本数 + 1) * viewScale,
                       }}
                     >
-                      <LabelColumn shots={本数} 横並び />
+                      <LabelColumn shots={本数} 横並び 内訳の枠={見立て[0]?.内訳の枠} />
                       {射手たち.map((射手, 順) => (
                         <ArcherColumnView
                           key={typeof 射手.id === 'string' ? `行-${射手.id}` : `行-${順}`}
@@ -811,7 +811,7 @@ const HistoryScreen = () => {
                 >
                   <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                     <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
-                      <LabelColumn shots={本数} />
+                      <LabelColumn shots={本数} 内訳の枠={見立て[0]?.内訳の枠} />
                     </View>
                     <ScrollView
                       horizontal
@@ -858,7 +858,7 @@ const HistoryScreen = () => {
                       borderRightColor: 基本色.黒,
                     }}
                   >
-                    <Text style={{ fontSize: 10 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
+                    <Text style={{ fontSize: 13 * viewScale, fontWeight: 'bold', color: 基本色.文字_二 }}>
                       名
                     </Text>
                   </View>
@@ -1031,7 +1031,7 @@ const HistoryScreen = () => {
             {!item.includeInStats && (
               <View
                 style={{
-                  backgroundColor: 基本色.灰_薄い,
+                  backgroundColor: 基本色.灰_濃い,
                   paddingHorizontal: 6,
                   paddingVertical: 2,
                   borderRadius: 4,
@@ -1047,7 +1047,7 @@ const HistoryScreen = () => {
             {item.shotCount}
             {'本 '}
             {!!item.note && (
-              <Text style={{ color: 基本色.橙 }}>
+              <Text style={{ color: 基本色.橙_文字 }}>
                 {' \ud83d\uddd3\ufe0f '}
                 {item.note}
               </Text>

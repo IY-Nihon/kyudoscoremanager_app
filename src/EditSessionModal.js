@@ -198,10 +198,16 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
   /** 出席管理の見出しの横の、まとめて置くボタン */
   const まとめのボタン = (字, 字の色, 地, 押した) => (
     <TouchableOpacity
-      style={{ paddingVertical: 4, paddingHorizontal: 8, backgroundColor: 地, borderRadius: 8 }}
+      style={{
+        minHeight: 32,
+        justifyContent: 'center',
+        paddingHorizontal: 8,
+        backgroundColor: 地,
+        borderRadius: 8,
+      }}
       onPress={押した}
     >
-      <Text style={{ color: 字の色, fontSize: 11, fontWeight: 'bold' }}>{字}</Text>
+      <Text style={{ color: 字の色, fontSize: 12, fontWeight: 'bold' }}>{字}</Text>
     </TouchableOpacity>
   );
   return (
@@ -262,7 +268,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                         </TouchableOpacity>
                       ))}
                       {タグたち.length === 0 && (
-                        <Text style={{ color: 色.灰_薄い, fontSize: 13, marginBottom: 4 }}>設定なし</Text>
+                        <Text style={{ color: 色.灰_濃い, fontSize: 13, marginBottom: 4 }}>設定なし</Text>
                       )}
                     </View>
                     <View style={{ marginBottom: 16 }}>
@@ -339,13 +345,13 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                           まとめて置く(記録に出た部員のid(session, allMembers), 'present')
                         )}
                         {/* 全員は、並べている人の全員（卒業生や退部した人まで出席にしない） */}
-                        {まとめのボタン('全員出席', 色.緑, 色.緑の地, () =>
+                        {まとめのボタン('全員出席', 色.緑_濃い, 色.緑の地, () =>
                           まとめて置く(
                             並ぶ人.map((部員) => 部員.id),
                             'present'
                           )
                         )}
-                        {まとめのボタン('全員欠席', 色.灰, 色.地, () =>
+                        {まとめのボタン('全員欠席', 色.灰_濃い, 色.地, () =>
                           まとめて置く(
                             並ぶ人.map((部員) => 部員.id),
                             'absent'
@@ -394,7 +400,9 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                                       setAttendanceEdit((前) => Object.assign({}, 前, { [member.id]: 状態 }))
                                     }
                                     style={{
-                                      paddingVertical: 4,
+                                      // 指で押しやすい高さ（前は 25px。12/29 本人「高さ 32px」）
+                                      minHeight: 32,
+                                      justifyContent: 'center',
                                       paddingHorizontal: 6,
                                       borderRadius: 6,
                                       backgroundColor: active ? 見た目.color : 色.地,
@@ -404,9 +412,9 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
                                   >
                                     <Text
                                       style={{
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         fontWeight: 'bold',
-                                        color: active ? 色.白 : 色.灰,
+                                        color: active ? 色.白 : 色.灰_濃い,
                                       }}
                                     >
                                       {見た目.label}

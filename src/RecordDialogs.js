@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色 } = require('./iro.js');
+const { 流せる窓 } = require('./NagaseruMado');
 const { View, StyleSheet, Text, Modal, TextInput, Pressable, TouchableOpacity } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 // 見た目の決まりは、切り出した窓と分け合うので別のファイル（2026-10-05）
@@ -26,7 +27,7 @@ const リセットの確認の窓 = ({ resetCurrentSession, リセットの窓, 
         activeOpacity={1}
         onPress={() => リセットの窓を出す(false)}
       />
-      <View style={styles.modalContent}>
+      <流せる窓 style={styles.modalContent}>
         <Text style={styles.modalTitle}>すべての記録をリセット</Text>
         <Text style={styles.modalMessage}>
           現在入力されているすべての的中記録と交代設定、およびすべてのデータが削除されます。リセットしてよろしいですか？
@@ -58,7 +59,7 @@ const リセットの確認の窓 = ({ resetCurrentSession, リセットの窓, 
             <Text style={[styles.modalBtnText, { color: 色.白 }]}>リセット</Text>
           </Pressable>
         </View>
-      </View>
+      </流せる窓>
     </View>
   </Modal>
 );
@@ -150,7 +151,7 @@ const チーム名の窓 = ({
         activeOpacity={1}
         onPress={() => setチーム名を付ける区切り(null)}
       />
-      <View style={styles.modalContent}>
+      <流せる窓 style={styles.modalContent}>
         <Text style={styles.modalTitle}>チーム名</Text>
         <Text style={styles.modalMessage}>
           {/* 記録表は右から左へ並ぶ（row-reverse）。並びで「後ろ」の */
@@ -197,7 +198,7 @@ const チーム名の窓 = ({
             <Text style={[styles.modalBtnText, { color: 色.白 }]}>決定</Text>
           </Pressable>
         </View>
-      </View>
+      </流せる窓>
     </View>
   </Modal>
 );

@@ -40,6 +40,7 @@ const ExpoHaptics = require('expo-haptics');
 const { ArcherActionModal } = require('./ArcherActionModal');
 const Icons = require('./ionicons-only');
 const { SaveSessionModal } = require('./SaveSessionModal');
+const { はじめの名簿, use部員がまだ } = require('./MeiboHajime');
 // 使い慣れた団体に、保存の直後に「紹介に載せてよいか」を 1 回聞く札（2026-10-09。src/listingConsent.js）
 const { 掲載の札 } = require('./ListingConsentCard');
 const { 進級の窓, 進級待ちの帯, 学年の組 } = require('./PromotionModal');
@@ -198,6 +199,8 @@ const RecordScreen = () => {
   const [共有の窓, 共有の窓を出す] = React.useState(false);
   // 共有リンクだけで来ている人。団体の名簿を持っていない
   const 来客 = useScoreStore((状態) => 状態.共有の来客);
+  // 部員が 0 人の団体には、記録の前にメンバーの登録をすすめる（2026-12-29 本人）
+  const 部員がまだ = use部員がまだ();
   // よその団体のライブに共有リンクで入っているか。保存はさせない
   const よその団体 = useScoreStore((状態) => 状態.よその団体のライブ);
   // 配ったリンクの期限。帯に「あと30分」を出す（期限の帯。数え直しはあちらの中で起きる）
@@ -680,8 +683,8 @@ const RecordScreen = () => {
   // 列ごとの見立て（チームの色・鍵が効くか・射位・計の数）。列に一覧をまるごと渡すと
   // ○× を 1 つ入れるたびに全部の列が描き直るので、数字と文字に直して渡す（retsuNoMitate）
   const 列の見立て = React.useMemo(
-    () => 列の見立てを作る(見えている並び, shotsPerRound),
-    [見えている並び, shotsPerRound]
+    () => 列の見立てを作る(見えている並び, shotsPerRound, members),
+    [見えている並び, shotsPerRound, members]
   );
   // 指のいる場所（ページの座標）から、その下にある列の番号を出す。
   // 縦に並べているときは横の位置で、横に並べているときは縦の位置で決める
@@ -1014,7 +1017,7 @@ const RecordScreen = () => {
                 borderRightColor: 基本色.黒,
               }}
             >
-              <Text style={{ fontSize: 10 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
+              <Text style={{ fontSize: 13 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
             </View>
             {一覧.map((射手, 順) => 横の名前セル(射手, 順))}
           </View>
@@ -1024,8 +1027,8 @@ const RecordScreen = () => {
             showsHorizontalScrollIndicator
             style={{ flexGrow: 0, flexShrink: 1 }}
           >
-            <View style={{ flexDirection: 'column', width: UIConfig.cellWidth * (shotsPerRound + 1) * 倍率 }}>
-              <LabelColumn shots={shotsPerRound} 横並び />
+            <View style={{ flexDirection: 'column' }}>
+              <LabelColumn shots={shotsPerRound} 横並び 内訳の枠={列の見立て[0]?.内訳の枠} />
               {一覧.map((射手, 順) => (
                 <ArcherColumnView
                   key={typeof 射手.id === 'string' ? 射手.id : `行-${順}`}
@@ -1134,7 +1137,7 @@ const RecordScreen = () => {
                 style={[
                   styles.liveStatusHeader,
                   {
-                    backgroundColor: 基本色.橙,
+                    backgroundColor: 基本色.橙_文字,
                     height: 'auto',
                     paddingVertical: 5,
                     paddingHorizontal: 10,
@@ -1154,11 +1157,14 @@ const RecordScreen = () => {
                     backgroundColor: 基本色.白,
                     borderRadius: 6,
                     paddingHorizontal: 10,
-                    paddingVertical: 3,
+                    minHeight: 32,
+                    justifyContent: 'center',
                   }}
                   accessibilityRole="button"
                 >
-                  <Text style={{ color: 基本色.橙, fontSize: 12, fontWeight: 'bold' }}>保存して戻る</Text>
+                  <Text style={{ color: 基本色.橙_文字, fontSize: 12, fontWeight: 'bold' }}>
+                    保存して戻る
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() =>
@@ -1172,7 +1178,8 @@ const RecordScreen = () => {
                     borderWidth: 1,
                     borderRadius: 6,
                     paddingHorizontal: 10,
-                    paddingVertical: 3,
+                    minHeight: 32,
+                    justifyContent: 'center',
                   }}
                   accessibilityRole="button"
                 >
@@ -1473,7 +1480,7 @@ const RecordScreen = () => {
               >
                 <View style={{ flexDirection: 'row-reverse', minWidth: '100%' }}>
                   <View style={{ backgroundColor: 基本色.地, zIndex: 10 }}>
-                    <LabelColumn shots={shotsPerRound} />
+                    <LabelColumn shots={shotsPerRound} 内訳の枠={列の見立て[0]?.内訳の枠} />
                   </View>
                   <ScrollView
                     horizontal
@@ -1522,7 +1529,7 @@ const RecordScreen = () => {
                     borderRightColor: 基本色.黒,
                   }}
                 >
-                  <Text style={{ fontSize: 10 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
+                  <Text style={{ fontSize: 13 * 倍率, fontWeight: 'bold', color: 基本色.文字_二 }}>名</Text>
                 </View>
                 <ScrollView
                   horizontal
@@ -1706,8 +1713,25 @@ const RecordScreen = () => {
         </View>
         {archers.length === 0 && (
           <View style={styles.emptyOverlay}>
-            <Text style={styles.emptyTitle}>記録を始めましょう</Text>
-            <Text style={styles.emptyHint}>下の「人」ボタンで射手を追加</Text>
+            {部員がまだ && !isLiveActive ? (
+              // 低い画面では入りきらない。流せる箱にして、上も下も届くようにする
+              <ScrollView
+                style={{ width: '100%' }}
+                contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+              >
+                <はじめの名簿
+                  一人ずつ={() => {
+                    useScoreStore.setState({ 一人ずつ登録を開く: true });
+                    航路.navigate('メンバー');
+                  }}
+                />
+              </ScrollView>
+            ) : (
+              <>
+                <Text style={styles.emptyTitle}>記録を始めましょう</Text>
+                <Text style={styles.emptyHint}>下の「人」ボタンで射手を追加</Text>
+              </>
+            )}
           </View>
         )}
       </View>
@@ -1837,7 +1861,7 @@ const RecordScreen = () => {
               }}
             >
               <Icons.Ionicons name="pause" size={24} color={基本色.橙} />
-              <Text style={[styles.addLabel, { color: 基本色.橙 }]}>間隔</Text>
+              <Text style={[styles.addLabel, { color: 基本色.橙_文字 }]}>間隔</Text>
             </Pressable>
             <Pressable
               ref={案内の計}
@@ -1859,7 +1883,7 @@ const RecordScreen = () => {
               accessibilityHint="合計の列を足します。追加したあと列を押すと、数える範囲を変えられます"
             >
               <Text style={{ fontSize: 22, fontWeight: 'bold', color: 基本色.緑 }}>Σ</Text>
-              <Text style={[styles.addLabel, { color: 基本色.緑 }]}>計</Text>
+              <Text style={[styles.addLabel, { color: 基本色.緑_濃い }]}>計</Text>
             </Pressable>
             <Pressable
               ref={案内の画像}
@@ -1894,7 +1918,7 @@ const RecordScreen = () => {
             ref={案内の保存ボタン}
             style={({ hovered }) => [
               styles.saveBtn,
-              履歴の編集 && { backgroundColor: 基本色.橙 },
+              履歴の編集 && { backgroundColor: 基本色.橙_文字 },
               (見るだけ中 || よその団体) && { opacity: 0.4 },
               hovered && IS_WEB && { opacity: 0.9, transform: [{ scale: 1.02 }] },
             ]}

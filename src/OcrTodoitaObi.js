@@ -12,6 +12,7 @@
 
 const { 色 } = require('./iro.js');
 const { View, Text, Pressable } = require('./rn');
+const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const { 届いた帯の文 } = require('./ocrMatsu');
 
@@ -67,7 +68,7 @@ function 読み取りの届いた帯({ 届いた, 見る, 捨てる }) {
           accessibilityRole="button"
           accessibilityLabel="閉じる（読み取りの結果を捨てる）"
           aria-label="閉じる（読み取りの結果を捨てる）"
-          hitSlop={10}
+          style={押しやすく}
         >
           <Icons.Ionicons name="close" size={22} color={色.灰} />
         </Pressable>

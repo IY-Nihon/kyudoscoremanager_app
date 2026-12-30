@@ -28,9 +28,11 @@ const { use引いて更新 } = require('./hikiOroshi');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
 const 案内 = require('./TutorialGuide');
+const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const { getShadowStyle } = require('./shadowStyle');
 const { CustomCalendarModal } = require('./CustomCalendarModal');
+const { はじめの名簿, use部員がまだ } = require('./MeiboHajime');
 // 端末の日付で「YYYY-MM-DD」。toISOString は世界標準時なので、日本では朝 9 時より前だと前の日になる
 const { 日付の文字 } = require('./attendanceRules');
 /**
@@ -86,6 +88,7 @@ const MemberScreen = () => {
   const 個人IDを見られる = useScoreStore((状態) => 役の決まり.できるか(状態, '個人IDを見る'));
   const 招待を作れる = useScoreStore((状態) => 役の決まり.できるか(状態, '招待リンクを作る'));
   const 役を決められる = useScoreStore((状態) => 役の決まり.できるか(状態, '役を決める'));
+  const 部員がまだ = use部員がまだ();
   // 使い方の案内が指す先
   const 案内の部員追加 = 案内.useTutorialTarget('メンバー.追加');
   const [検索の文, 検索の文を置く] = React.useState('');
@@ -232,6 +235,27 @@ const MemberScreen = () => {
     } else 期の下書きを置く(部員.termKi?.toString() || '');
     編集の窓を出す(true);
   };
+  /** 新しい人を 1 人足す窓を開く */
+  const 新規登録を開く = () => {
+    編集中の部員を置く(null);
+    名前の下書きを置く('');
+    性別の下書きを置く('未設定');
+    学年の下書きを置く('1');
+    在籍の下書きを置く('在籍');
+    区分の下書きを置く([]);
+    入会年の下書きを置く('');
+    // 学年の無い団体は学年を持たない（その他）
+    if (決まり.学年なし) 学年の下書きを置く('0');
+    期の下書きを置く(期を使う && 今の一年生の期 ? String(今の一年生の期) : '');
+    編集の窓を出す(true);
+  };
+  // 記録画面の「1人ずつ登録」から来た（src/MeiboHajime.js）
+  const 一人ずつ登録を開く = useScoreStore((状態) => 状態.一人ずつ登録を開く);
+  React.useEffect(() => {
+    if (!一人ずつ登録を開く || !管理できる) return;
+    useScoreStore.setState({ 一人ずつ登録を開く: false });
+    新規登録を開く();
+  }, [一人ずつ登録を開く, 管理できる]);
   // 運営の役の人を削除・卒業・退部にできるのは、団体アカウントと運営の役の人だけ（2026-12-03 本人。決まりも同じ）
   const 運営の人を外せない = (部員ID) => {
     if (役の決まり.名簿から外せるか(useScoreStore.getState(), 部員ID)) return false;
@@ -453,7 +477,7 @@ const MemberScreen = () => {
           <Text style={styles.modalTitle}>{編集中の部員 ? 'メンバー編集' : '新規登録'}</Text>
           <TouchableOpacity
             onPress={() => 編集の窓を出す(false)}
-            style={styles.closeBtn}
+            style={[styles.closeBtn, 押しやすく]}
             accessibilityRole="button"
             aria-label="閉じる"
           >
@@ -466,11 +490,21 @@ const MemberScreen = () => {
         /* ものなので、本人が動かすと記録の名寄せまでずれる */}
         {窓として出す ? (
           <>
-            {/* 新しく足すときだけ。AI アシスタントの addMembers で何人でもまとめて足せる（2026-11-08 本人の文） */}
+            {/* 新しく足すときだけ。何人もいるなら、名簿の貼り付けへ（2026-12-29 本人。前は「AIアシスタントに送ると、 */
+            /* まとめて登録できます」の文だけだった。11/8 本人） */}
             {!編集中の部員 && 管理できる ? (
-              <Text style={styles.まとめて登録の案内}>
-                複数人登録する際は、AIアシスタントに名前・学年・性別を送るだけで、まとめて登録できます
-              </Text>
+              <Pressable
+                accessibilityRole="button"
+                testID="名簿を貼り付けてまとめて登録"
+                onPress={() => {
+                  編集の窓を出す(false);
+                  useScoreStore.setState({ 名簿の窓: true });
+                }}
+                style={({ hovered }) => [styles.まとめて登録, hovered && { backgroundColor: 色.地_濃い }]}
+              >
+                <Icons.Ionicons name="people-outline" size={18} color={色.青} />
+                <Text style={styles.まとめて登録の字}>名簿からまとめて登録</Text>
+              </Pressable>
             ) : null}
             <Text style={styles.label}>名前</Text>
             <TextInput
@@ -892,19 +926,7 @@ const MemberScreen = () => {
             accessibilityRole="button"
             accessibilityLabel="メンバーを追加"
             aria-label="メンバーを追加"
-            onPress={() => {
-              編集中の部員を置く(null);
-              名前の下書きを置く('');
-              性別の下書きを置く('未設定');
-              学年の下書きを置く('1');
-              在籍の下書きを置く('在籍');
-              区分の下書きを置く([]);
-              入会年の下書きを置く('');
-              // 学年の無い団体は学年を持たない（その他）
-              if (決まり.学年なし) 学年の下書きを置く('0');
-              期の下書きを置く(期を使う && 今の一年生の期 ? String(今の一年生の期) : '');
-              編集の窓を出す(true);
-            }}
+            onPress={新規登録を開く}
           >
             {({ hovered }) => (
               <View
@@ -988,9 +1010,13 @@ const MemberScreen = () => {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           activeMembers.length === 0 && graduateMembers.length === 0 && 退部した人たち.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>メンバーがいません</Text>
-            </View>
+            部員がまだ ? (
+              <はじめの名簿 一人ずつ={新規登録を開く} />
+            ) : (
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>メンバーがいません</Text>
+              </View>
+            )
           ) : null
         }
         renderItem={({ item: 項目 }) =>
@@ -1146,7 +1172,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   listWeightText: { fontSize: 13, color: 色.青, fontWeight: 'bold' },
-  noEqText: { fontSize: 11, color: 色.灰_薄い },
+  noEqText: { fontSize: 11, color: 色.灰_濃い },
   empty: { padding: 40, alignItems: 'center' },
   emptyText: { color: 色.灰 },
   modalOverlay: {
@@ -1216,7 +1242,16 @@ const styles = StyleSheet.create({
   inputHelperText: { fontSize: 11, color: 色.灰, marginTop: 4, marginLeft: 4 },
   名前の誤り: { fontSize: 13, color: 色.赤, lineHeight: 19, marginTop: 4, marginLeft: 4 },
   名前の誤りの枠: { borderColor: 色.赤 },
-  まとめて登録の案内: { fontSize: 13, lineHeight: 19, color: 色.灰, marginBottom: 4 },
+  まとめて登録: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 46,
+    borderRadius: 10,
+    backgroundColor: 色.地,
+  },
+  まとめて登録の字: { fontSize: 15, color: 色.青, fontWeight: '600' },
   genderRow: { flexDirection: 'row', gap: 10 },
   // 一覧のまとめ方（学年ごと｜区分ごと）
   まとめ方の列: { flexDirection: 'row', gap: 8, marginHorizontal: 16, marginTop: 4, marginBottom: 4 },

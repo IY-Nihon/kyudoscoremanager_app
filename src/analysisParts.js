@@ -244,8 +244,8 @@ const 的の選び = [
 
 /** 立ち（4 射）の結果の区分。画面に出す順 */
 const 立ちの結果の区分 = [
-  { label: '皆中', key: 'kaichu', color: 色.橙 },
-  { label: '三中', key: 'sanchu', color: 色.緑 },
+  { label: '皆中', key: 'kaichu', color: 色.橙, 字の色: 色.橙_文字 },
+  { label: '三中', key: 'sanchu', color: 色.緑, 字の色: 色.緑_濃い },
   { label: '羽分', key: 'hake', color: 色.青 },
   { label: '一中', key: 'icchu', color: 色.藍 },
   { label: '残念', key: 'zannen', color: 色.赤 },

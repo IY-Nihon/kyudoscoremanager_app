@@ -301,3 +301,94 @@ test('受信：送信前のメンバーは、クラウドに無くても消さ�
   await 待つ(50);
   assert.equal(名簿(store).length, 1, 'まだ送っていないので残る');
 });
+
+test('まとめて足す：1 回の一括で全員が雲へ届き、全員に別の個人ID が付く（2026-12-29 名簿の貼り付け）', async () => {
+  const { store, 雲 } = await 用意();
+  const 数 = store.getState().メンバーをまとめて足す([
+    { 名前: ' 山田 太郎 ', 性別: '男子', 学年: 1 },
+    { 名前: '佐藤 花子', 性別: '女子', 学年: 2 },
+    { 名前: '林 蓮', 性別: '未設定', 学年: 0 },
+    { 名前: '  ', 性別: '未設定', 学年: 1 },
+  ]);
+  assert.equal(数, 3, '名前の無い人は足さない');
+  await 待つ(80);
+  assert.deepEqual(
+    名簿(store).map((人) => [人.name, 人.grade, 人.gender, 人.syncStatus]),
+    [
+      ['山田 太郎', 1, '男子', '同期済み'],
+      ['佐藤 花子', 2, '女子', '同期済み'],
+      ['林 蓮', 0, '未設定', '同期済み'],
+    ]
+  );
+  assert.equal(雲.中身(名簿の道).length, 3);
+  const 持ち主 = 雲.中身(逆引きの道).map((番号) => 雲.値(逆引きの道, 番号).memberId);
+  assert.deepEqual(
+    持ち主.sort(),
+    名簿(store)
+      .map((人) => 人.id)
+      .sort()
+  );
+});
+
+test('まとめて足す：メンバーを管理できない個人ログインでは足せない', async () => {
+  const { store } = await 用意();
+  store.setState({ activeRole: 'member', myMemberId: 'mem-1' });
+  assert.equal(store.getState().メンバーをまとめて足す([{ 名前: '山田 太郎', 性別: '男子', 学年: 1 }]), 0);
+  assert.equal(名簿(store).length, 0);
+});
+
+test('まとめて足す：200 人でも全員が雲へ届き、個人ID が重ならない', async () => {
+  const { store, 雲 } = await 用意();
+  const 人たち = Array.from({ length: 200 }, (_, 番) => ({ 名前: `部員 ${番}`, 性別: '未設定', 学年: 1 }));
+  assert.equal(store.getState().メンバーをまとめて足す(人たち), 200);
+  await 待つ(300);
+  assert.equal(雲.中身(名簿の道).length, 200);
+  const 番号たち = 雲.中身(逆引きの道);
+  assert.equal(new Set(番号たち.map((番号) => 雲.値(逆引きの道, 番号).memberId)).size, 200);
+  assert.ok(名簿(store).every((人) => 人.syncStatus === '同期済み'));
+});
+
+test('まとめて足す：電波が無いときに登録しても消えず、戻ってからの同期で全員が届く', async () => {
+  const { store, 雲 } = await 用意();
+  雲.状態.オフライン = true;
+  store.setState({ isNetworkOnline: false });
+  store.getState().メンバーをまとめて足す([
+    { 名前: '山田 太郎', 性別: '男子', 学年: 1 },
+    { 名前: '佐藤 花子', 性別: '女子', 学年: 2 },
+  ]);
+  await 待つ(50);
+  assert.equal(名簿(store).length, 2, '手元に残る');
+  assert.ok(名簿(store).every((人) => 人.syncStatus === '未同期'));
+  雲.状態.オフライン = false;
+  store.setState({ isNetworkOnline: true });
+  await store.getState().syncSessions();
+  await 待つ(150);
+  assert.equal(雲.中身(名簿の道).length, 2);
+  assert.equal(名簿(store).length, 2, '2 重に入らない');
+  // 個人ID は、同期の 0.5 秒あとに付く（storeSync の ensurePersonalIds）
+  await 待つ(700);
+  assert.equal(雲.中身(逆引きの道).length, 2, '個人ID も付く');
+});
+
+test('まとめて足す：合言葉を入れていない運営の役の人は、名簿と個人ID の行を 1 人ずつ同じ一括で書く', async () => {
+  const { store, 雲 } = await 用意();
+  const 役 = require('../src/yaku');
+  store.setState({ activeRole: 'member', myMemberId: 'mem-x' });
+  const 元 = 役.できるか;
+  役.できるか = (状態, 事) =>
+    事 === 'メンバーを管理する' ? true : 事 === '個人IDを見る' ? false : 元(状態, 事);
+  try {
+    assert.equal(
+      store.getState().メンバーをまとめて足す([
+        { 名前: '山田 太郎', 性別: '男子', 学年: 1 },
+        { 名前: '佐藤 花子', 性別: '女子', 学年: 2 },
+      ]),
+      2
+    );
+    await 待つ(80);
+  } finally {
+    役.できるか = 元;
+  }
+  assert.equal(雲.中身(名簿の道).length, 2);
+  assert.equal(雲.中身(逆引きの道).length, 2);
+});
