@@ -96,3 +96,21 @@ for (const 大きさ of [
     await expect(page.getByText('弓具管理', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
   });
 }
+
+// iPad の横向きでは、キーボードが出ると見える高さが 480 を切る（react-native-web は visualViewport の高さを使う）。
+// そこで並べ方が替わると、検索の欄が作り直されて打てなくなる
+for (const [タブ, 題, 欄] of [
+  ['履歴', '過去の記録表', '記録を検索'],
+  ['メンバー', 'メンバー管理', 'メンバーを検索'],
+]) {
+  test(`iPad の横向き：${タブ}の検索中にキーボードで低くなっても、打ち続けられる`, async ({ page }) => {
+    await 開く(page, { width: 1180, height: 820 }, タブ, 題);
+    await page.getByLabel(欄).click();
+    await page.keyboard.type('村');
+    await page.setViewportSize({ width: 1180, height: 400 });
+    await page.waitForTimeout(500);
+    await page.keyboard.type('上');
+    await expect(page.getByLabel(欄), 'キーボードが出たあと、打った字が入らない').toHaveValue('村上');
+    await expect(page.getByLabel(欄)).toBeFocused();
+  });
+}
