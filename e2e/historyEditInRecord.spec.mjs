@@ -55,6 +55,19 @@ function 記録画面の名前たち(page) {
   );
 }
 
+/** 設定でログアウトを押したときの確かめの文。閉じて記録画面へ戻る（ログアウトはしない） */
+async function ログアウトの確かめの文(page) {
+  await page.getByRole('tab', { name: '設定' }).click();
+  await page.getByText('ログアウト', { exact: true }).filter({ visible: true }).first().click();
+  const 文 = page.getByText(/ログアウトしますか|ログアウトすると消えます/).filter({ visible: true });
+  await expect(文).toBeVisible({ timeout: 10_000 });
+  const 字 = await 文.textContent();
+  await page.getByText('キャンセル', { exact: true }).filter({ visible: true }).last().click();
+  await expect(文).toHaveCount(0);
+  await page.getByRole('tab', { name: '記録' }).click();
+  return 字;
+}
+
 test('管理者モードの履歴から記録画面で直し、やめると元に戻る', async ({ page }) => {
   test.setTimeout(240_000);
   await 案内を止める(page);
@@ -117,12 +130,19 @@ test('管理者モードの履歴から記録画面で直し、やめると元�
   await expect(page.getByText('保存して戻る', { exact: true })).toHaveCount(2);
   await expect(page.getByText('終了・保存', { exact: true })).toHaveCount(0);
 
+  // 開いただけ（元の盤面にも○×は無い）なら、ログアウトで消えるとは言わない（12/30）
+  expect(await ログアウトの確かめの文(page)).toBe('ログアウトしますか？');
+
   // 記録画面の道具が効く：人を足す
   await 人.click();
   await こうなるまで待つ(
     () => page.locator('[data-testid^="名の欄-射手-"]').count(),
     (n) => n === 3,
     20000
+  );
+
+  expect(await ログアウトの確かめの文(page), '直した所が消えると言わない').toContain(
+    'まだ保存されていません'
   );
 
   // やめる → 確認 → 履歴の詳細へ戻り、記録は 2 人のまま
