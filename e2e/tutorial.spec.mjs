@@ -297,6 +297,14 @@ test('案内：最後まで踏んでも、行き止まりも画面外もはみ�
       expect(先, `${札}「${台本.題}」：目印(${台本.目印})を指す枠が出ていない`).not.toBeNull();
     }
 
+    // 分析の見本は、順位まで送ってあること。設定から始めると、裏に残った設定の画面のほうを送っていて、
+    // 「的中率の高い順に並びます」と言いながら順位が見えなかった（2026-12-30）
+    if (台本 && 台本.見本 === '分析')
+      await expect(
+        page.getByText('21/28', { exact: true }).filter({ visible: true }).last(),
+        `${札}：見本の順位が見えていない`
+      ).toBeInViewport({ timeout: 5000 });
+
     // 4. 指で押せる大きさがあること
     for (const b of await 押せるところ(page)) {
       expect(b.高さ, `${札}：「${b.文字}」が低すぎる（${b.幅}×${b.高さ}）`).toBeGreaterThanOrEqual(指の目安);

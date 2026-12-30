@@ -83,18 +83,18 @@ function 見えるところへ(名前) {
  *
  * 分析は絞り込みの札が長く、そのままだと肝心の順位が画面の外に出てしまう。
  * 「的中率の高い順に並びます」と言いながら順位が見えないのでは意味がない。
- * 画面のなかで一番大きくスクロールできるところを、下まで送る。
+ * いちばん手前の画面の、縦に流れるところを下まで送る。前は「一番大きいところ」を選んでいて、
+ * 設定から案内を始めると、裏に残っている設定の画面のほうを送っていた（2026-12-30）。
  */
 function 見本を送る() {
-  if (typeof document === 'undefined') return;
-  let 一番 = null;
-  for (const 節点 of document.querySelectorAll('div')) {
-    if (節点.scrollHeight - 節点.clientHeight < 80) continue;
-    const 見た目 = getComputedStyle(節点);
-    if (!/(auto|scroll)/.test(見た目.overflowY)) continue;
-    if (!一番 || 節点.clientHeight > 一番.clientHeight) 一番 = 節点;
-  }
-  if (一番) 一番.scrollTop = 一番.scrollHeight;
+  if (typeof document === 'undefined' || !document.elementsFromPoint) return;
+  // 重なりの手前から順に返る。案内の幕や吹き出しは流れないので飛ばされる
+  const 手前から = document.elementsFromPoint(window.innerWidth / 2, window.innerHeight * 0.6);
+  const 流れる = 手前から.find(
+    (節点) =>
+      節点.scrollHeight - 節点.clientHeight >= 80 && /(auto|scroll)/.test(getComputedStyle(節点).overflowY)
+  );
+  if (流れる) 流れる.scrollTop = 流れる.scrollHeight;
 }
 /** 節をウィンドウ基準で測る。測れなければ null（measureInWindow は画面に無いと呼ばれ返らないことがあるので、400ms で見切る） */
 function 節を測る(節) {
