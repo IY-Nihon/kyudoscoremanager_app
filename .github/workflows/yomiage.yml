@@ -1,15 +1,18 @@
-# 本物の VoiceOver（macOS）に画面を読ませて、読んだ文を確かめる（2026-12-31。台本は e2e/tanmatsu/yomiage-vo.mjs）。
+# 本物の VoiceOver（macOS）と本物の TalkBack（Android）に画面を読ませて、読んだ文を確かめる（2026-12-31。
+# 台本は e2e/tanmatsu/yomiage-vo.mjs・yomiage-tb.mjs。TalkBack は指の操作＝はらう・2 回たたくで動かす）。
+# iPhone の VoiceOver は、仮想の iPhone では起動させてもすぐ終わるので、ここでは動かせない
 # 公開リポジトリなので台は無料。読ませるのはお試しモードだけ（部員は架空）。
-# 検証環境の接続先（Secrets）は組み立ての台にだけ渡し、VoiceOver を動かす台には渡さない
+# 検証環境の接続先（Secrets）は組み立ての台にだけ渡し、読み上げを動かす台には渡さない
 name: 読み上げ
 on:
   workflow_dispatch:
-  # 手で動かすボタンは master に入ってから使える。それまでは、この 2 つを変えて push したときに動かす
+  # 手で動かすボタンは master に入ってから使える。それまでは、この 3 つを変えて push したときに動かす
   push:
     branches: [naoshi-1230]
     paths:
       - .github/workflows/yomiage.yml
       - e2e/tanmatsu/yomiage-vo.mjs
+      - e2e/tanmatsu/yomiage-tb.mjs
 permissions:
   contents: read
 jobs:
@@ -63,3 +66,43 @@ jobs:
           PW_PORT=8090 PW_DIST=dist-stg-e2e node scripts/e2e-server.mjs > /dev/null 2>&1 &
           for i in $(seq 60); do curl -sf http://127.0.0.1:8090/ > /dev/null && break; sleep 1; done
           node e2e/tanmatsu/yomiage-vo.mjs
+  talkback:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-yomiage
+          path: dist-stg-e2e
+      - name: 仮想化を使えるようにする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # TalkBack が入っているのは google_apis の像（playstore の像には無い）。設定を書き込むので adb root も要る
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_NAME: TalkBack
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1080x2340
+          script: |
+            adb root && sleep 3 && adb shell wm density 420
+            (PW_PORT=8090 PW_DIST=dist-stg-e2e node scripts/e2e-server.mjs > /dev/null 2>&1 &) ; sleep 3; node e2e/tanmatsu/yomiage-tb.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: talkback-shashin
+          path: tb-*.png
+          retention-days: 1
+          if-no-files-found: ignore

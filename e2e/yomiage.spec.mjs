@@ -16,6 +16,11 @@ async function お試しに入る(page) {
   await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
   await page.getByText('大学', { exact: true }).click();
   await page.getByTestId('お試しを始める').click();
+  // 使い方の案内は窓として伝わり、手順が替わるたびに焦点が移って題を読む（2026-12-31）
+  const 案内 = page.getByRole('dialog', { name: /^使い方の案内 1 \/ \d+ ようこそ$/ });
+  await expect(案内).toBeFocused({ timeout: 60_000 });
+  await page.getByText('次へ', { exact: true }).click();
+  await expect(page.getByRole('dialog', { name: /^使い方の案内 2 \/ / })).toBeFocused({ timeout: 10_000 });
   await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
   await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
 }

@@ -590,6 +590,14 @@ const TutorialOverlay = ({ navRef }) => {
     }
   }, [終える, 控え]);
   const AI開いている = use案内((状態) => 状態.AI開いている);
+  // 案内が開いた・手順が替わったら、吹き出しに焦点を移す。読み上げが「使い方の案内 1 / 14 ○○」と読む（2026-12-31。
+  // 前は開いたことも、押したあと次へ進んだことも伝わらず、後ろの画面を読み続けた）
+  const 吹き出しref = useRef(null);
+  const 出ている = !!進行中 && !!いまの手順 && !AI開いている && !測り中;
+  useEffect(() => {
+    if (出ている && 吹き出しref.current && typeof document !== 'undefined')
+      吹き出しref.current.focus({ preventScroll: true });
+  }, [出ている, 番号]);
   if (!進行中 || !いまの手順 || AI開いている) return null;
   // 指す先を測り終わるまでは、中身を出さない。
   // 途中で出すと、枠がまだ無いぶん中央に描かれ、位置が決まった瞬間に飛ぶ。
@@ -770,8 +778,13 @@ const TutorialOverlay = ({ navRef }) => {
       )}
 
       <View
+        ref={吹き出しref}
+        role="dialog"
+        aria-label={`使い方の案内 ${番号 + 1} / ${手順.length} ${いまの手順.題}`}
+        tabIndex={-1}
         style={[
           styles.吹き出し,
+          { outlineStyle: 'none' },
           置き場,
           // 画面より高くなる手順（狭い画面での鍵の説明など）でも、下へはみ出さない
           {

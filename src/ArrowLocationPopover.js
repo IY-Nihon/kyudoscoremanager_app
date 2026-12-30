@@ -190,6 +190,7 @@ export const ArrowLocationPopover = ({
       setPreviewPos(置ける形(今.normalizedX + 向き[0] * 幅, 今.normalizedY + 向き[1] * 幅));
     } else if (鍵 === 'Enter' || 鍵 === ' ') {
       event.preventDefault();
+      if (event.repeat) return; // 押さえたままで、何度も置かない
       const 所 = 置ける形(今.normalizedX, 今.normalizedY);
       commitPosition(所.normalizedX, 所.normalizedY, 所.isInside);
       置いた知らせを置く(
