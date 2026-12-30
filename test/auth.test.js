@@ -68,17 +68,41 @@ test('ログアウト：団体の情報と記録が消える', async () => {
   store.getState().setAuth(団体, 'group', null, 'admin@example.com');
   await 待つ(30);
   store.setState({ sessions: [記録({ syncStatus: '同期済み' })], members: [{ id: 'm1' }] });
+  store.setState({ currentSessionTags: ['#前の団体の大会'] });
 
   store.getState().setAuth(null);
   await 待つ(30);
 
   const s = store.getState();
+  assert.deepEqual(s.currentSessionTags, []);
   assert.equal(s.activeGroupId, null);
   assert.equal(s.activeRole, null);
   assert.equal(s.sessions.length, 0);
   assert.equal(s.members.length, 0);
   assert.equal(s.trash.length, 0);
   assert.equal(s.archers.length, 0);
+});
+
+test('団体を離れると、期・進級した年・順位の基準も初めの値に戻る（次の団体に前の団体の値を残さない。2026-12-30）', async () => {
+  const 前の値 = {
+    currentFreshmanTerm: 55,
+    lastPromotionYear: 2025,
+    analysisRankingSettings: { 'すべて': { type: 'count', value: 20 } },
+  };
+  // ログアウトして入り直す道と、ログアウトせずに別の団体へ替わる道
+  for (const 出る of [true, false]) {
+    const { store } = await 用意();
+    store.getState().setAuth(団体, 'group', null, 'a@example.com');
+    await 待つ(30);
+    store.setState(前の値);
+    if (出る) store.getState().setAuth(null);
+    store.getState().setAuth('999999', 'group', null, 'b@example.com');
+    await 待つ(30);
+    const s = store.getState();
+    assert.equal(s.currentFreshmanTerm, 1);
+    assert.notEqual(s.lastPromotionYear, 2025);
+    assert.deepEqual(s.analysisRankingSettings['すべて'], { type: 'ratio', value: 0 });
+  }
 });
 
 test('ログアウト：管理者モードが必ず切れる', async () => {

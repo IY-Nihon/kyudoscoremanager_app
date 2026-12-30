@@ -40,6 +40,10 @@ const 区 = require('./kubun');
 const 未送信 = require('./unsentStash');
 // 目印（タグ）の候補の初めの値。# 付きで持つ（normalizeTag の形）。出たときもここへ戻す
 const 既定のタグ = Object.freeze(['#立', '#練習試合', '#大会', '#自主練習', '#合宿']);
+/** 順位の基準（期間ごと）の初めの値。鍵は分析の期間タブの名前に合わせる（'今年度' だと読まれず、既定に落ちていた） */
+const 順位の基準の初めの値 = Object.fromEntries(
+  ['月ごと', '期間指定', '直近30日', '年度', 'すべて'].map((期間) => [期間, { type: 'ratio', value: 0 }])
+);
 // 学年まわりの団体の設定の初めの値。出たとき・別の団体へ入るときもここへ戻す
 const 学年まわりの初めの値 = Object.freeze({
   // 団体の種類（src/gakunen.js の 種類たち）。null は大学（4 年）
@@ -60,6 +64,11 @@ const 学年まわりの初めの値 = Object.freeze({
   進級待ちの年: null,
   // 進級の窓を「あとで」で閉じたか（その起動のあいだ。記録画面の帯は出し続ける）
   進級の窓を閉じた: false,
+  // 今の 1 年生の期・進級した年・順位の基準。団体を離れるときに戻さないと、まだ決めていない団体に入り直したとき、
+  // 前の団体の値が残り、新しく入れた人の期や、進級で雲に書く期がずれた（2026-12-30）
+  currentFreshmanTerm: 1,
+  lastPromotionYear: null,
+  analysisRankingSettings: 順位の基準の初めの値,
 });
 const { 記録の操作 } = require('./storeSessions');
 const { 同期の操作 } = require('./storeSync');
@@ -87,11 +96,6 @@ Object.defineProperty(exports, 'ライブ名に使えない字', {
 });
 /** 管理者モードを印の期限で切る時計（setAdminMode） */
 let 管理者の時計 = null;
-
-/** 順位の基準（期間ごと）の初めの値。鍵は分析の期間タブの名前に合わせる（'今年度' だと読まれず、既定に落ちていた） */
-const 順位の基準の初めの値 = Object.fromEntries(
-  ['月ごと', '期間指定', '直近30日', '年度', 'すべて'].map((期間) => [期間, { type: 'ratio', value: 0 }])
-);
 
 const useScoreStore = zustand.create()(
   middleware.persist(
@@ -301,7 +305,6 @@ const useScoreStore = zustand.create()(
         alumniUnsubscribe: null,
         configUnsubscribe: null,
         showAlumniInAnalysis: false,
-        currentFreshmanTerm: 1,
         historyViewMode: 'list',
         selectedHistorySessionId: null,
         isAdminModePending: false,
@@ -328,7 +331,6 @@ const useScoreStore = zustand.create()(
         いつものタグを入れた: false,
         tagTemplates: 既定のタグ,
         syncIntervalId: null,
-        lastPromotionYear: null,
         // 比較のひな型。端末に持つだけで、クラウドへは送らない。
         // 誰と誰を並べて見るかは、見る人の手元の都合で、団体で揃えるものではない
         比較のひな型: [],
@@ -365,7 +367,6 @@ const useScoreStore = zustand.create()(
         // 参加一覧を読むたびに作り直すので、端末には残さない
         共有のライブたち: {},
         isHydrated: false,
-        analysisRankingSettings: 順位の基準の初めの値,
         focusedMemberId: null,
         currentRouteName: null,
         setCurrentRouteName: (名前) => 書く({ currentRouteName: 名前 }),
@@ -519,6 +520,8 @@ const useScoreStore = zustand.create()(
               analysisSelectedTags: [],
               historySelectedTags: [],
               historyTagLogic: 'AND',
+              // 盤面を片付けるので、保存の窓で選んだ目印も（残すと、次の団体の記録に付く。2026-12-30）
+              currentSessionTags: [],
               tagTemplates: 既定のタグ,
               いつも付けるタグ: [],
               いつものタグを入れた: false,
