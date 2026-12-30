@@ -11,7 +11,8 @@ const 見えない = { position: 'absolute', width: 1, height: 1, overflow: 'hid
 
 const 読み上げの知らせ = ({ 字, testID }) => (
   <View style={見えない} pointerEvents="none" role="status" aria-live="polite" testID={testID}>
-    <Text>{字 || ''}</Text>
+    {/* 空のときは字の部品も置かない（VoiceOver が、空の所で「application status」と読んで止まった） */}
+    {字 ? <Text>{字}</Text> : null}
   </View>
 );
 

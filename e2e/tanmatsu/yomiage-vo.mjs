@@ -75,10 +75,12 @@ async function 読ませる(題, 部品, 数, 要る) {
   console.log(`\n== ${題}`);
   const 文たち = [];
   try {
-    await voiceOver.clearSpokenPhraseLog();
     await 部品.focus({ timeout: 10_000 });
-    await 待つ(2000);
-    文たち.push(`（焦点）${await voiceOver.itemText()}`);
+    await 待つ(1500);
+    // 焦点を当てたときの声は控えに残らないので、1 つ進んで戻り、その部品から読ませる
+    await voiceOver.next();
+    await voiceOver.clearSpokenPhraseLog();
+    await voiceOver.previous();
     for (let 回 = 0; 回 < 数; 回++) await voiceOver.next();
     文たち.push(...(await voiceOver.spokenPhraseLog()));
   } catch (e) {
@@ -122,7 +124,7 @@ try {
   await 頁.getByRole('button', { name: '人（射手を追加）' }).click();
   await 頁の中へ();
   const マス = 頁.locator('[data-testid^="ます-"][data-testid$="-0"]').first().getByRole('button');
-  await 読ませる('記録表', マス, 10, [
+  await 読ませる('記録表', マス, 17, [
     /1立目 大前 名前未設定 1射目 未記入/,
     /1立目 大前 名前未設定 2射目 未記入/,
     /選択（大前/,
@@ -137,6 +139,17 @@ try {
   console.log('   押したあとの名：', await マス.getAttribute('aria-label'));
   確かめる(await マス.getAttribute('aria-label'), [/1射目 的中/]);
   await 読ませる('矢所の窓', 頁.getByTestId('矢所の的'), 3, [/的。矢印キーで点を動かし/, /完了/]);
+  // 矢印と Enter で置くと、置いた所を知らせる（aria-live）
+  console.log('\n== 矢印で置いたときの知らせ');
+  await 頁.getByTestId('矢所の的').focus();
+  await 待つ(1000);
+  await 頁.keyboard.press('ArrowRight');
+  await 待つ(1500);
+  await 頁.keyboard.press('Enter');
+  await 待つ(2500);
+  const 知らせ = await voiceOver.lastSpokenPhrase();
+  console.log('  ', 知らせ);
+  確かめる(知らせ, [/置きました。中心から右に10%/]);
   await 頁.keyboard.press('Escape');
   await 待つ(800);
 

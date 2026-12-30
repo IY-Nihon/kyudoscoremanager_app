@@ -70,8 +70,11 @@ test('どの画面・窓でも、押す所に役割と名前があり、画面�
   await page.getByText('表示', { exact: true }).click();
   await expect(page.getByRole('dialog', { name: '表示の大きさ' })).toBeVisible();
   expect(await 足りない所(page), '表示の大きさ').toEqual(良い);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // 開いた直後は、窓がまだ Esc を受けていないことがある
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   for (const [名, 見出し] of [
     ['履歴', '過去の記録表'],
     ['分析', '的中分析'],
@@ -208,4 +211,40 @@ test('登録の画面：同意のチェックの状態が分かり、文の中�
   await 同意.focus();
   await page.keyboard.press('Space');
   await expect(同意).toHaveAttribute('aria-checked', 'true');
+});
+
+test('記録表は、1射目から順に読み、最後に名前と成績を読む。絵の字は名前に混ざらない', async ({ page }) => {
+  test.setTimeout(150_000);
+  await お試しに入る(page);
+  await page.getByText('人', { exact: true }).first().click();
+  await page.waitForTimeout(500);
+  const 名たち = await page.evaluate(() =>
+    [...document.querySelectorAll('[role=main] [role=button]')].map(
+      (部) => 部.getAttribute('aria-label') || ''
+    )
+  );
+  const マス = 名たち.filter((名) => /射目/.test(名));
+  expect(マス.slice(0, 5)).toEqual([
+    '1立目 大前 名前未設定 1射目 未記入',
+    '1立目 大前 名前未設定 2射目 未記入',
+    '1立目 大前 名前未設定 3射目 未記入',
+    '1立目 大前 名前未設定 4射目 未記入',
+    '2立目 大前 名前未設定 1射目 未記入',
+  ]);
+  expect(名たち[名たち.indexOf(マス.at(-1)) + 1]).toMatch(/^選択（大前 名前未設定 /);
+  // 見た目は前のまま（1射目がいちばん下）
+  const 縦 = async (番) =>
+    (await page.locator(`[data-testid^="ます-"][data-testid$="-${番}"]`).first().boundingBox()).y;
+  expect(await 縦(0)).toBeGreaterThan(await 縦(7));
+  // 絵の字（Ionicons）は、読み上げから外れている
+  const 絵の字 = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('div,span')].filter(
+        (部) =>
+          !部.children.length &&
+          /[\u{E000}-\u{F8FF}\u{F0000}-\u{10FFFF}]/u.test(部.textContent) &&
+          !部.closest('[aria-hidden=true]')
+      ).length
+  );
+  expect(絵の字).toBe(0);
 });

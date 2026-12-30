@@ -162,7 +162,10 @@ test('途中交代：どこで交代するかを選ぶまでは確定できな�
   const ゲスト欄 = page.getByPlaceholder('ゲスト名を入力');
   await ゲスト欄.click();
   await ゲスト欄.pressSequentially('出ない人', { delay: 30 });
-  await page.getByText('確定', { exact: true }).click();
+  // 押せないことが、読み上げにも伝わる（disabled）。それでも押したときに書かれないかも見る
+  const 確定 = page.getByRole('button', { name: '確定', exact: true });
+  await expect(確定).toBeDisabled();
+  await 確定.click({ force: true });
   await page.waitForTimeout(1200);
 
   // 画面は閉じない（＝書かれていない）
