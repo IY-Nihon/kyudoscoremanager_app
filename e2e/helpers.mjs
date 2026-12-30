@@ -54,6 +54,9 @@ export async function 案内を止める(page) {
   // 入ると案内が出る決まりのお試し（お試しの帯がある）・印があるのに出た案内（使い方の「画面でやってみる」や AI が始めた案内。
   // 前は閉じていて usageVideos:20 が落ちた。アプリが自分で始めるのは印が無いときだけなので、印があれば検査が始めた案内）。
   // 印があるのに出たときも、手がかりとしてページごとに 1 回だけ「[案内が出た・印あり]」で書く
+  // ■ 12/30 に分かったこと：印は「書けなかった」のではなく、書いたあとに消えている。同じときにログイン（IndexedDB）も消え、
+  // お知らせの印も無い。同じ検査を続けて流すと page.goto が「WebKit encountered an internal error」で落ちる回もある。
+  // どちらも GitHub の Linux の WebKit だけで、アプリが消しているのではなく、ブラウザの保存を受け持つ所が落ちて控えが戻るとみている
   let 印ありを書いた = false;
   await page.addLocatorHandler(
     page.getByText('記録表に触ったぶんは、終わると元に戻ります', { exact: true }),
@@ -74,7 +77,8 @@ export async function 案内を止める(page) {
         return;
       }
       console.log(`[案内が出た] 止めたはずの案内が出たので閉じる ${JSON.stringify(様子)}`);
-      await page.getByText('スキップ', { exact: true }).first().click();
+      // ブラウザが印と一緒にログインも失うと（下）、入り直しの窓が上に重なって押せない。待ち続けると、残りの操作が全部 10 秒ずつ落ちる
+      await page.getByText('スキップ', { exact: true }).first().click({ timeout: 10_000 });
     },
     { noWaitAfter: true }
   );
