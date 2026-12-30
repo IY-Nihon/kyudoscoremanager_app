@@ -496,8 +496,8 @@ const HistoryScreen = () => {
         <Pressable
           accessible
           accessibilityRole="button"
-          accessibilityLabel={横に並べる ? '縦に並べる' : '横に並べる'}
-          aria-label={横に並べる ? '縦に並べる' : '横に並べる'}
+          accessibilityLabel={横に並べる ? '縦へ（縦に並べる）' : '横へ（横に並べる）'}
+          aria-label={横に並べる ? '縦へ（縦に並べる）' : '横へ（横に並べる）'}
           onPress={() => set横に並べる && set横に並べる(!横に並べる)}
           style={({ hovered }) => [
             { padding: 4, borderRadius: 20, alignItems: 'center', marginRight: 8 },
@@ -579,6 +579,8 @@ const HistoryScreen = () => {
           {/* 横向きでは「記録詳細」の代わりに日付と題を出し、下の段を無くす。表が 2 行しか見えなかった（12/30 本人「うん」） */}
           <Text
             testID="記録詳細の題"
+            role="heading"
+            aria-level={1}
             numberOfLines={横長 ? 2 : undefined}
             style={[
               { fontSize: 17, fontWeight: 'bold', color: 基本色.黒, flex: 1, textAlign: 'center' },

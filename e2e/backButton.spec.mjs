@@ -97,7 +97,7 @@ test('記録画面の人を選ぶ窓も、戻るで閉じる', async ({ page }) 
   test.setTimeout(180_000);
   await 始める(page);
   await page.getByText('記録', { exact: true }).first().click();
-  await page.locator('[aria-label="射手を追加"]').first().click();
+  await page.locator('[aria-label="人（射手を追加）"]').first().click();
   await page.waitForTimeout(800);
   await page.getByText('選択', { exact: true }).first().click();
   const 見出し = page.getByText('メンバーを選択', { exact: true });

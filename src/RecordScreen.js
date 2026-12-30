@@ -1842,8 +1842,8 @@ const RecordScreen = () => {
               // web の TouchableOpacity は aria-label を見るので、両方渡す
               accessible
               accessibilityRole="button"
-              accessibilityLabel="射手を追加"
-              aria-label="射手を追加"
+              accessibilityLabel="人（射手を追加）"
+              aria-label="人（射手を追加）"
               accessibilityHint="記録表にひとり足します"
               onPress={() => {
                 if (見るだけ中) {
@@ -1939,8 +1939,8 @@ const RecordScreen = () => {
             // web の TouchableOpacity は aria-label を見るので、両方渡す
             accessible
             accessibilityRole="button"
-            accessibilityLabel={履歴の編集 ? '履歴に保存して戻る' : '終了して保存'}
-            aria-label={履歴の編集 ? '履歴に保存して戻る' : '終了して保存'}
+            accessibilityLabel={履歴の編集 ? '履歴に保存して戻る' : '終了・保存'}
+            aria-label={履歴の編集 ? '履歴に保存して戻る' : '終了・保存'}
             accessibilityHint={
               履歴の編集 ? '編集した内容を履歴の記録に書き戻します' : 'いまの記録表を履歴に残します'
             }

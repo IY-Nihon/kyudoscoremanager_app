@@ -108,7 +108,7 @@ test('ゴミ箱の詳細から復元でき、完全に削除すると開き直�
       (n) => n === 1,
       20_000
     );
-    await page.getByLabel('終了して保存').click();
+    await page.getByLabel('終了・保存').click();
     const 次へ = page.getByText(/次へ|保存へ進む/).first();
     if (await 次へ.isVisible({ timeout: 3_000 }).catch(() => false)) await 次へ.click();
     await expect(page.getByText('練習記録の保存', { exact: true })).toBeVisible({ timeout: 15_000 });

@@ -201,11 +201,11 @@ test('登録の画面：同意のチェックの状態が分かり、文の中�
   await page.getByText('団体アカウントを新規作成する', { exact: true }).click({ timeout: 60_000 });
   const 同意 = page.getByRole('checkbox').first();
   await expect(同意).toHaveAttribute('aria-checked', 'false', { timeout: 15_000 });
-  await 同意.getByRole('link', { name: '利用規約' }).focus();
+  await page.getByRole('link', { name: '利用規約' }).first().focus();
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => window.__開いた.length)).toBe(1);
   await expect(同意).toHaveAttribute('aria-checked', 'false');
   await 同意.focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
   await expect(同意).toHaveAttribute('aria-checked', 'true');
 });

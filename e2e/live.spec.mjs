@@ -338,7 +338,7 @@ async function 盤面を待つ(page, 上限 = 30000) {
  */
 async function 射手を立てる(page, 人数) {
   for (let i = 1; i <= 人数; i++) {
-    await page.locator('[aria-label="射手を追加"]').first().click();
+    await page.locator('[aria-label="人（射手を追加）"]').first().click();
     await expect
       .poll(async () => (await 一射目たち(page)).length, {
         timeout: 20_000,
@@ -730,8 +730,8 @@ test('ライブ：2 台が同時に同じ操作をしても、2 台の盤面が�
   );
   await 段(A, B, '同時に人を足す（「人」の釦）', () =>
     Promise.all([
-      A.locator('[aria-label="射手を追加"]').first().click(),
-      B.locator('[aria-label="射手を追加"]').first().click(),
+      A.locator('[aria-label="人（射手を追加）"]').first().click(),
+      B.locator('[aria-label="人（射手を追加）"]').first().click(),
     ])
   );
   await 段(A, B, '同時に射数を増やす', () =>
@@ -769,7 +769,7 @@ test('ライブ：2 台が同時に高速でいろいろな操作を続けても
           await 人を選ぶ(page, 列1, 部員[Math.floor(乱数() * 部員.length)]);
         } else if (何 < 0.72) {
           記録.push('人を足す');
-          await page.locator('[aria-label="射手を追加"]').first().click({ timeout: 10_000 });
+          await page.locator('[aria-label="人（射手を追加）"]').first().click({ timeout: 10_000 });
         } else if (何 < 0.85) {
           記録.push('取り消す');
           await 取り消す(page);

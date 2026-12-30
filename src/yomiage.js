@@ -10,6 +10,7 @@
  *   矢所を言葉に … 的の中心から見た場所
  */
 
+const Spaceで選ぶ役割 = ['checkbox', 'radio', 'switch', 'tab'];
 const 状態の鍵 = ['expanded', 'checked', 'selected', 'busy'];
 
 /**
@@ -26,6 +27,19 @@ function 押す所の足し物(props) {
   if (props.accessible === false) return null;
   let 足す = null;
   if (!props.role && !props.accessibilityRole && props.onPress) 足す = { role: 'button' };
+  // チェック・選択肢・切り替えは Space で選ぶのがふつう。React Native Web は、ボタンの役割のときしか Space で押さない
+  const 渡された役割 = props.role || props.accessibilityRole;
+  if (Spaceで選ぶ役割.includes(渡された役割) && props.onPress && !props.disabled)
+    足す = Object.assign(足す || {}, {
+      onKeyDown: (出来事) => {
+        if (props.onKeyDown) props.onKeyDown(出来事);
+        // 中のリンクなどで押した Space は受けない
+        if (出来事.key !== ' ' || 出来事.target !== 出来事.currentTarget) return;
+        出来事.preventDefault();
+        出来事.stopPropagation();
+        if (!出来事.repeat) props.onPress(出来事);
+      },
+    });
   const 状態 = props.accessibilityState;
   if (状態)
     for (const 鍵 of 状態の鍵) {

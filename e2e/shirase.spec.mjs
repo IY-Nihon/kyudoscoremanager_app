@@ -377,7 +377,7 @@ async function 二台で続ける(browser, 情報, 印 = {}) {
     return { page, 場 };
   };
   const 主 = await 開く();
-  await 主.page.locator('[aria-label="射手を追加"]').first().click();
+  await 主.page.locator('[aria-label="人（射手を追加）"]').first().click();
   await ライブの窓を開く(主.page, 'ライブ記録を開始');
   await 確かに打つ(主.page.getByLabel('セッション名'), ライブ名);
   await 主.page.getByText('決定', { exact: true }).click();
@@ -423,7 +423,7 @@ test('この団体の、続いているライブも終わらせて止めた：2 
   for (const f of 閉じる) await f();
 
   // 1 台で保存できる
-  await 部員.page.getByLabel('終了して保存').click();
+  await 部員.page.getByLabel('終了・保存').click();
   const 次へ = 部員.page.getByText(/次へ|保存へ進む/).first();
   if (await 次へ.isVisible({ timeout: 3_000 }).catch(() => false)) await 次へ.click();
   await expect(部員.page.getByText('練習記録の保存', { exact: true })).toBeVisible({ timeout: 15_000 });

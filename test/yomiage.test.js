@@ -7,8 +7,8 @@ const 押す = () => {};
 
 test('押す所：役割が無ければボタン、あればそのまま', () => {
   assert.deepEqual(読.押す所の足し物({ onPress: 押す, children: 'あ' }), { role: 'button' });
-  assert.equal(読.押す所の足し物({ onPress: 押す, children: 'あ', role: 'tab' }), null);
-  assert.equal(読.押す所の足し物({ onPress: 押す, children: 'あ', accessibilityRole: 'radio' }), null);
+  assert.equal(読.押す所の足し物({ onPress: 押す, children: 'あ', role: 'link' }), null);
+  assert.equal(読.押す所の足し物({ onPress: 押す, children: 'あ', role: 'tab' }).role, undefined);
 });
 
 test('押す所：窓の後ろの幕（中身も名前も無い）は、読み上げとキーボードから外す', () => {
@@ -30,8 +30,10 @@ test('押す所：状態は aria- に写す。明示してあればそちら。�
     role: 'button',
     'aria-pressed': true,
   });
-  assert.deepEqual(足す({ role: 'tab', accessibilityState: { selected: true } }), { 'aria-selected': true });
-  assert.equal(足す({ role: 'radio', 'aria-checked': true, accessibilityState: { checked: true } }), null);
+  assert.equal(足す({ role: 'tab', accessibilityState: { selected: true } })['aria-selected'], true);
+  assert.ok(
+    !('aria-checked' in 足す({ role: 'radio', 'aria-checked': true, accessibilityState: { checked: true } }))
+  );
 });
 
 test('入力の誤り：あるときだけ結ぶ', () => {
@@ -102,4 +104,25 @@ test('押せる字：役割が無ければリンク。Enter で動き、外の�
   const ボタン = 読.押せる字の足し物({ onPress: () => (数 += 1), accessibilityRole: 'button' });
   ボタン.onKeyDown(鍵(' '));
   assert.equal(数, 2);
+});
+
+test('チェック・選択肢・タブは Space で押せる。中のリンクで押した Space と、押せないときは受けない', () => {
+  let 数 = 0;
+  const 鍵 = (足し) => ({
+    key: ' ',
+    target: 1,
+    currentTarget: 1,
+    preventDefault() {},
+    stopPropagation() {},
+    ...足し,
+  });
+  const 作る = (足し) =>
+    読.押す所の足し物({ onPress: () => (数 += 1), children: 'あ', role: 'checkbox', ...足し });
+  作る().onKeyDown(鍵());
+  作る().onKeyDown(鍵({ target: 2 }));
+  作る().onKeyDown(鍵({ repeat: true }));
+  作る().onKeyDown(鍵({ key: 'Enter' })); // Enter は React Native Web が受ける
+  assert.equal(数, 1);
+  assert.equal(作る({ disabled: true }), null);
+  assert.equal(読.押す所の足し物({ onPress: 押す, children: 'あ' }).onKeyDown, undefined);
 });

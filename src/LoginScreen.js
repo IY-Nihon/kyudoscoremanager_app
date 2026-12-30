@@ -783,7 +783,7 @@ const LoginScreen = () => {
     }
   });
   return (
-    <View style={styles.container}>
+    <View style={styles.container} role="main">
       <KyudoBackgroundAnimation />
       {/* メールのリンクを送った。届いたリンクを押すと続きが開く（同じブラウザなら、この画面も自動で進む） */}
       <Modal aria-label="メールを送りました"
@@ -1265,10 +1265,18 @@ const LoginScreen = () => {
                 ここで伝えないと、その責任を知らないまま部員を登録できてしまう */}
               {画面の種類 === 'register' && (
                 <View style={styles.同意の枠}>
-                  <Pressable role="checkbox" aria-checked={!!規約に同意} style={styles.同意の行} onPress={() => 規約に同意を置く(!規約に同意)}>
-                    <Text style={[styles.同意の印, 規約に同意 && styles.同意の印つき]}>
-                      {規約に同意 ? '✓' : ''}
-                    </Text>
+                  {/* チェックは印だけに付ける（文の中にリンクがあり、行ごとチェックにすると読み上げでリンクに届かない）。行はどこを押しても付く */}
+                  <Pressable role="presentation" tabIndex={-1} style={styles.同意の行} onPress={() => 規約に同意を置く(!規約に同意)}>
+                    <Pressable
+                      role="checkbox"
+                      aria-checked={!!規約に同意}
+                      aria-label="利用規約 と プライバシーポリシー に同意します"
+                      onPress={() => 規約に同意を置く(!規約に同意)}
+                    >
+                      <Text style={[styles.同意の印, 規約に同意 && styles.同意の印つき]}>
+                        {規約に同意 ? '✓' : ''}
+                      </Text>
+                    </Pressable>
                     <Text style={styles.同意の字}>
                       <Text style={styles.同意のリンク} onPress={() => 法.開く(法.規約のURL)}>
                         利用規約

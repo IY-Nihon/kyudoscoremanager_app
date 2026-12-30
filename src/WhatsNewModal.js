@@ -14,7 +14,7 @@ Object.defineProperty(exports, '__esModule', { value: true });
 
 const React = require('react');
 const { useState, useEffect, useRef } = React;
-const { Text, StyleSheet, View, TouchableOpacity, Modal, ScrollView } = require('./rn');
+const { Text, StyleSheet, View, TouchableOpacity, Pressable, Modal, ScrollView } = require('./rn');
 
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 const { Ionicons } = require('./ionicons-only');
@@ -1583,7 +1583,7 @@ const WhatsNewModal = () => {
           </ScrollView>
 
           <View style={styles.footer}>
-            <TouchableOpacity
+            <Pressable
               role="checkbox"
               aria-checked={dontShowAgain}
               style={styles.checkboxRow}
@@ -1593,7 +1593,7 @@ const WhatsNewModal = () => {
                 {dontShowAgain && <Ionicons name="checkmark" size={14} color={色.白} />}
               </View>
               <Text style={styles.checkboxLabel}>次のお知らせが来るまで表示しない</Text>
-            </TouchableOpacity>
+            </Pressable>
 
             <TouchableOpacity style={styles.closeFooterBtn} onPress={handleClose}>
               <Text style={styles.closeFooterBtnText}>閉じる</Text>

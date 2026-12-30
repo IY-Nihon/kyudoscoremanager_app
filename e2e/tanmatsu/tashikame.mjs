@@ -93,7 +93,7 @@ const 道具 = () => {
     // 記録画面を見ているときは、裏に残っているほかのタブの画面（メンバー・設定）のボタンを数えない
     let 記 =
       根 === '#root' &&
-      [...document.querySelectorAll('[aria-label="射手を追加"]')]
+      [...document.querySelectorAll('[aria-label="人（射手を追加）"]')]
         .filter((e) => e.getClientRects().length)
         .pop();
     while (記 && !/リセット/.test(記.textContent)) 記 = 記.parentElement;

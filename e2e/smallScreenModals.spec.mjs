@@ -123,7 +123,7 @@ for (const [向き, 幅, 高さ] of [
     await 調べる('リセット', async () => (await 記録へ(), await 押す('リセット')));
     await 調べる('人を選ぶ', async () => {
       await 記録へ();
-      await page.locator('[aria-label="射手を追加"]').first().click();
+      await page.locator('[aria-label="人（射手を追加）"]').first().click();
       await page.waitForTimeout(800);
       await 押す('選択');
     });

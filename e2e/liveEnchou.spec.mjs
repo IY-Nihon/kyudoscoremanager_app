@@ -63,7 +63,7 @@ test('配ったライブの期限が近づくと下に帯が出て、延ばす�
 
   // ライブを始める
   await page.getByRole('tab', { name: '記録' }).first().click();
-  await page.locator('[aria-label="射手を追加"]').first().click();
+  await page.locator('[aria-label="人（射手を追加）"]').first().click();
   await page.getByText('ライブ', { exact: true }).first().click();
   await 低い画面でも収まるか(page, page.getByTestId('ライブの選びの窓'), 'キャンセル');
   await page.getByText('ライブ記録を開始', { exact: true }).click();

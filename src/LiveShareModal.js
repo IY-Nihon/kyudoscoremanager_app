@@ -2,7 +2,7 @@
 
 const { 色 } = require('./iro.js');
 const React = require('react');
-const { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, ScrollView } = require('./rn');
+const { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, Pressable, ScrollView } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
 const 共 = require('./liveShare');
@@ -111,7 +111,7 @@ const LiveShareModal = ({ visible, onClose }) => {
         <Text style={styles.説明}>
           このライブだけを共有します。団体の他のライブには入れません。共有したあとも、部員はこれまでどおり参加一覧から入れます。
         </Text>
-        <TouchableOpacity
+        <Pressable
           style={styles.選び}
           onPress={() => 使うかを置く(!合言葉を使うか)}
           // ✓ は絵で描いてあるので、そのままでは入か切かが読み上げられない。
@@ -126,7 +126,7 @@ const LiveShareModal = ({ visible, onClose }) => {
             {合言葉を使うか ? <Text style={styles.印の字}>✓</Text> : null}
           </View>
           <Text style={styles.選びの字}>合言葉を付ける</Text>
-        </TouchableOpacity>
+        </Pressable>
         {合言葉を使うか ? (
           <View>
             <TextInput
