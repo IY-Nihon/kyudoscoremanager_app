@@ -445,11 +445,13 @@ const AttendanceScreen = () => {
         throw new Error(
           aiResponse.status === 429
             ? 'AIの利用制限に達しました。しばらく待ってから再度お試しください。'
-            : aiResponse.status === 401
-              ? 'ログイン状態を確認できませんでした。ログインし直してから再度お試しください。'
-              : aiResponse.status === 503
-                ? 'ただいまAIが混み合っています。しばらく待ってからもう一度お試しください。'
-                : `AIが予定表を読めませんでした（${aiResponse.status}）。しばらく待ってから再度お試しください。`
+            : 待ち.端末の確かめで断られたか(errText)
+              ? 待ち.端末の確かめの文
+              : aiResponse.status === 401
+                ? 'ログイン状態を確認できませんでした。ログインし直してから再度お試しください。'
+                : aiResponse.status === 503
+                  ? 'ただいまAIが混み合っています。しばらく待ってからもう一度お試しください。'
+                  : `AIが予定表を読めませんでした（${aiResponse.status}）。しばらく待ってから再度お試しください。`
         );
       }
       const data = await aiResponse.json();

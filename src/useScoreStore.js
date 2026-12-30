@@ -1081,6 +1081,8 @@ const useScoreStore = zustand.create()(
           } catch (誤り) {
             見張りを戻す();
             console.error('[Store] deleteGroupAccount failed:', 誤り);
+            // 本人確認が済んだあとの失敗は、途中まで消えていることがある。便りで気づけるようにする（12/31）
+            if (止めた) require('./errorReporter').不具合を送る('団体の削除', 誤り);
             const 符号 = String((誤り && 誤り.code) || '');
             const 訳 = /wrong-password|invalid-credential|invalid-login/.test(符号)
               ? 'パスワードが正しくありません'
