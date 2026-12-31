@@ -390,3 +390,61 @@ test('答えの文：1 つのかけらに文・空の署名・文が並んでも
   const 答え = 保存.find(答えの記録か).中身.答え;
   expect(答え, '答えの文が、重なったか落ちている').toBe('的中は矢が当たることです。');
 });
+
+// AI が答えられなかったとき、打った文を入力欄に戻す（2027-01-01 本人）。前は欄が空のままで、打ち直しだった。
+// 待つあいだに次の文を打ち始めていたら、そちらを残す。答えが届いたら欄は空のまま。
+// 400 は待たずに終わる誤り（混雑の 503 などは 10 秒待って送り直す）。団体でも同じ所を通る
+test('答えが届かなかったら、打った文が欄に戻って、そのまま送り直せる。打ちかけの文は消さない', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await 保存を偽にする(page);
+  let 断る = true;
+  let 送った数 = 0;
+  let 返す = () => {};
+  const 見出し = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(/(?:workers\.dev|127\.0\.0\.1:8788)\/v1beta\//, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: 見出し });
+    送った数++;
+    if (断る) {
+      await new Promise((済み) => (返す = 済み));
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        headers: 見出し,
+        body: JSON.stringify({ error: { code: 400, message: 'bad', status: 'INVALID_ARGUMENT' } }),
+      });
+    }
+    const 返事 = {
+      candidates: [{ content: { role: 'model', parts: [{ text: '届いた答え' }] }, finishReason: 'STOP' }],
+    };
+    return route.fulfill({
+      status: 200,
+      headers: { ...見出し, 'content-type': 'text/event-stream' },
+      body: `data: ${JSON.stringify(返事)}\n\n`,
+    });
+  });
+  await AIを開く(page);
+  const 欄 = page.getByPlaceholder('メッセージを入力...');
+  const 断りの文 = page.getByText('送った内容を AI が受け付けませんでした', { exact: false });
+
+  await 送る(page, '今月の調子は？');
+  await expect(欄, '送ったら欄は空になる').toHaveValue('');
+  await expect.poll(() => 送った数, { timeout: 30_000 }).toBe(1);
+  返す();
+  await expect(断りの文).toHaveCount(1, { timeout: 30_000 });
+  await expect(欄, '打った文が欄に戻っていない').toHaveValue('今月の調子は？');
+
+  // 待つあいだに打ち始めた文は、失敗しても残す
+  await page.getByTestId('AIに送る').click();
+  await expect.poll(() => 送った数, { timeout: 30_000 }).toBe(2);
+  await 欄.fill('先月と比べて');
+  返す();
+  await expect(断りの文).toHaveCount(2, { timeout: 30_000 });
+  await expect(欄, '打ちかけの文を、前の文で消した').toHaveValue('先月と比べて');
+
+  断る = false;
+  await page.getByTestId('AIに送る').click();
+  await expect(page.getByText('届いた答え', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(欄, '答えが届いたのに、文が欄に戻った').toHaveValue('');
+});

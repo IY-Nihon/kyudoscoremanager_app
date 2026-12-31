@@ -648,6 +648,9 @@ const AIChatBot = () => {
     }
     const userMsg = inputText.trim();
     setInputText('');
+    // 答えが届かなかったら、打った文を欄に戻す（2027-01-01 本人）。前は欄が空のままで、打ち直しだった。
+    // 待つあいだに次の文を打ち始めていたら、そちらを残す
+    const 文を欄に戻す = () => setInputText((いま) => (いま.trim() ? いま : userMsg));
 
     const newMessages = [...messages, { id: generateMsgId(), role: 'user', text: userMsg }];
     setMessages(newMessages);
@@ -2073,6 +2076,7 @@ const AIChatBot = () => {
         const 止めの案内 = await 運営の印.断りの案内('チャット', error);
         if (止めの案内) {
           setMessages([...newMessages, { id: generateMsgId(), role: 'model', text: 止めの案内 }]);
+          文を欄に戻す();
           改善のために({ 答え: 止めの案内, 結果: '止めていた' });
           break;
         }
@@ -2146,6 +2150,7 @@ const AIChatBot = () => {
           errorMsg = `AI からの返事を受け取れませんでした${状態番号 ? `（${状態番号}）` : ''}。もう一度送信してください。`;
         }
         setMessages([...newMessages, { id: generateMsgId(), role: 'model', text: errorMsg }]);
+        文を欄に戻す();
         改善のために({
           答え: errorMsg,
           結果: '失敗',

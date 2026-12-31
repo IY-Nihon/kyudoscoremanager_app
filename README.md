@@ -28,7 +28,7 @@
 
 ## 作りの要点
 
-- **Expo / React Native Web** の 1 つのコードで Web（PWA）として配信している（iOS アプリの組み立て〔EAS Build〕も用意してあるが、App Store には出していない）。状態は zustand、同期は Firebase（Firestore・Realtime Database）
+- **Expo / React Native Web** の 1 つのコードで Web（PWA）として配信している（iOS・Android のアプリとしては出していない）。状態は zustand、同期は Firebase（Firestore・Realtime Database）
 - **オフライン優先**：手元に確定してから雲へ送る。通信が切れても記録は止まらず、つながったときに突き合わせる
 - **○× の読み取りは端末の中で**：マスを畳み込みの網（`scripts/ocr-cells/omomi-tatami.json`、描いた見本と本物の写真で学習・int8）で読み、迷ったマスだけ写真で学習した MobileNet 2 枚（`omomi-mobilenet.bin`、読み取りのときだけ取る）と混ぜる（詳しくは `scripts/ocr-cells/cnn/README.md`）。Gemini には ○× を書かせず、名前・表の形・日付だけ答えさせる（`src/ocrPrompts.js` の 記録の形の指示文。端末が読めなかったときだけ ○× つきで読み直す）。鍵は Cloudflare Workers の中継が持ち、アプリには置かない
 - **検査**：単体 1500 件あまり（`node --test`。push のたびに GitHub Actions の「検査」で流れる）・決まりの模擬環境の検査（`npm run test:rules`）と、3 機種の Playwright e2e（検証用の Firebase 企画に対して本物の流れを通す。手元か、GitHub Actions の「E2E」で 20 台に分けて流す）
@@ -190,7 +190,7 @@ scripts/               デプロイ・検証・修復・復元のスクリプト
 test/                  単体検査（node --test。npm test で走る）
 e2e/                   本物のブラウザでの検査（Playwright。npm run e2e）
 docs/                  法務文書（legal/）、画面写真（images/）、OCR の見本（ocr-samples/）、仕様書（plans/。今の形）。archive/ は昔の計画書と、終わった移行の手順（今とは違う）
-.github/workflows/     検査（push のたび）・E2E（押したときだけ、20 台に分ける）・EAS Build (iOS)
+.github/workflows/     検査（push のたび）・E2E（押したときだけ、20 台に分ける）・端末の画面と読み上げの調べ（押したときだけ）
 *.rules, firebase.json Firebase の設定・セキュリティルール
 ```
 
@@ -501,8 +501,8 @@ Firestore のルールの管理者（`isAdmin()`）のアドレスは、公開�
 `--clear` は必須です。付けないと、検証環境向けに書き出したときの設定が
 キャッシュから使い回され、検証環境を向いた束が本番へ出ます（再現済み）。
 
-iOS は `.github/workflows/` の EAS Build ワークフローで生成します。
-ビルド前に `patch_node_modules.mjs` が CI から実行されます。
+配っているのは Web だけです。iOS の組み立ての台本（`.github/workflows/build*.yml`）は、使っていないので 2027-01-01 に外しました
+（要るときは git の前の版から戻す）。
 
 ### 戻し方（配信で問題が出たとき）
 
