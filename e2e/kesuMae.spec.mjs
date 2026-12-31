@@ -141,11 +141,17 @@ test('分析：検索で 0 人なら「いません」と出る。比較した�
   await page.getByText('佐藤 拓海', { exact: true }).last().click();
   await page.getByText('完了', { exact: true }).click();
   await expect(page.getByText('比較をすべて解除', { exact: true })).toBeVisible();
+  // 組み合わせの名前の書きかけも残らない（12/31）
+  await 確かに打つ(page.getByLabel('組み合わせの名前'), '書きかけ');
   await page.mouse.click(5, 5);
   await expect(page.getByText('他のメンバーと比較', { exact: true })).toHaveCount(0);
   await 率.nth(1).click();
   await expect(page.getByText('他のメンバーと比較', { exact: true })).toBeVisible();
   await expect(page.getByText('比較をすべて解除', { exact: true })).toHaveCount(0);
+  await page.getByText('他のメンバーと比較', { exact: true }).click();
+  await page.getByText('佐藤 拓海', { exact: true }).last().click();
+  await page.getByText('完了', { exact: true }).click();
+  await expect(page.getByLabel('組み合わせの名前')).toHaveValue('');
 });
 
 test('射手を選ぶ窓：探した字は、次の列に残らない', async ({ page }) => {

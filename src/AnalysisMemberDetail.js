@@ -342,6 +342,8 @@ const 部員の詳細の窓 = ({
     詳細の部員を置く(null);
     setCompareMembers([]);
     setIsSelectingCompareTarget(false);
+    ひな型の名前を置く('');
+    ひな型の名前の誤りを置く(null);
   };
   return (
     <Modal
