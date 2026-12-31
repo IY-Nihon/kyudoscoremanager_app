@@ -37,10 +37,10 @@ Module._load = function (要求, 親, ...残り) {
   return 部品.exports;
 };
 const 偽物か = (場所) => 場所.includes('__偽物__') || /[\\/]src[\\/](db|alertBridge)\.js$/.test(場所);
-function 端末の店を用意する(口) {
+function 端末の店を用意する(口, ライブ) {
   開いている表 = new Map();
   try {
-    const 出 = ストアを用意する(口);
+    const 出 = ストアを用意する(口, ライブ);
     for (const [場所, 部品] of Object.entries(require.cache)) if (偽物か(場所)) 開いている表.set(場所, 部品);
     return 出;
   } finally {
@@ -187,4 +187,4 @@ async function 二台(種 = 1) {
   };
 }
 
-module.exports = { 二台, 進める };
+module.exports = { 二台, 進める, 端末の店を用意する };
