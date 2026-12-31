@@ -189,7 +189,7 @@ pwa/                   PWA用の静的ファイル（デプロイ時にdist/へ�
 scripts/               デプロイ・検証・修復・復元のスクリプト（ocr-cells/ は○×を読む網の学習、archive/ は使い終わったもの）
 test/                  単体検査（node --test。npm test で走る）
 e2e/                   本物のブラウザでの検査（Playwright。npm run e2e）
-docs/                  法務文書（legal/）、配信の手順（deploy/）、画面写真（images/）、OCR の見本（ocr-samples/）、仕様書（plans/）。archive/plans/ は昔の計画書
+docs/                  法務文書（legal/）、画面写真（images/）、OCR の見本（ocr-samples/）、仕様書（plans/。今の形）。archive/ は昔の計画書と、終わった移行の手順（今とは違う）
 .github/workflows/     検査（push のたび）・E2E（押したときだけ、20 台に分ける）・EAS Build (iOS)
 *.rules, firebase.json Firebase の設定・セキュリティルール
 ```
@@ -265,6 +265,9 @@ src/retsuNoMitate.js  記録表の列ごとの見立て（チームの色・鍵�
 
 ## セットアップ
 
+要るもの：Node 24（検査も同じ版）。決まりの検査とエミュレーターは Java 21。配信（`npm run deploy:web`）は
+Windows PowerShell を使う。本番へ配る・本番を見る道具は `firebase login` も。
+
 ```bash
 npm install
 cp .env.example .env   # 各値を実際のFirebase設定に置き換える
@@ -286,7 +289,11 @@ npm start
 npm test        # 型（tsconfig.check.json）・未定義の名前・単体（node --test。1500 件あまり）
 npm run lint    # src・App.js・e2e・scripts・test の全部
 npm run test:rules  # 決まり（firestore.rules・database.rules.json）を模擬環境で（firebase emulators:exec。Java が要る）
+npm run build:emu   # 手元のエミュレーターにつなぐ束（dist-emu）
+npm run e2e:emu -- --project=スマホ   # それで E2E。検証環境の枠を使わない。遅れが無いので、時間の兼ね合いの不具合も出やすい
 ```
+
+push すると、GitHub Actions の「検査」が型・単体・lint・決まり・束の書き出しを流す（`.github/workflows/test.yml`。master と PR だけ）。
 
 決まりの模擬環境の検査（`test/emu`）は、断るべき手順（乗っ取り・番号の作り直し・使い捨てメール・4 桁の証・部員の書き換え・
 端末からの証の書き込み・ライブの期限の操作）が断られ、ふつうの手順が通ることを見る。GitHub Actions の「検査」の `rules` でも流れる。
