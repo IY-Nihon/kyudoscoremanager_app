@@ -209,6 +209,7 @@ test('閉じたマスは、Enter を押さえたままにすると開いて直�
   await expect(page.getByTestId('矢所の的')).toBeVisible({ timeout: 5_000 });
   await page.keyboard.up('Enter');
   await expect(マス).toHaveAttribute('aria-label', 前);
+  await expect(page.getByRole('dialog')).toBeFocused(); // 操作が窓へ移ってから押す（出た瞬間の Esc は届かないことがある）
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await マス.focus();
