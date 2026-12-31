@@ -88,7 +88,7 @@ export const 団体たち = [
   {
     id: '100009',
     名: '規模検証団体',
-    用途: '本番相当の人数（168人）での移行・表示の確認',
+    用途: '本番相当の人数（168人）での移行・表示の確認。紹介の札の検査（listingConsent.spec）が config/listing を書く',
     持ち主: 'verify-scale-state.mjs',
     期待: { 部員: 168 },
     email: 'stg-big@example.com',

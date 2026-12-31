@@ -16,15 +16,23 @@
  * （globalThis.__掲載の札を開く）で開き、そこから先（選ぶ→雲に保存→設定）は本物の道を通す。
  *
  * ■ 記録には書き込まない
- * 書くのは 100003 の config/listing だけで、ほかの検査は読まない。前後で消す（持ち主として REST で入って消す）。
+ * 書くのは 100009 の config/listing だけ。前後で消す（持ち主として REST で入って消す）。
+ * 100009 はほかの画面の検査が使わない団体。前は 100003 に書いていて、「一度聞いて答えていない」にしている間に 100003 を開いた
+ * ほかの検査（lock）にも札が出て、マスを覆って落ちていた（2027-01-01。同じ設定にして再現した）
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 設定の中を開く } from './helpers.mjs';
+import {
+  案内を止める,
+  画面が出るまで待つ,
+  入り口が決まるまで待つ,
+  設定の中を開く,
+  団体で入る,
+} from './helpers.mjs';
 import { configFor, signIn, req, fromFields, setDoc } from '../scripts/fb-rest.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
-const 団体 = '100003';
-const 団体のメール = 'stg-c@example.com';
+const 団体 = '100009';
+const 団体のメール = 'stg-big@example.com';
 const 合言葉 = 検証のパスワード();
 test.use({ storageState: 'e2e/.auth/100003.json' });
 test.describe.configure({ mode: 'serial' });
@@ -61,6 +69,7 @@ async function 開く(page) {
   await page.goto('/');
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 合言葉); // もう入っていれば何もしない
   await expect(page.getByText('終了・保存', { exact: true })).toBeVisible({ timeout: 30_000 });
 }
 async function 設定へ(page) {
@@ -116,86 +125,91 @@ test('札：何を載せるかは未選択、載せる先は最初どちらも�
   await expect(札).toHaveCount(0);
 });
 
-test('雲：聞いていない団体には設定を出さない。札で決めると雲に残り、設定に同じ選びが出て、変えられる', async ({
-  page,
-}, 情報) => {
-  test.skip(情報.project.name !== 雲の機種, '雲の文書は 1 つなので 1 機種だけ');
-  test.setTimeout(150_000);
-  await 開く(page);
-  await 設定へ(page);
-  // 雲から読み直す間を置いても出ない
-  await page.waitForTimeout(3000);
-  await expect(page.getByTestId('設定-紹介への掲載')).toHaveCount(0);
+const 入っていない = { cookies: [], origins: [] };
+test.describe('雲に書く', () => {
+  test.use({ storageState: 入っていない });
 
-  await page.getByRole('tab', { name: '記録' }).click();
-  await expect(page.getByText('終了・保存', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.evaluate(() => globalThis.__掲載の札を開く());
-  const 札 = page.getByTestId('掲載の札');
-  await expect(札).toBeVisible({ timeout: 10_000 });
-  // あとで・✕ は雲に何も残さない
-  await page.getByTestId('掲載-あとで').click();
-  await page.waitForTimeout(1500);
-  expect(await 雲の答え(), '閉じただけで雲に答えが残った').toBeNull();
+  test('雲：聞いていない団体には設定を出さない。札で決めると雲に残り、設定に同じ選びが出て、変えられる', async ({
+    page,
+  }, 情報) => {
+    test.skip(情報.project.name !== 雲の機種, '雲の文書は 1 つなので 1 機種だけ');
+    test.setTimeout(150_000);
+    await 開く(page);
+    await 設定へ(page);
+    // 雲から読み直す間を置いても出ない
+    await page.waitForTimeout(3000);
+    await expect(page.getByTestId('設定-紹介への掲載')).toHaveCount(0);
 
-  await page.evaluate(() => globalThis.__掲載の札を開く());
-  await page.getByTestId('掲載-載せ方-団体名').click();
-  await page.getByTestId('掲載-名前').fill('テスト大学弓道部');
-  await page.getByTestId('掲載-ホームページ').click();
-  await expect(page.getByTestId('掲載-ホームページ')).toHaveAttribute('aria-checked', 'false');
-  await page.getByTestId('掲載-決める').click();
-  await expect(札, '決めても札が閉じない').toHaveCount(0, { timeout: 15_000 });
+    await page.getByRole('tab', { name: '記録' }).click();
+    await expect(page.getByText('終了・保存', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => globalThis.__掲載の札を開く());
+    const 札 = page.getByTestId('掲載の札');
+    await expect(札).toBeVisible({ timeout: 10_000 });
+    // あとで・✕ は雲に何も残さない
+    await page.getByTestId('掲載-あとで').click();
+    await page.waitForTimeout(1500);
+    expect(await 雲の答え(), '閉じただけで雲に答えが残った').toBeNull();
 
-  await expect
-    .poll(async () => (await 雲の答え())?.載せ方, { timeout: 20_000, message: '雲に答えが残らない' })
-    .toBe('団体名');
-  const 答え = await 雲の答え();
-  expect(答え.載せる名前).toBe('テスト大学弓道部');
-  expect(答え.ホームページ).toBe(false);
-  expect(答え.他校への案内).toBe(true);
-  expect(答え.聞いた文の版).toBeTruthy();
-  expect(答え.答えた日時, '答えた日時が残らない').toBeTruthy();
+    await page.evaluate(() => globalThis.__掲載の札を開く());
+    await page.getByTestId('掲載-載せ方-団体名').click();
+    await page.getByTestId('掲載-名前').fill('テスト大学弓道部');
+    await page.getByTestId('掲載-ホームページ').click();
+    await expect(page.getByTestId('掲載-ホームページ')).toHaveAttribute('aria-checked', 'false');
+    await page.getByTestId('掲載-決める').click();
+    await expect(札, '決めても札が閉じない').toHaveCount(0, { timeout: 15_000 });
 
-  await 設定へ(page);
-  const 項目 = page.getByTestId('設定-紹介への掲載');
-  await expect(項目).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('設定-掲載-載せ方-団体名')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('設定-掲載-ホームページ')).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByTestId('設定-掲載-他校への案内')).toHaveAttribute('aria-checked', 'true');
-  await expect(項目).toContainText('に答えました');
+    await expect
+      .poll(async () => (await 雲の答え())?.載せ方, { timeout: 20_000, message: '雲に答えが残らない' })
+      .toBe('団体名');
+    const 答え = await 雲の答え();
+    expect(答え.載せる名前).toBe('テスト大学弓道部');
+    expect(答え.ホームページ).toBe(false);
+    expect(答え.他校への案内).toBe(true);
+    expect(答え.聞いた文の版).toBeTruthy();
+    expect(答え.答えた日時, '答えた日時が残らない').toBeTruthy();
 
-  await page.getByTestId('設定-掲載-載せ方-載せない').click();
-  await expect(page.getByTestId('設定-掲載-ホームページ')).toHaveCount(0);
-  await page.getByTestId('設定-掲載-保存').click();
-  await expect(項目).toContainText('保存しました', { timeout: 15_000 });
-  await expect.poll(async () => (await 雲の答え())?.載せ方, { timeout: 20_000 }).toBe('載せない');
-  const 後 = await 雲の答え();
-  expect(後.ホームページ).toBe(false);
-  expect(後.他校への案内).toBe(false);
-  expect(後.載せる名前).toBe('');
-});
+    await 設定へ(page);
+    const 項目 = page.getByTestId('設定-紹介への掲載');
+    await expect(項目).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('設定-掲載-載せ方-団体名')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('設定-掲載-ホームページ')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId('設定-掲載-他校への案内')).toHaveAttribute('aria-checked', 'true');
+    await expect(項目).toContainText('に答えました');
 
-test('開いた時：一度聞いてまだ答えていない団体には、開いたときに札が出る。閉じても開き直すとまた出る', async ({
-  page,
-}, 情報) => {
-  test.skip(情報.project.name !== 雲の機種, '雲の文書は 1 つなので 1 機種だけ');
-  test.setTimeout(150_000);
-  await 雲の答えを消す();
-  // 前に札で聞いて「あとで」にした形を雲に置く（端末の控えには何も無い＝別の端末で聞いた形）
-  await setDoc(設定.projectId, 道, { 聞いた回数: 1, 聞いた文の版: '2026-10-09' }, await 証());
-  await 開く(page);
-  const 札 = page.getByTestId('掲載の札');
-  await expect(札, '開いたときに札が出ない').toBeVisible({ timeout: 20_000 });
-  await page.getByTestId('掲載-あとで').click();
-  await expect(札).toHaveCount(0);
-  await expect.poll(async () => (await 雲の答え())?.聞いた回数, { timeout: 15_000 }).toBe(2);
-  // 同じ起動のうちはもう出ない
-  await page.waitForTimeout(6000);
-  await expect(札).toHaveCount(0);
-  // 開き直すとまた出る
-  await page.reload();
-  await 画面が出るまで待つ(page);
-  await expect(札, '開き直しても札が出ない').toBeVisible({ timeout: 20_000 });
-  await page.getByTestId('掲載-閉じる').click();
-  await expect(札).toHaveCount(0);
-  await 雲の答えを消す();
+    await page.getByTestId('設定-掲載-載せ方-載せない').click();
+    await expect(page.getByTestId('設定-掲載-ホームページ')).toHaveCount(0);
+    await page.getByTestId('設定-掲載-保存').click();
+    await expect(項目).toContainText('保存しました', { timeout: 15_000 });
+    await expect.poll(async () => (await 雲の答え())?.載せ方, { timeout: 20_000 }).toBe('載せない');
+    const 後 = await 雲の答え();
+    expect(後.ホームページ).toBe(false);
+    expect(後.他校への案内).toBe(false);
+    expect(後.載せる名前).toBe('');
+  });
+
+  test('開いた時：一度聞いてまだ答えていない団体には、開いたときに札が出る。閉じても開き直すとまた出る', async ({
+    page,
+  }, 情報) => {
+    test.skip(情報.project.name !== 雲の機種, '雲の文書は 1 つなので 1 機種だけ');
+    test.setTimeout(150_000);
+    await 雲の答えを消す();
+    // 前に札で聞いて「あとで」にした形を雲に置く（端末の控えには何も無い＝別の端末で聞いた形）
+    await setDoc(設定.projectId, 道, { 聞いた回数: 1, 聞いた文の版: '2026-10-09' }, await 証());
+    await 開く(page);
+    const 札 = page.getByTestId('掲載の札');
+    await expect(札, '開いたときに札が出ない').toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('掲載-あとで').click();
+    await expect(札).toHaveCount(0);
+    await expect.poll(async () => (await 雲の答え())?.聞いた回数, { timeout: 15_000 }).toBe(2);
+    // 同じ起動のうちはもう出ない
+    await page.waitForTimeout(6000);
+    await expect(札).toHaveCount(0);
+    // 開き直すとまた出る
+    await page.reload();
+    await 画面が出るまで待つ(page);
+    await expect(札, '開き直しても札が出ない').toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('掲載-閉じる').click();
+    await expect(札).toHaveCount(0);
+    await 雲の答えを消す();
+  });
 });
