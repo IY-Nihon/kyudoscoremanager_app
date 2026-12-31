@@ -175,6 +175,12 @@ const ArcherActionModal = ({
   }, [members, alumniState, 検索の文]);
   // 足すと、縦の表では左に、横の表では下に入る（上の「下へ動かす」「左へ動かす」と同じ向き）
   const 足す側 = 横に並べている ? '下' : '左';
+  // 足す場所は、押したときの並びで決める。開いているあいだにライブのほかの端末が列を足す・消すと、開いたときの番号
+  //（列の順）は 1 つずれた所を指す（12/31）
+  const 足す位置 = () => {
+    const 今 = 今の射手たち.findIndex((一人) => 一人 && 一人.id === archerId);
+    return (今 < 0 ? 列の順 : 今) + 1;
+  };
   const 部員を当てる = (部員) => {
     if (onSetMember) onSetMember(部員);
     else setArcherMember(archerId, 部員);
@@ -462,7 +468,7 @@ const ArcherActionModal = ({
                     <React.Fragment key={期の組.term}>
                       <TouchableOpacity style={styles.termHeader} onPress={() => toggleTerm(期の組.term)}>
                         <Text style={styles.termTitle}>
-                          {Number(期の組.term) === 999 ? '不明' : 期の組.term}期
+                          {Number(期の組.term) === 999 ? '期不明' : `${期の組.term}期`}
                         </Text>
                         <Icons.Ionicons
                           name={
@@ -487,15 +493,15 @@ const ArcherActionModal = ({
             <View style={styles.dividerFull} />
             <View style={styles.section}>
               {下の行(`${足す側}に射手を追加`, 'person-add-outline', () =>
-                onAddArcher ? onAddArcher(列の順 + 1) : addArcher(列の順 + 1)
+                onAddArcher ? onAddArcher(足す位置()) : addArcher(足す位置())
               )}
               <View style={styles.divider} />
               {下の行(`${足す側}に間隔を追加`, 'reorder-four-outline', () =>
-                onAddSeparator ? onAddSeparator(列の順 + 1) : addSeparator(列の順 + 1)
+                onAddSeparator ? onAddSeparator(足す位置()) : addSeparator(足す位置())
               )}
               <View style={styles.divider} />
               {下の行(`${足す側}に計を追加`, 'calculator-outline', () =>
-                onAddTotal ? onAddTotal(列の順 + 1) : addTotalCalculator(列の順 + 1)
+                onAddTotal ? onAddTotal(足す位置()) : addTotalCalculator(足す位置())
               )}
               <View style={styles.divider} />
               {/* 合計の列だけに出す。数える範囲を切り替える。 */
