@@ -129,3 +129,35 @@ test('履歴：横へ流した指では更新しない（そのあと下へ動�
   await expect.poll(回数, { timeout: 10_000 }).toBe(1);
   await expect(page.getByTestId('引いて更新')).toHaveCount(0, { timeout: 20_000 });
 });
+
+test.describe('一覧が作り直されたあと', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  // 見張りを初めの一覧にだけ付けていたので、記録を 1 つ開いて戻る・出欠の中のタブを切り替えると、
+  // 引いても何も起きなくなっていた（2026-12-31）
+  test('記録を開いて戻ったあとも、引いて更新が効く', async ({ page }, 情報) => {
+    test.skip(情報.project.name === 'パソコン', 'パソコンには指が無い');
+    await 案内を止める(page);
+    await page.goto('/');
+    await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
+    await page.getByText('高校', { exact: true }).click();
+    await page.getByTestId('お試しを始める').click();
+    await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+    await page.getByRole('tab', { name: '履歴' }).click();
+    const 回数 = () => page.evaluate(() => globalThis.__引いて更新した回数 || 0);
+    const 一覧 = page.getByTestId('履歴の一覧');
+    for (const 回 of [1, 2]) {
+      await page
+        .getByText(/^\d{4}\/\d{1,2}\/\d{1,2}/)
+        .first()
+        .click();
+      await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
+      await expect(一覧).toHaveCount(0);
+      await page.goBack();
+      await expect(一覧).toBeVisible();
+      await 引く(page, '履歴の一覧', 160);
+      await expect.poll(回数, { timeout: 5_000 }).toBe(回);
+      await expect(page.getByTestId('引いて更新')).toHaveCount(0, { timeout: 20_000 });
+    }
+  });
+});

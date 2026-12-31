@@ -36,7 +36,6 @@ function 流れる節(部品) {
 }
 
 function use引いて更新(更新する) {
-  const ref = useRef(null);
   const [引き, set引き] = useState(0);
   const [更新中, set更新中] = useState(false);
   const 場 = useRef({ 始め: null, 始めX: null, 向き: null, 引き: 0, 更新中: false });
@@ -61,14 +60,11 @@ function use引いて更新(更新する) {
     }
   }, []);
 
-  useEffect(() => {
-    if (!IS_WEB) return undefined;
-    let 節 = null;
-    let 外す = () => {};
-    // 一覧は描いたあとに ref が入る。入るまで少し待って付ける
-    const 付ける = () => {
-      節 = 流れる節(ref.current);
-      if (!節 || !節.addEventListener) return false;
+  /** 一覧の DOM に指の見張りを付ける。返すのは外す手（まだ DOM が無ければ null） */
+  const 付ける = useCallback(
+    (部品) => {
+      const 節 = 流れる節(部品);
+      if (!節 || !節.addEventListener) return null;
       const 押した = (e) => {
         if (場.current.更新中 || 節.scrollTop > 0 || !e.touches || e.touches.length !== 1) {
           場.current.始め = null;
@@ -122,21 +118,49 @@ function use引いて更新(更新する) {
       節.addEventListener('touchmove', 動いた, { passive: false });
       節.addEventListener('touchend', 離した, { passive: true });
       節.addEventListener('touchcancel', 離した, { passive: true });
-      外す = () => {
+      return () => {
         節.removeEventListener('touchstart', 押した);
         節.removeEventListener('touchmove', 動いた);
         節.removeEventListener('touchend', 離した);
         節.removeEventListener('touchcancel', 離した);
       };
-      return true;
-    };
-    let 待ち = null;
-    if (!付ける()) 待ち = setInterval(() => 付ける() && clearInterval(待ち), 300);
-    return () => {
-      if (待ち) clearInterval(待ち);
-      外す();
-    };
-  }, [始める]);
+    },
+    [始める]
+  );
+
+  // 一覧の部品が入れ替わるたびに付け直す。初めの一覧にだけ付けていたので、履歴で記録を 1 つ開いて戻る・出欠の
+  // 「練習日設定」と切り替えると、作り直された一覧では引いても何も起きなかった（12/31）
+  const 見張り = useRef({ 部品: null, 外す: null, 待ち: null });
+  const 付け直す = useCallback(
+    (部品) => {
+      const 今 = 見張り.current;
+      if (今.待ち) clearInterval(今.待ち);
+      if (今.外す) 今.外す();
+      Object.assign(今, { 部品, 外す: null, 待ち: null });
+      // 引いている途中で一覧が替わったら、引きかけを残さない
+      場.current.始め = null;
+      if (!部品 || !IS_WEB) return;
+      今.外す = 付ける(部品);
+      // DOM がまだ無ければ、入るまで少し待って付ける
+      if (!今.外す)
+        今.待ち = setInterval(() => {
+          今.外す = 付ける(部品);
+          if (今.外す) clearInterval(今.待ち);
+        }, 300);
+    },
+    [付ける]
+  );
+  useEffect(() => () => 付け直す(null), [付け直す]);
+  /** 一覧へ渡す ref。React が部品を入れる・外すのを受けて付け直す（ほかの所は、ふつうの ref と同じに .current を読む） */
+  const ref = React.useMemo(
+    () =>
+      Object.defineProperty({}, 'current', {
+        enumerable: true,
+        get: () => 見張り.current.部品,
+        set: 付け直す,
+      }),
+    [付け直す]
+  );
 
   const 高さ = 更新中 ? 44 : 引き;
   const しるし =

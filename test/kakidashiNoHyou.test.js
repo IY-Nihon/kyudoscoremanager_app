@@ -320,3 +320,32 @@ test('書き出し：名前を直した人は、含めない記録のシート�
   assert.ok(外した.rows.every((r) => !r.includes('渡辺 優樹')));
   assert.strictEqual(書き出す内容(記録たち, 条件).人数, 1);
 });
+
+test('同じ名前の人が 2 人いても、それぞれの学年・性別・期で書く（番号で引く）', () => {
+  const 同名 = [
+    { id: 'd1', name: '田中 実', grade: 4, gender: '男子', termKi: 50 },
+    { id: 'd2', name: '田中 実', grade: 1, gender: '女子', termKi: 53 },
+  ];
+  const 記録 = {
+    id: 'sd',
+    date: new Date(2026, 7, 3, 10).getTime(),
+    archers: [{ id: 'x', name: '田中 実', memberId: 'd2', marks: ['○', '×', '○', '○'] }],
+  };
+  const 条件 = { 範囲: 'all', 現役たち: 同名, 卒業生たち: [] };
+  const [標準] = 書き出しのシートを作る([記録], { ...条件, 形: 'standard' }, 同名).シートたち;
+  assert.deepStrictEqual(標準.rows[0].slice(2, 6), ['田中 実', '1年', '女子', 53]);
+  const [印刷] = 書き出しのシートを作る([記録], { ...条件, 形: 'matrix' }, 同名).シートたち;
+  assert.deepStrictEqual(印刷.rows[0].slice(0, 2), ['田中 実', '1年']);
+});
+
+test('印刷向け：別の年の同じ月日が並ぶときだけ、列の見出しに年も書く', () => {
+  const 作る = (年) => ({
+    id: 's' + 年,
+    date: new Date(年, 3, 1, 10).getTime(),
+    archers: [{ id: 'x', name: '山田 太郎', memberId: 'm1', marks: ['○', '×', '○', '○'] }],
+  });
+  const 見出し = (記録たち) =>
+    書き出しのシートを作る(記録たち, { 範囲: 'all', 形: 'matrix' }, 名簿).シートたち[0].headers.slice(5);
+  assert.deepStrictEqual(見出し([作る(2026)]), ['4月1日']);
+  assert.deepStrictEqual(見出し([作る(2026), 作る(2025)]), ['2025年4月1日', '2026年4月1日']);
+});
