@@ -36,6 +36,7 @@ const {
   送った版の表,
   直した項目を控える,
   直した項目の控えを外す,
+  直した項目を送る,
   雲にある記録か,
   一手の控え,
 } = require('./storeShared');
@@ -554,7 +555,13 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     // 雲にある記録なら、直した項目を控える（端末に残す）。雲へは直した項目だけを送る（手元を丸ごと送ると、ほかの端末で
     // 直したばかりの項目を古い写しで戻す。12/11）。雲にまだ無い記録は控えず、丸ごと送る（同期の送り直しも丸ごと）
     const 直す項目 = Object.keys(変更).concat(変更.archers ? ['archerNames'] : []);
-    if (雲にある記録か(状態, 元の記録)) 直した項目を控える(書く, 状態, 記録ID, 直す項目);
+    if (雲にある記録か(状態, 元の記録)) {
+      // 射手を初めて直したときは、直す前の射手も控える（送るときに、雲の今の射手へ直した分だけを重ねる）
+      const 前の控え = (状態().直した項目の控え || {})[記録ID];
+      const 初めて = !!変更.archers && !(前の控え && 前の控え.項目.includes('archers'));
+      const 添え = 初めて ? { 元の射手: 元の記録.archers } : null;
+      直した項目を控える(書く, 状態, 記録ID, 直す項目, undefined, 添え);
+    }
     if (状態()._pendingUpdateTimers[記録ID]) clearTimeout(状態()._pendingUpdateTimers[記録ID]);
     const 予約 = setTimeout(() => {
       // タイマーの控えは先に片付ける。通信できないと送信は終わらないので、
@@ -570,20 +577,22 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       // 控えが無く同期済みなら、送るものは無い（0.8 秒のうちに同期の送り直し（5 分ごと・引いて更新など）が直した項目を
       // 届けて控えを外した）。全部の項目を送ると、そのあいだにほかの端末が直した日付などを手元の古い写しで戻した（12/13 の点検）
       if (!控え && 記録.syncStatus !== '未同期') return;
-      const 全部 = 雲へ送る記録(記録);
-      const 送る中身 = { syncStatus: 全部.syncStatus, lastModified: 全部.lastModified };
-      for (const 鍵 of 控え ? 控え.項目 : Object.keys(全部)) if (鍵 in 全部) 送る中身[鍵] = 全部[鍵];
-      // 送信の完了は待たない。通信できないときは Firestore の待ち行列に
-      // 入り、つながった時点で送られる。届いたら、送った版のままなら同期済みにし、控えを外す
-      Firestore.updateDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID), 送る中身)
-        .then(() => {
-          console.log(`[Store] Debounced sync finished for ${記録ID}`);
-          届いた記録を同期済みに(書く, [記録]);
-          if (控え) 直した項目の控えを外す(書く, 状態, 記録ID, 控え.回);
-        })
-        .catch((誤り) => {
-          console.error('Update Session Sync Error:', 誤り);
-        });
+      // 送信の完了は待たない。届いたら、送った版のままなら同期済みにし、控えを外す。届かなければ、控えと未同期の印が
+      // 残り、つながったときの同期で送り直す
+      const 送り = 控え
+        ? 直した項目を送る(書く, 状態, 団体, 記録ID)
+        : Firestore.updateDoc(
+            Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID),
+            雲へ送る記録(記録)
+          ).then(() => ({ 記録, 控え: null }));
+      送り.then((送った) => {
+        if (!送った) return;
+        console.log(`[Store] Debounced sync finished for ${記録ID}`);
+        届いた記録を同期済みに(書く, [送った.記録]);
+        if (送った.控え) 直した項目の控えを外す(書く, 状態, 記録ID, 送った.控え.回);
+      }).catch((誤り) => {
+        console.error('Update Session Sync Error:', 誤り);
+      });
     }, 800);
     書く((前) => ({
       _pendingUpdateTimers: Object.assign({}, 前._pendingUpdateTimers, { [記録ID]: 予約 }),

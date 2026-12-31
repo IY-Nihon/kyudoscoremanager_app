@@ -234,6 +234,38 @@ const 弓具 = (人たち, id = 'm1') =>
   }
 );
 
+// 前は射手の一覧を丸ごと送っていて、続けて押しているあいだに相手が付けた ○× が消えた（2027-01-01）
+二台で('同じ記録の別のマスを 2 台で同時に直しても、どちらの ○× も残る', async ({ 店, 雲, 記録 }) => {
+  const 印 = (一つ) => 一つ.archers[0].marks.join('|');
+  const 直す = (番, 射, 値) => {
+    const 射手 = JSON.parse(JSON.stringify(記録(番, '近い').archers));
+    射手[0].marks[射] = 値;
+    店(番).updateSession('近い', { archers: 射手 });
+  };
+  直す(0, 2, '○');
+  await 進める(300);
+  直す(1, 3, '×');
+  await 進める(300);
+  直す(0, 0, '×');
+  await 進める(900); // 送っているあいだにも、もう 1 つ直す
+  直す(0, 1, '');
+  await 進める(6000);
+  assert.strictEqual(印(雲('sessions').get('近い')), '×||○|×');
+  // ほかの端末が直した題も、射手を直した端末が戻さない
+  店(1).updateSession('近い', { title: '乙の題' });
+  直す(0, 3, '');
+  await 進める(6000);
+  [0, 1].forEach((番) => 店(番).syncSessions());
+  await 進める(6000);
+  assert.strictEqual(印(雲('sessions').get('近い')), '×||○|');
+  for (const 番 of [0, 1]) {
+    assert.strictEqual(印(記録(番, '近い')), '×||○|', `端末 ${番}`);
+    assert.strictEqual(記録(番, '近い').title, '乙の題');
+    assert.deepStrictEqual(店(番).直した項目の控え, {}, `端末 ${番} に送り残しが残っている`);
+    assert.strictEqual(店(番).countUnsynced(), 0);
+  }
+});
+
 /** 直してすぐ閉じて開き直し、そのあとほかの端末が題を直す。最後の雲の題を返す（通信の遅れ方は 種 で変わる） */
 async function 開き直したあとの題(種, id, 閉じるまで) {
   const 台 = await 二台(種);

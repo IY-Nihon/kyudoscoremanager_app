@@ -229,22 +229,32 @@ function 端末を作る(サーバー, 乱) {
         commit: () => (操作.length ? 送る(操作) : Promise.resolve()),
       };
     },
+    // 本物と同じく、読んでから書くまでにほかの端末が書いていたら、読み直してやり直す（5 回まで）
     runTransaction: async (db, 手) => {
-      if (!自.電波) throw 誤り('unavailable');
-      await 待つ(往復());
-      if (!自.電波) throw 誤り('unavailable');
-      const 操作 = [];
-      const 返り = await 手({
-        get: async (r) => {
-          const v = サーバー.表(r.道).get(r.id);
-          return { id: r.id, exists: () => v !== undefined, data: () => v };
-        },
-        set: (...a) => 操作.push(op.set(...a)),
-        update: (...a) => 操作.push(op.update(...a)),
-        delete: (...a) => 操作.push(op.delete(...a)),
-      });
-      if (操作.length) サーバー.届く(操作);
-      return 返り;
+      for (let 回 = 0; 回 < 5; 回++) {
+        if (!自.電波) throw 誤り('unavailable');
+        await 待つ(往復());
+        if (!自.電波) throw 誤り('unavailable');
+        const 操作 = [];
+        const 読んだ = [];
+        const 返り = await 手({
+          get: async (r) => {
+            const v = サーバー.表(r.道).get(r.id);
+            読んだ.push([r, v]);
+            return { id: r.id, exists: () => v !== undefined, data: () => v };
+          },
+          set: (...a) => 操作.push(op.set(...a)),
+          update: (...a) => 操作.push(op.update(...a)),
+          delete: (...a) => 操作.push(op.delete(...a)),
+        });
+        if (!操作.length) return 返り;
+        await 待つ(往復());
+        if (!自.電波) throw 誤り('unavailable');
+        if (読んだ.some(([r, v]) => サーバー.表(r.道).get(r.id) !== v)) continue;
+        サーバー.届く(操作);
+        return 返り;
+      }
+      throw 誤り('aborted');
     },
     onSnapshot: (対象, ...手) => {
       const 受ける = typeof 手[0] === 'function' ? 手[0] : 手[1];

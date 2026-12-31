@@ -561,7 +561,7 @@ test.describe('自動で更新：分析・履歴を見ている間', () => {
     await 流す(箱, 400);
     await page.waitForTimeout(800); // 位置を控えるのは止まってから 300ms
     // 比べるのは、落ち着いてからの位置。流したあとに記録が届くと、中身の高さが変わって位置も動く（月初めで今月の記録が
-    // 無いと、流した直後の 253 が 249 になって落ちた。2027-01-01）
+    // 無いと、流した直後の 253 が 249 になって落ちた。2027-01-01）。それでも届くのが遅いと同じ 4px ずれるので、10px まで許す
     const 位置 = await 箱.evaluate((節) => 節.scrollTop);
     // GitHub の Linux では字の形が違い、流せる量が 99px で 3 回続けて落ちていた（12/7）。戻ったかを見分けられれば足りる
     expect(位置, '分析の中身が短くて流せない').toBeGreaterThan(50);
@@ -597,8 +597,10 @@ test.describe('自動で更新：分析・履歴を見ている間', () => {
         timeout: 10_000,
         message: 'スクロールの位置が戻っていない',
       })
-      .toBeGreaterThanOrEqual(Math.round(位置) - 3);
-    expect(await 後の箱.evaluate((節) => Math.round(節.scrollTop))).toBeLessThanOrEqual(Math.round(位置) + 3);
+      .toBeGreaterThanOrEqual(Math.round(位置) - 10);
+    expect(await 後の箱.evaluate((節) => Math.round(節.scrollTop))).toBeLessThanOrEqual(
+      Math.round(位置) + 10
+    );
   });
 
   // 100007 は記録が 1 か月に 3 件だけで、流せず月も選べない。記録の多い 100001 で、スマホの高さにして見る

@@ -34,6 +34,7 @@ const {
   送った版の表,
   名簿へ書く形,
   直した項目の控えを外す,
+  直した項目を送る,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
 const 自分の記録 = require('./jibunKiroku');
@@ -455,22 +456,18 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         const 控えの表 = 状態().直した項目の控え || {};
         const 項目だけ送る = 送るもの.filter(({ 記録 }) => 控えの表[記録.id]);
         const 丸ごと送る = 送るもの.filter(({ 記録 }) => !控えの表[記録.id]);
-        for (const { 記録, 中身 } of 項目だけ送る) {
+        for (const { 記録 } of 項目だけ送る) {
           const 控え = 控えの表[記録.id];
-          const 送る中身 = { syncStatus: 中身.syncStatus, lastModified: 中身.lastModified };
-          for (const 鍵 of 控え.項目) if (鍵 in 中身) 送る中身[鍵] = 中身[鍵];
-          Firestore.updateDoc(
-            Firestore.doc(Firebaseの器.db, `groups/${送る団体}/sessions`, 記録.id),
-            送る中身
-          )
-            .then(() => {
+          直した項目を送る(書く, 状態, 送る団体, 記録.id)
+            .then((送った) => {
+              if (!送った) return;
               書く((前) => ({
-                sessions: 送った版に印を付ける(前.sessions, 送った版の表([記録]), {
+                sessions: 送った版に印を付ける(前.sessions, 送った版の表([送った.記録]), {
                   syncStatus: '同期済み',
                   lastModified: 今,
                 }),
               }));
-              直した項目の控えを外す(書く, 状態, 記録.id, 控え.回);
+              直した項目の控えを外す(書く, 状態, 記録.id, 送った.控え.回);
             })
             .catch((誤り) => {
               const 種 = String((誤り && 誤り.code) || '');

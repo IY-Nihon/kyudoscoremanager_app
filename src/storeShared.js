@@ -1728,12 +1728,12 @@ function 記録を移す(状態, 団体, 向き, 件たち) {
  * メンバーも同じ形の控えを 直したメンバーの項目 に持つ（置き場。src/storeMembers.js の 直した人を送る。12/12）
  */
 let 直した項目の回 = 0;
-function 直した項目を控える(書く, 状態, 記録ID, 項目たち, 置き場 = '直した項目の控え') {
+function 直した項目を控える(書く, 状態, 記録ID, 項目たち, 置き場 = '直した項目の控え', 添え = null) {
   const 表 = 状態()[置き場] || {};
   const 前 = 表[記録ID];
   書く({
     [置き場]: Object.assign({}, 表, {
-      [記録ID]: Object.assign({}, 前, {
+      [記録ID]: Object.assign({}, 前, 添え, {
         項目: [...new Set([...((前 && 前.項目) || []), ...項目たち])],
         回: ++直した項目の回 + '-' + Date.now(),
       }),
@@ -1749,6 +1749,107 @@ function 直した項目の控えを外す(書く, 状態, 記録ID, 回, 置き
   delete 次[記録ID];
   書く({ [置き場]: 次 });
 }
+/** 送っている最中の、記録ごとの送り（直した項目を送る） */
+const 送っている記録 = new Map();
+/**
+ * 雲にある記録の、直した項目を送る（直してすぐの送りと、同期の送り直し）。送るのは、送る瞬間の手元の版。
+ * 射手（○×・名前・矢所・ロック）は 1 つの項目にまとめて入っているので、手元の一覧を送ると、同じ記録を同時に直している
+ * ほかの端末の ○× を消した（履歴の詳細で続けて押しているあいだ、相手の直しは手元に入らない。2027-01-01）。
+ * 直す前の射手（控えの 元の射手）があれば、雲の今の射手を読み、直した分だけを重ねて書く（取引）。
+ * 同じ記録の送りは 1 つずつ。重なると、○ を送っているあいだに押して空へ戻したことが「直していない」に見えて、○ に戻る
+ *（取引の通信は 1 回 15 秒で切れるので、前の送りは必ず終わる）。電波が無くて送れなければ、控えと未同期の印が残り、
+ * つながったとき・次に開いたときの同期で送る
+ * @returns {Promise<{記録: any, 控え: any}|null>} 送った版。送るものが無ければ null。失敗はそのまま投げる
+ */
+function 直した項目を送る(書く, 状態, 団体, 記録ID) {
+  const 送るもの = () => {
+    if (状態().activeGroupId !== 団体) return null;
+    const 記録 = (状態().sessions || []).find((一つ) => 一つ && 一つ.id === 記録ID);
+    const 控え = (状態().直した項目の控え || {})[記録ID];
+    if (!記録 || !控え) return null;
+    const 全部 = 雲へ書く記録(JSON.parse(JSON.stringify(記録)));
+    const 中身 = { syncStatus: '同期済み', lastModified: Firestore.serverTimestamp() };
+    for (const 鍵 of 控え.項目) if (鍵 in 全部 && !(鍵 in 中身)) 中身[鍵] = 全部[鍵];
+    return { 記録, 控え, 中身, 重ねるか: !!控え.元の射手 && !!中身.archers };
+  };
+  const 文書 = Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID);
+  const 手元のまま = async () => {
+    const 物 = 送るもの();
+    if (物) await Firestore.updateDoc(文書, 物.中身);
+    return 物;
+  };
+  const 重ねて送る = async () => {
+    let 物 = null;
+    let 重ねた = null;
+    try {
+      await Firestore.runTransaction(Firebaseの器.db, async (取引) => {
+        const 返り = await 取引.get(文書);
+        物 = 送るもの();
+        if (!物) return;
+        if (!返り.exists()) throw Object.assign(new Error('雲に記録がありません'), { code: 'not-found' });
+        const { 記録, 控え, 中身 } = 物;
+        重ねた = 同期規則.直しを今の記録に重ねる(
+          控え.元の射手,
+          記録.archers,
+          記録の射手を整える(記録の日時を数に(返り.data()))
+        );
+        取引.update(
+          文書,
+          // 重ねられないとき（射数が違うなど）は手元のまま。射数も手元にそろえる
+          重ねた === 記録.archers
+            ? Object.assign({}, 中身, 記録.shotCount ? { shotCount: 記録.shotCount } : null)
+            : Object.assign({}, 中身, {
+                archers: 雲へ書く記録(JSON.parse(JSON.stringify({ archers: 重ねた }))).archers,
+                archerNames: 名前の整合.射手の名前たち(重ねた),
+              })
+        );
+      });
+    } catch (誤り) {
+      // 雲の記録を読めない役なら、前と同じく手元のまま送る
+      if (!String((誤り && 誤り.code) || '').includes('permission-denied')) throw 誤り;
+      return 手元のまま();
+    }
+    if (物) 重ねたものを手元に入れる(物.記録, 重ねた);
+    return 物;
+  };
+  /** 送っているあいだにまた直していたら、その分を重ね直し、次に比べる元も今送ったものにする */
+  const 重ねたものを手元に入れる = (送った, 重ねた) => {
+    if (状態().activeGroupId !== 団体) return;
+    書く((前) => {
+      const 今の控え = (前.直した項目の控え || {})[記録ID];
+      return {
+        sessions: (前.sessions || []).map((一つ) => {
+          if (!一つ || 一つ.id !== 記録ID) return 一つ;
+          const archers =
+            一つ.lastModified === 送った.lastModified
+              ? 重ねた
+              : 同期規則.直しを今の記録に重ねる(送った.archers, 一つ.archers, 重ねた);
+          return archers === 一つ.archers
+            ? 一つ
+            : Object.assign({}, 一つ, { archers, archerNames: 名前の整合.射手の名前たち(archers) });
+        }),
+        ...(今の控え && 今の控え.元の射手
+          ? {
+              直した項目の控え: Object.assign({}, 前.直した項目の控え, {
+                [記録ID]: Object.assign({}, 今の控え, { 元の射手: 重ねた }),
+              }),
+            }
+          : {}),
+      };
+    });
+  };
+  const 初めの物 = 送るもの();
+  if (!初めの物) return Promise.resolve(null);
+  if (!初めの物.重ねるか) return 手元のまま();
+  const 前の送り = 送っている記録.get(記録ID);
+  const 送り = 前の送り ? 前の送り.then(重ねて送る, 重ねて送る) : 重ねて送る();
+  送っている記録.set(記録ID, 送り);
+  const 終わり = () => {
+    if (送っている記録.get(記録ID) === 送り) 送っている記録.delete(記録ID);
+  };
+  送り.then(終わり, 終わり);
+  return 送り;
+}
 /**
  * 雲にある記録か（ほかの端末とぶつかりうるか）。同期済みか、直した項目の控えがあれば雲にある。
  * 未同期で控えが無いのは、電波の無い所で付けてまだ一度も送れていない記録
@@ -1761,6 +1862,7 @@ function 雲にある記録か(状態, 記録) {
 module.exports = {
   直した項目を控える,
   直した項目の控えを外す,
+  直した項目を送る,
   雲にある記録か,
   分けた一括,
   記録を移す,
