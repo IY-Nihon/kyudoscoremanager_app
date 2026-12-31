@@ -2,6 +2,7 @@
 
 const { 色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
+const { use期間の端 } = require('./kikanNoHashi');
 const React = require('react');
 const { View, Text, ScrollView, TouchableOpacity, TextInput, useWindowDimensions } = require('./rn');
 const { 推移を言葉に, 並びを言葉に } = require('./yomiage');
@@ -187,13 +188,15 @@ const AnalysisScreen = ({ navigation }) => {
     控えの値(控え, '見ている年度', 今の年度, 数か)
   );
   const [推移の刻み, 推移の刻みを置く] = React.useState(() => 控えの値(控え, '推移の刻み', 'month', 字か));
-  const [期間の始め, 期間の始めを置く] = React.useState(() => {
-    const 控えた = 控えの値(控え, '期間の始め', 0, 数か);
-    return 控えた ? new Date(控えた) : new Date(今日.getFullYear(), 今日.getMonth(), 1);
-  });
-  const [期間の終わり, 期間の終わりを置く] = React.useState(() => {
-    const 控えた = 控えの値(控え, '期間の終わり', 0, 数か);
-    return 控えた ? new Date(控えた) : new Date();
+  const {
+    始め: 期間の始め,
+    終わり: 期間の終わり,
+    始めを置く: 期間の始めを置く,
+    終わりを置く: 期間の終わりを置く,
+    控える値: 選んだ期間,
+  } = use期間の端({
+    始め: 控えの値(控え, '選んだ期間の始め', 0, 数か),
+    終わり: 控えの値(控え, '選んだ期間の終わり', 0, 数か),
   });
   const [暦を出す, 暦を出すを置く] = React.useState(false);
   const [暦の対象, 暦の対象を置く] = React.useState('start');
@@ -208,8 +211,8 @@ const AnalysisScreen = ({ navigation }) => {
       見ている月,
       見ている年度,
       推移の刻み,
-      期間の始め: 期間の始め instanceof Date ? 期間の始め.getTime() : 0,
-      期間の終わり: 期間の終わり instanceof Date ? 期間の終わり.getTime() : 0,
+      選んだ期間の始め: 選んだ期間.始め,
+      選んだ期間の終わり: 選んだ期間.終わり,
       名前の検索,
     });
   }, [
@@ -221,8 +224,8 @@ const AnalysisScreen = ({ navigation }) => {
     見ている月,
     見ている年度,
     推移の刻み,
-    期間の始め,
-    期間の終わり,
+    選んだ期間.始め,
+    選んだ期間.終わり,
     名前の検索,
   ]);
   const [詳細の部員, 詳細の部員を置く] = React.useState(null);

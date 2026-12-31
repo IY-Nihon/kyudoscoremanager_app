@@ -4,6 +4,7 @@ const 役の決まり = require('./yaku');
 const { 流せる窓 } = require('./NagaseruMado');
 const { 色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
+const { use期間の端 } = require('./kikanNoHashi');
 // 記録の選び方とシートの組み方は src/kakidashiNoHyou.js（数え方は分析画面と同じ statsRules）
 const {
   名簿を分ける,
@@ -106,10 +107,12 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
   } = useストアの一部(['myMemberId', 'myMemberName', 'alumni', 'members', 'sessions']);
   // 個人ログインで「全員を見る」の無い役は自分の分だけ（src/yaku.js・2026-11-19）
   const 自分の分だけ = useScoreStore((状態) => 役の決まり.自分の分だけか(状態));
-  const [期間の始め, 期間の始めを置く] = React.useState(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-  );
-  const [期間の終わり, 期間の終わりを置く] = React.useState(new Date());
+  const {
+    始め: 期間の始め,
+    終わり: 期間の終わり,
+    始めを置く: 期間の始めを置く,
+    終わりを置く: 期間の終わりを置く,
+  } = use期間の端();
   const [部員名の絞り, 部員名の絞りを置く] = React.useState('all');
   const [言葉の絞り, 言葉の絞りを置く] = React.useState('');
   const [書き出しの形, 書き出しの形を置く] = React.useState('standard');
