@@ -92,6 +92,7 @@ const {
   顔ぶれ,
 } = require('./chatStats');
 const { 練習日を読む } = require('./practiceDays');
+const { 入部の手がかり } = require('./attendanceRules');
 // 「何でも聞いてください」だけでは何を聞けるか分からない。
 // その団体の中身に合わせた質問例を出す（test/chatSuggestions.test.js）
 const { 質問例, 打ちかけの候補, 分類ごと } = require('./chatSuggestions');
@@ -1285,6 +1286,7 @@ const AIChatBot = () => {
                     件数: 名前がある(call.args) ? undefined : limit,
                     区分たち: useScoreStore.getState().divisions || [],
                     今の一年生の期: useScoreStore.getState().currentFreshmanTerm,
+                    手がかり: 入部の手がかり(useScoreStore.getState()),
                   }),
                   ['一覧'],
                   call.args
@@ -1321,6 +1323,7 @@ const AIChatBot = () => {
                   出席率の上限: Number.isFinite(maxRate) ? maxRate : undefined,
                   出席率の下限: Number.isFinite(minRate) ? minRate : undefined,
                   今の一年生の期: useScoreStore.getState().currentFreshmanTerm,
+                  手がかり: 入部の手がかり(useScoreStore.getState()),
                 }),
                 ['一覧', '一度も来ていない人'],
                 call.args

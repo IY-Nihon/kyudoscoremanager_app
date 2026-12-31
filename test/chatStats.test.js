@@ -1202,3 +1202,31 @@ test('順位は丸める前の率で並べる（分析画面と同じ。69.79% �
     ['少', '多']
   );
 });
+
+test('出欠の集計：前の年度を聞かれたら、まだ入っていなかった今の 1 年生は「一度も来ていない人」にも載せない（2026-12-31）', () => {
+  const { 入部の手がかり } = require('../src/attendanceRules');
+  const 名簿 = [
+    { id: 'n', name: '新人', grade: 1 },
+    { id: 'r', name: '留年', grade: 1 },
+    { id: 't', name: '三年', grade: 3 },
+    { id: 'k', name: '来ない三年', grade: 3 },
+  ];
+  const 日時 = (年, 月, 日) => new Date(年, 月 - 1, 日, 10).getTime();
+  const 記録たち = [
+    { date: 日時(2025, 10, 5), archers: [{ memberId: 't' }, { memberId: 'r' }] },
+    { date: 日時(2026, 10, 5), archers: [{ memberId: 't' }] },
+  ];
+  const 注文 = {
+    練習日: { '2025-10-05': true, '2025-10-12': true, '2026-10-05': true },
+    今日: '2026-12-31',
+    手がかり: 入部の手がかり({ lastPromotionYear: 2026, promotionCheck: true }, new Date(2026, 11, 31)),
+  };
+  const 名 = (並び) => 並び.map((行) => 行.名前).sort();
+  const { 期間にする } = require('../src/chatStats');
+  const 去年 = 出欠の集計(名簿, 記録たち, { ...注文, 期間: 期間にする('2025-04-01', '2026-03-31') });
+  assert.deepEqual(名(去年.一覧), ['三年', '留年']);
+  assert.deepEqual(名(去年.一度も来ていない人), ['来ない三年']);
+  // 今年度まで含むなら、今までどおり全員
+  const 今まで = 出欠の集計(名簿, 記録たち, { ...注文, 期間: 期間にする('2025-04-01', '2026-12-31') });
+  assert.deepEqual(名(今まで.一度も来ていない人), ['新人', '来ない三年']);
+});

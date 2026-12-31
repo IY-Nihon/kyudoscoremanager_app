@@ -239,6 +239,53 @@ function その年度に現役だったか(部員, 年度の年, 今の一年生
   return false;
 }
 
+/**
+ * まだいなかった人たち に渡す、部の設定の手がかり。4 月に進級を済ませるまでは、学年も期も去年のまま
+ * @param {{lastPromotionYear?: any, promotionCheck?: any, currentFreshmanTerm?: any, useTerm?: any}} 状態 店の値
+ * @param {Date} [今日]
+ */
+function 入部の手がかり(状態, 今日 = new Date()) {
+  const { lastPromotionYear: 前に進級した年, promotionCheck, currentFreshmanTerm, useTerm } = 状態;
+  return {
+    学年の年度: 学.進級待ちの年(今日, 前に進級した年, promotionCheck) ? 前に進級した年 : 学.年度(今日),
+    今の一年生の期: currentFreshmanTerm,
+    期を使う: !!useTerm,
+  };
+}
+
+/**
+ * その年度には、まだ入っていなかった人（前の年度の出欠に出さない。2026-12-31 本人）。前は、今の 1 年生が去年の出欠に
+ * 「0%・全部欠席」で並んだ。
+ *
+ * 入った年度は期か学年からの逆算なので、留年した人を新入生と取り違えることがある。その年度の終わりまでの記録に
+ * 1 回でも出ていれば（途中交代・出席や遅刻の印も）いたとみなす。欠席の印だけでは決めない（昔の記録をあとから
+ * 入れると、そのときの名簿の全員に欠席の印が付く）
+ * @param {Array<any>} 部員たち
+ * @param {Array<any>} 記録たち
+ * @param {number} 年度の年 見ている年度
+ * @param {ReturnType<typeof 入部の手がかり>} 手がかり
+ * @returns {Set<string>} 部員の id
+ */
+function まだいなかった人たち(部員たち, 記録たち, 年度の年, 手がかり) {
+  const 出さない = new Set();
+  if (年度の年 >= 手がかり.学年の年度) return 出さない;
+  for (const 部員 of Array.isArray(部員たち) ? 部員たち : []) {
+    if (!学.現役か(部員)) continue;
+    const 入った = 学.入った年度(部員, 手がかり);
+    if (入った !== null && 年度の年 < 入った) 出さない.add(String(部員.id));
+  }
+  if (!出さない.size) return 出さない;
+  const 次の年度 = 学.年度の範囲(年度の年 + 1).始め;
+  for (const 記録 of Array.isArray(記録たち) ? 記録たち : []) {
+    const 日 = 日付の文字(記録 && 記録.date);
+    if (!日 || 日 >= 日付の文字(次の年度)) continue;
+    for (const id of 出ていた部員たち(記録.archers)) 出さない.delete(id);
+    for (const [id, 印] of Object.entries(記録.attendance || {}))
+      if (印 === 'present' || 印 === 'late' || 印 === 'early') 出さない.delete(id);
+  }
+  return 出さない;
+}
+
 module.exports = {
   日ごとに分ける,
   射に出ているか,
@@ -247,4 +294,6 @@ module.exports = {
   その日の出欠,
   練習日で数える,
   その年度に現役だったか,
+  入部の手がかり,
+  まだいなかった人たち,
 };

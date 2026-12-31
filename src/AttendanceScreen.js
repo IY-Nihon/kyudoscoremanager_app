@@ -32,6 +32,8 @@ const {
   その日の出欠,
   練習日で数える,
   その年度に現役だったか,
+  入部の手がかり,
+  まだいなかった人たち,
 } = require('./attendanceRules');
 const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
@@ -322,6 +324,37 @@ const AttendanceScreen = () => {
       ),
     [members, sessions, 日の並び, 区分の絞り, todayStr, currentFiscalYear, 新入生の期, 決まり]
   );
+  // 前の年度には、まだ入っていなかった人（今の 1 年生など）を出さない（「すべて」では絞らない）
+  const 進級した年 = useScoreStore((状態) => 状態.lastPromotionYear);
+  const 進級の確認 = useScoreStore((状態) => 状態.promotionCheck);
+  const いなかった人 = React.useMemo(
+    () =>
+      rangeType === 'all'
+        ? new Set()
+        : まだいなかった人たち(
+            members,
+            sessions,
+            currentFiscalYear,
+            入部の手がかり({
+              lastPromotionYear: 進級した年,
+              promotionCheck: 進級の確認,
+              currentFreshmanTerm: 新入生の期,
+              useTerm: 期を使う,
+            })
+          ),
+    [
+      members,
+      sessions,
+      rangeType,
+      currentFiscalYear,
+      進級した年,
+      進級の確認,
+      新入生の期,
+      期を使う,
+      決まり,
+      todayStr,
+    ]
+  );
   const stats = 数えた
     .map(({ 部員, 出席, 遅刻, 早退, 欠席, 来た回数, 練習日数, 出席率 }) => ({
       ...部員,
@@ -335,7 +368,7 @@ const AttendanceScreen = () => {
     }))
     .filter((部員) => {
       // 現役生、またはその期間内に一度でも出席実績がある卒業生を表示
-      return 学.現役か(部員) || 部員.presentCount > 0;
+      return (学.現役か(部員) && !いなかった人.has(String(部員.id))) || 部員.presentCount > 0;
     })
     .sort((甲, 乙) => {
       // 出席率順は維持

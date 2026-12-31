@@ -247,3 +247,58 @@ test('その日の出欠：行に名前があっても 1 本も引かず欠席�
   ];
   assert.strictEqual(その日の出欠(二つ, 練習日, 人, '2026-12-01', 今日), 'present');
 });
+
+// 2026-12-31 本人「うん、出さないように変えて。だけど1年生で留年した人とかはどうなるの?」
+test('前の年度には、まだ入っていなかった人を出さない。留年した人・途中から入った人は消さない', () => {
+  const { まだいなかった人たち, 入部の手がかり } = require('../src/attendanceRules');
+  const 今日 = new Date(2026, 11, 31);
+  const 手 = (状態 = {}) => 入部の手がかり({ lastPromotionYear: 2026, promotionCheck: true, ...状態 }, 今日);
+  const 新人 = { id: '新人', grade: 1 };
+  const 二年 = { id: '二年', grade: 2 };
+  const 留年 = { id: '留年', grade: 1 };
+  const 卒業 = { id: '卒業', grade: 4, enrollment: '卒業', leftYear: 2024 };
+  const その他 = { id: 'その他', grade: 0 };
+  const 名簿 = [新人, 二年, 留年, 卒業, その他];
+  const 記録たち = [
+    { date: 日('2025-10-05'), archers: [{ memberId: '二年' }], attendance: { 新人: 'absent' } },
+    { date: 日('2026-05-10'), archers: [{ memberId: '新人' }] },
+  ];
+  const 消える = (年度, 記, 状態, 人たち = 名簿) =>
+    [...まだいなかった人たち(人たち, 記, 年度, 手(状態))].sort();
+  // 期を使わない部：学年から逆算する。今年度の記録・欠席の印だけでは、いたことにならない
+  assert.deepEqual(消える(2025, 記録たち), ['新人', '留年'].sort());
+  assert.deepEqual(消える(2024, 記録たち), ['二年', '新人', '留年'].sort());
+  assert.deepEqual(消える(2026, 記録たち), [], '今年度は誰も消さない');
+  // 留年した人は、その年度までの記録に 1 回でも出ていれば出す（途中交代・遅刻の印も）
+  for (const 記録 of [
+    { date: 日('2025-06-01'), archers: [{ memberId: '留年' }] },
+    { date: 日('2024-06-01'), archers: [{ memberId: 'x', substitutionIds: { 2: '留年' } }] },
+    { date: 日('2025-06-01'), archers: [], attendance: { 留年: 'late' } },
+    { date: 日('2026-03-31'), archers: [{ memberId: '留年' }] },
+  ])
+    assert.deepEqual(消える(2025, [...記録たち, 記録]), ['新人'], JSON.stringify(記録));
+  // 期を使う部：留年しても期は変わらないので、記録が無くても分かる
+  const 期つき = [
+    { ...新人, termKi: 54 },
+    { ...留年, termKi: 53 },
+  ];
+  const 期の部 = { useTerm: true, currentFreshmanTerm: 54 };
+  assert.deepEqual(消える(2025, [], 期の部, 期つき), ['新人']);
+  assert.deepEqual(
+    消える(2025, [], { currentFreshmanTerm: 54 }, 期つき),
+    ['新人', '留年'].sort(),
+    '期を使わない部では見ない'
+  );
+});
+
+test('前の年度の出欠：4 月に進級を済ませるまでは、去年の学年として数える', () => {
+  const { まだいなかった人たち, 入部の手がかり } = require('../src/attendanceRules');
+  const 四月 = new Date(2027, 3, 2);
+  const 消える = (状態, 年度) => [
+    ...まだいなかった人たち([{ id: 'a', grade: 1 }], [], 年度, 入部の手がかり(状態, 四月)),
+  ];
+  const まだ = { lastPromotionYear: 2026, promotionCheck: true };
+  assert.deepEqual(消える(まだ, 2026), [], '進級の前は、まだ 2026 年度の 1 年生');
+  assert.deepEqual(消える(まだ, 2025), ['a']);
+  assert.deepEqual(消える({ ...まだ, lastPromotionYear: 2027 }, 2026), ['a'], '進級のあとの 1 年生は新入生');
+});
