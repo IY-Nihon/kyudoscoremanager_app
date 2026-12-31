@@ -7,7 +7,7 @@ const { TouchableOpacity, Text, View, Modal, ScrollView, StyleSheet, useWindowDi
 const { useストアの一部 } = require('./storeSlice');
 
 // 出欠の自動判定。交代で入った人も数えるため、決まりは切り出してある
-const { 出ていた部員たち } = require('./attendanceRules');
+const { 最終確認の初めの印 } = require('./attendanceRules');
 const 学 = require('./gakunen');
 const { use団体の決まり } = require('./useGakunen');
 const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
@@ -29,16 +29,7 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   React.useEffect(() => {
     if (visible) {
       const { members, archers } = いまの名簿と盤面.current;
-      const initial = {};
-      members.forEach((部員) => {
-        initial[部員.id] = 'absent';
-      });
-      // 立っていた人を出席にする。途中交代で入った人も、実際に引いているので
-      // 出席にする（archer.memberId には出てこず substitutionIds にだけ出てくる）
-      for (const id of 出ていた部員たち(archers)) {
-        initial[id] = 'present';
-      }
-      setAttendance(initial);
+      setAttendance(最終確認の初めの印(members, archers));
     }
   }, [visible]);
   const updateStatus = (memberId, status) => {
@@ -76,7 +67,10 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
     // 3. あいうえお順
     return (甲.name || '').localeCompare(乙.name || '', 'ja');
   };
-  const attendingMembers = members.filter((部員) => attendance[部員.id] !== 'absent').sort(sortMembers);
+  // 並べるのは印のある人（現役と、立っていた人）だけ
+  const attendingMembers = members
+    .filter((部員) => attendance[部員.id] && attendance[部員.id] !== 'absent')
+    .sort(sortMembers);
   const absentMembers = members.filter((部員) => attendance[部員.id] === 'absent').sort(sortMembers);
   const renderMemberItem = (部員) => (
     <View key={部員.id} style={styles.memberRow}>

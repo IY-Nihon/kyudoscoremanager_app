@@ -332,3 +332,21 @@ test('今日の練習日は、その日の記録が入るまで数えない。�
     [0, 4, 4],
   ]);
 });
+
+test('最終確認の初めの印：現役は欠席、立っていた人は出席。卒業・退部した人は、立っていたときだけ入れる（2026-12-31）', () => {
+  const { 最終確認の初めの印 } = require('../src/attendanceRules');
+  const 名簿 = [
+    { id: '現', grade: 1 },
+    { id: '来', grade: 2 },
+    { id: '退', grade: 2, enrollment: '退部' },
+    { id: '卒', grade: 3, enrollment: '卒業' },
+    { id: '卒来', grade: 3, enrollment: '卒業' },
+  ];
+  const 盤面 = [
+    { id: 'a', memberId: '来', marks: ['○'] },
+    { id: 'b', memberId: '卒来', marks: ['×'] },
+    { isSeparator: true, id: 's' },
+  ];
+  assert.deepEqual(最終確認の初めの印(名簿, 盤面), { 現: 'absent', 来: 'present', 卒来: 'present' });
+  assert.deepEqual(最終確認の初めの印(null, null), {});
+});

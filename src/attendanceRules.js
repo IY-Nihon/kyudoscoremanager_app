@@ -64,6 +64,23 @@ function 出ていた部員たち(射手たち) {
 }
 
 /**
+ * 記録を保存するときの「出欠の最終確認」の、初めの印。立っていた人（途中交代も）は出席、ほかは欠席。
+ * 入れるのは現役と、立っていた人だけ。前は名簿に残る卒業・退部した人も全員並び、「欠席」の印が付いた（12/31。
+ * 履歴の「記録の情報を変える」の出席管理と同じ決まり）
+ * @param {Array<any>} 部員たち 名簿
+ * @param {Array<any>} 射手たち 盤面
+ * @returns {Object<string, string>} 部員の id → 印
+ */
+function 最終確認の初めの印(部員たち, 射手たち) {
+  /** @type {Record<string, string>} */
+  const 印 = {};
+  for (const 部員 of Array.isArray(部員たち) ? 部員たち : [])
+    if (部員 && 部員.id && 学.現役か(部員)) 印[部員.id] = 'absent';
+  for (const id of 出ていた部員たち(射手たち)) 印[id] = 'present';
+  return 印;
+}
+
+/**
  * 日付を YYYY-MM-DD（端末の時刻）にする。Firestore の Timestamp・{seconds}・数・文字列を受ける。
  * 読めなければ null
  * @param {any} 日付の元
@@ -301,6 +318,7 @@ module.exports = {
   数える練習日,
   射に出ているか,
   出ていた部員たち,
+  最終確認の初めの印,
   日付の文字,
   その日の出欠,
   練習日で数える,
