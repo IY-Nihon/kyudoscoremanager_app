@@ -212,6 +212,23 @@ async function 戻る(page) {
   });
   await page.waitForTimeout(1500);
 }
+/**
+ * 裏に回って、すぐ戻る。2 つに分けて送ると、あいだに新しい版の確かめが終わったとき、裏にいるうちに読み込み直す
+ *（それがアプリの決まり）。「戻ったとき」だけを見る検査では、間を空けずに 1 回で送る（2027-01-01 に何度も落ちた）
+ */
+async function 離れてすぐ戻る(page) {
+  await page.evaluate(() => {
+    const 変える = (裏) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => 裏 });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    変える(true);
+    const 始め = Date.now();
+    while (Date.now() - 始め < 5); // 離れていた時間が 0 にならないように
+    変える(false);
+  });
+  await page.waitForTimeout(1500);
+}
 /** 離席の最短を 0 にして、すぐ戻っても「しばらく離れた」とみなす（本番は 3 分） */
 async function 離席を短くする(page) {
   await page.addInitScript(() => {
@@ -515,9 +532,7 @@ test.describe('自動で更新：分析・履歴を見ている間', () => {
       await 離席を短くする(page);
       await タブを開く(page, タブ);
       await 新しい版が出たことにする(page);
-      await 離れる(page);
-      // 裏にある間は読み込み直してよいので、裏の間に見に行かないよう、すぐ戻す
-      await 戻る(page);
+      await 離れてすぐ戻る(page);
       await expect(page.getByText(/新しいバージョンが出ています/), '帯が出ない').toBeVisible({
         timeout: 10_000,
       });
@@ -543,10 +558,13 @@ test.describe('自動で更新：分析・履歴を見ている間', () => {
         { timeout: 20_000, message: '分析の流れる箱が見つからない' }
       )
       .toBe(true);
-    const 位置 = await 流す(箱, 400);
+    await 流す(箱, 400);
+    await page.waitForTimeout(800); // 位置を控えるのは止まってから 300ms
+    // 比べるのは、落ち着いてからの位置。流したあとに記録が届くと、中身の高さが変わって位置も動く（月初めで今月の記録が
+    // 無いと、流した直後の 253 が 249 になって落ちた。2027-01-01）
+    const 位置 = await 箱.evaluate((節) => 節.scrollTop);
     // GitHub の Linux では字の形が違い、流せる量が 99px で 3 回続けて落ちていた（12/7）。戻ったかを見分けられれば足りる
     expect(位置, '分析の中身が短くて流せない').toBeGreaterThan(50);
-    await page.waitForTimeout(800); // 位置を控えるのは止まってから 300ms
     await 新しい版が出たことにする(page);
     await 離れる(page); // 裏に回ったら、分析を見ていてもすぐ読み込み直す
     await expect
