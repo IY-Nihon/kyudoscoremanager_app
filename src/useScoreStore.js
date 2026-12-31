@@ -154,6 +154,11 @@ const useScoreStore = zustand.create()(
           誤りを控える(誤り);
         }
       };
+      // 登録したばかりの団体の設定には、タグの候補がまだ無い（端末は 既定のタグ を出している）。そこへ 1 つだけ足す・消すを
+      // 送ると、雲の候補が足した 1 つだけ（消したときは空）になり、初めからあるタグが全部の端末から消えた（2026-12-31）。
+      // 既定のタグ のままのときは、残りも一緒に送る
+      const 既定のタグのまま = (一覧) =>
+        一覧.length === 既定のタグ.length && 既定のタグ.every((タグ) => 一覧.includes(タグ));
       return {
         // 矢所の記録は既定でオフ。要る団体だけが設定で入れる。お試しは架空の記録に矢所があるので入れておく（12/7 本人）
         enableArrowLocation: require('./otameshi').お試し中(),
@@ -748,14 +753,20 @@ const useScoreStore = zustand.create()(
           const 今の = 状態().tagTemplates || [];
           const 整えた = normalizeTag(タグ);
           if (整えた && !今の.includes(整えた))
-            目印の候補を置く([...今の, 整えた], Firestore.arrayUnion(整えた), 'addTagTemplate');
+            目印の候補を置く(
+              [...今の, 整えた],
+              Firestore.arrayUnion(...(既定のタグのまま(今の) ? 今の : []), 整えた),
+              'addTagTemplate'
+            );
         },
         removeTagTemplate: async (タグ) => {
           // 定型から消したタグは、いつも付けるタグからも外す
           書く({ いつも付けるタグ: (状態().いつも付けるタグ || []).filter((タグ1つ) => タグ1つ !== タグ) });
+          const 今の = 状態().tagTemplates || [];
+          const 残り = 今の.filter((タグ1つ) => タグ1つ !== タグ);
           目印の候補を置く(
-            (状態().tagTemplates || []).filter((タグ1つ) => タグ1つ !== タグ),
-            Firestore.arrayRemove(タグ),
+            残り,
+            既定のタグのまま(今の) ? 残り : Firestore.arrayRemove(タグ),
             'removeTagTemplate'
           );
         },

@@ -1078,6 +1078,23 @@ test('設定：タグの候補を足す・消すとき、ほかの端末が足�
   );
 });
 
+test('設定：初めからあるタグのまま（雲に候補がまだ無い）で 1 つ足す・消すと、残りのタグも雲に入る（12/31）', async () => {
+  // 登録したばかりの団体の設定にはタグの候補が無い。前は足した 1 つだけ（消したときは空）が雲に入り、
+  // それを受け取った全部の端末から、初めからある 5 つが消えた
+  const 始め = 用意().store.getState().tagTemplates;
+  assert.equal(始め.length, 5);
+  for (const [する, 期待] of [
+    [(店) => 店.addTagTemplate('記録会'), [...始め, '#記録会']],
+    [(店) => 店.removeTagTemplate('#合宿'), 始め.filter((タグ) => タグ !== '#合宿')],
+  ]) {
+    const { store, 雲 } = 用意();
+    雲.置く(設定の道, 'app_settings', { groupType: 'university', promotionCheck: true });
+    await する(store.getState());
+    assert.deepEqual(雲.値(設定の道, 'app_settings').tagTemplates, 期待);
+    assert.deepEqual(store.getState().tagTemplates, 期待);
+  }
+});
+
 test('設定：電波の無いときに足したタグの候補も送り待ちに積み、次の同期で消えない（12/13 の点検）', async () => {
   // 前は電波が無いと送らず手元だけ変え、次の同期で雲の一覧（足す前）に戻されて消えた
   const { store, 雲 } = 用意();
