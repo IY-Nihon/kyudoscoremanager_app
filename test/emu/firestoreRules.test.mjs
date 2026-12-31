@@ -1701,3 +1701,46 @@ test('ホームページへの掲載の答えは、設定を変えられる役�
   assert.ok((await 読む(部員, `groups/${団体}/config/listing`)).状態 !== 403, '部員が読めない');
   assert.ok((await 書く(持ち主, `groups/${団体}/config/listing`, { ok: true })).通った, '団体が書けない');
 });
+
+test('完全に消した記録の知らせ（2027-01-01 本人）：ゴミ箱から消せる人だけが、id とサーバーの時刻だけを置ける', async () => {
+  await 団体を用意する();
+  const 道 = (番) => `groups/${団体}/changes/kieta-abc12${番}`;
+  const 中身 = { ids: ['s1', 's2'] };
+  assert.ok((await 時刻を書く(持ち主, 道('a'), 'at', 中身)).通った, '持ち主が置けない');
+  assert.ok((await 読む(部員, 道('a'))).通った, '部員が読めない');
+  // 書き換え・取り消しはできない
+  assert.equal((await 時刻を書く(持ち主, 道('a'), 'at', { ids: ['s3'] })).通った, false, '書き換えられた');
+  assert.equal((await 消す(持ち主, 道('a'))).通った, false, '消せた');
+  // 形の違うもの
+  for (const [番, ほか] of [
+    ['b', {}],
+    ['c', { ids: [] }],
+    ['d', { ids: 's1' }],
+    ['e', { ids: Array.from({ length: 301 }, (_, i) => 's' + i) }],
+    ['f', { ids: ['s1'], x: 1 }],
+  ])
+    assert.equal((await 時刻を書く(持ち主, 道(番), 'at', ほか)).通った, false, '形の違うものを置けた：' + 番);
+  assert.ok(
+    (await 時刻を書く(持ち主, 道('g'), 'at', { ids: Array.from({ length: 300 }, (_, i) => 's' + i) })).通った,
+    '300 件を置けない'
+  );
+  assert.equal(
+    (await 書く(持ち主, 道('h'), { ...中身, at: new Date(Date.now() + 3600000) })).通った,
+    false,
+    '好きな時刻を置けた'
+  );
+  assert.equal(
+    (await 時刻を書く(持ち主, `groups/${団体}/changes/hoka-abc123`, 'at', 中身)).通った,
+    false,
+    'ほかの名前で置けた'
+  );
+  // 「消す」の無い部員・よその人は置けない。「消す」の役の部員は置ける
+  assert.equal((await 時刻を書く(部員, 道('i'), 'at', 中身)).通った, false, '役の無い部員が置けた');
+  assert.equal((await 時刻を書く(よその人, 道('j'), 'at', 中身)).通った, false, 'よその人が置けた');
+  assert.equal((await 読む(よその人, 道('a'))).通った, false, 'よその人が読めた');
+  await 書く('owner', `groups/${団体}/config/roles`, {
+    役: { r2: { 名: '片付け係', 部品: ['全員を見る', '消す'] } },
+    割り当て: { m1: 'r2' },
+  });
+  assert.ok((await 時刻を書く(部員, 道('k'), 'at', 中身)).通った, '「消す」の役の部員が置けない');
+});

@@ -143,6 +143,8 @@ test('全件取得は、サーバーの時刻で境目を決め、全件をそ�
     部員: 今 - 7000,
     ごみ箱: 0,
     卒業生: 0,
+    // 完全に消した知らせ（src/storeKieta.js）は、記録の境目から見る
+    消えた: 今 - 5000,
   });
   assert.ok(全部そろえた時刻 >= 今);
 });
@@ -205,7 +207,7 @@ test('起動：7 日以内なら差分だけ取る（全件を取りにいかな
     雲.置く(道.記録, 's4', 記録('s4', 今 - 1 * 日, 今 - 900));
   });
   assert.deepStrictEqual(数え.全件, [], '全件を読んでいない');
-  assert.strictEqual(数え.差分.length, 4, '記録・部員・ゴミ箱・卒業生の差分だけ');
+  assert.strictEqual(数え.差分.length, 5, '記録・部員・ゴミ箱・卒業生の差分と、完全に消した知らせだけ');
   const 一覧 = store.getState().sessions;
   assert.strictEqual(一覧.find((s) => s.id === 's2').title, '90日前の記録を直した');
   assert.ok(

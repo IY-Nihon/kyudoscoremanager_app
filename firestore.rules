@@ -570,6 +570,15 @@ service cloud.firestore {
           && canAccess(groupId)
           && request.resource.data.keys().hasOnly(['at'])
           && request.resource.data.at == request.time;
+        // 完全に消した記録の知らせ（2027-01-01 本人）。ゴミ箱から消せる人だけが、記録の id とサーバーの時刻を置く。
+        // 書き換え・消すのはできない（ほかの端末は、知らせを見たら雲に在るかを聞いてから外す。src/storeKieta.js）
+        allow create: if docId.matches('kieta-[a-z0-9]{6,40}')
+          && (isGroupOwner(groupId) || memberCan(groupId, '消す'))
+          && request.resource.data.keys().hasOnly(['at', 'ids'])
+          && request.resource.data.at == request.time
+          && request.resource.data.ids is list
+          && request.resource.data.ids.size() > 0
+          && request.resource.data.ids.size() <= 300;
       }
       // config のうち listing（紹介に載せてよいかの許可・2026-10-09）は、団体の持ち主だけが書ける。
       // 部員の端末から団体の答えを変えられないように。読むのは部員も可（画面には出さない）。src/listingConsent.js

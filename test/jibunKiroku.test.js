@@ -705,3 +705,53 @@ test('途中で切れた答えは、空の答えとして受け取らない（�
     (誤り) => 誤り.code === 'unavailable'
   );
 });
+
+test('部員（自分）：ほかの端末が完全に消した記録の知らせを見たら、中継に聞いて、雲に無い記録だけ外す（2027-01-01）', async () => {
+  const 中継 = 偽の中継((体) =>
+    体.形 === 'id'
+      ? { 記録: [{ id: 's2', archers: [自分の列()], lastModified: 時(2) }], 外す: ['s1'] }
+      : { 記録: [], 外す: [], 消えた: [], 続き: null, 境目: { 記録: 0, ごみ箱: 0 } }
+  );
+  const 戻す = 中継を差し替える(中継);
+  try {
+    const 記録 = (id, 足す) => ({
+      id,
+      lastModified: 時(2),
+      syncStatus: '同期済み',
+      archers: [自分の列()],
+      ...足す,
+    });
+    const { store, 雲, 読んだ道 } = 部員の店({
+      雲の境目: { 団体, 取り方: '中継', 記録: 時(10), 部員: 0, ごみ箱: 時(5), 卒業生: 0 },
+      全部そろえた時刻: Date.now(),
+      sessions: [記録('s1'), 記録('s2'), 記録('s3'), 記録('s4', { syncStatus: '未同期' })],
+    });
+    雲.置く(印の道, 'kieta-abc123', {
+      at: 雲.api.Timestamp.fromMillis(時(20)),
+      ids: ['s1', 's2', 's4', 'hoka'],
+    });
+    await store.getState().syncSessions();
+    await 待つ(50);
+    const id頼み = 中継.呼んだ.filter((一つ) => 一つ.体.形 === 'id' && 一つ.体.ids.includes('s1'));
+    assert.deepStrictEqual(
+      id頼み.map((一つ) => 一つ.体.ids),
+      [['s1', 's2']],
+      '手元に在って送るものの無い記録だけを、1 回で聞く'
+    );
+    assert.deepStrictEqual(
+      store
+        .getState()
+        .sessions.map((r) => r.id)
+        .sort(),
+      ['s2', 's3', 's4']
+    );
+    assert.ok(!読んだ道.includes(記録の道), '部員（自分）が雲の記録を直接読んだ');
+    assert.strictEqual(store.getState().雲の境目.消えた, 時(20));
+    // 同じ知らせで、もう一度は聞かない
+    await store.getState().syncSessions();
+    await 待つ(50);
+    assert.strictEqual(中継.呼んだ.filter((一つ) => (一つ.体.ids || []).includes('s2')).length, 1);
+  } finally {
+    戻す();
+  }
+});

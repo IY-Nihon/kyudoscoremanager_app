@@ -26,6 +26,7 @@ const {
   記録の射手を整える,
 } = require('./storeShared');
 const { toMillis } = require('./syncRules');
+const { 完全に消したと知らせる } = require('./storeKieta');
 
 const 断られたか = (誤り) => String((誤り && 誤り.code) || '').includes('permission-denied');
 const 場所 = (団体, 置き場, id) => Firestore.doc(Firebaseの器.db, `groups/${団体}/${置き場}`, id);
@@ -224,7 +225,7 @@ async function 移しを送る(書く, 状態, 団体, ids) {
 
 /**
  * ゴミ箱の記録を、雲から完全に消す。捨てたことをまだ送れていない記録は、雲では記録の置き場に在るので、そちらも消す。
- * そのときは、いったんゴミ箱へ移してから消す。30 日より前の記録が消えたことは、ほかの端末にはゴミ箱の便りでしか届かない
+ * そのときは、いったんゴミ箱へ移してから消す。開いているほかの端末には、消えたことがゴミ箱の便りで届く
  * @param {object[]} ごみ箱 消す前の手元のゴミ箱
  */
 function 雲から完全に消す(団体, ids, ごみ箱) {
@@ -241,7 +242,9 @@ function 雲から完全に消す(団体, ids, ごみ箱) {
   }
   ids.forEach((id) => 消す.delete(場所(団体, 'trash', id)));
   移す.commit().catch(() => {});
-  return 消す.commit();
+  const 消した = 消す.commit();
+  完全に消したと知らせる(団体, ids); // 閉じている端末には、これで届く
+  return 消した;
 }
 
 module.exports = { 移しを送る, 捨てた形, 戻した形, 移す前の写しか, 雲から完全に消す };
