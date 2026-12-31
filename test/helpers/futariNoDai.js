@@ -7,6 +7,46 @@
 const { mock } = require('node:test');
 const { サーバーを作る, 端末を作る } = require('./futariKumo');
 const { ストアを用意する } = require('./storeHarness');
+const Module = require('module');
+const path = require('path');
+const SRC = path.resolve(__dirname, '../../src') + path.sep;
+
+/**
+ * src の部品を、端末ごとに別々に読み込む。storeHarness は店のファイルだけを読み直すので、2 台目を開くと、1 台目が動きながら
+ * 読み込む部品（関数の中の require）は 2 台目のものになり、1 台目で直したことが 2 台目の店に入っていた（2027-01-01）
+ */
+const 部品の表 = new WeakMap(); // 読み込んだ部品 → その端末の表（場所 → 部品）
+let 開いている表 = null;
+// @ts-ignore
+const 元の読み込み = Module._load;
+// @ts-ignore
+Module._load = function (要求, 親, ...残り) {
+  const 表 = (親 && 部品の表.get(親)) || 開いている表;
+  if (!表) return 元の読み込み.call(this, 要求, 親, ...残り);
+  // @ts-ignore
+  const 場所 = Module._resolveFilename(要求, 親, ...残り);
+  if (表.has(場所)) return 表.get(場所).exports;
+  // 偽物（親の無い部品）は、storeHarness が置いたものをそのまま使う
+  if (!場所.startsWith(SRC) || !/\.js$/.test(場所) || (require.cache[場所] && 偽物か(場所)))
+    return 元の読み込み.call(this, 要求, 親, ...残り);
+  const 部品 = new Module(場所, 親);
+  表.set(場所, 部品);
+  部品の表.set(部品, 表);
+  // @ts-ignore
+  部品.load(場所);
+  return 部品.exports;
+};
+const 偽物か = (場所) => 場所.includes('__偽物__') || /[\\/]src[\\/](db|alertBridge)\.js$/.test(場所);
+function 端末の店を用意する(口) {
+  開いている表 = new Map();
+  try {
+    const 出 = ストアを用意する(口);
+    for (const [場所, 部品] of Object.entries(require.cache)) if (偽物か(場所)) 開いている表.set(場所, 部品);
+    return 出;
+  } finally {
+    開いている表 = null;
+  }
+}
 require('./jibunNoNiseChukei').置く();
 
 const 団体 = '100001';
@@ -81,7 +121,7 @@ async function 二台(種 = 1) {
   const 開く = async (番) => {
     const 前 = 機[番];
     const 口 = 前 ? 前.口 : 端末を作る(サーバー, 乱);
-    const 出 = ストアを用意する(口);
+    const 出 = 端末の店を用意する(口);
     if (前) {
       for (const [鍵, 値] of 前.控え) 出.保存領域.set(鍵, 値);
       await 出.store.persist.rehydrate();

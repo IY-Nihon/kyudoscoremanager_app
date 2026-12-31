@@ -24,6 +24,7 @@ const {
   名簿へ書く形,
   直した項目を控える,
   直した項目の控えを外す,
+  直した項目が届いた,
 } = require('./storeShared');
 const 学 = require('./gakunen');
 const 区 = require('./kubun');
@@ -304,8 +305,8 @@ function 直した人を送る(書く, 状態, 部員ID, 名) {
   } else 送り = Firestore.updateDoc(文書, 送る形);
   return 送り
     .then(() => {
-      届いた人を同期済みに(書く, [部員]);
-      if (控え) 直した項目の控えを外す(書く, 状態, 部員ID, 控え.回, 直した人の置き場);
+      if (控え) 直した項目が届いた(書く, 状態, 'members', 部員ID, 控え.回, 直した人の置き場);
+      else 届いた人を同期済みに(書く, [部員]);
     })
     .catch((誤り) => {
       if (控え && String((誤り && 誤り.code) || '').includes('not-found') && 状態().activeGroupId === 団体) {
