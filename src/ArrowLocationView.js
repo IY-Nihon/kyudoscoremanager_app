@@ -9,6 +9,9 @@ import { View, Text, StyleSheet } from './rn';
 
 import { useストアの一部 } from './storeSlice';
 
+/** 欄の外に置かれた矢（2026-12-31 より前）も、端に寄せて見えるようにする。点の半分の大きさだけ内側に収める */
+export const 見える所 = (位置, 大きさ, 点の半分) => Math.max(点の半分, Math.min(大きさ - 点の半分, 位置));
+
 export const ArrowLocationView = ({ arrowLocations = [], size = 200, targetType, hideNumbers = false }) => {
   const { arrowTargetType: storeTargetType } = useストアの一部(['arrowTargetType']);
   const arrowTargetType = targetType || storeTargetType;
@@ -111,8 +114,8 @@ export const ArrowLocationView = ({ arrowLocations = [], size = 200, targetType,
         if (!loc) return null;
 
         // 正規化座標からピクセル位置に変換 (的のスケールに正確に合わせる)
-        const posX = radius + loc.x * targetRadius;
-        const posY = radius + loc.y * targetRadius;
+        const posX = 見える所(radius + loc.x * targetRadius, size, markerSize / 2);
+        const posY = 見える所(radius + loc.y * targetRadius, size, markerSize / 2);
 
         const isHit = loc.mark === '○';
         const shotIndex = loc.shotIndex !== undefined ? loc.shotIndex : idx;

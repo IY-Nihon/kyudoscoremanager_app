@@ -20,6 +20,7 @@ import {
 import { Ionicons } from './ionicons-only';
 import { 的の読み, 矢所を言葉に } from './yomiage';
 import { 読み上げの知らせ } from './YomiageBuhin';
+import { 見える所 } from './ArrowLocationView';
 
 import { useストアの一部 } from './storeSlice';
 
@@ -98,6 +99,10 @@ export const ArrowLocationPopover = ({
   const [previewPos, setPreviewPos] = useState(null);
   // タッチ操作中はマウスの合成イベント（ゴーストクリック等）を無視するためのフラグ
   const isTouchDraggingRef = useRef(false);
+  // 指で触れた時刻。軽く押して離すと、ブラウザがそのあとにマウスの合図（mousemove・mouseup）も送ってくる。受けると
+  // 同じ矢所を 2 回置き、取り消しが 2 回要った（2026-12-31）
+  const 触れた時刻 = useRef(0);
+  const 指のあとの合図か = () => isTouchDraggingRef.current || Date.now() - 触れた時刻.current < 1000;
   // キーボードで置いたときの読み上げ
   const [置いた知らせ, 置いた知らせを置く] = useState('');
   // 開き直したとき・別のますで開いたときは、前の仮の点（指でなぞっていた下絵）を残さない
@@ -111,11 +116,13 @@ export const ArrowLocationPopover = ({
   const extractPageCoords = (event) => {
     const ne = event.nativeEvent || event;
     const touch = (ne.touches && ne.touches[0]) || (ne.changedTouches && ne.changedTouches[0]);
-    let pageX = ne.pageX ?? (touch ? touch.pageX : undefined);
-    let pageY = ne.pageY ?? (touch ? touch.pageY : undefined);
+    // 指の合図は、触れた点（touches・changedTouches）から読む。WebKit（iPhone）は合図そのものの pageX を 0 にするので、
+    // 前はそちらを先に見て「画面の左上」と取り違えた。軽く押したときは、あとから来るマウスの合図で置き直されていたが、
+    // なぞって離すと ○ は置けず、× は左上のずれた所に入った（2026-12-31）
+    const 点 = touch || ne;
+    let { pageX, pageY } = 点;
     if (pageX === undefined || pageY === undefined) {
-      const clientX = ne.clientX ?? (touch ? touch.clientX : undefined);
-      const clientY = ne.clientY ?? (touch ? touch.clientY : undefined);
+      const { clientX, clientY } = 点;
       if (clientX !== undefined && clientY !== undefined) {
         const 巻き = 巻いた量();
         pageX = clientX + 巻き.x;
@@ -142,8 +149,11 @@ export const ArrowLocationPopover = ({
     const relativeX = posX - touchAreaRadius;
     const relativeY = posY - touchAreaRadius;
 
-    const normalizedX = relativeX / targetRadius;
-    const normalizedY = relativeY / targetRadius;
+    // 指は欄の外まで滑らせて離せる。外の値のまま置くと、点が欄の外に描かれて見えない（分析の的でも）。端に収める（2026-12-31）
+    const 端 = touchAreaRadius / targetRadius;
+    const 収める = (数) => Math.max(-端, Math.min(端, 数));
+    const normalizedX = 収める(relativeX / targetRadius);
+    const normalizedY = 収める(relativeY / targetRadius);
 
     const distance = Math.sqrt(normalizedX ** 2 + normalizedY ** 2);
     const isInside = distance <= 1.0;
@@ -207,19 +217,19 @@ export const ArrowLocationPopover = ({
 
   // --- マウス操作: 動かすたびに追従プレビュー、マウスを離した位置で確定 ---
   const handleMouseMove = (event) => {
-    if (isTouchDraggingRef.current) return; // タッチ操作中はマウスの合成イベントを無視
+    if (指のあとの合図か()) return; // タッチ操作中とその直後は、マウスの合成イベントを無視
     const { pageX, pageY } = extractPageCoords(event);
     const result = getNormalizedPosition(pageX, pageY);
     if (result) setPreviewPos(result);
   };
 
   const handleMouseLeave = () => {
-    if (isTouchDraggingRef.current) return;
+    if (指のあとの合図か()) return;
     setPreviewPos(null);
   };
 
   const handleMouseUp = (event) => {
-    if (isTouchDraggingRef.current) return;
+    if (指のあとの合図か()) return;
     const { pageX, pageY } = extractPageCoords(event);
     const result = getNormalizedPosition(pageX, pageY);
     if (!result) return;
@@ -248,6 +258,7 @@ export const ArrowLocationPopover = ({
     }
     setPreviewPos(null);
     isTouchDraggingRef.current = false;
+    触れた時刻.current = Date.now();
   };
 
   // 指を離す前に取り消された（着信・画面の端からのなぞり・通知など）。置かずに仮の点だけ消す。
@@ -255,6 +266,7 @@ export const ArrowLocationPopover = ({
   const handleTouchCancel = () => {
     setPreviewPos(null);
     isTouchDraggingRef.current = false;
+    触れた時刻.current = Date.now();
   };
 
   // 的のレンダリング
@@ -423,8 +435,8 @@ export const ArrowLocationPopover = ({
           const isCurrent = idx === shotIndex;
 
           // 正規化座標からピクセル座標へ逆変換
-          const posX = touchAreaRadius + loc.x * targetRadius;
-          const posY = touchAreaRadius + loc.y * targetRadius;
+          const posX = 見える所(touchAreaRadius + loc.x * targetRadius, touchAreaSize, 12);
+          const posY = 見える所(touchAreaRadius + loc.y * targetRadius, touchAreaSize, 12);
 
           // 的中は緑系、外れは赤・オレンジ系にする
           const markerBgColor = isHit
