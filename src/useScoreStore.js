@@ -1569,6 +1569,7 @@ const useScoreStore = zustand.create()(
               });
             }
             const 団体の帳面 = await Firestore.getDoc(Firestore.doc(Firebaseの器.db, 'groups', 団体));
+            if (状態().activeGroupId !== 団体) return;
             if (団体の帳面.exists()) {
               const 団体の中身 = 団体の帳面.data();
               if (団体の中身.groupName) 書く({ activeGroupName: 団体の中身.groupName });

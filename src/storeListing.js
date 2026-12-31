@@ -52,7 +52,8 @@ const 掲載の操作 = (書く, 状態) => {
     const { activeGroupId, activeRole, isNetworkOnline } = 状態();
     if (!activeGroupId || activeRole !== 'group' || !isNetworkOnline || !Firebaseの器.db) return null;
     const 帳面 = await 区切って待つ(Firestore.getDoc(文書(activeGroupId)));
-    if (!帳面) return null;
+    // 待つあいだに別の団体へ入り直していたら使わない（前の団体の聞いた回数を、新しい団体の雲に書いていた。12/31）
+    if (!帳面 || 状態().activeGroupId !== activeGroupId) return null;
     const 許可 = 店の形(activeGroupId, 帳面.exists() ? 帳面.data() : {});
     書く({ 掲載の許可: 許可 });
     return 許可;
@@ -67,6 +68,7 @@ const 掲載の操作 = (書く, 状態) => {
       console.error('[Store] 掲載の許可を送れませんでした:', 誤り);
       return false;
     }
+    if (状態().activeGroupId !== activeGroupId) return false;
     書く({ 掲載の許可: Object.assign({}, いまの許可() || { 団体ID: activeGroupId }, 足すもの) });
     return true;
   };

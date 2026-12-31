@@ -168,6 +168,36 @@ test('A6 同期の途中で別の団体へ入り直したら、その同期は�
   assert.ok(!雲.値(`groups/200002/sessions`, 's1'), '前の団体の記録を新しい団体の置き場へ書いた');
 });
 
+test('A6 団体の名前・掲載の許可を読んでいるあいだに別の団体へ入り直したら、前の団体のものを新しい団体に入れない（2026-12-31）', async () => {
+  const { store, 雲 } = 用意('group');
+  const 次の団体 = '200002';
+  雲.置く('groups', 団体, { groupName: '前の団体' });
+  雲.置く(`groups/${団体}/config`, 'listing', { 聞いた回数: 3 });
+  const 元 = 雲.api.getDoc;
+  /** その道の文書を読み終えたところで、別の団体へ移る */
+  const 読み終わりに移る = async (道の終わり, する) => {
+    store.setState({ activeGroupId: 団体, activeGroupName: '前の団体' });
+    let 移った = false;
+    雲.api.getDoc = async (文書) => {
+      const 返り = await 元(文書);
+      if (!移った && [文書.道, 文書.path, 文書.id].some((x) => String(x || '').endsWith(道の終わり))) {
+        移った = true;
+        store.setState({ activeGroupId: 次の団体, activeGroupName: '新しい団体', 掲載の許可: null });
+      }
+      return 返り;
+    };
+    await する();
+    雲.api.getDoc = 元;
+    assert.ok(移った, '移る所を通っていない');
+  };
+  await 読み終わりに移る(団体, () => store.getState().listenToConfig());
+  assert.equal(store.getState().activeGroupName, '新しい団体');
+
+  await 読み終わりに移る('listing', () => store.getState().掲載の札を開いた時に確かめる());
+  assert.equal(雲.値(`groups/${次の団体}/config`, 'listing'), undefined, '新しい団体の雲に書いた');
+  assert.equal(store.getState().掲載の札, false);
+});
+
 test('見るだけの役に替わった端末は、送れていない記録を送らずに残す。役を戻すと送る（11/19 本人）', async () => {
   const { store, 雲 } = 用意('member');
   store.setState({
