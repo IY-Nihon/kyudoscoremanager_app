@@ -1669,3 +1669,44 @@ test('進級：600 人の学年と「済んだ」の印を 1 回で書ける（�
   const 運営の = await 一括で書く(部員, 進級(3));
   assert.ok(運営の.通った, '運営の役の人で書けない：' + JSON.stringify(運営の).slice(0, 300));
 });
+
+test('お問い合わせは 2 分に 1 件まで。送った時刻の控えは、ずらす・消す・ほかの人のを触ることができない（2027-01-01）', async () => {
+  await 団体を用意する();
+  const 控え = `rate_limits/${持ち主.uid}`;
+  let 番 = 0;
+  const 問い合わせ = () => ({
+    道: `inquiries/k${++番}`,
+    中身: { email: '', content: '質問です', createdAt: new Date(), groupId: 団体 },
+  });
+  const 送る = () => 一括で書く(持ち主, [問い合わせ(), { 道: 控え, 中身: {}, 時刻の欄: 'inquiryAt' }]);
+  assert.ok((await 送る()).通った, '1 件目が断られた');
+  assert.equal((await 送る()).通った, false, '続けて 2 件目が通った');
+  // 控えを今にせずに送る・昔の時刻にずらす・消す
+  assert.equal((await 一括で書く(持ち主, [問い合わせ()])).通った, false, '控えなしで送れた');
+  const 前 = (秒) => new Date(Date.now() - 秒 * 1000);
+  assert.equal((await 書く(持ち主, 控え, { inquiryAt: 前(600) })).通った, false, '昔の時刻にずらせた');
+  assert.equal((await 書く(持ち主, 控え, {})).通った, false, '控えの時刻を消せた');
+  assert.equal((await 消す(持ち主, 控え)).通った, false, '控えを消せた');
+  assert.equal((await 読む(部員, 控え)).通った, false, 'ほかの人の控えを読めた');
+  assert.equal((await 時刻を書く(部員, 控え, 'inquiryAt', {})).通った, false, 'ほかの人の控えを書けた');
+  // 100 秒前なら断り、130 秒前なら通る
+  await 書く('owner', 控え, { inquiryAt: 前(100) });
+  assert.equal((await 送る()).通った, false, '100 秒で 2 件目が通った');
+  await 書く('owner', 控え, { inquiryAt: 前(130) });
+  assert.ok((await 送る()).通った, '130 秒たっても送れない');
+});
+
+test('ホームページへの掲載の答えは、設定を変えられる役の部員でも書けない（2027-01-01）', async () => {
+  await 団体を用意する();
+  await 書く('owner', `groups/${団体}/config/roles`, {
+    役: { r_settei: { 名: '設定の係', 部品: ['見る', '付ける', '設定'] } },
+    割り当て: { m1: 'r_settei' },
+  });
+  assert.ok(
+    (await 書く(部員, `groups/${団体}/config/app_settings`, { groupType: 'koukou' }, { merge: true })).通った,
+    '設定のある役の人が設定を変えられない'
+  );
+  assert.equal((await 書く(部員, `groups/${団体}/config/listing`, { ok: true })).通った, false);
+  assert.ok((await 読む(部員, `groups/${団体}/config/listing`)).状態 !== 403, '部員が読めない');
+  assert.ok((await 書く(持ち主, `groups/${団体}/config/listing`, { ok: true })).通った, '団体が書けない');
+});

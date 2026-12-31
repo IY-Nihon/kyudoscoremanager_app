@@ -462,3 +462,33 @@ test('S8：決まりの外の形は断る（長い枝・知らない入れ物・
   // 消すのは今までどおりできる
   assert.ok((await 消す(甲, `live_sessions/${団の枝}/練習`)).通った, '消せない');
 });
+
+test('ログインしていない人は、どの入れ物も読み書きできない。短い枝の名はログインしていても断る（2027-01-01）', async () => {
+  // 入れ物の名は決まりから読む（入れ物を足したときに、この検査へ足し忘れない）
+  const 決まり = JSON.parse(readFileSync(path.join(倉庫, 'database.rules.json'), 'utf8')).rules;
+  const 入れ物たち = Object.keys(決まり).filter((鍵) => !鍵.startsWith('.'));
+  assert.ok(入れ物たち.length >= 8, '入れ物を決まりから読めない');
+  // 端末から読めない入れ物（写しの書き手・配った団体の印）
+  const 読めない = ['live_view_editors', 'live_limit_groups'];
+  for (const 入れ物 of 入れ物たち) {
+    const 道 = `${入れ物}/${団の枝}`;
+    assert.equal((await 読む(null, 道)).通った, false, `${入れ物} を、ログインなしで読めた`);
+    assert.equal((await 読む(null, 入れ物)).通った, false, `${入れ物} の全体を、ログインなしで読めた`);
+    assert.equal((await 読む(甲, 入れ物)).通った, false, `${入れ物} の全体を読めた`);
+    assert.equal((await 読む(甲, 道)).通った, !読めない.includes(入れ物), `${入れ物} の読めるかどうかが違う`);
+    assert.equal((await 読む(甲, `${入れ物}/${'g'.repeat(19)}`)).通った, false, `${入れ物} の短い枝を読めた`);
+  }
+  // 書くほう：同じ書き方がログインしていれば通り、していなければ断られる
+  const 短い枝 = 'g'.repeat(19);
+  for (const [道, 値] of [
+    [(枝) => `live_sessions/${枝}/練習/state`, { status: 'active' }],
+    [(枝) => `live_groups/${枝}`, true],
+    [(枝) => `live_limits/${枝}`, 後で()],
+  ]) {
+    assert.equal((await 置く(null, 道(団の枝), 値)).通った, false, `${道(団の枝)} に、ログインなしで書けた`);
+    assert.equal((await 置く(甲, 道(短い枝), 値)).通った, false, `${道(短い枝)} に書けた`);
+    assert.ok((await 置く(甲, 道(団の枝), 値)).通った, `${道(団の枝)} に書けない`);
+    assert.equal((await 消す(null, 道(団の枝))).通った, false, `${道(団の枝)} を、ログインなしで消せた`);
+    await 置く('owner', '', null);
+  }
+});
