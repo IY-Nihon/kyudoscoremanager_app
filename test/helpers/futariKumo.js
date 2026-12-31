@@ -260,12 +260,13 @@ function 端末を作る(サーバー, 乱) {
           update: (...a) => 操作.push(op.update(...a)),
           delete: (...a) => 操作.push(op.delete(...a)),
         });
-        if (!操作.length) return 返り;
+        if (!読んだ.length && !操作.length) return 返り;
         await 待つ(往復());
         await 閉じたら止まる();
         if (!自.電波) throw 誤り('unavailable');
+        // 書かずに読んだだけの文書も、送る瞬間に変わっていないかを確かめる（本物の VerifyMutation と同じ）
         if (読んだ.some(([r, v]) => サーバー.表(r.道).get(r.id) !== v)) continue;
-        サーバー.届く(操作);
+        if (操作.length) サーバー.届く(操作);
         return 返り;
       }
       throw 誤り('aborted');

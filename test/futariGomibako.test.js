@@ -260,3 +260,99 @@ for (const id of ['近い', '古い'])
       }
   }
 );
+
+/** 雲にも、2 台の履歴とゴミ箱にも無く、送り残しも無いこと */
+const どこにも無い = (台, id, 文 = '') => {
+  for (const 置き場 of ['sessions', 'trash']) {
+    assert.ok(!台.雲(置き場).has(id), `${文}雲：${置き場} に在る`);
+    for (const 番 of [0, 1])
+      assert.ok(!台.店(番)[置き場].some((記録) => 記録.id === id), `${文}端末${番}：${置き場} に在る`);
+  }
+  for (const 番 of [0, 1]) {
+    assert.strictEqual(台.店(番).countUnsynced(), 0, `${文}端末${番}：送り残し`);
+    assert.deepStrictEqual(台.店(番).直した項目の控え, {}, `${文}端末${番}：控えが残っている`);
+  }
+};
+for (const id of ['近い', '古い'])
+  for (const 開き直すか of [false, true])
+    二台で(
+      `ほかの端末が完全に消した記録を、圏外だった端末があとから消しても、ゴミ箱に戻らない（${id}記録${開き直すか ? '・開き直す' : ''}）`,
+      async (台) => {
+        押す(台, 0, id, 2, '○'); // 送れていない直しごと圏外になる
+        台.電波を切る(0);
+        台.店(1).deleteSession(id);
+        await 進める(2000);
+        台.店(1).deleteTrashItems([id]);
+        await 進める(2000);
+        台.店(0).deleteSession(id);
+        await 進める(1000);
+        if (開き直すか) {
+          台.閉じる(0);
+          await 台.開く(0);
+        }
+        台.電波を戻す(0);
+        await 進める(20000);
+        どこにも無い(台, id);
+      }
+    );
+
+二台で(
+  '閉じているあいだに完全に消された古い記録が履歴に残っていて、それを消しても、ゴミ箱に戻らない',
+  async (台) => {
+    台.閉じる(0);
+    台.店(1).deleteSession('古い');
+    await 進める(2000);
+    台.店(1).emptyTrash();
+    await 進める(2000);
+    await 台.開く(0);
+    await 進める(8000);
+    assert.ok(台.記録(0, '古い'), '前提：30 日より前の記録は、全件のそろえ直しまで履歴に残る');
+    台.店(0).deleteSession('古い');
+    await 進める(5000);
+    どこにも無い(台, '古い');
+  }
+);
+
+二台で(
+  'まだ雲に送れていない記録は、圏外で消す・戻す・消すと押しても、ゴミ箱に残る（消えたものと取り違えない）',
+  async (台) => {
+    台.電波を切る(0);
+    台.store(0).setState({
+      archers: [
+        { id: 'z1', memberId: 'm1', name: '人1', gender: '男子', grade: 1, marks: ['○', '', '', ''] },
+      ],
+      shotsPerRound: 4,
+    });
+    台.店(0).saveSession('圏外の記録', '', true, [], {});
+    const { id } = 台.店(0).sessions.find((記録) => 記録.title === '圏外の記録');
+    await 進める(500);
+    assert.ok(台.溜まりを失う(0).length > 0, '前提：まだ送れていない');
+    台.店(0).deleteSession(id);
+    await 進める(500);
+    台.店(0).restoreSession(id);
+    await 進める(500);
+    押す(台, 0, id, 1, '×');
+    await 進める(1500);
+    台.店(0).deleteSession(id);
+    await 進める(500);
+    台.閉じる(0);
+    await 台.開く(0);
+    台.電波を戻す(0);
+    await 進める(20000);
+    assert.ok(台.雲('trash').has(id), '雲：どこにも無い');
+    確かめる(台, id, 'ゴミ箱', { 題: '圏外の記録', 印: '○×__' });
+  }
+);
+
+二台で('完全に消されたのと、圏外で戻したのが重なったら、戻した記録が残る（前と同じ）', async (台) => {
+  台.店(1).deleteSession('近い');
+  await 進める(3000);
+  台.電波を切る(0);
+  台.店(0).restoreSession('近い');
+  台.店(1).deleteTrashItems(['近い']);
+  await 進める(3000);
+  台.電波を戻す(0);
+  await 進める(20000);
+  assert.ok(台.雲('sessions').has('近い'));
+  for (const 番 of [0, 1]) assert.ok(台.記録(番, '近い'), '端末' + 番);
+});

@@ -382,7 +382,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         // 雲のゴミ箱の便りでゴミ箱にも戻ることがあり、そのまま消すとゴミ箱に同じ記録が 2 つ並んだ（E2E のゴミ箱の巡りが
         // 重いときに iPhone で落ちた。次の雲の便りまで 2 行のまま）
         ...(前.trash || []).filter((記録) => 記録 && !消えるid.includes(記録.id)),
-        ...消す記録.map(捨てた形),
+        ...消す記録.map(捨てた形(状態)),
       ],
     }));
     移しを送っておく(書く, 状態, 消えるid, 'Delete Session');
@@ -397,7 +397,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     書く((前) => ({
       trash: 残す(前.trash),
       // 同じ id が手元にも残っていれば（未同期のまま別の端末で捨てられた）入れ替える。足すと二重になる
-      sessions: [...戻す記録.map(戻した形), ...残す(前.sessions)],
+      sessions: [...戻す記録.map(戻した形(状態)), ...残す(前.sessions)],
       // 戻したなら、完全に消した控えからも外す。残っていると画面に出なくなる
       permanentlyDeleted: Object.fromEntries(
         Object.entries(前.permanentlyDeleted || {}).filter(([id]) => !戻るid.includes(id))

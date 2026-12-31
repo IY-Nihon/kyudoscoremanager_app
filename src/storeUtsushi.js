@@ -30,16 +30,34 @@ const { toMillis } = require('./syncRules');
 const 断られたか = (誤り) => String((誤り && 誤り.code) || '').includes('permission-denied');
 const 場所 = (団体, 置き場, id) => Firestore.doc(Firebaseの器.db, `groups/${団体}/${置き場}`, id);
 
+/**
+ * 消す・戻すを押したときに、雲に在ったと分かっている記録か（印は 雲に在った。端末の中だけ）。送るときに雲のどちらの
+ * 置き場にも無ければ、ほかの端末が完全に消している。圏外で付けてまだ送れていない記録と取り違えると、消すつもりの無い記録が
+ * 消えるので、分からないときは付けない（戻したばかりの記録は、直した項目の控えがあっても、雲に在ったとは限らない）
+ */
+const 雲に在ったか = (状態, 記録) =>
+  !!記録.雲に在った ||
+  記録.syncStatus === '同期済み' ||
+  (!記録.pendingDelete && !記録.pendingRestore && !!(状態().直した項目の控え || {})[記録.id]);
 /** 捨てた記録の、手元のゴミ箱に置く形。捨てた時刻は、一覧の並びと、ゴミ箱に何日あるかに使う */
-function 捨てた形(記録) {
+const 捨てた形 = (状態) => (記録) => {
   const { pendingRestore: _戻し待ち, 送れない: _送れない, ...残り } = 記録;
-  return Object.assign(残り, { syncStatus: '未同期', pendingDelete: true, deletedAt: Date.now() });
-}
+  return Object.assign(残り, {
+    syncStatus: '未同期',
+    pendingDelete: true,
+    deletedAt: Date.now(),
+    雲に在った: 雲に在ったか(状態, 記録),
+  });
+};
 /** 戻した記録の、手元の履歴に置く形 */
-function 戻した形(記録) {
+const 戻した形 = (状態) => (記録) => {
   const { pendingDelete: _捨て待ち, deletedAt: _捨てた時刻, ...残り } = 記録;
-  return Object.assign(残り, { syncStatus: '未同期', pendingRestore: true });
-}
+  return Object.assign(残り, {
+    syncStatus: '未同期',
+    pendingRestore: true,
+    雲に在った: 雲に在ったか(状態, 記録),
+  });
+};
 
 /** その記録の、まだ雲へ送れていない移し（捨てた・戻した）。無ければ null */
 function 移し待ち(状態, 団体, id) {
@@ -68,7 +86,14 @@ const 移す前の写しか = (置き場, 文書) => {
  * @param {number} [捨てた時刻] 手元で捨てた時刻
  */
 function 移した先の形(先, 中身, 捨てた時刻) {
-  const { pendingDelete: _1, pendingRestore: _2, 送れない: _3, deletedAt: _4, ...残り } = 中身;
+  const {
+    pendingDelete: _1,
+    pendingRestore: _2,
+    送れない: _3,
+    deletedAt: _4,
+    雲に在った: _5,
+    ...残り
+  } = 中身;
   const 今 = Firestore.serverTimestamp();
   return Object.assign(
     残り,
@@ -107,7 +132,11 @@ async function まとめて移す(状態, 団体, ids, 直しを重ねるか) {
           ? 直しを重ねた中身(記録, 控え, 雲の)
           : 雲の || 雲へ書く記録(JSON.parse(JSON.stringify(記録))); // 雲にまだ無い（圏外で付けて、送る前に消した・戻した）
         const 元の時刻 = 元の.exists() ? toMillis(元の.data().lastModified) : null;
-        return { 記録, 元, 先, 中身, 控え, 元の時刻, 書くか: !もう移った || 重ねるか };
+        // 雲に在ったのに、どちらの置き場にも無い。ほかの端末が完全に消したので、ゴミ箱に入れ直さない。戻すほうは、
+        // 戻した人の手元の中身で入れ直す（前と同じ）
+        const 消えていた = !雲の && 先 === 'trash' && !!記録.雲に在った;
+        const 書くか = !消えていた && (!もう移った || 重ねるか);
+        return { 記録, 元, 先, 中身, 控え, 元の時刻, 消えていた, 書くか };
       })
     );
     for (const { 記録, 元, 先, 中身, 書くか } of 移した) {
@@ -121,7 +150,7 @@ async function まとめて移す(状態, 団体, ids, 直しを重ねるか) {
   return 移した;
 }
 
-/** 移し終えたものを、手元でも同期済みにし、雲の中身に合わせる */
+/** 移し終えたものを、手元でも同期済みにし、雲の中身に合わせる。雲から消えていたものは、手元からも外す */
 function 移したものを手元に入れる(書く, 状態, 団体, 移した) {
   if (状態().activeGroupId !== 団体) return;
   const 表 = new Map(移した.map((一件) => [`${一件.先}/${一件.記録.id}`, 一件]));
@@ -134,7 +163,8 @@ function 移したものを手元に入れる(書く, 状態, 団体, 移した)
         // 戻した記録は、続けて 直した項目を送る が送る
         const 控え = (前.直した項目の控え || {})[一つ.id];
         if (控え && 先 === 'trash' && 控え.回 !== (一件.控え || {}).回) return 一つ;
-        const { [印]: _外す, ...残り } = 一つ;
+        if (一件.消えていた) return null;
+        const { [印]: _外す, 雲に在った: _在った, ...残り } = 一つ;
         if (控え && 先 === 'sessions') return 残り;
         const 雲の = 記録の日時を数に(一件.中身);
         const { lastModified, deletedAt } = 一つ;
@@ -146,7 +176,10 @@ function 移したものを手元に入れる(書く, 状態, 団体, 移した)
           syncStatus: '同期済み',
         });
       });
-    return { trash: 直す('trash', 'pendingDelete'), sessions: 直す('sessions', 'pendingRestore') };
+    return {
+      trash: 直す('trash', 'pendingDelete').filter(Boolean),
+      sessions: 直す('sessions', 'pendingRestore'),
+    };
   });
   for (const { 記録, 先, 控え } of 移した) {
     if (控え) 直した項目の控えを外す(書く, 状態, 記録.id, 控え.回);
@@ -177,7 +210,7 @@ async function 移しを送る(書く, 状態, 団体, ids) {
       return まとめて移す(状態, 団体, 組, false);
     });
     移したものを手元に入れる(書く, 状態, 団体, 移した);
-    return 移した.length;
+    return 移した.filter((一件) => 一件.書くか).length;
   };
   const 組たち = [];
   const 一組の数 = 部員か ? 1 : 50;
