@@ -1437,6 +1437,43 @@ test('ライブ：閉じて開き直してもライブへ戻り、終わって�
 });
 
 /**
+ * 保存の窓を開いているあいだに、ほかの端末がそのライブを保存した（2026-12-31）。
+ * 前は記録表だけが空になって窓が残り、そのまま「保存」を押すと 0 人の記録が履歴に入った
+ */
+test('ライブ：保存の窓を開いているあいだにほかの端末で保存されたら、窓を閉じて知らせる', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const ライブ名 = ライブ名を作る('hozonmado');
+  const 器 = await browser.newContext({ viewport: { width: 1000, height: 800 }, locale: 'ja-JP' });
+  const A = await 器.newPage();
+  await 入る(A);
+  await 射手を立てる(A, 2);
+  await ライブを始める(A, ライブ名);
+  await A.getByText('終了・保存', { exact: true }).click();
+  const 出欠 = A.getByText('出欠を確定して次へ', { exact: true });
+  const 保存の窓 = A.getByText('練習記録の保存', { exact: true });
+  await expect(出欠.or(保存の窓).first()).toBeVisible({ timeout: 20_000 });
+  if (await 出欠.isVisible()) await 出欠.click();
+  await expect(保存の窓).toBeVisible({ timeout: 20_000 });
+
+  // ほかの端末が保存したときと同じ印を置く
+  expect(ライブの枝, '枝の名前が取れていない').toBeTruthy();
+  expect(
+    await 管理で置く(`/live_sessions/${ライブの枝}/${ライブ名}`, {
+      state: { status: 'finished', timestamp: Date.now() },
+    }),
+    '終わった印を置けない'
+  ).toBeNull();
+  await expect(A.getByText('記録表が空になったので、保存をやめました', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(保存の窓).toHaveCount(0);
+  await expect.poll(async () => (await 一射目たち(A)).length).toBe(0);
+  await 器.close();
+});
+
+/**
  * よその団体のライブに、もらったリンクで入ったあと（2026-12-25）。
  * 前は、ライブが終わっても「よその団体」の印と相手の記録表が残り、自分の記録の「終了・保存」が断られ続けたり、
  * 相手の記録を自分の団体の記録として保存できたりした

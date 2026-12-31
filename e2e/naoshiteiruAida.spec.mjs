@@ -17,17 +17,28 @@ import {
   確かに打つ,
 } from './helpers.mjs';
 import { fromFields, req, setDoc, 検証のパスワード } from '../scripts/fb-rest.mjs';
+import { 検査の団体を作る } from './emu-dantai.mjs';
 
-const 団体 = '100007';
 const 家 = 'kyudoscoremanager-stg';
 test.skip(
   process.env.FB_EMULATOR !== '1',
   '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
 );
-test.use({ storageState: 'e2e/.auth/100007.json' });
 
 /** 記録を 1 つ雲に置き、管理者モードで開く。返すのは、ほかの端末が削除した・戻したことにする関数 */
 async function 記録を置いて開く(page, 題) {
+  // ほかの検査と取り合わないよう、団体は回ごとに作る（空の団体の写し。名簿には甲野だけ入れる）
+  const 団体 = await 検査の団体を作る('naoshiteiru');
+  expect(
+    (
+      await setDoc(
+        家,
+        `/groups/${団体}/members/m1`,
+        { id: 'm1', name: '甲野', gender: '男子', grade: 1, lastModified: Date.now() },
+        'owner'
+      )
+    ).status
+  ).toBe(200);
   const id = `kesareta-${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
   const 記録 = {
     id,
