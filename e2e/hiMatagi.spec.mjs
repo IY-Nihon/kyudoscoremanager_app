@@ -4,21 +4,31 @@
  *   npx playwright test e2e/hiMatagi.spec.mjs
  *
  * 分析の「期間」と書き出しの詳しい条件は、画面を初めて出した日を「終わり」として覚えたままで、日をまたぐと
- * その日の記録が漏れていた（src/kikanNoHashi.js）。時計を 12/31 の夜から元日へ進めて見る。お試しの架空の部を使う。
+ * その日の記録が漏れていた（src/kikanNoHashi.js）。分析・出欠の月と、履歴・分析・書き出しの年度も同じで、
+ * 年度が替わると、新しく保存した記録が履歴に出なかった。時計を進めて見る。お試しの架空の部を使う。
  */
 import { test, expect } from '@playwright/test';
 import { 案内を止める } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test('分析と書き出しの期間は、選んでいなければ「今日」まで。日をまたぐと動く', async ({ page }) => {
-  await page.clock.install({ time: new Date(2026, 11, 31, 23, 30) });
+async function お試しに入る(page, 時) {
+  await page.clock.install({ time: 時 });
   await 案内を止める(page);
   await page.goto('/');
   await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
   await page.getByText('大学', { exact: true }).click();
   await page.getByTestId('お試しを始める').click();
   await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+}
+/** 時計を進めて、裏に回していたアプリに戻る */
+async function 進める(page, 時) {
+  await page.clock.setSystemTime(時);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+test('分析と書き出しの期間は、選んでいなければ「今日」まで。日をまたぐと動く', async ({ page }) => {
+  await お試しに入る(page, new Date(2026, 11, 31, 23, 30));
 
   const 日付 = (字) => page.getByText(字, { exact: true }).locator('visible=true');
   const 分析の期間 = async () => {
@@ -42,12 +52,56 @@ test('分析と書き出しの期間は、選んでいなければ「今日」�
   }).toPass({ timeout: 15_000 });
   await page.getByRole('tab', { name: '記録' }).click();
 
-  await page.clock.setSystemTime(new Date(2027, 0, 1, 9, 0));
-  // 裏に回していたアプリに戻った合図
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await 進める(page, new Date(2027, 0, 1, 9, 0));
   await 分析の期間();
   await expect(page.getByText('開始: 2027/1/1', { exact: true })).toBeVisible();
   await expect(page.getByText('終了: 2027/1/1', { exact: true })).toBeVisible();
   await 書き出しの期間();
   await expect(日付('2027/1/1'), '始めと終わりの両方が元日').toHaveCount(2);
+});
+
+test('年度が替わると、履歴・分析・出欠・書き出しは新しい月と年度を出す。自分で選んだ年度は動かない', async ({
+  page,
+}) => {
+  await お試しに入る(page, new Date(2027, 2, 31, 20, 0));
+  const タブ = (名) => page.getByRole('tab', { name: 名 }).click();
+  const 見える = (字) => page.getByText(字).locator('visible=true').first();
+  const 見て回る = async (年, 月, 年度) => {
+    await タブ('履歴');
+    await expect(見える(new RegExp(`^${年度}年度 \\(`))).toBeVisible();
+    await タブ('分析');
+    await page.getByText('月ごと', { exact: true }).first().click();
+    await expect(見える(new RegExp(`^${年度}年度 ${月}月$`))).toBeVisible();
+    await page.getByText('年度', { exact: true }).locator('visible=true').first().click();
+    await expect(見える(new RegExp(`^${年度}年度$`))).toBeVisible();
+    await タブ('出欠');
+    await expect(見える(new RegExp(`^${年}年 ${月}月$`))).toBeVisible();
+  };
+  await 見て回る(2027, 3, 2026);
+  await 進める(page, new Date(2027, 3, 1, 9, 0));
+  await 見て回る(2027, 4, 2027);
+  await タブ('設定');
+  await page.getByText('データをExcel形式で書き出し', { exact: true }).click();
+  await expect(page.getByText('2027年度のデータ', { exact: true })).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('2027年度のデータ', { exact: true })).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+
+  // 履歴で前の年度を選ぶと、日が変わってもそのまま。今の年度に戻せば、また動く
+  await タブ('履歴');
+  await 見える(/^2027年度 \(/).click();
+  await page
+    .getByText(/^2026年度 \(/)
+    .last()
+    .click();
+  await 進める(page, new Date(2028, 3, 1, 9, 0));
+  await expect(見える(/^2026年度 \(/)).toBeVisible();
+  await 見える(/^2026年度 \(/).click();
+  await page
+    .getByText(/^2028年度 \(/)
+    .last()
+    .click();
+  await 進める(page, new Date(2029, 3, 2, 9, 0));
+  await expect(見える(/^2029年度 \(/)).toBeVisible();
 });

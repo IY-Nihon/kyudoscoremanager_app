@@ -23,6 +23,7 @@ const { useScoreStore } = require('./useScoreStore');
 const 役の決まり = require('./yaku');
 const { 役を選ぶ欄 } = require('./YakuModal');
 const 学 = require('./gakunen');
+const { 数字だけ, 弓力を整える } = require('./totonoeru');
 const { 検索に当たる } = require('./kensaku');
 const { use団体の決まり } = require('./useGakunen');
 const 区 = require('./kubun');
@@ -361,21 +362,7 @@ const MemberScreen = () => {
                 style={styles.eqInputInside}
                 placeholder="弓力"
                 value={弓力の下書き}
-                onChangeText={(text) => {
-                  let filtered = text.replace(/[^0-9.]/g, '');
-                  const dotPos = filtered.indexOf('.');
-                  if (dotPos !== -1) {
-                    const intPart = filtered.slice(0, dotPos).slice(0, 3);
-                    const decPart = filtered
-                      .slice(dotPos + 1)
-                      .replace(/\./g, '')
-                      .slice(0, 1);
-                    filtered = intPart + '.' + decPart;
-                  } else {
-                    filtered = filtered.slice(0, 3);
-                  }
-                  弓力の下書きを置く(filtered);
-                }}
+                onChangeText={(文) => 弓力の下書きを置く(弓力を整える(文))}
                 keyboardType="decimal-pad"
               />
               <Text style={styles.kgUnit}>kg</Text>
@@ -396,7 +383,7 @@ const MemberScreen = () => {
                 addEquipment(部員.id, {
                   date: new Date(弓具の日付 + 'T12:00:00').getTime() || Date.now(),
                   note: 弓具の覚え書き,
-                  weight: 弓力の下書き,
+                  weight: 弓力の下書き.replace(/\.$/, ''),
                 });
                 弓具の覚え書きを置く('');
                 弓力の下書きを置く('');
@@ -629,7 +616,7 @@ const MemberScreen = () => {
                   aria-label="入会した年"
                   style={styles.input}
                   value={入会年の下書き}
-                  onChangeText={(文) => 入会年の下書きを置く(文.replace(/[^0-9]/g, '').slice(0, 4))}
+                  onChangeText={(文) => 入会年の下書きを置く(数字だけ(文, 4))}
                   placeholder={`例: ${new Date().getFullYear()}`}
                   keyboardType="number-pad"
                   placeholderTextColor={色.灰_薄い}
@@ -745,7 +732,7 @@ const MemberScreen = () => {
                   aria-label="期"
                   style={styles.input}
                   value={期の下書き}
-                  onChangeText={期の下書きを置く}
+                  onChangeText={(文) => 期の下書きを置く(数字だけ(文, 4))}
                   placeholder="例: 70"
                   keyboardType="number-pad"
                   placeholderTextColor={色.灰_薄い}

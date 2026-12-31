@@ -7,6 +7,7 @@ const { IS_WEB } = require('./IS_WEB');
 // 見た目の決まりは、切り出した窓と分け合うので別のファイル（2026-10-05）
 const { styles } = require('./recordStyles');
 const ExpoHaptics = require('expo-haptics');
+const { 数字だけ } = require('./totonoeru');
 
 /**
  * 記録画面の射数の窓たち（2026-10-05 に RecordScreen.js から切り出した。動きは変えていない）。
@@ -199,7 +200,7 @@ const 射数の自由入力の窓 = ({
           style={styles.modalInput}
           keyboardType="number-pad"
           value={射数の下書き}
-          onChangeText={射数の下書きを置く}
+          onChangeText={(文) => 射数の下書きを置く(数字だけ(文))}
           onSubmitEditing={入力した射数で決める}
           autoFocus
         />

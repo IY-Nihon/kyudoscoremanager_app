@@ -16,6 +16,7 @@ const {
 const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 const 学 = require('./gakunen');
+const { use見ている年月 } = require('./kikanNoHashi');
 const { use団体の決まり } = require('./useGakunen');
 const 区 = require('./kubun');
 const { use引いて更新 } = require('./hikiOroshi');
@@ -200,28 +201,12 @@ const AttendanceScreen = () => {
     予定表の記録id.current = null;
     require('./improvementLog').改善のために取っておく('予定表', Object.assign({ 元の読み取り: 元 }, 中身));
   };
-  const now = React.useMemo(() => new Date(), []);
-  const [selectedYear, setSelectedYear] = React.useState(now.getFullYear());
-  const [selectedMonth, setSelectedMonth] = React.useState(now.getMonth() + 1);
+  // 動かしていない間は今月についていく（src/kikanNoHashi.js）
+  const { 年: selectedYear, 月: selectedMonth, 動かす: changeMonth } = use見ている年月();
   const currentFiscalYear = 学.年度(new Date(selectedYear, selectedMonth - 1, 1));
   // 日付の文字と出欠の決まりは attendanceRules に置く。AI チャットの出欠の集計も同じ決まりで数える
   const getLocalDateString = 日付の文字;
-  const changeMonth = (offset) => {
-    let newMonth = selectedMonth + offset;
-    let newYear = selectedYear;
-    if (newMonth > 12) {
-      newMonth = 1;
-      newYear += 1;
-    } else if (newMonth < 1) {
-      newMonth = 12;
-      newYear -= 1;
-    }
-    setSelectedMonth(newMonth);
-    setSelectedYear(newYear);
-  };
-  const changeYear = (offset) => {
-    setSelectedYear((prev) => prev + offset);
-  };
+  const changeYear = (offset) => changeMonth(offset * 12);
   React.useEffect(() => {
     if (!activeGroupId) return;
     const 置き場 = firestore.collection(db, `groups/${activeGroupId}/officialPracticeDays`);

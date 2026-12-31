@@ -2,7 +2,8 @@
 
 const { 色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
-const { use期間の端 } = require('./kikanNoHashi');
+const { use期間の端, use見ている年月, use見ている年度 } = require('./kikanNoHashi');
+const { 数字だけ } = require('./totonoeru');
 const React = require('react');
 const { View, Text, ScrollView, TouchableOpacity, TextInput, useWindowDimensions } = require('./rn');
 const { 推移を言葉に, 並びを言葉に } = require('./yomiage');
@@ -176,17 +177,20 @@ const AnalysisScreen = ({ navigation }) => {
   const [選んだ区分, 区分の絞りを置く] = React.useState(() => 控えの値(控え, '選んだ区分', '全区分', 字か));
   const 区分の絞り = 区分たち.some((区分) => 区分.id === 選んだ区分) ? 選んだ区分 : '全区分';
   const 決まり = use団体の決まり();
-  const 今日 = new Date();
-  const 今の年度 = 学.年度(今日);
-  const [見ている年, 見ている年を置く] = React.useState(() =>
-    控えの値(控え, '見ている年', 今日.getFullYear(), 数か)
+  // 選んでいない間は今月・今年度についていく（src/kikanNoHashi.js）
+  const {
+    年: 見ている年,
+    月: 見ている月,
+    動かす: 月を動かす,
+    控える値: 選んだ年月,
+  } = use見ている年月(
+    控えの値(控え, '選んだ年月', null, (/** @type {any} */ 値) => !!値 && 数か(値.年) && 数か(値.月))
   );
-  const [見ている月, 見ている月を置く] = React.useState(() =>
-    控えの値(控え, '見ている月', 今日.getMonth() + 1, 数か)
-  );
-  const [見ている年度, 見ている年度を置く] = React.useState(() =>
-    控えの値(控え, '見ている年度', 今の年度, 数か)
-  );
+  const {
+    年度: 見ている年度,
+    置く: 見ている年度を置く,
+    控える値: 選んだ年度,
+  } = use見ている年度(控えの値(控え, '選んだ年度', null, 数か));
   const [推移の刻み, 推移の刻みを置く] = React.useState(() => 控えの値(控え, '推移の刻み', 'month', 字か));
   const {
     始め: 期間の始め,
@@ -207,9 +211,8 @@ const AnalysisScreen = ({ navigation }) => {
       性別の絞り,
       学年の絞り,
       選んだ区分,
-      見ている年,
-      見ている月,
-      見ている年度,
+      選んだ年月,
+      選んだ年度,
       推移の刻み,
       選んだ期間の始め: 選んだ期間.始め,
       選んだ期間の終わり: 選んだ期間.終わり,
@@ -220,9 +223,8 @@ const AnalysisScreen = ({ navigation }) => {
     性別の絞り,
     学年の絞り,
     選んだ区分,
-    見ている年,
-    見ている月,
-    見ている年度,
+    選んだ年月,
+    選んだ年度,
     推移の刻み,
     選んだ期間.始め,
     選んだ期間.終わり,
@@ -271,23 +273,7 @@ const AnalysisScreen = ({ navigation }) => {
       }
     }
   }, [期間の種類, 推移の刻み]);
-  const 月を動かす = (差) => {
-    let 月 = 見ている月 + 差;
-    let 年 = 見ている年;
-    if (月 > 12) {
-      月 = 1;
-      年 += 1;
-    }
-    if (月 < 1) {
-      月 = 12;
-      年 -= 1;
-    }
-    見ている月を置く(月);
-    見ている年を置く(年);
-  };
-  const 年度を動かす = (差) => {
-    見ている年度を置く((今) => 今 + 差);
-  };
+  const 年度を動かす = (差) => 見ている年度を置く(見ている年度 + 差);
   // memberロール時は自分が参加しているセッションのタグのみを収集する
   const タグの一覧 = React.useMemo(() => {
     const 集めた = new Set();
@@ -927,7 +913,7 @@ const AnalysisScreen = ({ navigation }) => {
                   aria-label="ランキング対象の最低射数"
                   style={styles.customShotsInput}
                   value={customShotsInput}
-                  onChangeText={setCustomShotsInput}
+                  onChangeText={(文) => setCustomShotsInput(数字だけ(文))}
                   placeholder="例: 20"
                   keyboardType="numeric"
                   placeholderTextColor={色.灰_薄い}

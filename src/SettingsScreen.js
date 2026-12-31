@@ -27,6 +27,7 @@ const { styles } = require('./settingsStyles');
 const { useストアの一部 } = require('./storeSlice');
 const 規則 = require('./syncRules');
 const 学 = require('./gakunen');
+const { 数字だけ } = require('./totonoeru');
 const { 団体の種類を選ぶ } = require('./GroupTypePicker');
 const { 区分の設定, 学年の並びの設定 } = require('./DivisionSettings');
 const 案内 = require('./TutorialGuide');
@@ -994,7 +995,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                             style={[styles.stepperValue, { width: 40, textAlign: 'center', padding: 0 }]}
                             value={String(currentFreshmanTerm)}
                             onChangeText={(文) => {
-                              const 数 = parseInt(文.replace(/[^0-9]/g, ''));
+                              const 数 = parseInt(数字だけ(文));
                               if (isNaN(数)) {
                                 if (文 === '') {
                                   updateCurrentFreshmanTerm(0);

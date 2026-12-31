@@ -38,6 +38,7 @@ const 暗い字 = { color: 色.白 };
 const 書き入れの薄字 = 色.灰;
 
 const { 押す所の足し物, 押せる字の足し物 } = require('./yomiage');
+const { 半角にする } = require('./totonoeru');
 
 const Text = React.forwardRef(function Text(渡された, ref) {
   const 足し = 押せる字の足し物(渡された);
@@ -48,7 +49,27 @@ const Text = React.forwardRef(function Text(渡された, ref) {
 });
 Text.displayName = 'Text';
 
-const TextInput = React.forwardRef(function TextInput(props, ref) {
+const 比べる字 = (値) => 半角にする(値).toUpperCase();
+
+// 画面が全角を半角に、小文字を大文字に整える欄では、打っている間は打ったままの字を見せる（欄を離れたら整えた字）。
+// 日本語入力の途中で字を書き換えると、確定のときにもう一度入り「Ｋ７」が「KK77」になった（12/31）
+const TextInput = React.forwardRef(function TextInput(渡された, ref) {
+  const [打った字, 打った字を置く] = React.useState(/** @type {string|null} */ (null));
+  const { value, onChangeText, onBlur } = 渡された;
+  const props =
+    value == null
+      ? 渡された
+      : Object.assign({}, 渡された, {
+          value: 打った字 !== null && 比べる字(打った字) === 比べる字(value) ? 打った字 : value,
+          onChangeText: (字) => {
+            打った字を置く(字);
+            if (onChangeText) onChangeText(字);
+          },
+          onBlur: (出来事) => {
+            打った字を置く(null);
+            if (onBlur) onBlur(出来事);
+          },
+        });
   // 見本の字（placeholder）の色が未指定だと、打った字と同じ色になる。明るい画面では真っ黒で、もう入力して
   // あるように見えた（12/31。前は暗い画面でだけ灰色にしていた）
   const 足す = props.placeholderTextColor == null ? { placeholderTextColor: 書き入れの薄字 } : {};

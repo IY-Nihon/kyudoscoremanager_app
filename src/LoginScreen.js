@@ -181,7 +181,7 @@ const 誤りの文 = (誤り) => {
  * 誤り … 押したときに見つけた入力漏れ（赤い枠と欄の下の字。注意より先に出す）。字を入れ始めたら 誤りを消す で消す
  *（2026-11-26 U5 本人「見本のとおり」。前は「エラー」の帯で、どの欄か分からないまま数秒で消えた）
  */
-function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り, 誤りを消す, onChangeText, ...入力 }) {
+function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り, 誤りを消す, onChangeText, style, ...入力 }) {
   const 合言葉 = typeof 見せるを置く === 'function';
   const 誤りの印 = React.useId();
   return (
@@ -192,7 +192,7 @@ function 入力の段({ 名, 絵, 見せる, 見せるを置く, 注意, 誤り,
         <TextInput
           aria-label={名}
           {...誤りの結び付け(誤りの印, 誤り)}
-          style={styles.input}
+          style={[styles.input, style]}
           placeholderTextColor={色.灰}
           {...(合言葉 ? { secureTextEntry: !見せる } : null)}
           {...入力}
@@ -1189,6 +1189,8 @@ const LoginScreen = () => {
                       onChangeText={(字) => 個人IDの入力を置く(IDを整える(字).slice(0, 6))}
                       autoCapitalize="characters"
                       autoCorrect={false}
+                      // 打っている途中は打ったままの字を持つ（src/rn.js の TextInput）。見た目だけ大文字にする
+                      style={{ textTransform: 'uppercase' }}
                     />
                   )}
                   {画面の種類 === 'register' && (

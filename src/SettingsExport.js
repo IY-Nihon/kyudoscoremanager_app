@@ -4,7 +4,7 @@ const 役の決まり = require('./yaku');
 const { 流せる窓 } = require('./NagaseruMado');
 const { 色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
-const { use期間の端 } = require('./kikanNoHashi');
+const { use期間の端, use見ている年度 } = require('./kikanNoHashi');
 // 記録の選び方とシートの組み方は src/kakidashiNoHyou.js（数え方は分析画面と同じ statsRules）
 const {
   名簿を分ける,
@@ -141,8 +141,8 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
   // 候補の並びは横に流す。パソコンの車の動きは横に読み替える（src/yokoNagashi.js）
   const titleRefCallback = use横流し();
   const memberRefCallback = use横流し();
-  const [書き出す年度, 書き出す年度を置く] = React.useState(() => 学.年度(new Date()));
-  const 年度を動かす = (差) => 書き出す年度を置く((今) => 今 + 差);
+  const { 年度: 書き出す年度, 置く: 書き出す年度を置く } = use見ている年度();
+  const 年度を動かす = (差) => 書き出す年度を置く(書き出す年度 + 差);
   // 候補（題・タグ）の元。個人ログインなら自分の分がある記録だけ
   const 見える記録 = React.useMemo(
     () =>
