@@ -139,7 +139,7 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
     return true;
   };
   /**
-   * ライブが配られて新しい枝へ移ったとき、移る直前に自分が入れて、写しに間に合わなかった ○× を入れ直す（12/31）。
+   * ライブが配られて新しい枝へ移ったとき、移る直前や圏外で自分が入れて、写しに間に合わなかった ○× を入れ直す（12/31）。
    * 新しい枝の最初の盤面を取り込んだあとに 1 回だけ。同じなら何もしない
    */
   const 持ち越した印を入れ直す = (枝) => {
@@ -147,12 +147,22 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
     if (!持ち越し || 持ち越し.枝 !== 枝) return;
     場.持ち越す印 = null;
     // 移る途中で切れて、あとから入り直したときは使わない（そのあいだに直されているかもしれない）
-    if (Date.now() - 持ち越し.時刻 > 60 * 1000) return;
-    for (const { 射手ID, 番, 印 } of 持ち越し.印たち) {
-      const 射手 = (状態().archers || []).find((一人) => 一人 && 一人.id === 射手ID);
-      if (射手 && Array.isArray(射手.marks) && 番 < 射手.marks.length && (射手.marks[番] || '') !== 印)
-        状態().updateMark(射手ID, 番, 印);
-    }
+    const 今 = Date.now();
+    if (今 - 持ち越し.時刻 > 60 * 1000 || 状態().書き換えを止めるか()) return;
+    const 元 = 状態().archers || [];
+    const 直した = 元.map((射手) => {
+      if (!射手 || !Array.isArray(射手.marks)) return 射手;
+      const 違う = 持ち越し.印たち.filter(
+        ({ 射手ID, 番, 印 }) => 射手ID === 射手.id && 番 < 射手.marks.length && (射手.marks[番] || '') !== 印
+      );
+      if (!違う.length) return 射手;
+      const 列 = [...射手.marks];
+      違う.forEach(({ 番, 印 }) => (列[番] = 印));
+      return Object.assign({}, 射手, { marks: 列, lastModified: 今 });
+    });
+    if (直した.every((射手, 順) => 射手 === 元[順])) return;
+    書く({ archers: 直した, historyStack: [...状態().historyStack, 元], redoStack: [], lastLocalChange: 今 });
+    ライブへ盤面を送る(状態().liveSessionName, 直した, 状態().shotsPerRound);
   };
   const 終わりを知らせる = (文) => {
     try {

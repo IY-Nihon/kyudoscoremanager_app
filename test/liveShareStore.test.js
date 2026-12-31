@@ -326,26 +326,46 @@ test('リンクを作っている最中に保存されて終わったら、終�
   assert.deepEqual(Object.keys(器.値('live_sessions')), [検査の合言葉], '作りかけの枝が残った');
 });
 
-test('写し直しにも間に合わなかった○×は、入れた端末が移った先で入れ直す（12/31）', async () => {
+test('圏外の端末が付けていた○×は、そのあいだにリンクが作られても、移った先に入る（12/31）', async () => {
   const 主 = 端末(null, [射手()]);
+  const 器 = 主.ライブ;
   assert.equal(await 主.store.getState().startLiveSync(ライブ名), '開始した');
-  const 部 = 端末(主.ライブ, []);
+  let 圏外 = false;
+  const 元の口 = 器.口を作る;
+  器.口を作る = (...引) => {
+    const 口 = 元の口.apply(器, 引);
+    const 元 = 口.update;
+    // 電波が無いと、送りは届かず、返事も来ない
+    return Object.assign({}, 口, { update: (...渡) => (圏外 ? new Promise(() => {}) : 元(...渡)) });
+  };
+  const 部 = 端末(器, []);
+  器.口を作る = 元の口;
   await 部.store.getState().fetchActiveLiveSessions();
   await 待つ(10);
   部.store.getState().joinLiveSync(ライブ名);
   await 待つ(20);
-  // 部員の端末の画面にだけ入っていて、前の枝にも写しにも届いていない ○ と、ずっと前に押したマス
-  部.store.setState({
-    archers: [射手({ marks: ['○', '', '×', ''] })],
-    入れた時刻: { 'a1:2': Date.now() - 2000, 'a1:0': Date.now() - 10 * 60 * 1000 },
-  });
-  assert.ok(await 主.store.getState().ライブを共有する(合言葉));
-  await 待つ(60);
-  for (const [名, 端] of Object.entries({ 主, 部 })) {
-    const 印 = 端.store.getState().archers.find((x) => x && x.id === 'a1').marks;
-    assert.equal(印[2], '×', `${名}：入れ直されていない`);
-    assert.equal(印[0], '', `${名}：前に押しただけのマスまで書き換えた`);
+  圏外 = true;
+  部.store.getState().toggleMark('a1', 1);
+  部.store.getState().toggleMark('a1', 3);
+  部.store.getState().toggleMark('a1', 3);
+  圏外 = false;
+  部.store.getState().toggleMark('a1', 0);
+  await 待つ(10);
+  // 届いてから何分もたったマスは、ほかの人があとで直しているかもしれないので持ち越さない
+  主.store.getState().updateMark('a1', 0, '');
+  await 待つ(10);
+  部.store.setState({ archers: [射手({ marks: ['○', '○', '', '×'] })] });
+
+  const 本物の今 = Date.now;
+  Date.now = () => 本物の今() + 10 * 60 * 1000;
+  try {
+    assert.ok(await 主.store.getState().ライブを共有する(合言葉));
+    await 待つ(60);
+  } finally {
+    Date.now = 本物の今;
   }
+  assert.deepEqual(一人目の印(部), ['', '○', '', '×']);
+  assert.deepEqual(一人目の印(主), ['', '○', '', '×']);
 });
 
 test('配られたのに気づく前に押しても、道しるべを上書きせず、同じリンクを出す', async () => {
