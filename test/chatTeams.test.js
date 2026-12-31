@@ -236,3 +236,27 @@ test('全員を組の数で分ける（splitInto）：43 人を 5 組なら 9・
   assert.equal(多い.組の数, 3);
   assert.match(多い.組の数を減らした, /3 組/);
 });
+
+test('同姓同名の 2 人は、それぞれの成績で数え、学年を添えて分けて返す', () => {
+  const 部員 = [
+    { id: 'y1', name: '山田 太郎', grade: 1 },
+    { id: 'y3', name: '山田 太郎', grade: 3 },
+    人('佐藤'),
+    人('鈴木'),
+  ];
+  const 引く = (id, 中) => ({
+    ...射手(
+      '山田 太郎',
+      Array.from({ length: 20 }, (無, 番) => (番 < 中 ? '○' : '×'))
+    ),
+    memberId: id,
+  });
+  const 記録たち = [{ date: 1000, archers: [引く('y1', 4), 引く('y3', 16)] }];
+  const 出 = 組を均等に分ける(部員, 記録たち, { 一組の人数: 2 });
+  const 全部 = 出.組.flatMap((組) => 組.部員);
+  assert.equal(全部.length, 4);
+  assert.equal(出.部全体の的中率, 50);
+  const 中り = Object.fromEntries(全部.map((行) => [行.名前, 行.期間の的中]));
+  assert.equal(中り['山田 太郎（1年）'], 4);
+  assert.equal(中り['山田 太郎（3年）'], 16);
+});

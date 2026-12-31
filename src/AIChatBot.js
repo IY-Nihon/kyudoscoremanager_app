@@ -1130,6 +1130,7 @@ const AIChatBot = () => {
               // 名前を挙げた人のほかは現役だけで組む（名簿には卒業・退部した人も残っている。A10）
               const 結果 = 組を作る(人を絞る(members, 絞り), タグで絞った記録(call.args.tags).記録たち, {
                 現役だけ: true,
+                区分たち: useScoreStore.getState().divisions || [],
                 期間: 期間にする(call.args.dateFrom, call.args.dateTo),
                 一組の人数: call.args.teamSize,
                 全員を分ける組の数: call.args.splitInto,

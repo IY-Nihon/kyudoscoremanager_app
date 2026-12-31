@@ -35,7 +35,7 @@ const React = require('react');
 const theme = require('./theme');
 
 const 暗い字 = { color: 色.白 };
-const 暗い書き入れの薄字 = 色.灰;
+const 書き入れの薄字 = 色.灰;
 
 const { 押す所の足し物, 押せる字の足し物 } = require('./yomiage');
 
@@ -49,11 +49,10 @@ const Text = React.forwardRef(function Text(渡された, ref) {
 Text.displayName = 'Text';
 
 const TextInput = React.forwardRef(function TextInput(props, ref) {
-  if (!theme.isDark()) return React.createElement(RN.TextInput, Object.assign({ ref }, props));
-  const style = props.style == null ? 暗い字 : [暗い字, props.style];
-  const 足す = { style };
-  // placeholder も未指定だとブラウザ既定の濃い灰色になり、暗い背景で沈む
-  if (props.placeholderTextColor == null) 足す.placeholderTextColor = 暗い書き入れの薄字;
+  // 見本の字（placeholder）の色が未指定だと、打った字と同じ色になる。明るい画面では真っ黒で、もう入力して
+  // あるように見えた（12/31。前は暗い画面でだけ灰色にしていた）
+  const 足す = props.placeholderTextColor == null ? { placeholderTextColor: 書き入れの薄字 } : {};
+  if (theme.isDark()) 足す.style = props.style == null ? 暗い字 : [暗い字, props.style];
   return React.createElement(RN.TextInput, Object.assign({ ref }, props, 足す));
 });
 TextInput.displayName = 'TextInput';

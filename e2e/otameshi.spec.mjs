@@ -315,3 +315,26 @@ test('横向きのスマホの出欠：一覧が 4 人以上見え、暦とフ�
   await page.getByText('28', { exact: true }).click({ trial: true });
   await page.getByText('ファイルを選択', { exact: true }).click({ trial: true });
 });
+
+test('入力の欄の見本の字は、打った字と違う色（もう入力してあるように見えない）', async ({ page }) => {
+  // 12/31：明るい画面で、色を指定していない欄（メンバーの検索・AI の入力など 20 か所）の見本の字が真っ黒だった（src/rn.js）
+  await 案内を止める(page);
+  await page.goto('/');
+  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
+  await page.getByText('大学', { exact: true }).click();
+  await page.getByTestId('お試しを始める').click();
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 30_000 });
+  const 欄の色 = (見本) =>
+    page
+      .getByPlaceholder(見本)
+      .first()
+      .evaluate((欄) => [getComputedStyle(欄, '::placeholder').color, getComputedStyle(欄).color]);
+  await page.getByRole('tab', { name: 'メンバー' }).click();
+  await expect(page.getByPlaceholder('メンバーを検索...')).toBeVisible();
+  const [検索の見本, 検索の字] = await 欄の色('メンバーを検索...');
+  expect(検索の見本).not.toBe(検索の字);
+  await page.getByLabel('AIアシスタントを開く').first().click();
+  await expect(page.getByPlaceholder('メッセージを入力...')).toBeVisible();
+  const [AIの見本, AIの字] = await 欄の色('メッセージを入力...');
+  expect(AIの見本).not.toBe(AIの字);
+});
