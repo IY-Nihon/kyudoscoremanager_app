@@ -132,7 +132,9 @@ const MemberScreen = () => {
   const 札の列の数 = 学年の札.length <= 5 ? 学年の札.length : Math.ceil(学年の札.length / 2);
   const [弓具の窓, 弓具の窓を出す] = React.useState(false);
   // 弓具を変えた日。端末の日付で出す（世界標準時だと、朝 9 時より前は前の日になる）
-  const [弓具の日付, 弓具の日付を置く] = React.useState(() => 日付の文字(new Date()));
+  // 選んでいなければ今日。前は画面を初めて出した日のままで、アプリを開いたまま日をまたぐと昔の日付が付いた（12/31）
+  const [選んだ弓具の日付, 弓具の日付を置く] = React.useState('');
+  const 弓具の日付 = 選んだ弓具の日付 || 日付の文字(new Date());
   const [弓具の覚え書き, 弓具の覚え書きを置く] = React.useState('');
   const [弓力の下書き, 弓力の下書きを置く] = React.useState('');
   const { addEquipment, deleteEquipment } = useストアの一部(['addEquipment', 'deleteEquipment']);
@@ -230,6 +232,12 @@ const MemberScreen = () => {
     編集を開く(自分);
   }, [管理できる, members, myMemberId]);
   const 編集を開く = (部員) => {
+    // 弓具の書きかけは、別の人に持ち越さない（前は残り、気づかずに押すと別の人の弓具になった。12/31）
+    if (!編集中の部員 || 編集中の部員.id !== 部員.id) {
+      弓具の日付を置く('');
+      弓具の覚え書きを置く('');
+      弓力の下書きを置く('');
+    }
     編集中の部員を置く(部員);
     名前の下書きを置く(部員.name);
     性別の下書きを置く(部員.gender);
@@ -379,11 +387,12 @@ const MemberScreen = () => {
           <TouchableOpacity
             style={styles.eqAddBtn}
             onPress={() => {
-              if (弓具の覚え書き.trim() || 弓力の下書き.trim()) {
+              const 弓力 = 弓力の下書き.replace(/\.$/, '');
+              if (弓具の覚え書き.trim() || 弓力) {
                 addEquipment(部員.id, {
                   date: new Date(弓具の日付 + 'T12:00:00').getTime() || Date.now(),
                   note: 弓具の覚え書き,
-                  weight: 弓力の下書き.replace(/\.$/, ''),
+                  weight: 弓力,
                 });
                 弓具の覚え書きを置く('');
                 弓力の下書きを置く('');

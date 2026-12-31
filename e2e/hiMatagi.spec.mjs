@@ -134,3 +134,43 @@ test('月が替わってから保存した記録が、履歴を開くとすぐ�
       .first()
   ).toBeVisible();
 });
+
+test('弓具の記録：日付は今日になり、書きかけを別の人に持ち越さない', async ({ page }) => {
+  await お試しに入る(page, new Date(2026, 11, 20, 18, 0));
+  const 人を開く = async (番) => {
+    await page.getByText('弓具未登録', { exact: true }).nth(番).click();
+    await page.getByText('弓具変更履歴を表示・編集', { exact: true }).click();
+  };
+  const 閉じる = async () => {
+    for (const 窓 of ['弓具', 'メンバーの編集']) {
+      await page.getByRole('dialog', { name: 窓 }).getByLabel('閉じる').click();
+      await expect(page.getByRole('dialog', { name: 窓 })).toHaveCount(0);
+    }
+  };
+  const 内容 = page.getByLabel('弓具の記録の内容', { exact: true });
+  await page.getByRole('tab', { name: 'メンバー' }).click();
+  await 人を開く(0);
+  await expect(page.getByText('2026-12-20', { exact: true })).toBeVisible();
+  await 内容.fill('弦を替えた');
+  await page.getByLabel('弓力', { exact: true }).fill('14');
+  await 閉じる();
+  await 進める(page, new Date(2026, 11, 31, 18, 0));
+
+  await 人を開く(1);
+  await expect(page.getByText('2026-12-31', { exact: true })).toBeVisible();
+  await expect(内容).toHaveValue('');
+  await expect(page.getByLabel('弓力', { exact: true })).toHaveValue('');
+  // 小数点だけの弓力は、空の行を足さない
+  await page.getByLabel('弓力', { exact: true }).fill('.');
+  await page.getByText('履歴を追加', { exact: true }).click();
+  await expect(page.getByLabel('この弓具の記録を削除')).toHaveCount(0);
+  await page.getByLabel('弓力', { exact: true }).fill('１３．');
+  await page.getByText('履歴を追加', { exact: true }).click();
+  await expect(page.getByLabel('この弓具の記録を削除')).toHaveCount(1);
+  await expect(
+    page
+      .getByText(/^13 ?kg$/)
+      .locator('visible=true')
+      .first()
+  ).toBeVisible();
+});
