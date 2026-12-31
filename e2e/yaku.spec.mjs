@@ -154,6 +154,17 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   await 役の窓.getByTestId('役を保存').click();
   await expect(役の窓.getByTestId('役の誤り')).toHaveText('同じ名前の役があります');
   await 役の窓.getByText('戻る', { exact: true }).click();
+  // 役を消すのは、確かめてから（2027-01-01 本人）
+  await 役の窓.getByText('出欠の係', { exact: true }).click();
+  await 役の窓.getByTestId('役を消す').click();
+  const 確かめ = 持ち主.getByTestId('アプリの窓');
+  await expect(確かめ).toContainText('「出欠の係」を削除しますか？');
+  await 確かめ.getByText('キャンセル', { exact: true }).click();
+  await expect(役の窓.getByLabel('役の名前')).toHaveValue('出欠の係');
+  await 役の窓.getByTestId('役を消す').click();
+  await 確かめ.getByText('削除', { exact: true }).click();
+  await expect(役の窓.getByTestId('役を作る')).toBeVisible();
+  await expect(役の窓.getByText('出欠の係', { exact: true })).toHaveCount(0);
   await 役の窓.getByText('閉じる', { exact: true }).click();
 
   // メンバーの編集で「見るだけ」を割り当てる

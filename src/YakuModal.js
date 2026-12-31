@@ -24,6 +24,7 @@ const {
 } = require('./rn');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
+const Alert = require('./alertBridge').default;
 const 役の決まり = require('./yaku');
 const { useScoreStore } = require('./useScoreStore');
 
@@ -92,6 +93,19 @@ function YakuModal({ 見える, 閉じる }) {
     const 答え = useScoreStore.getState().役を消す(直す役.id);
     if (答え.誤り) return 誤りを置く(答え.誤り);
     直す役を置く(null);
+  };
+  // 消すと割り当ても外れ、元に戻せないので、聞いてから（2027-01-01 本人）。名前は、打ちかけではなく保存してあるもの
+  const 消すか聞く = () => {
+    const 数 = 人数(直す役.id);
+    const 名 = 役の決まり.役の中身(役の設定, 直す役.id).名;
+    Alert.alert(
+      '役を削除',
+      `「${名}」を削除しますか？${数 ? `この役の${数}人は「部員（自分）」に戻ります。` : ''}`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        { text: '削除', style: 'destructive', onPress: 消す },
+      ]
+    );
   };
 
   // 文で確かめる（11/13 本人）。問いを流しても、いつも見えるように流す範囲の外に置く。
@@ -180,7 +194,7 @@ function YakuModal({ 見える, 閉じる }) {
             <Pressable
               accessibilityRole="button"
               testID="役を消す"
-              onPress={消す}
+              onPress={消すか聞く}
               style={[{ alignSelf: 'flex-start', paddingVertical: 8 }, IS_WEB && { cursor: 'pointer' }]}
             >
               <Text style={{ fontSize: 14, color: 色.赤 }}>

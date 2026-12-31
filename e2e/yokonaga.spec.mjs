@@ -81,7 +81,10 @@ for (const 大きさ of [
     await expect(page.getByText('完了', { exact: true })).toBeVisible();
     await page.getByText('完了', { exact: true }).click();
     await page.getByLabel('記録を検索').fill('ありえない文字');
-    await expect(page.getByText('記録がありません', { exact: true })).toBeVisible();
+    await expect(page.getByText('当てはまる記録がありません', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '検索の文を消す' }).click();
+    await expect(page.getByLabel('記録を検索')).toHaveValue('');
+    await expect(page.getByText(/^矢数: /).first()).toBeVisible();
   });
 
   test(`横向きのメンバー：2 列に並び、右の列も押せる（${大きさ.width}×${大きさ.height}）`, async ({

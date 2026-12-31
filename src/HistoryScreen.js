@@ -32,6 +32,7 @@ const { EditSessionModal } = require('./EditSessionModal');
 // 戻るボタンで記録詳細を閉じる（窓は src/rn.js の Modal が同じことをする）
 const { 戻るで閉じる } = require('./backToClose');
 const Alert = require('./alertBridge').default;
+const { 押しやすく } = require('./oshiyasuku');
 const { ArcherActionModal } = require('./ArcherActionModal');
 const { ManualSubstitutionModal } = require('./ManualSubstitutionModal');
 const { formatMemberName } = require('./formatMemberName');
@@ -43,7 +44,7 @@ const { 計の見せ方の帯 } = require('./keiNoMisekataObi');
 // 見た目の決まりは別のファイル（2026-10-05）
 const { styles } = require('./historyStyles');
 // ゴミ箱の窓（戻す・まとめて消す・中身を見る）は別のファイル（2026-10-05）
-const { ゴミ箱の中身の窓 } = require('./HistoryTrash');
+const { ゴミ箱の中身の窓, 知らせる: ゴミ箱の知らせ } = require('./HistoryTrash');
 const { useAIの下の余白 } = require('./aiNoKado');
 const { use横長 } = require('./yokonaga');
 const 仕切り線 = () => <View style={{ height: 1, backgroundColor: 基本色.地_濃い, marginLeft: 16 }} />;
@@ -651,6 +652,7 @@ const HistoryScreen = () => {
                 onPress={() => {
                   restoreSession(見ている記録.id);
                   setゴミ箱の記録(null);
+                  ゴミ箱の知らせ(1, '戻しました');
                   ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Light);
                 }}
                 style={({ hovered }) => [styles.trashBannerBtn, hovered && { opacity: 0.85 }]}
@@ -681,6 +683,7 @@ const HistoryScreen = () => {
                           setゴミ箱の記録(null);
                           setHistoryViewMode('list');
                           ゴミ箱の窓を出す(true);
+                          ゴミ箱の知らせ(1, '完全に削除しました');
                         },
                       },
                     ]
@@ -1314,6 +1317,17 @@ const HistoryScreen = () => {
           value={検索の文}
           onChangeText={検索の文を置く}
         />
+        {検索の文 !== '' && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="検索の文を消す"
+            aria-label="検索の文を消す"
+            onPress={() => 検索の文を置く('')}
+            style={[押しやすく, IS_WEB && { cursor: 'pointer' }]}
+          >
+            <Icons.Ionicons name="close-circle" size={18} color={基本色.灰} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -1628,7 +1642,13 @@ const HistoryScreen = () => {
             keyExtractor={(記録, idx) => (typeof 記録.id === 'string' ? 記録.id : `history-item-${idx}`)}
             contentContainerStyle={[styles.listContent, { paddingBottom: 下の余白 }]}
             ItemSeparatorComponent={仕切り線}
-            ListEmptyComponent={<Text style={styles.emptyText}>記録がありません</Text>}
+            ListEmptyComponent={
+              <Text style={styles.emptyText}>
+                {検索の文.trim() || historySelectedTags.length
+                  ? '当てはまる記録がありません'
+                  : '記録がありません'}
+              </Text>
+            }
           />
         </View>
       )}

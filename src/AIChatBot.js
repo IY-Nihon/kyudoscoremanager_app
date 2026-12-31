@@ -2226,8 +2226,20 @@ const AIChatBot = () => {
                   disabled={isLoading}
                   onPress={() => {
                     if (isLoading) return;
-                    setMessages(defaultMessages);
-                    saveChatHistory(defaultMessages, 保存の鍵);
+                    const 消す = () => {
+                      setMessages(defaultMessages);
+                      saveChatHistory(defaultMessages, 保存の鍵);
+                    };
+                    // まだ何も話していなければ、聞かない
+                    if (!messages.some((一つ) => 一つ && 一つ.role === 'user')) return 消す();
+                    require('./alertBridge').default.alert(
+                      '会話を消去',
+                      'AIとの会話を全部消しますか？元に戻せません。',
+                      [
+                        { text: 'キャンセル', style: 'cancel' },
+                        { text: '消去', style: 'destructive', onPress: 消す },
+                      ]
+                    );
                   }}
                   accessible
                   accessibilityRole="button"

@@ -8,6 +8,9 @@ const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
 
+/** 戻した・完全に消したあとの短い知らせ（帯。前は何も出なかった。2027-01-01 本人） */
+const 知らせる = (件数, したこと) => Alert.alert('', `${件数}件の記録を${したこと}`);
+
 /**
  * 履歴画面の「ゴミ箱」の窓（2026-10-05 に HistoryScreen.js から切り出した。動きは変えていない）。
  * 消した記録の一覧。中身を見る・戻す・選んでまとめて消す。窓の開け閉めと選んでいるものは履歴画面が持つ
@@ -84,6 +87,7 @@ const ゴミ箱の中身の窓 = ({
                     // 1件目の送信が終わらず、残りが戻らないまま画面も
                     // 反応しなくなる。
                     useScoreStore.getState().restoreTrashItems(Array.from(ゴミ箱で選んだ));
+                    知らせる(ゴミ箱で選んだ.size, '戻しました');
                     ゴミ箱で選んだを置く(new Set());
                     ゴミ箱を編集中を置く(false);
                   }}
@@ -109,6 +113,7 @@ const ゴミ箱の中身の窓 = ({
                       ゴミ箱で選んだを置く(new Set());
                       ゴミ箱を編集中を置く(false);
                       if (trash.length - 消すID.length <= 0) ゴミ箱の窓を出す(false);
+                      知らせる(消すID.length, '完全に削除しました');
                     };
                     Alert.alert('完全に削除', '選択したゴミ箱の記録を完全に削除します。よろしいですか？', [
                       { text: 'キャンセル', style: 'cancel' },
@@ -144,6 +149,7 @@ const ゴミ箱の中身の窓 = ({
                             onPress: () => {
                               emptyTrash();
                               ゴミ箱の窓を出す(false);
+                              知らせる(trash.length, '完全に削除しました');
                             },
                           },
                         ]
@@ -244,7 +250,13 @@ const ゴミ箱の中身の窓 = ({
                         )}
                       </View>
                       {!ゴミ箱を編集中 && (
-                        <TouchableOpacity style={押しやすく} onPress={() => restoreSession(記録.id)}>
+                        <TouchableOpacity
+                          style={押しやすく}
+                          onPress={() => {
+                            restoreSession(記録.id);
+                            知らせる(1, '戻しました');
+                          }}
+                        >
                           <Text style={{ color: 色.青, fontSize: 16, fontWeight: '500' }}>復元</Text>
                         </TouchableOpacity>
                       )}
@@ -268,4 +280,4 @@ const ゴミ箱の中身の窓 = ({
   );
 };
 
-module.exports = { ゴミ箱の中身の窓 };
+module.exports = { ゴミ箱の中身の窓, 知らせる };

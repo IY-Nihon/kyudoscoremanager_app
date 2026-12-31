@@ -140,6 +140,9 @@ const MemberScreen = () => {
   const [弓力の下書き, 弓力の下書きを置く] = React.useState('');
   const { addEquipment, deleteEquipment } = useストアの一部(['addEquipment', 'deleteEquipment']);
   const [isAlumniExpanded, setIsAlumniExpanded] = React.useState(false);
+  // 検索で卒業・退部した人だけが当たったら、欄を開いて見せる（閉じたままだと、居ないように見えた。2027-01-01 本人）。
+  // 閉じたときは、その検索の文のあいだだけ閉じておく
+  const [閉じた検索, 閉じた検索を置く] = React.useState('');
   const [calVis, setCalVis] = React.useState(false);
   // 個人ログインでは自分だけを出す。他人は開けない作りなので、並べても
   // 押せない行が続くだけだった。人数の多い団体ほど自分を探しにくい。
@@ -149,6 +152,8 @@ const MemberScreen = () => {
     : members || [];
   const filteredMembers = 見せる名簿.filter((部員) => 部員 && 部員.name && 検索に当たる(部員.name, 検索の文));
   const activeMembers = filteredMembers.filter((部員) => 学.現役か(部員)).sort(学.名簿の順に比べる);
+  const 卒業だけ当たる = !!検索の文.trim() && activeMembers.length === 0;
+  const 卒業を開く = 卒業だけ当たる ? 閉じた検索 !== 検索の文 : isAlumniExpanded;
   const graduateMembers = filteredMembers
     .filter((部員) => 学.卒業生か(部員))
     .sort((甲, 乙) => {
@@ -1087,19 +1092,24 @@ const MemberScreen = () => {
         ListFooterComponent={
           graduateMembers.length > 0 || 退部した人たち.length > 0 ? (
             <View style={{ marginTop: 10 }}>
-              <Pressable style={styles.alumniHeader} onPress={() => setIsAlumniExpanded(!isAlumniExpanded)}>
+              <Pressable
+                style={styles.alumniHeader}
+                accessibilityRole="button"
+                aria-expanded={卒業を開く}
+                onPress={() =>
+                  卒業だけ当たる
+                    ? 閉じた検索を置く(卒業を開く ? 検索の文 : '')
+                    : setIsAlumniExpanded(!isAlumniExpanded)
+                }
+              >
                 <Text style={styles.alumniHeaderText}>
                   {!退部した人たち.length
                     ? `卒業生を表示 (${graduateMembers.length}名)`
                     : `${graduateMembers.length ? '卒業・' : ''}${呼.退部}した人を表示 (${graduateMembers.length + 退部した人たち.length}名)`}
                 </Text>
-                <Icons.Ionicons
-                  name={isAlumniExpanded ? 'chevron-up' : 'chevron-down'}
-                  size={20}
-                  color={色.灰}
-                />
+                <Icons.Ionicons name={卒業を開く ? 'chevron-up' : 'chevron-down'} size={20} color={色.灰} />
               </Pressable>
-              {isAlumniExpanded &&
+              {卒業を開く &&
                 Object.keys(graduateGroups)
                   // 新しい期・年度から。分からない人はいちばん後ろ
                   .sort((甲, 乙) =>
@@ -1117,7 +1127,7 @@ const MemberScreen = () => {
                       {graduateGroups[名].map(renderMemberCard)}
                     </View>
                   ))}
-              {isAlumniExpanded && 退部した人たち.length > 0 && (
+              {卒業を開く && 退部した人たち.length > 0 && (
                 <View style={{ marginTop: 10 }}>
                   <Text style={styles.alumniGroupTitle}>{呼.退部}</Text>
                   {退部した人たち.map(renderMemberCard)}

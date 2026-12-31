@@ -222,3 +222,83 @@ test('メンバーを 1 人ずつ足すとき、同じ名前の人がいれば�
   await page.getByText('保存する', { exact: true }).click();
   await expect(名).toHaveCount(0);
 });
+
+test('AI の会話の消去は、確かめてから。まだ何も話していなければ聞かない', async ({ page }) => {
+  await タブ(page, '設定');
+  await page.getByRole('button', { name: 'AIアシスタントを開く' }).click();
+  const 窓 = page.getByRole('dialog', { name: 'AIアシスタント' });
+  const 消す = 窓.getByRole('button', { name: '会話履歴を消去' });
+  await 消す.click();
+  await expect(確かめの窓(page)).toHaveCount(0);
+  await 確かに打つ(窓.getByPlaceholder('メッセージを入力...'), '射法八節とは');
+  await page.getByTestId('AIに送る').click();
+  await expect(窓.getByPlaceholder('メッセージを入力...')).toHaveValue('');
+  const 送った文 = 窓.getByText('射法八節とは', { exact: true });
+  await expect(送った文).toBeVisible();
+  // 答えを待っている間は押せない
+  await expect(消す).toBeEnabled({ timeout: 40_000 });
+  await 消す.click();
+  await 確かめの窓(page).getByText('キャンセル', { exact: true }).click();
+  await expect(送った文).toBeVisible();
+  await 消す.click();
+  await expect(確かめの窓(page)).toContainText('元に戻せません');
+  await 確かめの窓(page).getByText('消去', { exact: true }).click();
+  await expect(送った文).toHaveCount(0);
+});
+
+test('履歴の検索：× で一度に消せて、0 件なら「当てはまる記録がありません」と出る', async ({ page }) => {
+  await タブ(page, '履歴');
+  const 検索 = page.getByLabel('記録を検索');
+  const 消す = page.getByRole('button', { name: '検索の文を消す' });
+  await expect(消す).toHaveCount(0);
+  await 確かに打つ(検索, 'ありえない文字');
+  await expect(page.getByText('当てはまる記録がありません', { exact: true })).toBeVisible();
+  await 消す.click();
+  await expect(検索).toHaveValue('');
+  await expect(消す).toHaveCount(0);
+  await expect(page.getByText(/^矢数: /).first()).toBeVisible();
+});
+
+test('ゴミ箱：戻した・完全に消したあとに、件数を知らせる', async ({ page }) => {
+  await 記録の詳細を開く(page);
+  const 帯 = page.getByTestId('アプリの帯');
+  // 2 件をゴミ箱へ
+  for (let 番 = 0; 番 < 2; 番++) {
+    if (番)
+      await page
+        .getByText(/^\d{4}\/\d{1,2}\/\d{1,2}/)
+        .first()
+        .click();
+    await page.getByRole('button', { name: 'この記録を削除' }).click();
+    await page.getByRole('dialog').getByText('移動する', { exact: true }).click();
+    await expect(page.getByText('記録詳細', { exact: true })).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'ゴミ箱を開く' }).click();
+  const 窓 = page.getByRole('dialog', { name: 'ゴミ箱' });
+  await 窓.getByText('復元', { exact: true }).first().click();
+  await expect(帯).toHaveText('1件の記録を戻しました');
+  await 窓.getByText('すべて削除', { exact: true }).click();
+  await 確かめの窓(page).getByText('空にする', { exact: true }).click();
+  await expect(帯).toHaveText('1件の記録を完全に削除しました');
+});
+
+test('メンバーの検索：卒業した人だけが当たったら、欄を開いて見せる', async ({ page }) => {
+  await タブ(page, 'メンバー');
+  const 一覧 = page.getByTestId('メンバーの一覧');
+  await 一覧.getByText('佐藤 拓海', { exact: true }).first().click();
+  await page.getByRole('radio', { name: '卒業', exact: true }).click();
+  await page.getByText('保存する', { exact: true }).click();
+  await expect(page.getByText('保存する', { exact: true })).toHaveCount(0);
+  const 欄 = page.getByRole('button', { name: /卒業生を表示/ });
+  const 名 = 一覧.getByText('佐藤 拓海', { exact: true });
+  // 名だけだと、同じ名の現役の人も当たる
+  await 確かに打つ(page.getByLabel('メンバーを検索'), '佐藤 拓海');
+  await expect(名).toBeVisible();
+  // 閉じられて、検索をやめたら、ふだんの閉じた形に戻る
+  await 欄.click();
+  await expect(名).toHaveCount(0);
+  await 欄.click();
+  await expect(名).toBeVisible();
+  await page.getByRole('button', { name: '絞り込みを解除' }).click();
+  await expect(名).toHaveCount(0);
+});
