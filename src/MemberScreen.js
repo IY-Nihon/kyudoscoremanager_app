@@ -27,6 +27,7 @@ const { 数字だけ, 弓力を整える } = require('./totonoeru');
 const { 検索に当たる } = require('./kensaku');
 const { use団体の決まり } = require('./useGakunen');
 const 区 = require('./kubun');
+const { メンバーの変えた項目 } = require('./kawattaKoumoku');
 const { use引いて更新 } = require('./hikiOroshi');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
@@ -860,18 +861,20 @@ const MemberScreen = () => {
                 const 在籍を変える = 編集中の部員 && 在籍の下書き !== 学.在籍の状態(編集中の部員, 決まり);
                 if (在籍を変える && 在籍の下書き !== 学.在籍.在籍 && 運営の人を外せない(編集中の部員.id))
                   return;
-                if (編集中の部員)
-                  updateMember(
-                    編集中の部員.id,
+                if (編集中の部員) {
+                  const 変更 = メンバーの変えた項目(
                     Object.assign(
                       { name: 名前の下書き, gender: 性別の下書き, grade: 学年, termKi: 期 },
-                      // 在籍は変えたときだけ送る（送ると卒業・退部した年度を今年度で書き直すため）
-                      在籍を変える ? { enrollment: 在籍の下書き } : {},
                       { divisionIds: 区分 },
                       決まり.学年なし ? { joinedYear: 入会した年 } : {}
-                    )
+                    ),
+                    編集中の部員,
+                    期を使う
                   );
-                else {
+                  // 在籍は変えたときだけ送る（送ると卒業・退部した年度を今年度で書き直すため）
+                  if (在籍を変える) 変更.enrollment = 在籍の下書き;
+                  if (Object.keys(変更).length) updateMember(編集中の部員.id, 変更);
+                } else {
                   const 登録する = () => {
                     addMember(名前の下書き, 性別の下書き, 学年, 期, {
                       divisionIds: 区分,

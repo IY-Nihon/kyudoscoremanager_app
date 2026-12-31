@@ -5,7 +5,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { 変えた項目だけ, 出欠を重ねる, タグを重ねる } = require('../src/kawattaKoumoku');
+const { 変えた項目だけ, 出欠を重ねる, タグを重ねる, メンバーの変えた項目 } = require('../src/kawattaKoumoku');
 
 const 開いたとき = {
   title: '練習',
@@ -80,4 +80,22 @@ test('タグ：自分が足した・外した分だけを重ね、ほかの端�
   // 自分が何もしていなければ、記録の今のまま。両方が同じタグを足しても 1 つ
   assert.deepStrictEqual(タグを重ねる(['#甲'], ['#甲'], ['#相']), ['#相']);
   assert.deepStrictEqual(タグを重ねる([], ['#同'], ['#同']), ['#同']);
+});
+
+test('メンバー：名前だけ直したら名前だけ。学年を変えたら、変えていない期も送る（2026-12-31）', () => {
+  const 人 = { id: 'm1', name: '甲野', gender: '男子', grade: 2, termKi: 60, divisionIds: ['k1'] };
+  const 窓 = { name: '甲野', gender: '男子', grade: 2, termKi: 60, divisionIds: ['k1'] };
+  const 見る = (直し, 元 = 人, 期を使う = true) => メンバーの変えた項目({ ...窓, ...直し }, 元, 期を使う);
+  assert.deepStrictEqual(見る({}), {});
+  assert.deepStrictEqual(見る({ name: '乙野' }), { name: '乙野' });
+  // 留年：学年を戻し、期は手で元のまま
+  assert.deepStrictEqual(見る({ grade: 1 }), { grade: 1, termKi: 60 });
+  assert.deepStrictEqual(見る({ termKi: 61 }), { termKi: 61 });
+  // 期を空にしたら、店が学年から決め直すので学年を送る
+  assert.deepStrictEqual(見る({ termKi: undefined }), { grade: 2 });
+  // 期を使わない団体（窓は undefined を渡す）では、期も学年も足さない
+  assert.deepStrictEqual(見る({ termKi: undefined }, 人, false), {});
+  assert.deepStrictEqual(見る({ termKi: undefined, name: '乙' }, { ...人, termKi: null }, false), {
+    name: '乙',
+  });
 });
