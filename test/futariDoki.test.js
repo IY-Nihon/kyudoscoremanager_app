@@ -9,7 +9,7 @@
 
 const test = require('node:test');
 const { mock } = test;
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { サーバーを作る, 端末を作る } = require('./helpers/futariKumo');
 const { ストアを用意する } = require('./helpers/storeHarness');
 require('./helpers/jibunNoNiseChukei').置く();

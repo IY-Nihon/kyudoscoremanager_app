@@ -7,7 +7,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する } = require('./helpers/storeHarness');
 
 test('いつも付けるタグ：保存の窓を開くと 1 度だけ入り、外したら入れ直さない。片付けると次の記録でまた入る', () => {

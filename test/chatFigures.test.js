@@ -8,7 +8,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 図を作る, 使える形, 図の分を外す, 既定の形 } = require('../src/chatFigures');
 const { 集計する } = require('../src/chatAggregate');
 const { 矢所の成績 } = require('../src/chatStats');

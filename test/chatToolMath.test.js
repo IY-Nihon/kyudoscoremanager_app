@@ -3,7 +3,7 @@
  * AI の道具の数え方を分析画面にそろえる（2026-11-04。A10）。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 統 = require('../src/chatStats');
 const { 集計する, 名簿を数える } = require('../src/chatAggregate');
 const { 組を作る } = require('../src/chatTeams');

@@ -10,7 +10,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const {
   行動を残す,
   行動の控え,

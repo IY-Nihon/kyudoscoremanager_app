@@ -22,7 +22,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { マスを開く, 記号を整える, 射数にそろえる, 迷いを開く, 迷いの境 } = require('../src/ocrCells');
 
 const 逆 = String.fromCharCode(92); // ＼（左上から右下）

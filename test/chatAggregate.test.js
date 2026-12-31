@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 集計する, 名簿を数える, 挙げた人だけにする } = require('../src/chatAggregate');
 const { 計算する } = require('../src/chatCalc');
 const { 全員の成績, 射の前後で比べる, 射位ごとの成績, 出欠を月ごとに } = require('../src/chatStats');

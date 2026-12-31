@@ -5,7 +5,7 @@
  * 同じ人の数字が食い違っていた。ここに寄せた決まりを見張る。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const {
   その射の部員id,
   その人の射か,

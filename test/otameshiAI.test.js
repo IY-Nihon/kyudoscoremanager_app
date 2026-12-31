@@ -1,7 +1,7 @@
 'use strict';
 // お試しモードの AI（src/otameshiAI.js）。質問例は全部見分け、自由な質問は断る。本物の模型・中継には送らない
 const { test } = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 質問を見分ける, 次の部品, 断りの文, お試しの模型 } = require('../src/otameshiAI');
 const { 質問例 } = require('../src/chatSuggestions');
 const { 架空の部を作る } = require('../src/otameshiNoBu');

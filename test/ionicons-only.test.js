@@ -6,7 +6,7 @@
  * 同じく date-fns の入口（約 140KB）と、ブラウザで使わない react-native-reanimated も見張る
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 

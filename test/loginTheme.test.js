@@ -10,7 +10,7 @@
  * 使ってしまい、地との比が 1.78 しかない状態で出てしまった。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 

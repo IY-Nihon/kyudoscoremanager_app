@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 
 /** 端末の置き場を差し替えて theme.js を読み直す。読みはこちらが返すまで待たせる */
 function 読み直す(控えの値) {

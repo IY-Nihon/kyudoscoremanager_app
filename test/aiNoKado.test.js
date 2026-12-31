@@ -1,6 +1,6 @@
 // AI のボタンの場所を、一覧のいちばん下で空ける決まり（src/aiNoKado.js）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { AIの置き場を知らせる, 下の余白を読む } = require('../src/aiNoKado');

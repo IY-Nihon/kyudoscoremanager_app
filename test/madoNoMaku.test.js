@@ -1,7 +1,7 @@
 // 窓の外側を押すと閉じる面（幕）は、窓の後ろに分けて置く（2026-11-03）。
 // 幕が窓を包むと、見出しやボタンの間など窓の中を押しても閉じた（射数・ライブの選び・参加のしかた・確認・年度の窓）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 

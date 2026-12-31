@@ -1,7 +1,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 届くまで待つ } = require('../src/denpaMachi');
 
 const 短く = { ある: 40, 無い: 5 };

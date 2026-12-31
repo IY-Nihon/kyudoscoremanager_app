@@ -3,7 +3,7 @@
  */
 'use strict';
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 区 = require('../src/kubun.js');
 
 const 一覧 = [

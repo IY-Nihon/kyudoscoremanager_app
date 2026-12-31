@@ -12,7 +12,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 検査の合言葉, 待つ } = require('./helpers/storeHarness');
 const 共 = require('../src/liveShare');
 
@@ -613,7 +613,7 @@ test('期限：配ると、編集と閲覧の両方の枝に期限が置かれ�
 test('期限：期限なしを選ぶと、どこにも期限を置かない', async () => {
   const { 主, 荷 } = await 共有までやる(合言葉, 0);
   const 編 = 共.枝を導く(共.共有の荷を解く(荷.編集の荷).種, 合言葉);
-  assert.equal(主.ライブ.値(`live_limits/${編}`), undefined, '期限なしなのに置かれている');
+  assert.equal(主.ライブ.値(`live_limits/${編}`), null, '期限なしなのに置かれている');
   assert.equal(荷.期限, null);
   assert.equal(共.共有の荷を解く(荷.編集の荷).期限, null, '荷にも載せないこと');
 });
@@ -725,7 +725,7 @@ test('期限：片付けると、期限の跡も残らない', async () => {
     [閲, '閲覧'],
   ])
     for (const 置き場 of ['live_limits', 'live_limit_owners', 'live_limit_groups'])
-      assert.equal(主.ライブ.値(`${置き場}/${枝}`), undefined, `${名}の ${置き場} が残っている`);
+      assert.equal(主.ライブ.値(`${置き場}/${枝}`), null, `${名}の ${置き場} が残っている`);
 });
 
 test('期限：切れたライブは、参加一覧から消える', async () => {

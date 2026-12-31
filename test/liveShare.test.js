@@ -11,7 +11,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const {
   リンクの版,
   合言葉の最短,

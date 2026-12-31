@@ -1,7 +1,7 @@
 'use strict';
 // 記録の形の指示文（○× を書かせない版）の検査。ocrKatachi.test.js（ノートの形）とは別
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 記録の形の指示文 } = require('../src/ocrPrompts');
 
 test('形の指示文は ○× を書かせず、ncells・x0・x1 を求める', () => {

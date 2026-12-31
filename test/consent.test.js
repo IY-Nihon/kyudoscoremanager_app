@@ -7,7 +7,7 @@
  * ・部員の端末からは団体の帳面を書き換えない
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 
 // 同意の記録は group_accounts/{団体}/private/consent に置く。
 // 公開の帳面（group_accounts/{団体}）には id と email しか入れない

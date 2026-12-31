@@ -20,7 +20,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 記録の射手を整える, cleanUpSessions } = require('../src/syncRules');
 
 // 店は 2026-10-05 に幾つかのファイルに分けた。店ぜんぶの字を読む

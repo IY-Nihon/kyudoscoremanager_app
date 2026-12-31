@@ -10,7 +10,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 質問例, 打ちかけの候補, 分類ごと } = require('../src/chatSuggestions');
 
 const 記録 = (o) => Object.assign({ date: Date.now(), archers: [] }, o);

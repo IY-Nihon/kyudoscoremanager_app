@@ -8,7 +8,7 @@
  *   その間にほかの端末が直した日付・題・○× を戻した）
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 待つ } = require('./helpers/storeHarness');
 require('./helpers/jibunNoNiseChukei').置く();
 

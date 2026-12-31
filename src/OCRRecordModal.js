@@ -2049,6 +2049,11 @@ const OCRRecordModal = ({
       return;
     }
     const archers = buildArchersArray();
+    // 全部の席を空にしたとき。前は何も入らないのに「登録しました」と出て、間隔だけ足された（紙の記録の側と同じに。12/31）
+    if (archers.length === 0) {
+      Alert.alert('反映できません', '記録表に入れる人がいません。名前を選ぶか、写真を撮り直してください。');
+      return;
+    }
     if (onApply) onApply(archers, 'tachi', 反映のしかた);
     改善のために取っておく(archers);
     閉じる(true);

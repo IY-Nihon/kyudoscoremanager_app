@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 射位ごとの成績 } = require('../src/chatStats');
 
 // 一人で立つ記録：その人は大前。印の並びをそのまま入れる

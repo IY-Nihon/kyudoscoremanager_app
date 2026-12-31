@@ -1,6 +1,6 @@
 // 使い捨てメールアドレス（src/suteMail.js・firestore.rules の disposableEmail）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { 使い捨てのドメイン, 使い捨てか } = require('../src/suteMail');

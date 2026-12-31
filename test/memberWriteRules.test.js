@@ -2,7 +2,7 @@
 // 本当に断られるかは検証環境に当てて確かめる（node scripts/verify-prod-acceptance.mjs stg の「部員」「一覧」）。
 // ここは、決まりの字が崩れていないか（canAccess で書けるように戻っていないか）だけを見る
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 

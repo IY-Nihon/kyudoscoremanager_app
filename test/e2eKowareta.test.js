@@ -1,6 +1,6 @@
 // GitHub の E2E で、検査用ブラウザの故障だけをやり直す見分け（scripts/e2e-kowareta.mjs）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 
 const 作る = (名, 落ちた, ...回) => ({ 名, 落ちた, 回: 回.map(([通った, 故障]) => ({ 通った, 故障 })) });
 

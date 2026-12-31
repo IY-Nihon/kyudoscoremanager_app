@@ -8,7 +8,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 待つ } = require('./helpers/storeHarness');
 
 /** 偽の店（書く・状態）。見張りと同期を呼んだ回数を数える */

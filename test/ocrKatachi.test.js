@@ -3,7 +3,7 @@
  * 描いたマスで、囲み直しの決まりを確かめる。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 
 /** 白いマス（幅×高、明るさ 230）に、丸と線を描く道具 */
 function 白いマス(幅, 高) {

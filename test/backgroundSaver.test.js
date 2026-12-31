@@ -11,7 +11,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 見張りを作る, 休むまでの間 } = require('../src/backgroundSaver');
 
 /** 時計を手で進められる作り物 */

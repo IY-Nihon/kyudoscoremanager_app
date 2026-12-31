@@ -4,7 +4,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 延 = require('../src/liveEnchou');
 
 const 今 = Date.UTC(2026, 10, 26, 3, 0, 0);

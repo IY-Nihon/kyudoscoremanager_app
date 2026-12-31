@@ -1,7 +1,7 @@
 /** 団体の登録のメールを中継に送ってもらう（src/tourokuMail.js。2026-12-28） */
 'use strict';
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 登録のメールを送る, 中継から登録のメールを送る, 送らない文 } = require('../src/tourokuMail');
 const { リンクの誤りの文 } = require('../src/touroku');
 

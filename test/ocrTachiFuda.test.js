@@ -2,7 +2,7 @@
  * 立の番号の札で、空きごとの組を立にまとめる（src/ocrTachiFuda.js）。名前は架空。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 札で立にまとめる, 札の番号 } = require('../src/ocrTachiFuda');
 
 const 組 = (fuda, row, n, 頭) => ({ fuda, row, seats: Array.from({ length: n }, (_, i) => `${頭}${i + 1}`) });

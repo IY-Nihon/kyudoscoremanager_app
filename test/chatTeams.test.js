@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 組を均等に分ける, 組の大きさ } = require('../src/chatTeams');
 
 const 人 = (name) => ({ id: name, name, grade: 1 });

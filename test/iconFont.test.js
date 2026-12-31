@@ -1,6 +1,6 @@
 // アイコンの字体の先読み（src/iconFont.js）。失敗しても受け止め、間をあけて読み直す
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { アイコンの字体を読んでおく, 読み直す間 } = require('../src/iconFont');
 
 test('一度で読めたら true。待たない', async () => {

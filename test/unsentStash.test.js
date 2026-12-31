@@ -8,7 +8,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 控 = require('../src/unsentStash');
 
 const 記録 = (id, 送った, 時刻 = 1) => ({

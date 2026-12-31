@@ -4,7 +4,7 @@
  * アプリと同じ道（板ごとの格子 → マス → 大前から並べる → マスを開く）を通す。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 test('写真1枚まるごとを端末の読み取りで読むと、320射のうち317以上が記録と合う', async () => {

@@ -12,7 +12,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 検査の合言葉, 待つ } = require('./helpers/storeHarness');
 
 const 団体 = '100001';

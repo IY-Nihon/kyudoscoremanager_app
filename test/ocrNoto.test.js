@@ -3,7 +3,7 @@
  * 見本のマス（test/ocrNoto.mihon.json）は印だけの切り抜き（名前は入れない）。斜線で塗った ○ が半分
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 test('ノートの網：× ○ 他 の 3 種類・32 マス四方', () => {

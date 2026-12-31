@@ -5,7 +5,7 @@
  */
 'use strict';
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { selectQAs } = require('../src/chatKnowledge.js');
 
 const 外れ = (問題) =>

@@ -10,7 +10,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { 要約, バイト列にする } = require('../src/sha256');
 

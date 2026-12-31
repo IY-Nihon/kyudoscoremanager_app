@@ -1,6 +1,6 @@
 // 正規練習日の読み出し（src/practiceDays.js）。同じ団体なら 5 分は控えを使う
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 練習日を読む, 練習日を置く, 覚える形, 控えを捨てる } = require('../src/practiceDays');
 
 test('団体が無ければ読まずに空', async () => {

@@ -11,7 +11,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 団体で入る, 切り替えを頼む, 前のアドレスを残す日数 } = require('../src/groupLogin');
 
 /**

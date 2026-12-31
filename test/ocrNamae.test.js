@@ -3,7 +3,7 @@
  * 名前は架空。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 名簿で名寄せ, 重なりを外す, matchArcherName, 当たった名前 } = require('../src/ocrNamae');
 
 const 名簿 = [

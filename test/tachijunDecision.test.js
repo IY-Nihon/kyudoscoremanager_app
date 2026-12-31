@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 立ち順を読む, 立ち順を読む2, 呼び名を作る, 分ける } = require('../src/ocr/tachijunDecision');
 
 test('呼び名：名字が同じ人は名前の 1 字を添え、字の形が違えば「とも書く」を添える', () => {

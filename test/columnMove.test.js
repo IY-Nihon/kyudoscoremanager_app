@@ -14,7 +14,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する } = require('./helpers/storeHarness');
 
 function 端末() {

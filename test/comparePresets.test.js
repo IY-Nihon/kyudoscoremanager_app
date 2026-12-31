@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const {
   この団体のひな型,
   ひな型を足す,

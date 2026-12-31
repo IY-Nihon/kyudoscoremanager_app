@@ -1,7 +1,7 @@
 'use strict';
 // 部の年のふりかえりの数え方（src/furikaeriBu.js。2026-12-17）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 部の年を数える, 順位を付ける } = require('../src/furikaeriBu');
 const { 架空の部を作る } = require('../src/otameshiNoBu');
 const { 成績を数える } = require('../src/statsRules');

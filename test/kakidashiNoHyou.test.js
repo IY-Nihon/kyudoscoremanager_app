@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 書き出しのシートを作る } = require('../src/kakidashiNoHyou');
 
 const 名簿 = [

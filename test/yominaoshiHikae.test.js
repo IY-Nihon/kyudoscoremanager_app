@@ -11,7 +11,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const Module = require('node:module');
 
 // 画面の外で 1 回描いたことにする（node では描く道具を持たないので、使う 3 つだけ用意する）

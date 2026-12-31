@@ -4,7 +4,7 @@
  * 「絵だけ（今いるタブだけ名前）」。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 並べ方を決める, 字の幅, 絵の大きさ, 絵と字の間, 外の余白, ゆとり } = require('../src/tabBarLayout');
 
 const 団体 = ['記録', '履歴', '分析', 'メンバー', '出欠', '設定'];

@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 端末に残す記録, 送れていないか, 新しさ, 外した数, 記録の予算 } = require('../src/localTrim');
 
 /** だいたい 1KB の記録を作る */

@@ -1,7 +1,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 検索に当たる, 日付の言い方 } = require('../src/kensaku');
 
 test('空白・全角と半角・大文字と小文字の違いでは外れない', () => {

@@ -3,7 +3,7 @@
  * 記録・名簿が消える・戻る・混ざる不具合の直し（2026-11-04。A2〜A6）。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 待つ } = require('./helpers/storeHarness');
 // 部員（自分）の店は記録を中継の /jibun から受け取る。この検査は送る側を見るので、空の答えの中継を置く（12/11）
 require('./helpers/jibunNoNiseChukei').置く();

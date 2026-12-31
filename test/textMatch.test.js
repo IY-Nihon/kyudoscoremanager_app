@@ -10,7 +10,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 二つ組, 引きをつくる, 近い順 } = require('../src/textMatch');
 
 test('文字の二つ組に割る', () => {

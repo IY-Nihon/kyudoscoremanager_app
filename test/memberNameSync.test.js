@@ -4,7 +4,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const {
   名前表を作る,
   射手たちを合わせる,

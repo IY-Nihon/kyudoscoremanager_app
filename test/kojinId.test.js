@@ -1,6 +1,6 @@
 // 個人ID の形（src/kojinId.js）。6 字（I・L・O・0・1 を除く大文字と数字）。4 桁は 12/3 から使えない
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const 個 = require('../src/kojinId');

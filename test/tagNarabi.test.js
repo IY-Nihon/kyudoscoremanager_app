@@ -1,7 +1,7 @@
 'use strict';
 // タグの札の並べ方（履歴・分析・書き出しで同じ。src/tagNarabi.js・2026-11-28）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { 範囲のタグを集める, タグを並べる, 無いタグの見た目 } = require('../src/tagNarabi');

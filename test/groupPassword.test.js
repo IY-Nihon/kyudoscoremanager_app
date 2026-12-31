@@ -4,7 +4,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 入れ替えを確かめる, 誤りの訳 } = require('../src/groupPassword');
 
 test('空の欄は欄ごとに知らせる', () => {

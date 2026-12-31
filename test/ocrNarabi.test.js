@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 記録の並びを組む } = require('../src/ocrNarabi');
 
 /** 板の行を作る（チーム番号・立の人数・チーム名・名前） */

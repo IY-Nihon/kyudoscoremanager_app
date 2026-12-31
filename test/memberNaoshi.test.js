@@ -9,7 +9,7 @@
  * ・ログアウトの控え（src/unsentStash.js）に直した項目の控えも入れて、入り直したあとも直した項目だけを送る（記録も同じ）
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 待つ } = require('./helpers/storeHarness');
 require('./helpers/jibunNoNiseChukei').置く();
 

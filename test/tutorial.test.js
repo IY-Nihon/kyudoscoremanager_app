@@ -10,7 +10,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する } = require('./helpers/storeHarness');
 const { 手順を作る, 手が出せない, 見本の中身を作る } = require('../src/tutorialSteps');
 

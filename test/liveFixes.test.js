@@ -7,7 +7,7 @@
  *   ・終わった印は参加一覧に出さず、同じ名前でまた始められる
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 検査の合言葉, 待つ } = require('./helpers/storeHarness');
 const 同期規則 = require('../src/syncRules');
 

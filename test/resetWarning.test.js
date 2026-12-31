@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 失われるもの, 確認の文 } = require('../src/resetWarning');
 
 test('未送信の記録とごみ箱の未送信を数える。送信済みは数えない', () => {

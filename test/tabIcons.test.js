@@ -3,7 +3,7 @@
  * どのタブにも絵があること、絵の図形が描けること。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { 画, 絵のある画面 } = require('../src/tabIconShapes');

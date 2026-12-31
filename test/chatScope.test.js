@@ -10,7 +10,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 自分だけに絞る, 他の人 } = require('../src/chatScope');
 const { 全員の成績, 一人の成績, 射位ごとの成績, 記録をさがす } = require('../src/chatStats');
 

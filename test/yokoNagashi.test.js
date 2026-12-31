@@ -11,7 +11,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const path = require('node:path');
 
 // react と IS_WEB は偽物で足りる（フックは1回しか呼ばない）

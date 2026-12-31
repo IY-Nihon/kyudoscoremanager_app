@@ -4,7 +4,7 @@
  * 本物（2026-10-01 の写真）は名前入りなので倉庫に入れていない。本物でも 160/160（scripts/ocr-cells/README.md）
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const 重み = () => JSON.parse(fs.readFileSync('scripts/ocr-cells/kami-tatami.json', 'utf8'));

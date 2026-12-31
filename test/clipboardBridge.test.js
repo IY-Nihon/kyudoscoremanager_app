@@ -1,7 +1,7 @@
 // コピーの橋（src/clipboard_bridge.js）。web では新しい写し方（navigator.clipboard）を先に使い、
 // 断られた・無いときだけ、見えない欄を選ぶ昔の写し方（execCommand）を試す
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 写す } = require('../src/clipboard_bridge');
 
 /** 偽の頁。execCommand の返りと、写された字・付け外しされた欄を数える */

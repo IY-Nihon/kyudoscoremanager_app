@@ -1,6 +1,6 @@
 // AI アシスタントの会話の控えの鍵と片付け（src/chatHistory.js）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 控え = require('../src/chatHistory');
 
 /** localStorage と同じ口を持つ偽の置き場 */

@@ -3,7 +3,7 @@
  * 束の中継の宛先の確かめ（scripts/chukei-atesaki.mjs。書き出しの台本と、配る直前の verify-hosting-bundle.mjs が使う）。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 
 const 読む = () => import('../scripts/chukei-atesaki.mjs');
 // 束の中の形（src/geminiChukei.js の String(process.env.EXPO_PUBLIC_GEMINI_CHUKEI_URL || '') が置き換わったもの）

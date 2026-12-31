@@ -1,7 +1,7 @@
 'use strict';
 // 記録表の最初の表示の大きさ（src/hajimeNoHyouji.js）。10 射が縦に収まる大きさを 5% きざみで小さいほうへ
 const { test } = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 初めの表示の大きさ } = require('../src/hajimeNoHyouji');
 const { UIConfig } = require('../src/uiConfig');
 

@@ -3,7 +3,7 @@
  * AI の部員登録の見張り（src/chatMemberGuard.js）。2026-11-08 本人：「部員1〜100 を連番で」のような頼みは断る。50 人ずつ
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 部員の頼みを確かめる, 断りの文, 残りの文 } = require('../src/chatMemberGuard');
 
 const 人 = (name) => ({ name, grade: 1, gender: 'male' });

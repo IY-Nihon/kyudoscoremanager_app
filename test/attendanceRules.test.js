@@ -5,7 +5,7 @@
  * 交代で入った人は archer.memberId には出てこず、substitutionIds にだけ出てくる。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 射に出ているか, 出ていた部員たち } = require('../src/attendanceRules');
 
 test('射手そのものとして立っていれば、出ている', () => {

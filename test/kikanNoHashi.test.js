@@ -1,7 +1,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 期間の端 } = require('../src/kikanNoHashi');
 
 test('選んでいない間は今月の 1 日から今日まで。日や月をまたいだら動く', () => {

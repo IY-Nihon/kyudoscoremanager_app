@@ -1,7 +1,7 @@
 'use strict';
 // 記録表の書き方を Gemini Decision に聞く（src/ocr/kakikata.js。2026-12-15）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 書き方を見分ける, 書き方を決める, 判定の体 } = require('../src/ocr/kakikata');
 
 const 答え = (nisha, issha) => ({ kaki: { probabilities: { nisha, issha, nashi: Math.max(0, 1 - nisha - issha) } } });

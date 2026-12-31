@@ -1,6 +1,6 @@
 // 予定表の AI の答えを読む・練習日の保存の誤り（src/yoteihyou.js）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 予定表の答えを読む, 日付をそろえる, 練習日の保存の誤り } = require('../src/yoteihyou');
 
 const 日だけ = (並び) => 並び.map((x) => x.date);

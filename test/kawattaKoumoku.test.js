@@ -4,7 +4,7 @@
  * 全部を送ると、窓を開いている間にほかの端末が直した項目（日付など）を、開いたときの古い値で戻した。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 変えた項目だけ } = require('../src/kawattaKoumoku');
 
 const 開いたとき = {

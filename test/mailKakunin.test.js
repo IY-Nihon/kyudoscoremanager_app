@@ -1,6 +1,6 @@
 // 登録メールアドレスの確認（src/mailKakunin.js・firestore.rules）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const 確 = require('../src/mailKakunin');

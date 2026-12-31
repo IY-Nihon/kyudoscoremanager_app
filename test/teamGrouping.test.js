@@ -12,7 +12,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const {
   チームを割り当てる,
   チームの色,

@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 立の中の呼び名 } = require('../src/tachiNoYobina');
 
 const 並べる = (人数) => Array.from({ length: 人数 }, (_, 番) => 立の中の呼び名(番, 人数)).join('・');

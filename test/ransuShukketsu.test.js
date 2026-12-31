@@ -5,7 +5,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const {
   練習日で数える,
   その年度に現役だったか,

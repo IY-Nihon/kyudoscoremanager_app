@@ -10,7 +10,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 列の見立てを作る } = require('../src/retsuNoMitate');
 
 const 射手 = (id, marks, 余り) => Object.assign({ id, name: id, marks }, 余り);

@@ -6,7 +6,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 段 = require('../src/ocrDankai');
 
 test('予定は 形 → 端末。端末で読まないときは 形 だけ', () => {

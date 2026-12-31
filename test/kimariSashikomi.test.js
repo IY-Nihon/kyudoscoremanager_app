@@ -1,7 +1,7 @@
 // 決まりの運営のアドレスは、公開の倉庫には例だけを書き、配るときに差し込む
 // （scripts/kimari-sashikomi.mjs・scripts/fb-rest.mjs・2026-11-24 本人「例だけにする」）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');

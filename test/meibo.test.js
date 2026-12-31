@@ -1,7 +1,7 @@
 // 名簿の貼り付け：ファイルを字にする・送らない列を外す・AI の答えを確かめる（2026-12-29）。名前はどれも架空
 'use strict';
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ファイルを字にする, 送る字にする } = require('../src/meiboMoji');
 const 読 = require('../src/meiboYomitori');
 const 学 = require('../src/gakunen');

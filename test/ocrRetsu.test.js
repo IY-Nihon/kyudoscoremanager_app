@@ -3,7 +3,7 @@
  * 板の端の字の列が、隣の薄い射手の列に点でわずかに勝っても、穴のない連なりを選ぶ。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 
 const 列 = (中心, 点) => ({ 列: { 中心 }, 点 });
 

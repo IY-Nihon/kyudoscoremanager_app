@@ -3,7 +3,7 @@
  * 板のマスは畳み込みの網で読み、迷ったマスだけこの網と混ぜる（src/ocr/yomu.js）。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 test('写真の網：重みの .bin を読むと、網 2 枚・迷いの境 0.9・畳み込みの網と同じ種類の順', async () => {

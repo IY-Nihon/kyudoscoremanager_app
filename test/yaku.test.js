@@ -1,6 +1,6 @@
 // 部員の役と操作の一覧（src/yaku.js・2026-11-19 本人）
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 役 = require('../src/yaku');
 
 const 団体 = (追加 = {}) => ({ activeRole: 'group', isAdminMode: false, ...追加 });

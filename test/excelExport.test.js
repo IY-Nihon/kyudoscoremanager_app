@@ -5,7 +5,7 @@
  * 言うだけで理由を教えてくれない。組み立てだけを切り出して見張る。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ブックを組む } = require('../src/excelExport');
 
 const 一枚 = { name: '記録', headers: ['氏名', '的中率'], rows: [['山田太郎', 38.9]] };

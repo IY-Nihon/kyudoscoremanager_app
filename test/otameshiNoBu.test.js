@@ -1,7 +1,7 @@
 'use strict';
 // お試しモードの架空の部（src/otameshiNoBu.js）。部員 40 人・名前は重ならない・昨日までの 1 年分・何度作っても同じ
 const { test } = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 架空の部を作る } = require('../src/otameshiNoBu');
 
 const 今 = Date.UTC(2026, 11, 6, 15); // 日本時間 12/7 0 時

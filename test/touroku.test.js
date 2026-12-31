@@ -1,7 +1,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 登 = require('../src/touroku');
 
 test('リンクの設定：団体名・種類・メールを住所に入れて運ぶ', () => {

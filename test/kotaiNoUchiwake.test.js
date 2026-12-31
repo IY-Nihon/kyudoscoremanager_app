@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { 交代の内訳, 出す行, 内訳の枠を作る, 計の枠, 二行にする } = require('../src/kotaiNoUchiwake');
 const { UIConfig } = require('../src/uiConfig');
 

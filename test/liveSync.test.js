@@ -9,7 +9,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 検査の合言葉, 待つ } = require('./helpers/storeHarness');
 
 const 団体 = '100001';
@@ -127,6 +127,25 @@ test('矢所：相手が1本記録しても、手元の矢所が消えない', a
 
   assert.deepEqual(手元の射手(参.store).arrowLocations, 参の矢所, '矢所が残っている');
   assert.equal(手元の射手(参.store).marks[3], '○', '○は届いている');
+});
+
+test('矢所：○× を空に戻すと矢所も消え、取り消すと両方戻る（2 台とも。2026-12-31）', async () => {
+  // ○× だけを送っていたので、雲に残った矢所がすぐ返ってきて、消したはずの矢所が全員の画面と保存した記録に残った
+  const { 主, 参 } = await 二台([射手({ marks: ['', '×', '', ''] })]);
+  主.store.getState().updateArrowLocation('a1', 1, { x: 12, y: 34 });
+  await 待つ(10);
+  参.store.getState().toggleMark('a1', 1); // × → 空
+  await 待つ(10);
+  for (const 台 of [主, 参]) {
+    assert.equal(手元の射手(台.store).marks[1], '');
+    assert.deepEqual(手元の射手(台.store).arrowLocations, [null, null, null, null]);
+  }
+  await 主.store.getState().sharedUndo(-1);
+  await 待つ(10);
+  for (const 台 of [主, 参]) {
+    assert.equal(手元の射手(台.store).marks[1], '×');
+    assert.deepEqual(手元の射手(台.store).arrowLocations[1], { x: 12, y: 34 });
+  }
 });
 
 test('矢所：自分の送信の返りで、自分の矢所を消さない', async () => {

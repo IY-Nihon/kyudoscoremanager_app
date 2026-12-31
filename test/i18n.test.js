@@ -11,7 +11,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const i = require('../src/i18n');
 const { 言葉たち, 束, まとめる } = require('../src/messages/index');
 

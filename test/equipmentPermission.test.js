@@ -15,7 +15,7 @@
  * 根元（ストアの 弓具を触れるか）で止まることを、走らせずに確かめる。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 

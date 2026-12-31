@@ -11,7 +11,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { 合言葉を作る, 枝として使えるか, ライブの枝, 枝の最短 } = require('../src/liveSecret');

@@ -1,7 +1,7 @@
 // 管理者の合言葉の中継とのやり取り（src/kanriAikotoba.js・2026-11-14）。中継の返りを画面の言葉に直すところを確かめる。
 // 中継の中身（照合・回数・印）は chukei の test/kanri.test.mjs
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 合 = require('../src/kanriAikotoba');
 
 /** 偽の中継。返り（status と体）を決め、送った体と 証を取り直したか を控える */

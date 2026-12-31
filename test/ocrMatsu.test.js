@@ -2,7 +2,7 @@
  * 写真の読み取りを待つ間の決まり（src/ocrMatsu.js）。2026-11-20 本人「閉じても読み続ける」
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const 待ち = require('../src/ocrMatsu');
 
 test('失敗の文：長く待ったあとの通信の切れは、電波ではなく AI の遅さの文にする', () => {

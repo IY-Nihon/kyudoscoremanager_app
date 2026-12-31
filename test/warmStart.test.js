@@ -17,7 +17,7 @@
 'use strict';
 
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { ストアを用意する, 待つ, 偽の日時 } = require('./helpers/storeHarness');
 const { 起動のしかた, 境目を進める, 全部そろえ直す間隔 } = require('../src/syncRules');
 
