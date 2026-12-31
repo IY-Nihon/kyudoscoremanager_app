@@ -417,6 +417,38 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
+/** 今画面を作り直すと、使う人のしていることが消えるか（窓を開いている・字を打っている） */
+function 作り直すと消えるか() {
+  if (require('./backToClose').窓が開いているか()) return true;
+  const 今 = typeof document === 'undefined' ? null : document.activeElement;
+  if (!今) return false;
+  // スイッチ（checkbox）は押したあとも焦点が残るので、字の欄だけを見る
+  if (/^(INPUT|TEXTAREA)$/.test(今.tagName)) return !/^(checkbox|radio)$/.test(今.type) && !!今.value;
+  return !!(今.isContentEditable && 今.textContent);
+}
+
+/** 端末から届いた配色（まだ画面に当てていないことがある） */
+let 届いた配色 = 'light';
+let 当てる予約 = null;
+/**
+ * 端末の配色が変わったのを、画面に当てる。配色が変わると App.js が画面をまるごと作り直すので、開いている窓が
+ * 閉じて打ちかけも消えた（「端末に合わせる」で、夕方に暗い配色へ替わったとき。2026-12-31）。閉じるまで待つ
+ */
+function 端末の配色を当てる() {
+  if (当てる予約) clearTimeout(当てる予約);
+  当てる予約 = null;
+  if (届いた配色 === systemScheme) return;
+  if (mode === 'system' && 作り直すと消えるか()) {
+    当てる予約 = setTimeout(端末の配色を当てる, 1000);
+    return;
+  }
+  systemScheme = 届いた配色;
+  if (mode === 'system') {
+    cache = new WeakMap();
+    notify();
+  }
+}
+
 /** アプリ起動時に一度だけ呼ぶ。保存値の復元と OS 配色の追従を開始する */
 let initialized = false;
 function initTheme() {
@@ -425,15 +457,10 @@ function initTheme() {
 
   try {
     const { Appearance } = require('react-native');
-    systemScheme = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
+    systemScheme = 届いた配色 = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
     Appearance.addChangeListener(({ colorScheme }) => {
-      const next = colorScheme === 'dark' ? 'dark' : 'light';
-      if (next === systemScheme) return;
-      systemScheme = next;
-      if (mode === 'system') {
-        cache = new WeakMap();
-        notify();
-      }
+      届いた配色 = colorScheme === 'dark' ? 'dark' : 'light';
+      端末の配色を当てる();
     });
   } catch (誤り) {
     console.warn('[theme] Appearance の取得に失敗:', 誤り);
