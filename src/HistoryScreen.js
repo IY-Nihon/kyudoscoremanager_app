@@ -137,6 +137,11 @@ const HistoryScreen = () => {
       店.オフラインで止めたと知らせる(止めた文);
       return false;
     }
+    // 窓を開いているあいだに、ほかの端末が削除した記録（前は保存を押しても何も起きなかった。12/31）
+    if (!店.sessions.some((記録) => 記録 && 記録.id === 記録ID)) {
+      Alert.alert('保存できません', 'この記録は、編集しているあいだに削除されました。');
+      return false;
+    }
     記録をそのまま直す(記録ID, 変更);
     return true;
   };
@@ -1789,7 +1794,7 @@ const HistoryScreen = () => {
         visible={記録の情報の窓}
         session={見ている記録}
         onClose={() => 記録の情報の窓を出す(false)}
-        onSave={(変更) => updateSession(見ている記録.id, 変更, 'オフラインのため保存できません')}
+        onSave={(変更) => updateSession(見ている記録?.id, 変更, 'オフラインのため保存できません')}
       />
       <ArcherActionModal
         visible={人の窓}

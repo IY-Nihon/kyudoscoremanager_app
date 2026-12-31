@@ -45,8 +45,8 @@ const 記録 = () => ({
   lastModified: 1700000000000,
 });
 
-function 端末() {
-  const { store } = ストアを用意する();
+function 端末と知らせ() {
+  const { store, 知らせ } = ストアを用意する();
   store.setState({
     activeGroupId: null, // 雲へは送らない（updateSession は手元だけ直す）
     activeRole: 'group',
@@ -61,8 +61,9 @@ function 端末() {
     isLiveActive: false,
     履歴の編集: null,
   });
-  return store;
+  return { store, 知らせ };
 }
+const 端末 = () => 端末と知らせ().store;
 
 test('載せ替えると、記録中の盤面が控えに残り、記録の射手が盤面に乗る', () => {
   const store = 端末();
@@ -220,6 +221,24 @@ test('やめて終えると、記録は変わらず、盤面は控えに戻る',
     s.archers.map((a) => a.name),
     ['記録中の人']
   );
+});
+
+test('直しているあいだに記録が削除されていたら、保存せずに知らせ、直した中身を残す（2026-12-31）', () => {
+  // 前は「履歴の記録に保存しました」と出て、直した中身が消えた
+  const { store, 知らせ } = 端末と知らせ();
+  store.getState().履歴の記録を記録画面で開く('kiroku-1');
+  store.setState({ archers: [射手('k1', '直した名', ['○', '○', '○', '○'])] });
+  const 消えた記録 = store.getState().sessions[0];
+  store.setState({ sessions: [], trash: [消えた記録] });
+  assert.equal(store.getState().履歴の編集を終える(true), false);
+  assert.ok(store.getState().履歴の編集, '編集を続けられる');
+  assert.equal(store.getState().archers[0].name, '直した名');
+  assert.match(知らせ.at(-1), /ゴミ箱から戻すと、保存できます/);
+  // ゴミ箱から戻したら、保存できる
+  store.setState({ sessions: [消えた記録], trash: [] });
+  store.getState().履歴の編集を終える(true);
+  assert.equal(store.getState().履歴の編集, null);
+  assert.equal(store.getState().sessions[0].archers[0].name, '直した名');
 });
 
 test('ライブ中と、別の記録を直している途中は載せ替えない', () => {
