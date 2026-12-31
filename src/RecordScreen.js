@@ -325,8 +325,14 @@ const RecordScreen = () => {
   // 出欠の窓・保存の窓を開いているあいだに記録表が空になった（ほかの端末がライブを保存した・リセットした）。
   // 閉じて知らせる。前は窓が残り、そのまま「保存」を押すと 0 人の記録が履歴に入った（12/31）
   const 保存へ進んでいる = 保存の窓 || showAttendance;
+  // この端末で保存したときも記録表は空になる。そのときは出さない
+  const 自分で保存した = React.useRef(false);
   React.useEffect(() => {
-    if (archers.length || !(保存へ進んでいる || 保存の窓の予約.current)) return;
+    if (archers.length) {
+      自分で保存した.current = false;
+      return;
+    }
+    if (自分で保存した.current || !(保存へ進んでいる || 保存の窓の予約.current)) return;
     clearTimeout(保存の窓の予約.current);
     保存の窓の予約.current = null;
     setShowAttendance(false);
@@ -2092,6 +2098,7 @@ const RecordScreen = () => {
             .map((タグ1つ) => (タグ1つ.startsWith('#') ? タグ1つ : `#${タグ1つ}`))
             .map((タグ1つ) => タグ1つ.trim())
             .filter((タグ1つ) => タグ1つ !== '#');
+          自分で保存した.current = true;
           const 保存 = saveSession(題, 覚え書き, 統計に入れる, タグ, tempAttendance);
           useScoreStore.getState().setCurrentSessionTags([]);
           知らせる('保存しました');

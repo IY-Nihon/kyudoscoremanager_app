@@ -114,6 +114,9 @@ test('ゴミ箱の詳細から復元でき、完全に削除すると開き直�
     await expect(page.getByText('練習記録の保存', { exact: true })).toBeVisible({ timeout: 15_000 });
     await 確かに打つ(page.getByPlaceholder('大会名・練習名（例: ○○大会）'), 題);
     await page.getByText('保存', { exact: true }).first().click();
+    // 記録表は空になるが、「記録表が空になったので、保存をやめました」（ほかの端末で保存されたときの文）は出さない
+    await expect(page.getByText('保存しました', { exact: true })).toBeVisible();
+    await expect(page.getByText('保存をやめました', { exact: false })).toHaveCount(0);
     await こうなるまで待つ(
       async () => ((await 手元の記録(page)).一覧 ? 1 : 0),
       (n) => n === 1,
