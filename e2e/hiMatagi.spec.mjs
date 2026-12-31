@@ -105,3 +105,32 @@ test('年度が替わると、履歴・分析・出欠・書き出しは新し�
   await 進める(page, new Date(2029, 3, 2, 9, 0));
   await expect(見える(/^2029年度 \(/)).toBeVisible();
 });
+
+test('月が替わってから保存した記録が、履歴を開くとすぐ見える', async ({ page }) => {
+  await お試しに入る(page, new Date(2026, 10, 30, 20, 0));
+  const 選ばれた月 = () =>
+    page
+      .locator('[aria-pressed="true"]')
+      .filter({ hasText: /^\d+月$/ })
+      .locator('visible=true');
+  await page.getByRole('tab', { name: '履歴' }).click();
+  await expect(選ばれた月()).toHaveText('11月');
+  await 進める(page, new Date(2026, 11, 1, 18, 0));
+
+  await page.getByRole('tab', { name: '記録' }).click();
+  await page.getByText('人', { exact: true }).first().click();
+  await expect(page.locator('[data-testid^="名の欄-射手-"]')).toHaveCount(1);
+  await page.getByLabel('終了・保存').click();
+  await page.getByText('出欠を確定して次へ', { exact: true }).click();
+  await page.getByPlaceholder('大会名・練習名（例: ○○大会）').fill('月初めの検査');
+  await page.getByText('保存', { exact: true }).last().click();
+
+  await page.getByRole('tab', { name: '履歴' }).click();
+  await expect(選ばれた月()).toHaveText('12月');
+  await expect(
+    page
+      .getByText(/月初めの検査/)
+      .locator('visible=true')
+      .first()
+  ).toBeVisible();
+});

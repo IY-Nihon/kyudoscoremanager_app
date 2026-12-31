@@ -141,6 +141,13 @@ test('お問い合わせ：空のまま送ると止まり、キャンセルで�
   await expect(page.getByText('お問い合わせ内容を入力してください', { exact: true }).first()).toBeVisible({
     timeout: 10_000,
   });
+  // 決まりが断る長さは、押したときに理由を出す（12/31。前は「2 分ほど待って」と違う理由が出た）
+  await 本文.fill('あ'.repeat(5000));
+  await page.getByText('送信', { exact: true }).click();
+  await expect(
+    page.getByText('内容は5,000文字より短くしてください（いま5,000文字）', { exact: true })
+  ).toBeVisible();
+  await 本文.fill('');
   await 本文.click();
   await 本文.pressSequentially('検査の下書き', { delay: 20 });
   await expect(本文).toHaveValue('検査の下書き');

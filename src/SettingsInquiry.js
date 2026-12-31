@@ -32,6 +32,8 @@ const Firestore = require('./kumo').Firestore;
 const ExpoImagePicker = require('expo-image-picker');
 const _IM = require('expo-image-manipulator');
 
+/** 内容の長さ（決まりの content.size() < 5000） */
+const 内容の上限 = 5000;
 // 付けられる写真は 3 枚まで。1 枚は文字に直して 30 万字まで（3 枚でも Firestore の 1 件 1MiB に収まる）
 const 写真の枚数の上限 = 3;
 const 写真の字数の上限 = 300000;
@@ -128,6 +130,9 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
     if (メール && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(メール))
       誤り.メール = 'メールアドレスの形が正しくありません。空のままでも送れます';
     if (!inquiryContent.trim()) 誤り.内容 = 'お問い合わせ内容を入力してください';
+    // 決まり（firestore.rules）が断る長さ。前は断られると「2 分ほど待って」と違う理由を出し、待っても送れなかった
+    else if (inquiryContent.length >= 内容の上限)
+      誤り.内容 = `内容は${内容の上限.toLocaleString()}文字より短くしてください（いま${inquiryContent.length.toLocaleString()}文字）`;
     欄の誤りを置く(誤り);
     if (Object.keys(誤り).length) return;
     送っている.current = true;
@@ -148,10 +153,10 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
         imagesBase64: inquiryImages,
         createdAt: new Date(),
         groupId: activeGroupId || '',
-        groupName: activeGroupName || '',
+        groupName: String(activeGroupName || '').slice(0, 200),
         role: activeRole || '',
         memberId: activeRole === 'member' ? myMemberId || '' : '',
-        memberName: activeRole === 'member' ? myMemberName || '' : '',
+        memberName: activeRole === 'member' ? String(myMemberName || '').slice(0, 128) : '',
         // 使っている版と端末（不具合を確かめるため。2026-11-28 本人。プライバシーポリシー第 4 条の 4 (5)）
         appVersion: String(使っている.版 || '').slice(0, 40),
         device: String(使っている.端末 || '').slice(0, 300),
