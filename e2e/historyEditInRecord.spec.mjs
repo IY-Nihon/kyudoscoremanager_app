@@ -233,6 +233,14 @@ test('記録の情報を変える：タグの × は押した 1 つだけを外�
   await 窓.getByRole('button', { name: '閉じる' }).click();
   await page.getByTestId('アプリの窓').getByText('捨てて閉じる', { exact: true }).click();
   await expect(見出し).toHaveCount(0, { timeout: 10_000 });
+
+  // 端末の戻る 1 回で、記録詳細から一覧へ戻る。続けて開いた窓（記録の道具 → 記録の情報を変える → 確かめの窓）の
+  // 履歴が残って、何度戻っても詳細が閉じなかった（2026-12-31。src/backToClose.js の 閉じた窓の履歴を消す）
+  await page.waitForTimeout(1000);
+  await page.goBack();
+  await expect(page.getByText('過去の記録表', { exact: true }), '戻るで一覧へ戻らない').toBeVisible({
+    timeout: 10_000,
+  });
 });
 
 // 12/8 本人「履歴で過去の記録表を開いた状態で、記録表で計を総計にすると履歴に飛ぶ」。
