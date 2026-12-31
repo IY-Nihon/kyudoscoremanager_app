@@ -128,6 +128,16 @@ async function 二台(種 = 1) {
     store: (番) => 機[番].store,
     雲: (置き場) => サーバー.表(`groups/${団体}/${置き場}`),
     記録: (番, id) => 機[番].store.getState().sessions.find((記録) => 記録.id === id),
+    電波を切る: (番) => {
+      機[番].口.電波を切る();
+      機[番].store.setState({ isNetworkOnline: false });
+    },
+    電波を戻す: (番) => {
+      機[番].口.電波を戻す();
+      機[番].store.setState({ isNetworkOnline: true });
+      機[番].store.getState().名前の送り残しを送る();
+      機[番].store.getState().syncSessions();
+    },
     片付ける: () => {
       [0, 1].forEach((番) => 機[番].開いている && 閉じる(番));
       mock.timers.reset();
@@ -229,6 +239,26 @@ test('直してすぐ閉じて開き直した端末が、あとの同期で、�
     await 進める(8000);
     assert.ok(!記録(1, '近い'));
     assert.ok(記録(1, '古い'), '見張りの窓の外の記録は外さない');
+  }
+);
+
+二台で(
+  '圏外の端末で退部にした人を、そのあいだにほかの端末が消していたら、消えたまま（名前の無いメンバーを作らない）',
+  async ({ 店, 雲, 電波を切る, 電波を戻す }) => {
+    電波を切る(0);
+    店(0).updateMember('m2', { enrollment: '退部', leftYear: 2026 });
+    await 進める(1000);
+    店(1).deleteMember('m2');
+    await 進める(3000);
+    電波を戻す(0);
+    await 進める(8000);
+    assert.deepStrictEqual([...雲('members').keys()], ['m1', 'm3']);
+    for (const 番 of [0, 1])
+      assert.deepStrictEqual(
+        店(番).members.map((人) => 人.id),
+        ['m1', 'm3'],
+        '端末' + 番
+      );
   }
 );
 

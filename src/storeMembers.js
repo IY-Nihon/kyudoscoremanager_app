@@ -382,15 +382,13 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
     // ここでは届くのを待つために名指しで書く（電波が無ければ、つながってから届き、そのあと作り直す）
     if (在籍から抜けた && Firebaseの器.db) {
       const 団体 = 状態().activeGroupId;
-      Firestore.setDoc(
-        Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 部員ID),
-        {
-          enrollment: 直す中身.enrollment,
-          leftYear: 直す中身.leftYear === undefined ? null : 直す中身.leftYear,
-          graduationYear: null,
-        },
-        { merge: true }
-      )
+      // 在る人だけを直す（updateDoc）。setDoc の merge だと、圏外のあいだにほかの端末で消された人が、名前の無い
+      // メンバーとして雲にできた（2026-12-31）
+      Firestore.updateDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 部員ID), {
+        enrollment: 直す中身.enrollment,
+        leftYear: 直す中身.leftYear === undefined ? null : 直す中身.leftYear,
+        graduationYear: null,
+      })
         // 雲に届いたこの人は、手元ではまだ未同期のことがあるので、外した人の一覧に名指しで足す
         .then(() => 状態().activeGroupId === 団体 && 状態().ライブの合言葉を作り直す({ 足す人: [部員ID] }))
         .catch((誤り) =>
