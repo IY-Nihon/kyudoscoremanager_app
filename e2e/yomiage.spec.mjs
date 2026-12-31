@@ -293,3 +293,23 @@ test('上のタブは、中の順番でも本文より先にある（読み上�
     ).toBe(true);
   }
 });
+
+test('AI のボタンは、Tab で届き、Enter でも Space でも開く（前は届いても開かなかった。2027-01-01）', async ({
+  page,
+}) => {
+  await お試しに入る(page);
+  await page.getByRole('tab', { name: '設定' }).click();
+  const ボタン = page.getByRole('button', { name: 'AIアシスタントを開く' });
+  const 窓 = page.getByRole('dialog', { name: 'AIアシスタント' });
+  await page.getByRole('tab', { name: '記録' }).focus();
+  const 届いた = () => ボタン.evaluate((部) => 部 === document.activeElement);
+  for (let i = 0; i < 120 && !(await 届いた()); i++) await page.keyboard.press('Tab');
+  expect(await 届いた(), 'Tab で AI のボタンに届かない').toBe(true);
+  for (const 鍵 of ['Enter', 'Space']) {
+    await ボタン.focus();
+    await page.keyboard.press(鍵);
+    await expect(窓).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(窓).toHaveCount(0);
+  }
+});

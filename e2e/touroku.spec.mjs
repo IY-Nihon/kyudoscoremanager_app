@@ -48,7 +48,7 @@ async function 使い切った日の案内を確かめる(page, 押す) {
   await Promise.all([便り, 片付け]);
   await page.getByText('OK', { exact: true }).click();
   await expect(page.getByTestId('登録のリンクを送った窓')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Google で団体アカウントを作る' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Google で作る（団体アカウント）' })).toBeEnabled();
 }
 
 test('1 日に送れるメールを使い切った日：「Google で作る」へ案内し、運営者へ便りを送る', async ({ page }) => {

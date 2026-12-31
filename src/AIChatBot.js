@@ -2177,6 +2177,14 @@ const AIChatBot = () => {
           modalVisible ? { display: 'none' } : null,
         ]}
         {...panResponder.panHandlers}
+        // 指とマウスは上の引く手が受ける。キーボードの Enter・Space では開かなかった（2027-01-01）
+        tabIndex={0}
+        onKeyDown={(出来事) => {
+          if (出来事.key !== 'Enter' && 出来事.key !== ' ') return;
+          出来事.preventDefault();
+          require('./kaisu').一つ数える('AI');
+          setModalVisible(true);
+        }}
         testID="AIを開く"
         accessibilityRole="button"
         accessibilityLabel="AIアシスタントを開く"

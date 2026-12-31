@@ -170,6 +170,70 @@ const 二台で = (名, 手) =>
   assert.ok(記録(1, '古い'), '戻したことも届く');
 });
 
+// 前は一覧を丸ごと送っていて、片方が圏外だった・まだ届いていないあいだに 2 台で触ると、先に足した弓具が消え、
+// 消した弓具が戻った（2027-01-01）
+const 弓具 = (人たち, id = 'm1') =>
+  (人たち.find((人) => 人.id === id).equipments || []).map((一つ) => 一つ.note).sort();
+二台で('弓具：圏外の端末と、ほかの端末で同じ人に足しても、両方が残る', async ({ 店, 雲, ...台 }) => {
+  台.電波を切る(1);
+  店(0).addEquipment('m1', { note: '甲の弓', weight: '12' });
+  店(1).addEquipment('m1', { note: '乙の弓', weight: '13' });
+  店(1).updateMember('m1', { grade: 3 });
+  await 進める(3000);
+  台.電波を戻す(1);
+  await 進める(6000);
+  [0, 1].forEach((番) => 店(番).syncSessions());
+  await 進める(6000);
+  assert.deepStrictEqual(弓具([雲('members').get('m1')]), ['乙の弓', '甲の弓'].sort());
+  assert.strictEqual(雲('members').get('m1').grade, 3, '一緒に直した学年も届く');
+  for (const 番 of [0, 1]) {
+    assert.deepStrictEqual(弓具(店(番).members), ['乙の弓', '甲の弓'].sort(), `端末 ${番}`);
+    assert.deepStrictEqual(店(番).直したメンバーの項目, {}, `端末 ${番} に送り残しが残っている`);
+  }
+});
+二台で(
+  '弓具：圏外の端末が足して消し、閉じて開き直しても、ほかの端末が消した弓具は戻らない',
+  async ({ 店, 雲, ...台 }) => {
+    店(0).addEquipment('m1', { note: '古い弓', weight: '10' });
+    店(0).addEquipment('m1', { note: '残す弓', weight: '11' });
+    await 進める(6000);
+    assert.deepStrictEqual(弓具(店(1).members), ['古い弓', '残す弓'].sort(), '前提：届いている');
+    const 探す = (番, 名) =>
+      店(番)
+        .members.find((人) => 人.id === 'm1')
+        .equipments.find((一つ) => 一つ.note === 名).id;
+    台.電波を切る(1);
+    店(1).addEquipment('m1', { note: '打ち間違い', weight: '99' });
+    店(1).deleteEquipment('m1', 探す(1, '打ち間違い'));
+    店(1).addEquipment('m1', { note: '新しい弓', weight: '14' });
+    店(0).deleteEquipment('m1', 探す(0, '古い弓'));
+    await 進める(3000);
+    台.閉じる(1);
+    await 台.開く(1);
+    台.電波を戻す(1);
+    await 進める(6000);
+    [0, 1].forEach((番) => 店(番).syncSessions());
+    await 進める(6000);
+    assert.deepStrictEqual(弓具([雲('members').get('m1')]), ['新しい弓', '残す弓'].sort());
+    for (const 番 of [0, 1])
+      assert.deepStrictEqual(弓具(店(番).members), ['新しい弓', '残す弓'].sort(), `端末 ${番}`);
+  }
+);
+二台で(
+  'タグの候補：初めのままの端末が 1 つ消しても、ほかの端末が足した候補は消えない',
+  async ({ 店, 雲, ...台 }) => {
+    const 初め = 店(0).tagTemplates;
+    台.電波を切る(1);
+    await 店(0).addTagTemplate('記録会');
+    await 進める(3000);
+    await 店(1).removeTagTemplate(初め[0]);
+    台.電波を戻す(1);
+    await 進める(6000);
+    const 今 = [...雲('config').get('app_settings').tagTemplates].sort();
+    assert.deepStrictEqual(今, [...初め.slice(1), '#記録会'].sort());
+  }
+);
+
 /** 直してすぐ閉じて開き直し、そのあとほかの端末が題を直す。最後の雲の題を返す（通信の遅れ方は 種 で変わる） */
 async function 開き直したあとの題(種, id, 閉じるまで) {
   const 台 = await 二台(種);

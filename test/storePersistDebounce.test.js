@@ -89,8 +89,27 @@ test('端末の控えが壊れていたら、控えなしで起動し、壊れ�
     state: { shotsPerRound: 20, viewScale: 1, 表示の大きさを決めた: false },
   });
   保存領域.set('変えた', '{"state":{"viewScale":0.75}}');
-  assert.deepStrictEqual(await 控えの置き場.getItem('変えた'), { state: { viewScale: 0.75, 表示の大きさを決めた: true } });
+  assert.deepStrictEqual(await 控えの置き場.getItem('変えた'), {
+    state: { viewScale: 0.75, 表示の大きさを決めた: true },
+  });
   保存領域.set('決める前', '{"state":{"表示の大きさを決めた":false}}');
   assert.deepStrictEqual(await 控えの置き場.getItem('決める前'), { state: { 表示の大きさを決めた: false } });
   assert.strictEqual(await 控えの置き場.getItem('無い'), null);
+});
+
+test('端末がいっぱいで書けないとき、前に壊れた控えの写しを捨ててもう一度書く（2027-01-01）', async () => {
+  const { store, 保存領域 } = ストアを用意する();
+  const { 控えの待ちを変える, 控えを今すぐ書く } = require(店の場所);
+  控えの待ちを変える(10000);
+  const 写し = 'archery-score-storage.壊れた控え';
+  保存領域.set(写し, 'x'.repeat(1000));
+  const 元 = 保存領域.set.bind(保存領域);
+  保存領域.set = (k, v) => {
+    if (k === 'archery-score-storage' && 保存領域.has(写し)) throw new Error('QuotaExceededError');
+    return 元(k, v);
+  };
+  store.setState({ isHydrated: true, shotsPerRound: 16 });
+  await 控えを今すぐ書く();
+  assert.equal(JSON.parse(保存領域.get('archery-score-storage')).state.shotsPerRound, 16);
+  assert.ok(!保存領域.has(写し));
 });

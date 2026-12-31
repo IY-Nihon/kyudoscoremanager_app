@@ -168,11 +168,60 @@ const 弓具だけ送る形 = (人) => ({
   lastModified: Firestore.serverTimestamp(),
 });
 
+/**
+ * 弓具の「足した・消した」（控えの 弓具。[{ 足す: 記録 } | { 消す: 記録 }]）を、雲の今の一覧に当てる形。
+ * 前は手元の一覧を丸ごと送っていて、2 台で同じ人の弓具を触ると（片方が圏外だった・まだ届いていなかった）、
+ * 先に足したほうが消え、消したほうが戻った（2027-01-01）。並びは画面がいつも日付で並べ直すので、決めなくてよい
+ * @returns {any[]} equipments に書く値。足す・消すの両方があれば 2 つ
+ */
+const 弓具の当て方 = (手たち) => {
+  const 消す = 手たち.filter((手) => 手.消す).map((手) => 手.消す);
+  const 足す = 手たち
+    .filter((手) => 手.足す && !消す.some((記録) => 記録.id === 手.足す.id))
+    .map((手) => 手.足す);
+  return [
+    ...(足す.length ? [Firestore.arrayUnion(...足す)] : []),
+    ...(消す.length ? [Firestore.arrayRemove(...消す)] : []),
+  ];
+};
+
 /** 雲へ届いたメンバーを、送った版のまま手元に残っていれば同期済みにする */
 const 届いた人を同期済みに = (書く, 送った人たち) => {
   const 版 = 送った版の表(送った人たち);
   書く((前) => ({ members: 送った版に印を付ける(前.members, 版) }));
 };
+
+/** 個人ID の表を読めず、名簿に足すのと同じ一括でだけ個人ID の行を作れる役か（合言葉を入れていない運営など） */
+const 行と一緒に足す役か = (状態) =>
+  状態().activeRole === 'member' && !役の決まり.できるか(状態(), '個人IDを見る');
+/**
+ * 名簿の文書と、その人の個人ID の行を 1 つの一括で書く（決まりは「同じ一括で今作る人の行を作る」だけ許す。11/19 本人
+ * 「運営が足した人には、いつもその場で個人IDを付ける」）。もう雲にいる人は決まりが断るので、名簿だけを書く
+ */
+async function 行と一緒に足す(状態, 部員) {
+  const 団体 = 状態().activeGroupId;
+  const 名簿の文書 = Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 部員.id);
+  let 一括;
+  try {
+    const 新しいID = 個人ID.個人IDを作る(Object.values(状態().個人IDの表 || {}));
+    一括 = Firestore.writeBatch(Firebaseの器.db);
+    一括.set(名簿の文書, 雲へ送る人(部員));
+    一括.set(Firestore.doc(Firebaseの器.db, `groups/${団体}/member_lookup`, 新しいID), {
+      memberId: 部員.id,
+      形: 個人ID.逆引きの形,
+      updatedAt: new Date(),
+    });
+  } catch (誤り) {
+    一括 = null;
+    console.warn('[Store] 個人ID を作れませんでした（名簿だけ送る）', 誤り && 誤り.message);
+  }
+  try {
+    if (一括) return await 一括.commit();
+  } catch (誤り) {
+    if (!String((誤り && 誤り.code) || '').includes('permission-denied')) throw 誤り;
+  }
+  await Firestore.setDoc(名簿の文書, 雲へ送る人(部員));
+}
 
 /** 足す人の形（addMember と まとめて足す で同じ） */
 function 新しい人を作る(状態, 名前, 性別, 学年, 期, 足すもの) {
@@ -241,7 +290,19 @@ function 直した人を送る(書く, 状態, 部員ID, 名) {
     : 控え
       ? 直した項目だけの形(部員, 控え.項目)
       : 雲へ送る人(部員);
-  return Firestore.updateDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 部員ID), 中身)
+  const 文書 = Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 部員ID);
+  // 弓具は、足した・消した分だけを当てる（控えの 弓具 が無いのは、前の版で直して送れていない人。丸ごと送る）
+  const [弓具, 残りの弓具] = 控え && 控え.弓具 ? 弓具の当て方(控え.弓具) : [];
+  const 送る形 = 弓具 ? Object.assign({}, 中身, { equipments: 弓具 }) : 中身;
+  let 送り;
+  if (残りの弓具) {
+    // 同じ欄に足すと外すは 1 度に書けないので、2 つに分けて一括で送る
+    const 一括 = Firestore.writeBatch(Firebaseの器.db);
+    一括.update(文書, 送る形);
+    一括.update(文書, { equipments: 残りの弓具, lastModified: Firestore.serverTimestamp() });
+    送り = 一括.commit();
+  } else 送り = Firestore.updateDoc(文書, 送る形);
+  return 送り
     .then(() => {
       届いた人を同期済みに(書く, [部員]);
       if (控え) 直した項目の控えを外す(書く, 状態, 部員ID, 控え.回, 直した人の置き場);
@@ -274,33 +335,21 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
     書く({ members: [...状態().members, 新しい部員], lastLocalChange: Date.now() });
     if (状態().activeGroupId) {
       const 団体 = 状態().activeGroupId;
-      const 名簿の文書 = Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 新しい部員.id);
       // 運営など役に「メンバー」のある個人ログインで、合言葉を入れていない（逆引き表を読めない）ときは、名簿の文書と
       // その人の個人ID の行を 1 つの一括で書く（決まりは「同じ一括で今作る人の行を作る」だけ許す。11/19 本人
       // 「運営が足した人には、いつもその場で個人IDを付ける」）。団体の口座・合言葉を入れた運営は、前のとおり ensurePersonalIds
-      let 行も書いた = false;
-      let 送る = null;
-      if (状態().activeRole === 'member' && !役の決まり.できるか(状態(), '個人IDを見る')) {
-        try {
-          const 新しいID = 個人ID.個人IDを作る(Object.values(状態().個人IDの表 || {}));
-          const 一括 = Firestore.writeBatch(Firebaseの器.db);
-          一括.set(名簿の文書, 雲へ送る人(新しい部員));
-          一括.set(Firestore.doc(Firebaseの器.db, `groups/${団体}/member_lookup`, 新しいID), {
-            memberId: 新しい部員.id,
-            形: 個人ID.逆引きの形,
-            updatedAt: new Date(),
-          });
-          送る = 一括.commit();
-          行も書いた = true;
-        } catch (誤り) {
-          console.warn('[Store] 個人ID を作れませんでした（名簿だけ送る）', 誤り && 誤り.message);
-        }
-      }
-      (送る || Firestore.setDoc(名簿の文書, 雲へ送る人(新しい部員)))
+      const 行も書く = 行と一緒に足す役か(状態);
+      (行も書く
+        ? 行と一緒に足す(状態, 新しい部員)
+        : Firestore.setDoc(
+            Firestore.doc(Firebaseの器.db, `groups/${団体}/members`, 新しい部員.id),
+            雲へ送る人(新しい部員)
+          )
+      )
         .then(() => {
           届いた人を同期済みに(書く, [新しい部員]);
           // 足した人に個人ID を振る（逆引き表に書く）。一括で書いたときは振ってある
-          if (!行も書いた) return 状態().ensurePersonalIds();
+          if (!行も書く) return 状態().ensurePersonalIds();
         })
         .catch((誤り) => console.error('Add Member Sync Error:', 誤り));
     }
@@ -919,13 +968,16 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
       note: (中身?.note || '').trim(),
       weight: (中身?.weight || '').trim(),
     };
-    弓具を書き換える(書く, 状態, memberId, 'Add Equipment', (弓具) =>
+    弓具を書き換える(書く, 状態, memberId, 'Add Equipment', { 足す: 新しい記録 }, (弓具) =>
       [...弓具, 新しい記録].sort((a, b) => b.date - a.date)
     );
   },
   deleteEquipment: (memberId, 記録ID) => {
     if (!状態().弓具を触れるか(memberId)) return;
-    弓具を書き換える(書く, 状態, memberId, 'Delete Equipment', (弓具) =>
+    const 人 = 状態().members.find((部員) => 部員 && 部員.id === memberId);
+    const 消す記録 = ((人 && 人.equipments) || []).find((記録) => 記録 && 記録.id === 記録ID);
+    if (!消す記録) return;
+    弓具を書き換える(書く, 状態, memberId, 'Delete Equipment', { 消す: 消す記録 }, (弓具) =>
       弓具.filter((記録) => 記録.id !== 記録ID)
     );
   },
@@ -935,7 +987,7 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
  * その人の弓具の履歴を書き換える。手元を先に直し（未同期）、雲へ送れたら同期済みにする。
  * 扱ってよいか（弓具を触れるか）は呼ぶ側の入口で確かめる
  */
-function 弓具を書き換える(書く, 状態, memberId, 名, 直し方) {
+function 弓具を書き換える(書く, 状態, memberId, 名, 手, 直し方) {
   const 今 = Date.now();
   const 前の人 = 状態().members.find((部員) => 部員 && 部員.id === memberId);
   const 直した = 状態().members.map((部員) =>
@@ -949,11 +1001,27 @@ function 弓具を書き換える(書く, 状態, memberId, 名, 直し方) {
   );
   書く({ members: 直した, lastLocalChange: 今 });
   if (!前の人 || !状態().activeGroupId) return;
-  // 管理できる人の端末は、弓具を直した項目として控え、直した項目だけを送る（前は名簿の行を丸ごと送り、
-  // そのあいだにほかの端末が直した名前・学年を古い写しで戻しえた。部員の端末は前から弓具だけ送る）
-  if (役の決まり.できるか(状態(), 'メンバーを管理する') && 雲にいる人か(状態, 前の人))
+  // 弓具を直した項目として、何をしたか（足す・消す）と一緒に控え、その分だけを送る（前は名簿の行を丸ごと送り、
+  // そのあいだにほかの端末が直した名前・学年を古い写しで戻しえた）。雲にまだいない人は控えず、丸ごと送る
+  if (雲にいる人か(状態, 前の人) || !役の決まり.できるか(状態(), 'メンバーを管理する')) {
+    const 前の控え = (状態()[直した人の置き場] || {})[memberId];
+    // 前の版で弓具を直して、まだ送れていない人は、何をしたかが分からないので丸ごと送る
+    const 手が分かる = !前の控え || !!前の控え.弓具 || !前の控え.項目.includes('equipments');
     直した項目を控える(書く, 状態, memberId, ['equipments'], 直した人の置き場);
+    const 表 = 状態()[直した人の置き場];
+    if (手が分かる) {
+      const 弓具 = [...((前の控え && 前の控え.弓具) || []), 手];
+      書く({ [直した人の置き場]: { ...表, [memberId]: { ...表[memberId], 弓具 } } });
+    }
+  }
   直した人を送る(書く, 状態, memberId, 名);
 }
 
-module.exports = { 部員の操作, 弓具だけ送る形, 届いた人を同期済みに, 直した人を送る };
+module.exports = {
+  部員の操作,
+  弓具だけ送る形,
+  届いた人を同期済みに,
+  直した人を送る,
+  行と一緒に足す役か,
+  行と一緒に足す,
+};

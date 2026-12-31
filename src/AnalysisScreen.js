@@ -1131,7 +1131,7 @@ const AnalysisScreen = ({ navigation }) => {
                 <TouchableOpacity
                   aria-label="検索の字を消す"
                   onPress={() => 名前の検索を置く('')}
-                  style={{ padding: 4 }}
+                  style={{ padding: 10, margin: -6 }}
                 >
                   <Icons.Ionicons name="close-circle" size={18} color={色.灰_薄い} />
                 </TouchableOpacity>

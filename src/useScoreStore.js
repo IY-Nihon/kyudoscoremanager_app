@@ -136,7 +136,7 @@ const useScoreStore = zustand.create()(
       const 入れ替える = (今の = [], タグ) =>
         今の.includes(タグ) ? 今の.filter((タグ1つ) => タグ1つ !== タグ) : [...今の, タグ];
       // 目印の候補を置き、団体の設定（config/app_settings）へも送る。送れなくても手元は変える
-      // 雲へ … 送る形。足す・消すは 1 つずつ（arrayUnion・arrayRemove）。一覧を丸ごと送ると、ほかの端末が足した
+      // 雲へ … 送る形（順に当てる）。足す・消すは 1 つずつ（arrayUnion・arrayRemove）。一覧を丸ごと送ると、ほかの端末が足した
       // 候補を、それを受け取る前の古い一覧で消した。電波が無くても送り待ちに積む（Firestore が端末に残し、つながったら
       // 送る）。前は送らずに手元だけ変え、次の同期で雲の一覧に戻されて消えた（12/13 の点検）。完了は待たない
       //（電波が無いと届くまで終わらない）
@@ -149,11 +149,14 @@ const useScoreStore = zustand.create()(
         // 団体の端末は 12/12 に外した）
         const 誤りを控える = (誤り) => console.error(`[Store] ${出どころ} sync error:`, 誤り);
         try {
-          Firestore.setDoc(
-            Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
-            { tagTemplates: 雲へ, lastModified: Firestore.serverTimestamp() },
-            { merge: true }
-          ).catch(誤りを控える);
+          const 一括 = Firestore.writeBatch(Firebaseの器.db);
+          for (const 値 of 雲へ)
+            一括.set(
+              Firestore.doc(Firebaseの器.db, `groups/${activeGroupId}/config`, 'app_settings'),
+              { tagTemplates: 値, lastModified: Firestore.serverTimestamp() },
+              { merge: true }
+            );
+          一括.commit().catch(誤りを控える);
         } catch (誤り) {
           誤りを控える(誤り);
         }
@@ -787,7 +790,7 @@ const useScoreStore = zustand.create()(
         },
         setTagTemplates: (タグたち) => {
           const 一覧 = Array.from(new Set((タグたち || []).map(normalizeTag).filter(Boolean)));
-          目印の候補を置く(一覧, 一覧, 'setTagTemplates');
+          目印の候補を置く(一覧, [一覧], 'setTagTemplates');
         },
         addTagTemplate: async (タグ) => {
           const 今の = 状態().tagTemplates || [];
@@ -795,7 +798,7 @@ const useScoreStore = zustand.create()(
           if (整えた && !今の.includes(整えた))
             目印の候補を置く(
               [...今の, 整えた],
-              Firestore.arrayUnion(...(既定のタグのまま(今の) ? 今の : []), 整えた),
+              [Firestore.arrayUnion(...(既定のタグのまま(今の) ? 今の : []), 整えた)],
               'addTagTemplate'
             );
         },
@@ -806,7 +809,11 @@ const useScoreStore = zustand.create()(
           const 残り = 今の.filter((タグ1つ) => タグ1つ !== タグ);
           目印の候補を置く(
             残り,
-            既定のタグのまま(今の) ? 残り : Firestore.arrayRemove(タグ),
+            // 既定のままのときも、残りで丸ごと置き換えない（ほかの端末が足したばかりの候補が消えた。2027-01-01）
+            [
+              Firestore.arrayRemove(タグ),
+              ...(既定のタグのまま(今の) && 残り.length ? [Firestore.arrayUnion(...残り)] : []),
+            ],
             'removeTagTemplate'
           );
         },

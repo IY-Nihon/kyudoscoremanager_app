@@ -309,7 +309,7 @@ const 部員の詳細の窓 = ({
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 2 }}>
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel={拡大 ? '縦軸を 0〜100% に戻す' : '縦軸を値のある所に寄せる'}
+              accessibilityLabel={拡大 ? '縮小（縦軸を 0〜100% に戻す）' : '拡大（縦軸を値のある所に寄せる）'}
               testID="推移の拡大"
               onPress={() => 拡大を置く(!拡大)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

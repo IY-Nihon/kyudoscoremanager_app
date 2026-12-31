@@ -15,6 +15,7 @@ const { 色 } = require('./iro.js');
 const 学 = require('./gakunen');
 
 /** 名前を比べる形（空白・全角半角・カタカナとひらがな・異体字をそろえる。src/chatMemberGuard.js と同じ） */
+const { 押しやすく } = require('./oshiyasuku');
 const 比べる名前 = require('./chatMemberGuard').比べる形;
 
 const 性別たち = ['男子', '女子', '未設定'];
@@ -55,7 +56,7 @@ function ChatMemberCard({ カードたち, 名簿, 学年の札, 性別にそろ
                   {学.性別の名前(性別にそろえる(一つ.args.gender))}）
                 </Text>
               ))}
-              <Pressable accessibilityRole="button" onPress={メンバーを見る} hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={メンバーを見る} style={押しやすく}>
                 <Text style={styles.見る}>メンバーで見る ›</Text>
               </Pressable>
             </>
@@ -110,7 +111,6 @@ function ChatMemberCard({ カードたち, 名簿, 学年の札, 性別にそろ
                   開いたを置く(null);
                   直す(一つ.id, { 外す: !外した });
                 }}
-                hitSlop={10}
                 style={styles.外す}
               >
                 <Text style={外した ? styles.戻すの字 : styles.外すの字}>{外した ? '戻す' : '×'}</Text>
@@ -154,7 +154,7 @@ function ChatMemberCard({ カードたち, 名簿, 学年の札, 性別にそろ
             {入れる人.length ? `${入れる人.length}人を登録` : '登録する人がいません'}
           </Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => 決める([])} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={() => 決める([])} style={押しやすく}>
           <Text style={styles.やめる}>キャンセル</Text>
         </Pressable>
       </View>
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
   札_開いた: { borderColor: 色.青 },
   札の字: { fontSize: 14, color: 色.青 },
-  外す: { minWidth: 32, alignItems: 'flex-end' },
+  外す: { minWidth: 32, alignItems: 'flex-end', paddingVertical: 8, marginVertical: -8 },
   外すの字: { fontSize: 19, color: 色.灰_薄い },
   戻すの字: { fontSize: 14, color: 色.青 },
   選びの段: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },

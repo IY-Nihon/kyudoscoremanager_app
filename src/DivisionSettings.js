@@ -23,6 +23,7 @@ function 小さなボタン({ 名前, 絵, 色: 絵の色, 押す, 止める }) 
     <Pressable
       accessibilityRole="button"
       aria-label={名前}
+      aria-disabled={止める || undefined}
       onPress={止める ? undefined : 押す}
       style={({ hovered }) => [
         styles.小さなボタン,

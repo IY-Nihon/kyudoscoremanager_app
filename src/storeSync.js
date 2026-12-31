@@ -620,6 +620,17 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       const 人を送り直す = (未送信, 置き場, 店の鍵, 名, 届いたら) => {
         if (!未送信.length) return;
         console.log(`[syncSessions] Syncing ${未送信.length} pending ${置き場}...`);
+        const { 行と一緒に足す役か, 行と一緒に足す } = require('./storeMembers');
+        // 合言葉を入れていない運営の役の人は、名簿に足すのと同じ一括でしか個人ID の行を作れない（決まり）。
+        // 名簿だけを送ると、足した人は団体の端末が開くまで個人ID で入れなかった（2027-01-01）
+        if (置き場 === 'members' && 行と一緒に足す役か(状態)) {
+          未送信.forEach((一人) =>
+            行と一緒に足す(状態, 一人)
+              .then(() => 書く((前) => ({ members: 送った版に印を付ける(前.members, 送った版の表([一人])) })))
+              .catch((誤り) => console.error(`[syncSessions] ${名}の送り直しに失敗:`, 誤り))
+          );
+          return;
+        }
         try {
           const 一括 = Firestore.writeBatch(Firebaseの器.db);
           const 送った版 = 送った版の表(未送信);
@@ -669,13 +680,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             )
           : null;
       if (送れていない自分) {
-        const { 弓具だけ送る形, 届いた人を同期済みに } = require('./storeMembers');
-        Firestore.updateDoc(
-          Firestore.doc(Firebaseの器.db, `groups/${状態().activeGroupId}/members`, 送れていない自分.id),
-          弓具だけ送る形(送れていない自分)
-        )
-          .then(() => 届いた人を同期済みに(書く, [送れていない自分]))
-          .catch((誤り) => console.error('[syncSessions] 弓具の送り直しに失敗:', 誤り));
+        直した人を送る(書く, 状態, 送れていない自分.id, '[syncSessions] 弓具の送り直し');
       }
       // 卒業生も同じ。個人IDの自動採番は卒業生にも振るので、送り直しが
       // 無いと手元にしかないIDが永久に届かず、端末ごとに食い違う。

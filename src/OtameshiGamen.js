@@ -11,6 +11,7 @@ const React = require('react');
 const { View, Text, Pressable, Modal, StyleSheet } = require('./rn');
 const { 流せる窓 } = require('./NagaseruMado');
 const { 色 } = require('./iro.js');
+const { 押しやすく } = require('./oshiyasuku');
 const お試し = require('./otameshi');
 
 const 部の説明 = Object.freeze({
@@ -71,7 +72,7 @@ function お試しの入口() {
                 accessibilityRole="button"
                 accessibilityLabel="閉じる"
                 onPress={() => 開くを置く(false)}
-                hitSlop={10}
+                style={押しやすく}
               >
                 <Text style={styles.閉じる}>×</Text>
               </Pressable>

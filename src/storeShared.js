@@ -60,12 +60,25 @@ function 書けないことを一度だけ知らせる() {
  * ここで拾って、不具合の便りに載せる。控えが古いままになっていることは
  * 利用者には見えないので、こちらが気づけるようにしておく
  */
+const 壊れた控えの印 = '.壊れた控え';
 const 端末の置き場 = {
   getItem: (鍵) => AsyncStorage.getItem(鍵),
   setItem: async (鍵, 値) => {
     try {
       return await AsyncStorage.setItem(鍵, 値);
     } catch (誤り) {
+      // 前に壊れていた控えの写し（下の 控えの置き場 の getItem。1〜2MB になる）が残っていれば、それを捨ててもう一度書く。
+      // 古い写しのために、今の記録が端末に残らないほうが困る（2027-01-01）
+      if (!鍵.endsWith(壊れた控えの印)) {
+        try {
+          if ((await AsyncStorage.getItem(鍵 + 壊れた控えの印)) !== null) {
+            await AsyncStorage.removeItem(鍵 + 壊れた控えの印);
+            return await AsyncStorage.setItem(鍵, 値);
+          }
+        } catch {
+          /* 空けても書けない。下で知らせる */
+        }
+      }
       const 大きさ = 値 && 値.length ? Math.round(値.length / 1024) : 0;
       console.error('[Store] 端末に控えを書けませんでした（' + 大きさ + 'KB）', 誤り);
       不具合を控える('端末の控えが書けない', 大きさ + 'KB');
@@ -219,7 +232,7 @@ const 控えの置き場 = {
       const 大きさ = Math.round(文.length / 1024);
       console.error('[Store] 端末の控えが壊れていました（' + 大きさ + 'KB）。控えなしで起動します', 誤り);
       不具合を控える('端末の控えが壊れていた', 大きさ + 'KB');
-      await 端末の置き場.setItem(名 + '.壊れた控え', 文);
+      await 端末の置き場.setItem(名 + 壊れた控えの印, 文);
       return null;
     }
   },
@@ -1720,10 +1733,10 @@ function 直した項目を控える(書く, 状態, 記録ID, 項目たち, 置
   const 前 = 表[記録ID];
   書く({
     [置き場]: Object.assign({}, 表, {
-      [記録ID]: {
+      [記録ID]: Object.assign({}, 前, {
         項目: [...new Set([...((前 && 前.項目) || []), ...項目たち])],
         回: ++直した項目の回 + '-' + Date.now(),
-      },
+      }),
     }),
   });
   return 状態()[置き場][記録ID];

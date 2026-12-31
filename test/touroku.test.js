@@ -5,10 +5,19 @@ const assert = require('node:assert/strict');
 const 登 = require('../src/touroku');
 
 test('リンクの設定：団体名・種類・メールを住所に入れて運ぶ', () => {
-  const 設定 = 登.リンクの設定('https://example.web.app/', { 団体名: '○○弓道部 A&B', 種類: '大学', メール: 'a+b@x.jp' });
+  const 設定 = 登.リンクの設定('https://example.web.app/', {
+    団体名: '○○弓道部 A&B',
+    種類: '大学',
+    メール: 'a+b@x.jp',
+  });
   assert.equal(設定.handleCodeInApp, true);
   const 読んだ = 登.リンクを読む(設定.url + '&apiKey=k&oobCode=c&mode=signIn&lang=ja');
-  assert.deepEqual(読んだ, { 団体名: '○○弓道部 A&B', 種類: '大学', メール: 'a+b@x.jp', リンクのログインか: true });
+  assert.deepEqual(読んだ, {
+    団体名: '○○弓道部 A&B',
+    種類: '大学',
+    メール: 'a+b@x.jp',
+    リンクのログインか: true,
+  });
 });
 
 test('リンクを読む：登録の印が無い住所・壊れた住所は null', () => {
@@ -18,7 +27,10 @@ test('リンクを読む：登録の印が無い住所・壊れた住所は null
 });
 
 test('印を外した住所：登録とリンクの印だけを外す', () => {
-  assert.equal(登.印を外した住所('https://x.app/?touroku=1&d=a&s=b&e=c&mode=signIn&oobCode=z&apiKey=k&lang=ja'), '/');
+  assert.equal(
+    登.印を外した住所('https://x.app/?touroku=1&d=a&s=b&e=c&mode=signIn&oobCode=z&apiKey=k&lang=ja'),
+    '/'
+  );
   assert.equal(登.印を外した住所('https://x.app/?otameshi=1&touroku=1&e=c'), '/?otameshi=1');
 });
 
@@ -81,17 +93,26 @@ function 偽の認証(直し = {}) {
     ...直し,
   };
   const 送る = async (出どころ, 誤り) => {
-    起きた.push(`送る ${出どころ} ${誤り.code}（${auth.currentUser ? auth.currentUser.uid : 'ログインなし'}）`);
+    起きた.push(
+      `送る ${出どころ} ${誤り.code}（${auth.currentUser ? auth.currentUser.uid : 'ログインなし'}）`
+    );
     return true;
   };
   return { 起きた, auth, FirebaseAuth, 送る };
 }
-const 使い切った = { code: 'auth/quota-exceeded', message: 'Firebase: Exceeded daily quota for email sign-in.' };
+const 使い切った = {
+  code: 'auth/quota-exceeded',
+  message: 'Firebase: Exceeded daily quota for email sign-in.',
+};
 
 test('登録の不具合を知らせる：ログインの前なので、匿名で入って送り、その口座をすぐ消す', async () => {
   const 偽 = 偽の認証();
   await 登.登録の不具合を知らせる(偽, 使い切った);
-  assert.deepEqual(偽.起きた, ['匿名で入る', '送る 登録のメール auth/quota-exceeded（anon-1）', '口座を消す anon-1']);
+  assert.deepEqual(偽.起きた, [
+    '匿名で入る',
+    '送る 登録のメール auth/quota-exceeded（anon-1）',
+    '口座を消す anon-1',
+  ]);
 });
 
 test('登録の不具合を知らせる：もう誰かで入っているなら、そのまま送る（口座を作らず、消さない）', async () => {
@@ -104,7 +125,9 @@ test('登録の不具合を知らせる：もう誰かで入っているなら�
 test('登録の不具合を知らせる：匿名で入れなくても送る手は呼ぶ（端末に貯まり、入れたときに出し直す）。投げない', async () => {
   const 偽 = 偽の認証({
     signInAnonymously: async () => {
-      throw Object.assign(new Error('admin-restricted-operation'), { code: 'auth/admin-restricted-operation' });
+      throw Object.assign(new Error('admin-restricted-operation'), {
+        code: 'auth/admin-restricted-operation',
+      });
     },
   });
   await 登.登録の不具合を知らせる(偽, 使い切った);
@@ -140,12 +163,17 @@ test('登録の不具合を知らせる：口座を消せなければ出るだ�
 });
 
 // 画面のほうは走らせずに読み比べる（googleRegister.test.js と同じ。通しの動きは e2e/touroku.spec.mjs）
-const 画面の字 = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '..', 'src/LoginScreen.js'), 'utf8');
+const 画面の字 = require('node:fs').readFileSync(
+  require('node:path').resolve(__dirname, '..', 'src/LoginScreen.js'),
+  'utf8'
+);
 /** 名 の本体（次の「\n  const 」か「\n  /**」の手前まで） */
 function 本体(名) {
   const 頭 = 画面の字.indexOf(`const ${名} = `);
   assert.ok(頭 >= 0, `LoginScreen.js に ${名} が無い`);
-  const 尻 = ['\n  const ', '\n  /**', '\n  // '].map((字) => 画面の字.indexOf(字, 頭 + 1)).filter((n) => n > 0);
+  const 尻 = ['\n  const ', '\n  /**', '\n  // ']
+    .map((字) => 画面の字.indexOf(字, 頭 + 1))
+    .filter((n) => n > 0);
   return 画面の字.slice(頭, Math.min(...尻));
 }
 
@@ -153,13 +181,19 @@ test('登録のメールを送れなかったとき：はじめの送りも送�
   assert.match(本体('メールで作る'), /catch \(誤り\) \{\s*await メールを送れなかった\(誤り/);
   assert.match(本体('リンクを送り直す'), /catch \(誤り\) \{\s*await メールを送れなかった\(誤り/);
   const 手 = 本体('メールを送れなかった');
-  assert.ok(手.indexOf('理由.文') < 手.indexOf('登録の不具合を知らせる('), '案内より先に便りを送っている（待たせる）');
+  assert.ok(
+    手.indexOf('理由.文') < 手.indexOf('登録の不具合を知らせる('),
+    '案内より先に便りを送っている（待たせる）'
+  );
   assert.match(手, /if \(理由\.知らせる\)/);
 });
 
 test('送り直せなかったら「メールを送りました」の窓に替えない（期限切れのリンクの窓から）', () => {
   assert.match(本体('リンクを送り直す'), /return true;/);
-  assert.match(画面の字, /if \(!\(await リンクを送り直す\(登録のリンク\.メール, 団体名の入力, 種類の入力\)\)\) return;/);
+  assert.match(
+    画面の字,
+    /if \(!\(await リンクを送り直す\(登録のリンク\.メール, 団体名の入力, 種類の入力\)\)\) return;/
+  );
 });
 
 test('運営者が登録を止めているとき：メールを送る・リンクで入る・パスワードを決める前に確かめる（12/24）', () => {
@@ -196,14 +230,24 @@ test('団体を作る：帳面を断られたら、口座は消さず、英語�
   const [帳面へ, 同意へ] = ['Firestore.setDoc(帳面,', "'private', 'consent'"].map((字) => 中.indexOf(字));
   assert.ok(帳面へ >= 0 && 帳面へ < 同意へ);
   const 断られたとき = 中.slice(帳面へ, 同意へ);
-  assert.match(断られたとき, /\r?\n {4}\}\r?\n {4}try \{/, '口座を消す始末（書けなかった）の中で、帳面を書いている');
+  assert.match(
+    断られたとき,
+    /\r?\n {4}\}\r?\n {4}try \{/,
+    '口座を消す始末（書けなかった）の中で、帳面を書いている'
+  );
   assert.doesNotMatch(断られたとき, /deleteUser/);
   // わけ（止めている）は、印を読み直せば札に出る。同じ文を 2 つ並べない
   assert.match(断られたとき, /await 運営の印\.読む\(\);\s*throw new Error\('いまは団体を作れませんでした。/);
   // 短い知らせは、数秒で消える帯になる。窓の下の縁に重なって気づけないので、窓の中に出す
-  assert.match(本体('リンクで作る'), /\} catch \(誤り\) \{[\s\S]*\} else リンクの知らせを置く\(誤りの文\(誤り\)\);/);
+  assert.match(
+    本体('リンクで作る'),
+    /\} catch \(誤り\) \{[\s\S]*\} else リンクの知らせを置く\(誤りの文\(誤り\)\);/
+  );
   // 証が切れたら（リンクは使い切っている）、送り直せる窓に替える（12/30）
-  assert.match(本体('リンクで作る'), /user-token-expired'\) \{\s*リンクの知らせを置く\(登\.リンクの誤りの文\(誤り\)\.文\);\s*リンクが切れたを置く\(true\);/);
+  assert.match(
+    本体('リンクで作る'),
+    /user-token-expired'\) \{\s*リンクの知らせを置く\(登\.リンクの誤りの文\(誤り\)\.文\);\s*リンクが切れたを置く\(true\);/
+  );
   assert.equal(登.リンクの誤りの文({ code: 'auth/user-token-expired' }).期限切れ, true);
 });
 
@@ -211,7 +255,12 @@ test('送れなかった文：受け付けないアドレスは、送り直し�
   const 文 = 登.送れなかった文({ code: 'auth/invalid-email' });
   assert.match(文, /別のメールアドレス/);
   assert.doesNotMatch(文, /リンク|もう一度/);
-  for (const 誤り of [{ code: 'auth/too-many-requests' }, { code: 'auth/network-request-failed' }, { 見せる文: '断り' }, null])
+  for (const 誤り of [
+    { code: 'auth/too-many-requests' },
+    { code: 'auth/network-request-failed' },
+    { 見せる文: '断り' },
+    null,
+  ])
     assert.equal(登.送れなかった文(誤り), 登.リンクの誤りの文(誤り).文);
 });
 
@@ -233,9 +282,24 @@ test('メールのリンクの頁：種類を読み、登録のリンクは同�
   assert.equal(メールのリンクを読む('https://a.app/?mode=verifyEmail'), null);
   assert.equal(メールのリンクを読む('https://a.app/?mode=nanika&oobCode=x'), null);
   const 戻り先 = 'https://a.app/?touroku=1&d=%E9%83%A8&e=a%40b.jp';
-  const 読んだ = メールのリンクを読む(`https://a.app/?mode=signIn&oobCode=c&apiKey=k&lang=ja&continueUrl=${encodeURIComponent(戻り先)}`);
+  const 読んだ = メールのリンクを読む(
+    `https://a.app/?mode=signIn&oobCode=c&apiKey=k&lang=ja&continueUrl=${encodeURIComponent(戻り先)}`
+  );
   const 先 = 登録の続きの住所(読んだ, 'https://a.app');
   const 登 = require('../src/touroku').リンクを読む(先);
   assert.deepEqual(登, { 団体名: '部', 種類: '', メール: 'a@b.jp', リンクのログインか: true });
   assert.equal(登録の続きの住所(読んだ, 'https://other.app'), null, '別の住所へは飛ばさない');
+});
+
+test('同意の記録を書けなかったときの片付け：帳面 → 口座の順に消し、帳面を消せなければ口座を残す（2027-01-01）', async () => {
+  const { 作りかけを片付ける } = require('../src/touroku');
+  const した = [];
+  const 手 = (名, 転ぶ) => async () => {
+    した.push(名);
+    if (転ぶ) throw new Error('転んだ');
+  };
+  await 作りかけを片付ける({ 帳面を消す: 手('帳面'), 口座を消す: 手('口座') });
+  assert.deepEqual(した.splice(0), ['帳面', '口座']);
+  await 作りかけを片付ける({ 帳面を消す: 手('帳面', true), 口座を消す: 手('口座') });
+  assert.deepEqual(した, ['帳面'], '口座だけを消すと、もう団体があると出るのに入れない');
 });

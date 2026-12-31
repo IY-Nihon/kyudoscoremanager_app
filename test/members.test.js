@@ -392,3 +392,64 @@ test('まとめて足す：合言葉を入れていない運営の役の人は�
   assert.equal(雲.中身(名簿の道).length, 2);
   assert.equal(雲.中身(逆引きの道).length, 2);
 });
+
+// 合言葉を入れていない運営の役の人は、名簿に足すのと同じ一括でだけ個人ID の行を作れる（決まり）。足したときに届かず、
+// あとで送り直すと名簿だけが届き、その人は団体の端末が開くまで個人ID で入れなかった（2027-01-01）
+async function 合言葉の無い運営(手) {
+  const { store, 雲 } = await 用意();
+  const 役 = require('../src/yaku');
+  store.setState({ activeRole: 'member', myMemberId: 'mem-x' });
+  const 元 = 役.できるか;
+  役.できるか = (状態, 事) =>
+    事 === 'メンバーを管理する' ? true : 事 === '個人IDを見る' ? false : 元(状態, 事);
+  try {
+    await 手(store, 雲);
+  } finally {
+    役.できるか = 元;
+  }
+}
+
+test('合言葉を入れていない運営の役の人：足した人を同期で送り直すときも、個人ID の行を一緒に書く', () =>
+  合言葉の無い運営(async (store, 雲) => {
+    雲.状態.失敗させる = true;
+    store.getState().addMember('山田 太郎', '男子', 1);
+    store.getState().addMember('佐藤 花子', '女子', 2);
+    await 待つ(50);
+    assert.equal(雲.中身(名簿の道).length, 0);
+    雲.状態.失敗させる = false;
+    await store.getState().syncSessions();
+    await 待つ(150);
+    assert.equal(雲.中身(名簿の道).length, 2);
+    assert.equal(雲.中身(逆引きの道).length, 2, '個人ID が付いていない');
+    assert.ok(名簿(store).every((人) => 人.syncStatus === '同期済み'));
+    await store.getState().syncSessions();
+    await 待つ(150);
+    assert.equal(雲.中身(逆引きの道).length, 2, '2 つ目の個人ID を作っている');
+  }));
+
+test('合言葉を入れていない運営の役の人：もう雲にいる人は、決まりに断られたら名簿だけを送る', () =>
+  合言葉の無い運営(async (store) => {
+    const { 行と一緒に足す } = require('../src/storeMembers');
+    const { Firestore } = require('../src/kumo');
+    const 元の一括 = Firestore.writeBatch;
+    const 元の一つ = Firestore.setDoc;
+    const 一つずつ = [];
+    const 転ぶ一括 = (誤り) => () => ({
+      set: () => {},
+      update: () => {},
+      delete: () => {},
+      commit: () => Promise.reject(誤り),
+    });
+    Firestore.writeBatch = 転ぶ一括(Object.assign(new Error('断られた'), { code: 'permission-denied' }));
+    Firestore.setDoc = async (道, 中身) => void 一つずつ.push(中身.name);
+    try {
+      await 行と一緒に足す(store.getState, { id: 'm9', name: '高木', syncStatus: '未同期' });
+      assert.deepEqual(一つずつ, ['高木']);
+      Firestore.writeBatch = 転ぶ一括(new Error('通信'));
+      await assert.rejects(行と一緒に足す(store.getState, { id: 'm9', name: '高木' }), /通信/);
+      assert.equal(一つずつ.length, 1, '通信の失敗では、名簿だけを送らない');
+    } finally {
+      Firestore.writeBatch = 元の一括;
+      Firestore.setDoc = 元の一つ;
+    }
+  }));

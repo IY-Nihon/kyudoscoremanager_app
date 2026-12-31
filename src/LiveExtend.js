@@ -180,7 +180,7 @@ function ライブの期限の帯() {
       {出す ? (
         <View style={[styles.帯, { paddingBottom: 10 + (余白.bottom || 0) }]} testID="ライブの期限の帯">
           <Text style={styles.帯の字}>{延.帯の文(期, 今)}</Text>
-          <Pressable accessibilityRole="button" onPress={() => 窓を置く(true)} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => 窓を置く(true)} style={styles.帯の押す範囲}>
             <Text style={styles.帯の押す}>延ばす</Text>
           </Pressable>
           <Pressable
@@ -189,7 +189,7 @@ function ライブの期限の帯() {
               閉じた期限の控え = 期;
               閉じた期限を置く(期);
             }}
-            hitSlop={8}
+            style={styles.帯の押す範囲}
           >
             <Text style={styles.帯の閉じる}>閉じる</Text>
           </Pressable>
@@ -247,6 +247,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   帯の字: { flex: 1, color: 色.白, fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  // となりとの間（12px）を分け合う広さまで（Web は hitSlop が効かない）
+  帯の押す範囲: { paddingVertical: 10, marginVertical: -10, paddingHorizontal: 6, marginHorizontal: -6 },
   帯の押す: { color: 色.橙, fontSize: 14, fontWeight: 'bold' },
   帯の閉じる: { color: 色.灰, fontSize: 13 },
 });

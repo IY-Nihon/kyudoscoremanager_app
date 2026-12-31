@@ -22,6 +22,7 @@ const { 検索に当たる } = require('./kensaku');
 const { use団体の決まり } = require('./useGakunen');
 const { useストアの一部 } = require('./storeSlice');
 const { getShadowStyle } = require('./shadowStyle');
+const { 押しやすく } = require('./oshiyasuku');
 /** Pressable の style。上に乗せると地が 乗せた地 の色になり（無ければ変えない）、押している間は薄くなる */
 const 押せる形 =
   (形, 乗せた地) =>
@@ -364,7 +365,7 @@ const ArcherActionModal = ({
               <Pressable
                 style={押せる形(styles.menuItem, 色.青の地_3)}
                 onPress={() => on動かす('前')}
-                accessibilityLabel="立ち順で1つ前へ動かす"
+                accessibilityLabel={(横に並べている ? '上へ動かす' : '右へ動かす') + '（立ち順で1つ前へ）'}
               >
                 <Text style={[styles.menuText, { color: 色.青 }]}>
                   {横に並べている ? '上へ動かす' : '右へ動かす'}
@@ -380,7 +381,7 @@ const ArcherActionModal = ({
               <Pressable
                 style={押せる形(styles.menuItem, 色.青の地_3)}
                 onPress={() => on動かす('後')}
-                accessibilityLabel="立ち順で1つ後ろへ動かす"
+                accessibilityLabel={(横に並べている ? '下へ動かす' : '左へ動かす') + '（立ち順で1つ後ろへ）'}
               >
                 <Text style={[styles.menuText, { color: 色.青 }]}>
                   {横に並べている ? '下へ動かす' : '左へ動かす'}
@@ -405,7 +406,11 @@ const ArcherActionModal = ({
                     placeholderTextColor={色.灰}
                   />
                   {検索の文 !== '' && (
-                    <TouchableOpacity aria-label="検索の字を消す" onPress={() => 検索の文を置く('')}>
+                    <TouchableOpacity
+                      aria-label="検索の字を消す"
+                      onPress={() => 検索の文を置く('')}
+                      style={押しやすく}
+                    >
                       <Icons.Ionicons name="close-circle" size={18} color={色.区切り} />
                     </TouchableOpacity>
                   )}

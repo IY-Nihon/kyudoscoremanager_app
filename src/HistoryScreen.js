@@ -56,6 +56,29 @@ const 並びにする = (値) =>
         ? Object.values(値).filter(Boolean)
         : []
     : [];
+/**
+ * 表に渡す射手の形。元の射手が同じなら同じ物を返す（列は渡された物が同じなら描き直さない。毎回作ると、いつも全部描き直す）
+ * @type {WeakMap<object, {本数: number, 形: any}>}
+ */
+const 整えた控え = new WeakMap();
+const 整えた射手 = (/** @type {any} */ 射手, /** @type {number} */ 本数) => {
+  const 物か = 射手 && typeof 射手 === 'object';
+  const 前 = 物か ? 整えた控え.get(射手) : null;
+  if (前 && 前.本数 === 本数) return 前.形;
+  const 形 = Object.assign({}, 射手, {
+    marks: Array.isArray(射手.marks)
+      ? 射手.marks
+      : 射手.marks
+        ? Object.values(射手.marks)
+        : Array(本数).fill(''),
+    lockedBlocks: 射手.lockedBlocks || {},
+    isSeparator: 射手.isSeparator || false,
+    isTotalCalculator: 射手.isTotalCalculator || false,
+    isGuest: 射手.isGuest || false,
+  });
+  if (物か) 整えた控え.set(射手, { 本数, 形 });
+  return 形;
+};
 /** 月の札の「すべて」（年度を一続きで見る）のときの 見ている月 の値 */
 const 月すべて = 'すべて';
 
@@ -445,6 +468,11 @@ const HistoryScreen = () => {
     });
     return 表;
   }, [絞った記録, 見ている月, 検索の文]);
+  // 列（ArcherColumnView）は、渡した物が同じなら描き直さない。押したときの手を描くたびに作り直して渡すと、1 マス直すたびに
+  // 表のマスを全部描き直していた。いつも同じ手を渡し、中で今の手を呼ぶ（2027-01-01）
+  const 今の手 = React.useRef(/** @type {any} */ (null));
+  const 印の手 = React.useCallback((...引) => 今の手.current.印を切り替える(...引), []);
+  const 鍵の手 = React.useCallback((...引) => 今の手.current.鍵を切り替える(...引), []);
   const 詳細を描く = () => {
     if (!見ている記録)
       return (
@@ -464,19 +492,7 @@ const HistoryScreen = () => {
     const 日付 = new Date(見ている記録.date);
     const 日付の文 = `${日付.getFullYear()}/${String(日付.getMonth() + 1).padStart(2, '0')}/${String(日付.getDate()).padStart(2, '0')}`;
     const 本数 = 見ている記録.shotCount || 8;
-    const 射手たち = 並びにする(見ている記録.archers).map((射手) =>
-      Object.assign({}, 射手, {
-        marks: Array.isArray(射手.marks)
-          ? 射手.marks
-          : 射手.marks
-            ? Object.values(射手.marks)
-            : Array(本数).fill(''),
-        lockedBlocks: 射手.lockedBlocks || {},
-        isSeparator: 射手.isSeparator || false,
-        isTotalCalculator: 射手.isTotalCalculator || false,
-        isGuest: 射手.isGuest || false,
-      })
-    );
+    const 射手たち = 並びにする(見ている記録.archers).map((射手) => 整えた射手(射手, 本数));
     // 列ごとの見立て（チームの色・鍵が効くか・射位・計の数）。列には一覧でなくこれを渡す
     const 見立て = 列の見立てを作る(射手たち, 本数, useScoreStore.getState().members);
     const 前後へ = (向き) => {
@@ -840,8 +856,8 @@ const HistoryScreen = () => {
                           横並び
                           isReadOnly={!表を直せる}
                           isAdminMode={表を直せる}
-                          onToggleMark={印を切り替える}
-                          onToggleLock={鍵を切り替える}
+                          onToggleMark={印の手}
+                          onToggleLock={鍵の手}
                         />
                       ))}
                     </View>
@@ -877,8 +893,8 @@ const HistoryScreen = () => {
                             {...見立て[順]}
                             isReadOnly={!表を直せる}
                             isAdminMode={表を直せる}
-                            onToggleMark={印を切り替える}
-                            onToggleLock={鍵を切り替える}
+                            onToggleMark={印の手}
+                            onToggleLock={鍵の手}
                           />
                         ))}
                       </View>
@@ -1170,6 +1186,7 @@ const HistoryScreen = () => {
     });
     updateSession(見ている記録.id, { archers: 直した });
   };
+  今の手.current = { 印を切り替える, 鍵を切り替える };
   const 部員を当てる = (射手ID, 部員) => {
     if (!見ている記録) return;
     const 直した = 見ている記録.archers.map((射手) =>

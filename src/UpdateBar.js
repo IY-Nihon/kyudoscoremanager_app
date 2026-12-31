@@ -258,8 +258,8 @@ export function UpdateBar() {
         style={S.押す}
         onPress={読み込み直す}
         accessibilityRole="button"
-        accessibilityLabel="読み込み直して最新にする"
-        aria-label="読み込み直して最新にする"
+        accessibilityLabel="更新（読み込み直して最新にする）"
+        aria-label="更新（読み込み直して最新にする）"
       >
         更新
       </Text>

@@ -417,6 +417,59 @@ test('B5 部員の書き込み：団体名・合言葉・設定は書けない�
   );
 });
 
+test('弓具とタグの候補（2027-01-01）：足す・外すを 1 つの一括で同じ文書に 2 回当てても通り、ほかの端末の分は残る', async () => {
+  await 団体を用意する();
+  const 弓 = (id) => ({ id, date: 1, note: id, weight: '12' });
+  const 自分 = `groups/${団体}/members/m1`;
+  await 書く('owner', 自分, { equipments: [弓('古い'), 弓('残す')] }, { merge: true });
+  const 当てる = (人, 道, 欄, 足す, 外す, 中身 = {}) =>
+    一括で書く(人, [
+      { 道, 中身, 時刻の欄: 'lastModified', 配列の欄: 欄, 足す },
+      { 道, 中身: {}, 時刻の欄: 'lastModified', 配列の欄: 欄, 外す },
+    ]);
+  for (const [人, 名] of [
+    [部員, '自分'],
+    [持ち主, '団体'],
+  ])
+    assert.ok(
+      (await 当てる(人, 自分, 'equipments', [弓(名)], [弓('古い')])).通った,
+      `${名}の端末で弓具を直せない`
+    );
+  const 並び = (await 読む(持ち主, 自分)).中身.fields.equipments.arrayValue.values;
+  assert.deepEqual(
+    並び.map((一つ) => 一つ.mapValue.fields.id.stringValue),
+    ['残す', '自分', '団体']
+  );
+  assert.equal(
+    (await 当てる(部員, 自分, 'equipments', [弓('x')], [弓('y')], { name: '乗っ取り' })).通った,
+    false,
+    '部員が名前を書けた'
+  );
+  await 書く('owner', `groups/${団体}/members/m2`, { id: 'm2', name: '佐藤', equipments: [] });
+  assert.equal(
+    (await 当てる(部員, `groups/${団体}/members/m2`, 'equipments', [弓('x')], [弓('y')])).通った,
+    false,
+    'ほかの人の弓具を書けた'
+  );
+  assert.ok(
+    (await 当てる(部員, `groups/${団体}/config/app_settings`, 'tagTemplates', ['#合宿'], ['試合'])).通った,
+    '部員がタグの候補を直せない'
+  );
+});
+
+test('登録の途中で同意の記録を書けなかった人は、作ったばかりの帳面を消せる（2027-01-01）', async () => {
+  await 片付ける();
+  const 新しい人 = { uid: 'new-1', email: 'new@example.jp', verified: true };
+  const 帳面 = { id: '200009', email: 新しい人.email, verified: true };
+  assert.ok((await 作る(新しい人, 'group_accounts/200009', 帳面)).通った);
+  assert.equal(
+    (await 消す({ ...新しい人, uid: 'x', email: 'x@example.jp' }, 'group_accounts/200009')).通った,
+    false
+  );
+  assert.ok((await 消す(新しい人, 'group_accounts/200009')).通った, '作りかけの帳面を消せない');
+  assert.ok((await 作る(新しい人, 'group_accounts/200009', 帳面)).通った, '作り直せない');
+});
+
 test('C 個人ID：名簿・卒業生の文書に足す・変えるは断る。消す・そのまま残すは通す', async () => {
   await 団体を用意する();
   assert.equal(

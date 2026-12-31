@@ -423,12 +423,11 @@ const LoginScreen = () => {
         Object.assign({ name: 団体名の入力, createdAt: new Date() }, require('./legalDocs').同意の記録())
       );
     } catch (書けなかった) {
-      // 認証の利用者だけを残さない。消すのは、いま新しくできた口座だけ
-      try {
-        if (新しい口座か()) await FirebaseAuth.deleteUser(auth.currentUser);
-      } catch {
-        /* 消せなくても、元の失敗をそのまま伝える */
-      }
+      // 作りかけを残さない。口座を消すのは、いま新しくできたものだけ
+      await 登.作りかけを片付ける({
+        帳面を消す: () => Firestore.deleteDoc(帳面),
+        口座を消す: async () => 新しい口座か() && FirebaseAuth.deleteUser(auth.currentUser),
+      });
       throw 書けなかった;
     }
     // 団体名は groups/{id} にも置く。アプリ（設定の団体名・部員の画面）はここからしか読まない。
@@ -1409,7 +1408,7 @@ const LoginScreen = () => {
                     onPress={Googleを選ぶ}
                     disabled={処理中}
                     accessibilityRole="button"
-                    accessibilityLabel="Google で団体アカウントを作る"
+                    accessibilityLabel="Google で作る（団体アカウント）"
                   >
                     <GoogleLogo size={18} />
                     <Text style={styles.Googleの字}>Google で作る</Text>

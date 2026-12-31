@@ -119,6 +119,13 @@ export function 一括で書く(人, 書き込み) {
           書き.updateMask = { fieldPaths: Object.keys(一つ.中身 || {}) };
           書き.updateTransforms = [{ fieldPath: 一つ.時刻の欄, setToServerValue: 'REQUEST_TIME' }];
         }
+        // { 配列の欄, 足す か 外す } は arrayUnion・arrayRemove
+        if (一つ.配列の欄)
+          書き.updateTransforms.push({
+            fieldPath: 一つ.配列の欄,
+            [一つ.足す ? 'appendMissingElements' : 'removeAllFromArray']: 値に(一つ.足す || 一つ.外す)
+              .arrayValue,
+          });
         return 書き;
       }),
     }),

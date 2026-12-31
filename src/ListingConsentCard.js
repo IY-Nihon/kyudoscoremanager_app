@@ -20,6 +20,7 @@ const Icons = require('./ionicons-only');
 const { useScoreStore } = require('./useScoreStore');
 const 決まり = require('./listingConsent');
 const { styles: 設定の見た目 } = require('./settingsStyles');
+const { 押しやすく } = require('./oshiyasuku');
 
 const 青 = 色.青;
 const 薄い = 色.灰;
@@ -214,7 +215,7 @@ function 掲載の札({ 見える, 閉じる, 知らせる }) {
             accessibilityRole="button"
             accessibilityLabel="閉じる（あとで聞く）"
             aria-label="閉じる（あとで聞く）"
-            hitSlop={10}
+            style={押しやすく}
           >
             <Icons.Ionicons name="close" size={22} color={薄い} />
           </Pressable>
@@ -229,7 +230,7 @@ function 掲載の札({ 見える, 閉じる, 知らせる }) {
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable testID="掲載-あとで" onPress={閉じる} accessibilityRole="button" hitSlop={8}>
+          <Pressable testID="掲載-あとで" onPress={閉じる} accessibilityRole="button" style={押しやすく}>
             <Text style={{ fontSize: 14, color: 青 }}>あとで</Text>
           </Pressable>
           <Pressable

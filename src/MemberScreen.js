@@ -978,6 +978,7 @@ const MemberScreen = () => {
           accessibilityLabel="絞り込みを解除"
           aria-label="絞り込みを解除"
           onPress={() => 検索の文を置く('')}
+          style={押しやすく}
         >
           <Icons.Ionicons name="close-circle" size={18} color={色.灰} />
         </TouchableOpacity>
