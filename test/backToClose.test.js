@@ -86,7 +86,8 @@ test('窓を閉じると、積んだ履歴を自分で消す', async (t) => {
   const 閉じる = 開く();
   assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: true });
   閉じる();
-  await 休む(120);
+  // 決まった時間（120 ミリ秒）だけ待つと、PC が混んでいるときに間に合わず落ちた（12/31）
+  for (let 回 = 0; 回 < 60 && window.見る().窓の履歴; 回++) await 休む(50);
   assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false });
 });
 
