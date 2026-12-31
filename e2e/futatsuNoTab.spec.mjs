@@ -40,13 +40,18 @@ test('開いたままの古いタブが控えを書いても、新しいタブ�
   await expect.poll(async () => (await 控え(新しい)).archers?.length, { timeout: 15_000 }).toBe(2);
 
   // 古いタブで、記録表と関わりの無いもの（表示の大きさ）を変える。控えが古いタブから書かれる
-  const 前の大きさ = (await 控え(古い)).viewScale;
-  await 古い.evaluate(() => {
-    globalThis.__弓道の控えを書く();
-  });
-  await 古い.getByRole('button', { name: /^表示 \d+%$/ }).click();
+  // 前の大きさは、古いタブの画面から読む。控えは新しいタブが書いた値のことがあり、はじめの大きさは開いたときの画面の高さで
+  // 決まるので、2 つのタブで 1 段違うと、縮めた値がたまたま控えと同じになって落ちた（12/31、GitHub の iPhone）
+  const 大きさのボタン = 古い.getByText('表示', { exact: true }).locator('..');
+  const 出ている大きさ = async () => Number((await 大きさのボタン.textContent()).match(/(\d+)%/)[1]);
+  const 前の大きさ = await 出ている大きさ();
+  await 大きさのボタン.click();
   await 古い.getByRole('button', { name: '表示を小さくする' }).click();
-  await expect.poll(async () => (await 控え(古い)).viewScale, { timeout: 15_000 }).not.toBe(前の大きさ);
+  await expect.poll(出ている大きさ).toBe(前の大きさ - 5);
+  await 古い.evaluate(() => globalThis.__弓道の控えを書く());
+  await expect
+    .poll(async () => Math.round((await 控え(古い)).viewScale * 100), { timeout: 15_000 })
+    .toBe(前の大きさ - 5);
 
   expect((await 控え(新しい)).archers?.length, '控えの記録表が、古いタブの空の記録表になった').toBe(2);
   await 新しい.reload();
