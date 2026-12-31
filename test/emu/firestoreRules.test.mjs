@@ -2,7 +2,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import {
   書く,
   作る,
@@ -637,38 +636,30 @@ test('卒業・退部にした部員は、団体も記録も読めない。在�
   assert.ok((await 消す(部員, `member_claims/${部員.uid}`)).通った, '退部した人が自分の証を消せない');
 });
 
-for (const [名, ファイル] of [
-  ['', null],
-  ['切り戻し用の決まりでも、', 'rules/rollback.rules'],
-])
-  test(`${名}運営者が新しい団体の登録を止めているあいだ（unei/tome。12/24 本人）は、だれも団体を作れない。終わりを過ぎたら作れる`, async (t) => {
-    if (ファイル) {
-      await 決まりを置く(readFileSync(new URL(`../../${ファイル}`, import.meta.url), 'utf8'));
-      t.after(() => 決まりを置く());
-    }
-    await 片付ける();
-    const 新しい人 = { uid: 'new-1', email: 'club@example.jp', verified: true };
-    let 番号 = 300000;
-    const 作ってみる = async () => {
-      const id = String(++番号);
-      return (await 作る(新しい人, `group_accounts/${id}`, { id, email: 新しい人.email, verified: true }))
-        .通った;
-    };
-    assert.ok(await 作ってみる(), '印が無ければ作れる');
-    const 決める = (touroku) => 書く('owner', 'unei/tome', { touroku });
-    await 決める(new Date(Date.now() + 60 * 1000));
-    assert.equal(await 作ってみる(), false, '止めているのに作れた');
-    // 終わりを決めない停止は、いちばん先の日時で書く
-    await 決める(new Date('9999-12-31T23:59:59Z'));
-    assert.equal(await 作ってみる(), false, '消すまで止めているのに作れた');
-    // 終わりを過ぎた・外した・形が違う（運営者が書き間違えた）ときは、作れる
-    for (const 値 of [new Date(Date.now() - 1000), null, 'きょう', 5]) {
-      await 決める(値);
-      assert.ok(await 作ってみる(), String(値));
-    }
-    await 欄を消す('owner', 'unei/tome', ['touroku']);
-    assert.ok(await 作ってみる(), '欄が無い');
-  });
+test('運営者が新しい団体の登録を止めているあいだ（unei/tome。12/24 本人）は、だれも団体を作れない。終わりを過ぎたら作れる', async (t) => {
+  await 片付ける();
+  const 新しい人 = { uid: 'new-1', email: 'club@example.jp', verified: true };
+  let 番号 = 300000;
+  const 作ってみる = async () => {
+    const id = String(++番号);
+    return (await 作る(新しい人, `group_accounts/${id}`, { id, email: 新しい人.email, verified: true }))
+      .通った;
+  };
+  assert.ok(await 作ってみる(), '印が無ければ作れる');
+  const 決める = (touroku) => 書く('owner', 'unei/tome', { touroku });
+  await 決める(new Date(Date.now() + 60 * 1000));
+  assert.equal(await 作ってみる(), false, '止めているのに作れた');
+  // 終わりを決めない停止は、いちばん先の日時で書く
+  await 決める(new Date('9999-12-31T23:59:59Z'));
+  assert.equal(await 作ってみる(), false, '消すまで止めているのに作れた');
+  // 終わりを過ぎた・外した・形が違う（運営者が書き間違えた）ときは、作れる
+  for (const 値 of [new Date(Date.now() - 1000), null, 'きょう', 5]) {
+    await 決める(値);
+    assert.ok(await 作ってみる(), String(値));
+  }
+  await 欄を消す('owner', 'unei/tome', ['touroku']);
+  assert.ok(await 作ってみる(), '欄が無い');
+});
 
 test('運営者の印（unei/tome）は、端末からは読めも書けもしない', async () => {
   await 団体を用意する();

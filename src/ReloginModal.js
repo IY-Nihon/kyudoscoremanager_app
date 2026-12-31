@@ -24,6 +24,7 @@ const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
 const { 団体で入る, 同じ部員で入り直す, 部員のログインの版, 止められている文 } = require('./groupLogin');
 const { 入り直しの窓を数える } = require('./backToClose');
+const { 画面に出せる文 } = require('./ayamariNoBun');
 
 const 道具を取る = () => require('./db').雲の道具();
 
@@ -37,7 +38,7 @@ const 訳 = (誤り) => {
   if (/too-many-requests/.test(符号)) return '試した回数が上限に達しました。しばらくたってからお試しください';
   if (/network/.test(符号)) return '通信できませんでした。電波の良い場所でお試しください';
   if (/user-disabled/.test(符号)) return 止められている文;
-  return String((誤り && 誤り.message) || '入れませんでした');
+  return 画面に出せる文(誤り, '入れませんでした。時間を置いて、もう一度お試しください');
 };
 
 const 入り直しの窓 = () => {

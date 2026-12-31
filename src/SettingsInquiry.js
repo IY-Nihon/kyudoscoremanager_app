@@ -117,6 +117,8 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
       setInquiryImages((prev) => [...prev, `data:image/jpeg;base64,${base64}`]);
     } catch (誤り) {
       console.error('[Settings] Inquiry image pick error:', 誤り);
+      // 前は何も出ず、選んだのに付いていないことに気づけなかった
+      Alert.alert('画像を付けられませんでした', '別の画像を選んでください。');
     }
   };
   const 送る = async () => {

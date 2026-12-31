@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色 } = require('./iro.js');
+const { 画面に出せる文 } = require('./ayamariNoBun');
 const React = require('react');
 // 招待リンクの欄（メンバーの編集。src/InviteModal.js）
 const { 招待リンクの欄 } = require('./InviteModal');
@@ -310,7 +311,10 @@ const MemberScreen = () => {
                   : '新しい個人IDにしました。本人に伝えてください。ただ、前のIDで入っている端末を止められませんでした。電波の良い場所で、もう一度「新しくする」を押してください。'
               );
             } catch (誤り) {
-              Alert.alert('できませんでした', (誤り && 誤り.message) || '個人IDを新しくできませんでした');
+              Alert.alert(
+                'できませんでした',
+                画面に出せる文(誤り, '個人IDを新しくできませんでした。もう一度お試しください')
+              );
             } finally {
               個人IDを替えているを置く(false);
             }

@@ -10,7 +10,7 @@
 
 /** 読むファイルの大きさの上限（名簿なら数十 KB） */
 const ファイルの上限 = 5 * 1024 * 1024;
-/** 中の 1 ファイルを開いた大きさの上限（小さく縮めた大きな中身で端末が固まらないように） */
+/** 中のファイルを開いた大きさの、合わせての上限（小さく縮めた大きな中身で端末が固まらないように） */
 const 中身の上限 = 20 * 1024 * 1024;
 
 /** 見出しがこの言葉の列は、AI に送らない */
@@ -91,16 +91,18 @@ const 属性 = (札, 名) => {
  */
 function xlsxを開く(中身) {
   const { unzipSync, strFromU8 } = require('fflate');
+  // 大きさは合わせても数える。シートを何枚も重ねると、1 枚ずつは上限の内でも端末が固まる
+  let 合わせて = 0;
   const 袋 = unzipSync(中身, {
     filter: (一つ) =>
       /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(
         一つ.name
-      ) && 一つ.originalSize <= 中身の上限,
+      ) && (合わせて += 一つ.originalSize) <= 中身の上限,
   });
   const 読む = (道) => (袋[道] ? strFromU8(袋[道]) : '');
-  const 共有の字 = [...読む('xl/sharedStrings.xml').matchAll(/<si(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(
-    (一つ) => 字をつなぐ(一つ[1] || '')
-  );
+  const 共有の字 = [
+    ...読む('xl/sharedStrings.xml').matchAll(/<si(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/si>)/g),
+  ].map((一つ) => 字をつなぐ(一つ[1] || ''));
   const 行き先 = new Map(
     [...読む('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\s([^>]*)>/g)].map((一つ) => [
       属性(一つ[1], 'Id'),

@@ -86,6 +86,11 @@ export default [
     rules: { 'require-await': 'off' },
   },
   {
+    // 本物の端末を動かす道具。iPhone と Android で同じ呼び方にするため、待たないものも約束を返す
+    files: ['e2e/tanmatsu/*.mjs'],
+    rules: { 'require-await': 'off' },
+  },
+  {
     // Playwright は、第一引数の分割から使う道具（page など）を読む。何も使わないときは空の分割 {} を書く決まり
     files: ['e2e/**/*.mjs'],
     rules: { 'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }] },

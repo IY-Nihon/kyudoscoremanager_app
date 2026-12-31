@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色 } = require('./iro.js');
+const { 画面に出せる文 } = require('./ayamariNoBun');
 const React = require('react');
 const {
   Alert,
@@ -503,7 +504,7 @@ const AttendanceScreen = () => {
           ? 始め && Date.now() - 始め >= 待ち.遅さとみなす長さ
             ? 'AIの答えが遅く、通信が途中で切れました。混み合っている可能性があります。少し待ってからもう一度お試しください。'
             : '通信エラーが発生しました。電波の良い場所で再度お試しください。'
-          : 文
+          : 画面に出せる文(誤り, '少し待ってから、もう一度お試しください。')
       );
     } finally {
       if (回 === 予定表の回.current) 予定表を読んでいるを置く(null);

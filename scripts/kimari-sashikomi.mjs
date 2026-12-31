@@ -10,7 +10,7 @@
  * できないので誰も管理者にはなれない（穴にはならない）が、配り直すまで運営の操作ができない。
  *
  *   node scripts/kimari-sashikomi.mjs                       … firestore.rules から .kimari/firestore.rules と firebase.kimari.json を作る
- *   node scripts/kimari-sashikomi.mjs rules/rollback.rules  … 切り戻し用の決まりから作る（rules/rollback.rules の頭の使い方）
+ *   node scripts/kimari-sashikomi.mjs .kimari/mae.rules     … ほかの決まりから作る（前の版へ戻すとき。README の「決まりを前の版へ戻す」）
  */
 import fs from 'node:fs';
 import path from 'node:path';

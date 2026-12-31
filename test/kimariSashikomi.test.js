@@ -16,14 +16,14 @@ const 管理者の一覧 = (決まり) => {
 
 test('倉庫の決まりの管理者は例のアドレスだけ（本物を書かない）', async () => {
   const { 例の運営のアドレス } = await import('../scripts/fb-rest.mjs');
-  for (const f of ['firestore.rules', 'rules/rollback.rules']) {
+  for (const f of ['firestore.rules']) {
     assert.deepStrictEqual(管理者の一覧(読む(f)), [例の運営のアドレス], f);
   }
 });
 
 test('差し込むと isAdmin() の例だけが替わり、ほかは 1 字も変わらない。例に戻すと元に戻る', async () => {
   const { 差し込む, 例に戻す } = await import('../scripts/kimari-sashikomi.mjs');
-  for (const f of ['firestore.rules', 'rules/rollback.rules']) {
+  for (const f of ['firestore.rules']) {
     const 元 = 読む(f);
     const 写し = 差し込む(元, 'owner@example.org');
     assert.deepStrictEqual(管理者の一覧(写し), ['owner@example.org'], f);

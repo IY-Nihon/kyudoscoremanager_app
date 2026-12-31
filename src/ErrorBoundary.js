@@ -5,6 +5,7 @@ const React = require('react');
 const { View, Text, TouchableOpacity, StyleSheet } = require('./rn');
 const { useScoreStore } = require('./useScoreStore');
 const { 失われるもの, 確認の文 } = require('./resetWarning');
+const { 落ちた所を足す } = require('./errorReport');
 class ErrorBoundary extends React.Component {
   state = { hasError: false, error: null, 確認中: false };
   static getDerivedStateFromError(誤り) {
@@ -14,7 +15,7 @@ class ErrorBoundary extends React.Component {
     console.error('Uncaught error:', 誤り, 部品の履歴);
     // 画面ごと落ちたときこそ、何が起きたか残らないと直せない
     try {
-      require('./errorReporter').不具合を送る('画面が落ちた', 誤り);
+      require('./errorReporter').不具合を送る('画面が落ちた', 落ちた所を足す(誤り, 部品の履歴));
     } catch {
       /* 控えられなくても、復旧の画面は出す */
     }

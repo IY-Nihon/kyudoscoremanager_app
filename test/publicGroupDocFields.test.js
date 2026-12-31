@@ -133,17 +133,6 @@ test('update で create より多く許すのは、メールアドレスの切�
   );
 });
 
-test('rollback.rules も同じ項目に絞れている', () => {
-  const 本 = 決まりが許す項目(読む('firestore.rules'));
-  const 戻し = 決まりが許す項目(読む('rules/rollback.rules'));
-  assert.deepStrictEqual(
-    戻し.create,
-    本.create,
-    '緊急の切り戻しで、公開の帳面の制限が緩む。切り戻した瞬間に露出が戻る'
-  );
-  assert.deepStrictEqual(戻し.update, 本.update, '同上（update 側）');
-});
-
 test('帳面を見る・片付ける道具が、いまの欄をぜんぶ知っている（知らない欄は、余計と言って消してしまう）', async () => {
   const { 帳面の欄, 団体の欄 } = await import('../scripts/group-doc-fields.mjs');
   const 決まり文 = 読む('firestore.rules');

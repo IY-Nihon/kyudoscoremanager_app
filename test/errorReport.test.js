@@ -548,7 +548,10 @@ test('送る前に伏せる（2026-12-03 本人）：メール・証・API キ�
   assert.match(伏せた, /mode=x/, 'ほかの値まで伏せた');
   assert.match(伏せた, /continueUrl=y/);
   // ふつうの誤りの文はそのまま
-  assert.strictEqual(伏せ字にする('Missing or insufficient permissions.'), 'Missing or insufficient permissions.');
+  assert.strictEqual(
+    伏せ字にする('Missing or insufficient permissions.'),
+    'Missing or insufficient permissions.'
+  );
   // 送る形（文・跡・行動の控え）で効く。長さの上限も守る
   const 便 = 外向きの形({
     起きたこと: 'x '.repeat(200) + 'a@b.jp',
@@ -558,4 +561,20 @@ test('送る前に伏せる（2026-12-03 本人）：メール・証・API キ�
   assert.ok(!JSON.stringify(便).includes('SECRET'));
   assert.ok(!JSON.stringify(便).includes('c@d.jp'));
   assert.ok(便.message.length <= 301);
+});
+
+test('便り：画面が落ちたときは、どの部品の中かも入る。長くても上限の中に両方が残る', () => {
+  const { 落ちた所を足す, 不具合の便を組む: 組む } = require('../src/errorReport');
+  const e = Object.assign(new Error('落ちた'), { stack: 'Error: 落ちた\n' + 'at x\n'.repeat(900) });
+  const 便 = 組む(
+    落ちた所を足す(e, { componentStack: '\n    at 記録表\n' + '    at View\n'.repeat(400) }),
+    {}
+  );
+  assert.strictEqual(便.起きたこと, '落ちた');
+  assert.ok(便.跡.startsWith('Error: 落ちた'));
+  assert.ok(便.跡.includes('部品: at 記録表'), 便.跡.slice(-700));
+  assert.ok(便.跡.length <= 2001);
+  // 履歴が無ければ、誤りのまま
+  assert.strictEqual(落ちた所を足す(e, null), e);
+  assert.strictEqual(組む(落ちた所を足す(null, { componentStack: 'at 甲' }), {}).跡, '\n部品: at 甲');
 });

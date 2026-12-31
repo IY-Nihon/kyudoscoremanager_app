@@ -101,6 +101,21 @@ function 不具合の便を組む(誤り, 付帯) {
   };
 }
 
+/**
+ * 画面が落ちたときの誤りに、どの部品の中で落ちたか（React の componentStack）を足す（2027-01-01）。
+ * 跡の長さには上限があるので、誤りの跡を先に短くして、部品の履歴の入る所を空ける
+ */
+function 落ちた所を足す(誤り, 部品の履歴) {
+  const 所 = String((部品の履歴 && 部品の履歴.componentStack) || '').trim();
+  if (!所) return 誤り;
+  const 元 = 誤り && typeof 誤り === 'object' ? 誤り : { message: String(誤り || '') };
+  return {
+    message: 元.message,
+    code: 元.code,
+    stack: 短く(元.stack || '', 跡の上限 - 700) + '\n部品: ' + 短く(所, 600),
+  };
+}
+
 /** 同じ不具合とみなすか。出どころと起きたことが同じで、間隔が短いもの */
 function 同じ不具合か(甲, 乙, いま) {
   if (!甲 || !乙) return false;
@@ -406,6 +421,7 @@ module.exports = {
   行動の控え,
   行動を捨てる,
   不具合の便を組む,
+  落ちた所を足す,
   同じ不具合か,
   貯めに足す,
   貯めから消す,

@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色 } = require('./iro.js');
+const { 画面に出せる文 } = require('./ayamariNoBun');
 /**
  * メンバーの招待リンクの画面。
  *
@@ -84,7 +85,7 @@ const 招待の窓 = ({ 招待, onClose }) => {
           : /permission-denied/.test(符号)
             ? // 決まりが断った（期限が過ぎた・作り直された・端末の時計がずれている など）
               使えないとき
-            : (誤り && 誤り.message) || '入れませんでした。'
+            : 画面に出せる文(誤り, '入れませんでした。時間を置いて、もう一度お試しください。')
       );
     } finally {
       走っている.current = false;

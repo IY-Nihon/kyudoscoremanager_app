@@ -1,6 +1,7 @@
 'use strict';
 
 const { 色 } = require('./iro.js');
+const { 画面に出せる文 } = require('./ayamariNoBun');
 const React = require('react');
 const {
   ActivityIndicator,
@@ -172,7 +173,10 @@ const 誤りの文 = (誤り) => {
   if (符号 === 'auth/account-exists-with-different-credential') {
     return 'このメールアドレスは、別の方法ですでに登録されています。団体IDとパスワードでお入りください';
   }
-  return 誤り.message || '予期しないエラーが発生しました。時間を置いて再試行してください';
+  return 画面に出せる文(
+    誤り,
+    `予期しないエラーが発生しました。時間を置いて再試行してください${符号 ? `（${符号}）` : ''}`
+  );
 };
 /**
  * 見出しの付いた入力欄の段。読み上げの名前（aria-label）は、渡さなければ見出しと同じ。
@@ -426,7 +430,9 @@ const LoginScreen = () => {
       // 作りかけを残さない。口座を消すのは、いま新しくできたものだけ
       await 登.作りかけを片付ける({
         帳面を消す: () => Firestore.deleteDoc(帳面),
-        口座を消す: async () => 新しい口座か() && FirebaseAuth.deleteUser(auth.currentUser),
+        口座を消す: async () => {
+          if (新しい口座か()) await FirebaseAuth.deleteUser(auth.currentUser);
+        },
       });
       throw 書けなかった;
     }

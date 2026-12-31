@@ -155,7 +155,7 @@ Gemini の鍵はアプリの束に入れると誰でも取り出せる。Cloudfl
 
 | 仕組み | 何をしているか |
 |---|---|
-| `pwa/sw.js` | ネットワーク優先。キャッシュは通信できないときの後ろ盾だけ。`skipWaiting` と `clients.claim` で自身も即入れ替わる |
+| `pwa/sw.js` | `index.html` などはネットワーク優先で、キャッシュは通信できないときの後ろ盾だけ。名前にハッシュの入った束・字体・画像（`/_expo/static/`・`/assets/`）だけはキャッシュ優先（中身が変わらないため）。`skipWaiting` と `clients.claim` で自身も即入れ替わる |
 | `firebase.json` | `index.html` と `sw.js` は `no-cache`。束は名前にハッシュが入るので `immutable` |
 
 読み込み直せば必ず新しくなります。残っていた穴は「開いたままのタブ」だけで、
@@ -189,7 +189,6 @@ pwa/                   PWA用の静的ファイル（デプロイ時にdist/へ�
 scripts/               デプロイ・検証・修復・復元のスクリプト（ocr-cells/ は○×を読む網の学習、archive/ は使い終わったもの）
 test/                  単体検査（node --test。npm test で走る）
 e2e/                   本物のブラウザでの検査（Playwright。npm run e2e）
-rules/                 決まりの控え（rollback.rules：ライブの枝を移す前の決まり。戻すときだけ使う）
 docs/                  法務文書（legal/）、配信の手順（deploy/）、画面写真（images/）、OCR の見本（ocr-samples/）、仕様書（plans/）。archive/plans/ は昔の計画書
 .github/workflows/     検査（push のたび）・E2E（押したときだけ、20 台に分ける）・EAS Build (iOS)
 *.rules, firebase.json Firebase の設定・セキュリティルール
@@ -512,8 +511,18 @@ npm run ops:check
 **2. 決まりを戻す。** 前の版は git にあります。出し直すだけで戻ります。
 
 ```bash
-git stash && npm run deploy:rules && git stash pop
+git show <戻したい commit>:firestore.rules > .kimari/mae.rules
 ```
+```bash
+node scripts/kimari-sashikomi.mjs .kimari/mae.rules
+```
+```bash
+npx firebase deploy --config firebase.kimari.json --only firestore:rules --project kyudoscoremanager
+```
+
+（`.kimari/` は倉庫に入りません。RTDB の決まりは `database.rules.json` を同じように取り出して戻してから
+`npx firebase deploy --only database --project kyudoscoremanager`。どちらの決まりも、Firebase のコンソールの
+「ルール」の履歴から前の版を見て戻すこともできます）
 
 決まりだけを戻すと、**新しいアプリは新しい根（`live_limits`・`live_presence`・
 `live_view`）へ書けなくなります**。共有リンクを作る操作が失敗し、接続台数も

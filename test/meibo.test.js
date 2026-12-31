@@ -93,6 +93,29 @@ test('CSV：Shift_JIS も UTF-8（BOM つき）も読む', () => {
   );
 });
 
+test('開いた大きさは合わせて 20MB まで。シートを重ねた小さなファイルで端末を固まらせない', () => {
+  const fflate = require('fflate');
+  // 1 枚 8MB（1 枚だけなら上限の内）のシートを 4 枚重ねる。縮めた大きさは数十 KB
+  const 重い = strToU8(`<worksheet>${' '.repeat(8 * 1024 * 1024)}</worksheet>`);
+  const 袋 = fflate.unzipSync(xlsx([{ 題: '名簿', マス: { A1: '氏名' } }]));
+  for (let 番 = 2; 番 <= 5; 番++) 袋[`xl/worksheets/sheet${番}.xml`] = 重い;
+  const 中身 = zipSync(袋);
+  assert.ok(中身.length < 1024 * 1024, '縮めた大きさは小さいはず');
+  const 元の = fflate.unzipSync;
+  let 開いた = 0;
+  fflate.unzipSync = (...引数) => {
+    const 出 = 元の(...引数);
+    開いた = Object.values(出).reduce((和, 一つ) => 和 + 一つ.length, 0);
+    return 出;
+  };
+  try {
+    require('../src/meiboMoji').xlsxを開く(中身);
+  } finally {
+    fflate.unzipSync = 元の;
+  }
+  assert.ok(開いた > 0 && 開いた <= 20 * 1024 * 1024, `開いた大きさ ${開いた}`);
+});
+
 test('読めないファイルは、画面にそのまま出せる文で断る', () => {
   assert.throws(
     () => ファイルを字にする('名簿.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])),

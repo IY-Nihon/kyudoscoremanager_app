@@ -986,7 +986,6 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         };
     return Q;
   };
-  let 弱い拾い = 0;
   // 弱く拾った人（名簿の番）。並びには入れないが、画面の「写っているかもしれない部員」に出す
   const 弱い人 = new Set();
   const 拾う = (答) => {
@@ -997,7 +996,6 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
         if (居.includes(j) || 足し.includes(j)) continue;
         if (Number(a.confidence) >= 0.7) 足し.push(j);
         else if (Number(a.confidence) >= 0.3) {
-          弱い拾い++;
           弱い人.add(j);
         }
       }
@@ -1178,7 +1176,7 @@ async function 立ち順を読む2(写真, 名簿, 道具) {
     // 位置も同時に聞く。位置で 2 か所が決まればそれを使い、決まらなければ Q4 の答えで置く
     let a4;
     [a4, 位置の答え] = await Promise.all([聞く(Q4), 位置を聞く()]);
-    for (const [q, a] of Object.entries(a4)) {
+    for (const q of Object.keys(a4)) {
       const m = q.match(/^v([LR])(\d+)_(\d+)$/);
       if (m) (場所の点[m[2]] = 場所の点[m[2]] || []).push({ 向: m[1], 人: Number(m[3]), 点: はい(a4, q) });
     }

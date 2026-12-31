@@ -28,8 +28,10 @@ jobs:
     runs-on: ${{ matrix.runs }}
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -80,7 +82,7 @@ jobs:
           export PASS="$(sed -n 's/^STG_TEST_PASSWORD=//p' .env.development.local | tr -d '\r')"
           tar cz ios-shashin | openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass env:PASS -out shashin.bin
           rm -f .env.development.local
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: shashin-ios-${{ strategy.job-index }}
@@ -109,8 +111,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -129,7 +133,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           TANMATSU: android
           ANDROID_NAME: ${{ matrix.name }}
@@ -148,7 +152,7 @@ jobs:
           export PASS="$(sed -n 's/^STG_TEST_PASSWORD=//p' .env.development.local | tr -d '\r')"
           tar cz ios-shashin | openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass env:PASS -out shashin.bin
           rm -f .env.development.local
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: shashin-android-${{ strategy.job-index }}

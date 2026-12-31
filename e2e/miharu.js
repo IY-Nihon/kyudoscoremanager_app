@@ -121,7 +121,6 @@
       const 縦 = 流せる親(e, 'y');
       if (!横 && (b.right > innerWidth + 2 || b.left < -2) && b.width < innerWidth * 1.5)
         足す('押す物が横にはみ出す', e, `左${b.left | 0} 右${b.right | 0}`);
-      const cx = b.left + b.width / 2;
       const cy = b.top + b.height / 2;
       if (!縦 && (cy > innerHeight || cy < 0) && !横)
         足す('押す物が画面の外で、流しても届かない', e, `縦の真ん中 ${cy | 0}`);
