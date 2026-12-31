@@ -726,6 +726,7 @@ test('部員（自分）：ほかの端末が完全に消した記録の知ら�
       全部そろえた時刻: Date.now(),
       sessions: [記録('s1'), 記録('s2'), 記録('s3'), 記録('s4', { syncStatus: '未同期' })],
     });
+    雲.置く(印の道, 'sessions', { at: 雲.api.Timestamp.fromMillis(時(25)) });
     雲.置く(印の道, 'kieta-abc123', {
       at: 雲.api.Timestamp.fromMillis(時(20)),
       ids: ['s1', 's2', 's4', 'hoka'],
@@ -746,6 +747,7 @@ test('部員（自分）：ほかの端末が完全に消した記録の知ら�
       ['s2', 's3', 's4']
     );
     assert.ok(!読んだ道.includes(記録の道), '部員（自分）が雲の記録を直接読んだ');
+    // 見た所は、完全に消した知らせの時刻だけで進める（記録が変わった印の新しい時刻では進めない）
     assert.strictEqual(store.getState().雲の境目.消えた, 時(20));
     // 同じ知らせで、もう一度は聞かない
     await store.getState().syncSessions();

@@ -81,7 +81,10 @@ async function 雲に無いid(状態, 団体, ids) {
  * @param {object|null} 始めの境目 この同期を始めたときの 雲の境目
  */
 async function 完全に消された記録を外す(書く, 状態, 団体, 始めの境目) {
-  const いまも = () => 状態().activeGroupId === 団体;
+  // 部員（自分）の中継の答えには「その人の写っていない記録」も入るので、同じ団体で入り方が替わったときも捨てる
+  const 入っている人 = () => [状態().activeGroupId, 状態().activeRole, 状態().myMemberId].join('|');
+  const 始めた人 = 入っている人();
+  const いまも = () => 状態().activeGroupId === 団体 && 入っている人() === 始めた人;
   const 前 = 知らせの境目(始めの境目);
   const 返り = await Firestore.getDocs(
     Firestore.query(
@@ -94,9 +97,10 @@ async function 完全に消された記録を外す(書く, 状態, 団体, 始�
   const 消えた = new Set();
   let 新しい境目 = 前;
   返り.forEach((文書) => {
+    if (!文書.id.startsWith(頭の字)) return; // 記録が変わった印（changes/sessions）
     const { at, ids } = 文書.data();
-    if (at && typeof at.toMillis === 'function') 新しい境目 = Math.max(新しい境目, at.toMillis());
-    if (文書.id.startsWith(頭の字) && Array.isArray(ids)) ids.forEach((id) => 消えた.add(id));
+    新しい境目 = Math.max(新しい境目, 同期規則.toMillis(at));
+    if (Array.isArray(ids)) ids.forEach((id) => 消えた.add(id));
   });
   // 手元に在って、送るものの無い記録だけ。まだ送れていない直しがあれば、前と同じく送る道に任せる
   const 外せる = (記録) =>
