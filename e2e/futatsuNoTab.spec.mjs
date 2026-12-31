@@ -60,3 +60,63 @@ test('開いたままの古いタブが控えを書いても、新しいタブ�
   // 古いタブの画面は変えない
   await expect(名の欄(古い)).toHaveCount(0);
 });
+
+const ログアウトする = async (page) => {
+  await page.getByRole('tab', { name: '設定' }).click();
+  const ボタン = page.getByText('ログアウト', { exact: true });
+  await expect(ボタン.first()).toBeVisible({ timeout: 15_000 });
+  await ボタン.first().click();
+  // 窓の題とボタンが同じ字なので、最後（窓のボタン）を押す
+  await ボタン.last().click();
+};
+const ログイン画面 = (page) => page.getByPlaceholder(/123456/);
+
+// 前は、もう片方のタブが前の団体のまま動き、端末の控えを書き戻した（ログアウトで残した送れていない記録まで消えた。12/31）
+test('片方のタブでログアウトすると、もう片方もログイン画面になり、開き直しても入り直しの窓は出ない', async ({
+  page: 甲,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  await 開く(甲);
+  const 乙 = await context.newPage();
+  await 開く(乙);
+  await ログアウトする(甲);
+  await expect(ログイン画面(乙), 'もう片方がログアウトしない').toBeVisible({ timeout: 20_000 });
+  await expect(ログイン画面(甲)).toBeVisible({ timeout: 30_000 });
+  await expect(乙.getByTestId('入り直しの窓')).toHaveCount(0);
+  expect((await 控え(乙)).activeGroupId ?? null).toBeNull();
+  await 乙.reload();
+  await expect(ログイン画面(乙)).toBeVisible({ timeout: 60_000 });
+  await expect(乙.getByTestId('入り直しの窓')).toHaveCount(0);
+  // 乙で入り直しても、ログイン画面のままの甲が乙の控えを空にしない
+  await 団体で入る(乙, 団体, 検証のパスワード());
+  await expect(乙.getByText('終了・保存', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await 乙.evaluate(() => globalThis.__弓道の控えを書く());
+  await 甲.evaluate(() => globalThis.__弓道の控えを書く());
+  await 甲.close();
+  expect((await 控え(乙)).activeGroupId ?? null).not.toBeNull();
+});
+
+test('保存していない○×があるタブは、もう片方でログアウトしても○×を消さず、入り直しの窓を出す', async ({
+  page: 甲,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  await 開く(甲);
+  const 乙 = await context.newPage();
+  await 開く(乙);
+  await 乙.locator('[aria-label="人（射手を追加）"]').first().click();
+  await expect(名の欄(乙)).toHaveCount(1);
+  const ます = 乙.locator('[data-testid^="ます-"]').first();
+  await ます.click();
+  await expect(ます).toContainText('○');
+  // 甲の記録画面は空（2 つのタブの記録表は別々）なので、ログアウトの窓に「消えます」は出ない
+  await ログアウトする(甲);
+  await expect(乙.getByTestId('入り直しの窓'), '入り直しの窓が出ない').toBeVisible({ timeout: 20_000 });
+  await expect(ログイン画面(甲)).toBeVisible({ timeout: 30_000 });
+  await 乙.getByTestId('入り直しの入力').fill(検証のパスワード());
+  await 乙.getByText('ログインし直す', { exact: true }).click();
+  await expect(乙.getByTestId('入り直しの窓')).toHaveCount(0, { timeout: 30_000 });
+  await expect(名の欄(乙)).toHaveCount(1);
+  await expect(ます).toContainText('○');
+});

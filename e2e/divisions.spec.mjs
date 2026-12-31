@@ -29,6 +29,8 @@ const 団体 = '100003';
 const 団体のメール = 'stg-c@example.com';
 const 合言葉 = 検証のパスワード();
 test.use({ storageState: 'e2e/.auth/100003.json' });
+// 雲の区分は 1 つの文書なので、この中の検査は並べずに順に流す
+test.describe.configure({ mode: 'default' });
 
 const 設定 = configFor('stg');
 let 持ち主の証 = '';
@@ -147,4 +149,60 @@ test('区分：設定で足す・並べ替える・名前を直す・消す。�
   }
   await expect.poll(() => 並び(欄)).toEqual([]);
   await expect.poll(雲の区分, { timeout: 20_000, message: '消しても雲に残る' }).toEqual([]);
+});
+
+// 前は手元の並びを丸ごと送っていて、2 台で同時に変えると、あとから届いたほうだけが残った（src/narabiNoOkuri.js。2026-12-31）
+test('区分：2 台で同時に足しても、電波が無いあいだに足しても、どちらの分も残る', async ({
+  page: 甲,
+  browser,
+}, 情報) => {
+  test.skip(情報.project.name !== 雲の機種, '雲の文書は 1 つなので 1 機種だけ');
+  test.setTimeout(180_000);
+  await 雲の区分を消す();
+  const 別の端末 = await browser.newContext({
+    storageState: 'e2e/.auth/100003.json',
+    baseURL: 情報.project.use.baseURL,
+  });
+  try {
+    const 乙 = await 別の端末.newPage();
+    await Promise.all([開く(甲), 開く(乙)]);
+    const 台 = [];
+    for (const [page, 名] of [
+      [甲, '甲'],
+      [乙, '乙'],
+    ])
+      台.push({ page, 名, 欄: await 設定へ(page) });
+    const 足す = async ({ page, 欄 }, 名前) => {
+      await page.getByLabel('足す区分の名前', { exact: true }).fill(名前);
+      await 欄.getByRole('button', { name: '足す', exact: true }).click();
+    };
+    const そろうまで待つ = async (数, わけ) => {
+      await expect
+        .poll(async () => ((await 雲の区分()) || []).length, { timeout: 30_000, message: わけ })
+        .toBe(数);
+      const 雲 = await 雲の区分();
+      for (const { 欄, 名 } of 台)
+        await expect.poll(() => 並び(欄), { timeout: 20_000, message: `${わけ}：${名}の画面` }).toEqual(雲);
+      return 雲;
+    };
+    // 同時に足す・動かす（3 回）
+    for (let 回 = 1; 回 <= 3; 回++) {
+      await Promise.all(台.map((一台) => 足す(一台, `${一台.名}${回}`)));
+      await そろうまで待つ(回 * 2, `${回}回目：片方の分が消えた`);
+    }
+    // 乙の電波が無いあいだに、両方で足す・消す
+    await 別の端末.setOffline(true);
+    await 乙.waitForTimeout(1000);
+    await 足す(台[1], '乙4');
+    await expect.poll(() => 並び(台[1].欄)).toContain('乙4');
+    await 足す(台[0], '甲4');
+    await 台[0].欄.getByRole('button', { name: '乙1 を削除' }).click();
+    await 甲.getByTestId('窓のボタン-削除').click();
+    await expect.poll(雲の区分, { timeout: 20_000 }).not.toContain('乙1');
+    await 別の端末.setOffline(false);
+    const 雲 = await そろうまで待つ(7, '電波が戻ったあと');
+    expect([...雲].sort()).toEqual(['乙2', '乙3', '乙4', '甲1', '甲2', '甲3', '甲4'].sort());
+  } finally {
+    await 別の端末.close();
+  }
 });

@@ -9,6 +9,8 @@ const {
   端,
   消去,
   控えの書き出し,
+  控えの名,
+  ほかのタブ,
   控えの置き場,
   よそのライブにいるか,
   ライブの枝,
@@ -426,8 +428,11 @@ const useScoreStore = zustand.create()(
          * ログアウトの支度。証や口座を消す前に呼ぶ（src/groupLogin.js の 団体から出る の前・団体の削除でパスワードが通った直後）。
          * 雲の見張り（設定・役・団体名も）と定時の同期を止め、消したあとに断られても入り直しの窓を出さないようにする。
          * 続けて setAuth(null) を呼ぶ（そこで旗は下りる）
+         * @param {boolean} [ログアウト] ログアウトなら、同じブラウザのほかのタブも一緒に出す。証が消えて断られる前に知らせる
+         * （団体の削除は途中で失敗して戻ることがあるので、消し終えて setAuth(null) したときに知らせる）
          */
-        出る支度をする: () => {
+        出る支度をする: (ログアウト = false) => {
+          if (ログアウト) ほかのタブ.出たと知らせる(状態());
           書く({ 出ている途中: true, 入り直しが要る: false, 再ログインの案内: null });
           for (const 止める of [
             'stopPeriodicSync',
@@ -453,8 +458,34 @@ const useScoreStore = zustand.create()(
             書く({ configUnsubscribe: null });
           }
         },
+        /**
+         * 同じブラウザのほかのタブで、この人がログアウトした（2026-12-31 本人）。このタブも、送れていない記録を控えへ移して
+         * ログイン画面に戻る。前は前の団体のまま動き、端末の控えを書き戻して、ログアウトで残した記録まで上書きしていた。
+         * 保存していない○×があるタブは出さない（黙って消える）。ログインが切れた端末と同じに、入り直しの窓を出す。
+         * 出たら真を返す。呼ぶのは、知らせが届いたとき・タブに戻ったとき（この部品の下）と、控えを書く前（storeShared）
+         */
+        ほかのタブのログアウトに合わせる: () => {
+          const 今 = 状態();
+          if (今.出ている途中 || !ほかのタブ.出たか(今)) return false;
+          if (require('./logoutPrompt').保存していない記録があるか(今)) {
+            書く({ 入り直しが要る: true, 入り直しをあとに: false });
+            return false;
+          }
+          // 管理者モードのまま出るときは、中継の「管理者」の印も消す（設定のログアウトと同じ。届かなければ期限で切れる）
+          if (今.isAdminMode)
+            require('./kanriAikotoba')
+              .管理者から出る(今.activeGroupId)
+              .catch(() => {});
+          今.出る支度をする();
+          今.setAuth(null, null, null, null);
+          return true;
+        },
         setAuth: (団体ID, 役割, 部員ID, メール = null, 公開の団体ID = null, 団体名 = null, 部員名 = null) => {
           if (状態().出ている途中) 書く({ 出ている途中: false });
+          // 送れていない記録の控えは、ほかのタブが残した分も合わせてから足す・戻す（src/hikaeNoTab.js）
+          書く({ 未送信の控え: ほかのタブ.未送信を取り込む(状態().未送信の控え) });
+          if (団体ID === null) ほかのタブ.出たと知らせる(状態());
+          else ほかのタブ.入ったと知らせる();
           // 読み込み直しの控え（分析の絞り込み・履歴の検索の字と月・位置。src/yominaoshiHikae.js）は、出るとき・
           // 別の人で入るときに捨てる（共用の端末で次の人に見せない）。入り直しの窓で同じ人に戻るときは残す
           if (
@@ -554,6 +585,8 @@ const useScoreStore = zustand.create()(
               状態().configUnsubscribe();
               書く({ configUnsubscribe: null });
             }
+            // 出たことは待たずに書く（ほかのタブが同じ控えを続けて書くため）
+            控えの書き出し.今すぐ();
           } else {
             // 共有リンクの来客のまま団体に入った：来客のライブから抜け、よその盤面を片付ける（A37）
             if (状態().共有の来客) 状態().共有の来客をやめる();
@@ -1726,7 +1759,7 @@ const useScoreStore = zustand.create()(
       };
     },
     {
-      name: 'archery-score-storage',
+      name: 控えの名,
       // JSON にする前の写しを受け取り、少しまとめてから書く（控えの書き出し）
       storage: 控えの置き場,
       partialize: (状態の中身) => {
@@ -1886,6 +1919,19 @@ const useScoreStore = zustand.create()(
 );
 // 外側の部品（storeShared.js）が店を読むところ。読み込みを輪にしないため、できたあとに入れる
 場.店 = useScoreStore;
+// 同じブラウザのほかのタブでログアウトしたら、このタブも出る。知らせは storage の出来事で届く。裏で止まっていたタブには
+// 届かないことがあるので、戻ってきたときにも見る
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  const 合わせる = () => useScoreStore.getState().ほかのタブのログアウトに合わせる();
+  window.addEventListener('storage', (出来事) => {
+    if (出来事.key === ほかのタブ.出入りの鍵) 合わせる();
+  });
+  window.addEventListener('pageshow', 合わせる);
+  if (typeof document !== 'undefined')
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) 合わせる();
+    });
+}
 // 学年の決まり（src/gakunen.js）を今の団体の種類にそろえる。決まりを省いた判定（卒業生か・学年の名前など）はこれを使う。
 // 控えから戻したとき・設定を受け取ったとき・種類を変えたとき、どれもここで拾える。
 // 自分で決める学年・卒業するか・呼び方・年度の始まりの月も決まりに効く

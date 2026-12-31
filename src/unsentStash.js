@@ -70,6 +70,41 @@ function 重ねる(前, 後) {
   return [...表.values()];
 }
 
+/** 同じ鍵の 2 つの箱を 1 つに重ねる（同じ id は新しいほう。直した項目の控えは後のほう） */
+function 箱を重ねる(前, 後) {
+  const 箱 = { 退避した時刻: 後.退避した時刻 || 前.退避した時刻 };
+  for (const 種 of 種類) 箱[種] = 重ねる(前[種], 後[種]);
+  for (const 店の鍵 of Object.keys(控えの種類)) {
+    const 分 = Object.assign({}, 前[店の鍵] || {}, 後[店の鍵] || {});
+    if (Object.keys(分).length) 箱[店の鍵] = 分;
+  }
+  return 箱;
+}
+
+/**
+ * 同じブラウザのタブどうしで、控えを合わせる（src/hikaeNoTab.js。2026-12-31）。控えは鍵（団体・人）ごとに見て、
+ * このタブで変えた鍵は手元のもの、変えていない鍵は置き場にあるもの（ほかのタブが変えたもの）にする。両方で変えたら重ねる
+ * @param {object} 前 このタブが前に読んだ・書いたときの控え
+ * @param {object} 手元 このタブの今の控え
+ * @param {object} 置き場 端末に置いてある控え
+ */
+function 控えを合わせる(前, 手元, 置き場) {
+  const [元, 甲, 乙] = [前, 手元, 置き場].map((控え) => 控え || {});
+  const 同じ = (一, 二) => JSON.stringify(一) === JSON.stringify(二);
+  const 出 = {};
+  for (const 鍵 of new Set([...Object.keys(甲), ...Object.keys(乙)])) {
+    const 箱 = 同じ(甲[鍵], 元[鍵])
+      ? 乙[鍵]
+      : 同じ(乙[鍵], 元[鍵])
+        ? 甲[鍵]
+        : 甲[鍵] && 乙[鍵]
+          ? 箱を重ねる(乙[鍵], 甲[鍵])
+          : 甲[鍵] || 乙[鍵];
+    if (箱) 出[鍵] = 箱;
+  }
+  return 出;
+}
+
 /**
  * ログアウトの直前に呼ぶ。送れていないものを控えに足した、新しい控えを返す。
  * 送れていないものが無ければ、控えはそのまま。
@@ -79,14 +114,10 @@ function 控えに入れる(控え, 鍵, 状態) {
   if (!鍵) return 元;
   const 足す = 送れていないもの(状態);
   if (!件数(足す)) return 元;
-  const 前 = 元[鍵] || {};
-  const 箱 = { 退避した時刻: Date.now() };
-  for (const 種 of 種類) 箱[種] = 重ねる(前[種], 足す[種]);
-  for (const [店の鍵, 種] of Object.entries(控えの種類)) {
-    const 分 = Object.assign({}, 前[店の鍵] || {}, 控えの分(状態 && 状態[店の鍵], 足す[種]));
-    if (Object.keys(分).length) 箱[店の鍵] = 分;
-  }
-  return Object.assign({}, 元, { [鍵]: 箱 });
+  const 足す箱 = Object.assign({ 退避した時刻: Date.now() }, 足す);
+  for (const [店の鍵, 種] of Object.entries(控えの種類))
+    足す箱[店の鍵] = 控えの分(状態 && 状態[店の鍵], 足す[種]);
+  return Object.assign({}, 元, { [鍵]: 箱を重ねる(元[鍵] || {}, 足す箱) });
 }
 
 /**
@@ -121,8 +152,7 @@ function 控えを戻す(控え, 鍵, 状態, 選ぶ) {
     if (!箱[店の鍵]) continue;
     const 戻す分 = 控えの分(箱[店の鍵], 勝った[種]);
     const 残す分 = 控えの分(箱[店の鍵], 残す箱[種]);
-    if (Object.keys(戻す分).length)
-      手元[店の鍵] = Object.assign({}, (状態 && 状態[店の鍵]) || {}, 戻す分);
+    if (Object.keys(戻す分).length) 手元[店の鍵] = Object.assign({}, (状態 && 状態[店の鍵]) || {}, 戻す分);
     if (Object.keys(残す分).length) 残す箱[店の鍵] = 残す分;
   }
   const 残り = Object.assign({}, 元);
@@ -145,4 +175,12 @@ const 前の形の控えから本人の分 = (部員ID) => (種, 一つ) => {
   return false;
 };
 
-module.exports = { 控えの鍵, 控えに入れる, 控えを戻す, 前の形の控えから本人の分, 件数, 送れていないもの };
+module.exports = {
+  控えの鍵,
+  控えに入れる,
+  控えを合わせる,
+  控えを戻す,
+  前の形の控えから本人の分,
+  件数,
+  送れていないもの,
+};

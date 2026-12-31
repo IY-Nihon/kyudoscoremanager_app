@@ -77,7 +77,7 @@ const MailKakuninScreen = ({ 様子, 閉じる }) => {
   const 出る = () =>
     する(async () => {
       const 状 = useScoreStore.getState();
-      状.出る支度をする();
+      状.出る支度をする(true);
       await require('./groupLogin').団体から出る(道具, 状.activeRole);
       状.setAuth(null, null, null, null);
     });

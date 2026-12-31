@@ -96,14 +96,29 @@ test('前の形の個人ログインの控えは、本人の分だけ戻し、�
   const 選ぶ = 控.前の形の控えから本人の分('B');
   const { 控え: 残り, 手元, 戻した数 } = 控.控えを戻す(控え, 'ABC123:member', { sessions: [] }, 選ぶ);
   assert.equal(戻した数, 3);
-  assert.deepEqual(手元.sessions.map((一つ) => 一つ.id), ['b1']);
-  assert.deepEqual(手元.members.map((一つ) => 一つ.id), ['B']);
-  assert.deepEqual(手元.trash.map((一つ) => 一つ.id), ['t1']);
+  assert.deepEqual(
+    手元.sessions.map((一つ) => 一つ.id),
+    ['b1']
+  );
+  assert.deepEqual(
+    手元.members.map((一つ) => 一つ.id),
+    ['B']
+  );
+  assert.deepEqual(
+    手元.trash.map((一つ) => 一つ.id),
+    ['t1']
+  );
   // A の記録・印の無い記録・卒業生の行は、同じ鍵に残る（A か団体アカウントが入ったときに戻す）
   const 箱 = 残り['ABC123:member'];
   assert.deepEqual(箱.sessions.map((一つ) => 一つ.id).sort(), ['a1', '古い']);
-  assert.deepEqual(箱.members.map((一つ) => 一つ.id), ['A']);
-  assert.deepEqual(箱.alumni.map((一つ) => 一つ.id), ['卒']);
+  assert.deepEqual(
+    箱.members.map((一つ) => 一つ.id),
+    ['A']
+  );
+  assert.deepEqual(
+    箱.alumni.map((一つ) => 一つ.id),
+    ['卒']
+  );
   assert.equal(箱.退避した時刻, 5);
   // 本人の分が無ければ、何も戻さず控えも変えない
   const 何も = 控.控えを戻す(控え, 'ABC123:member', {}, 控.前の形の控えから本人の分('C'));
@@ -123,7 +138,11 @@ test('直した項目の控えも、送れていないものの分だけ一緒�
     直したメンバーの項目: { m: { 項目: ['grade'], 回: '3-1' } },
   };
   const 控え = 控.控えに入れる({}, 'G1', 状態);
-  assert.deepEqual(控え.G1.直した項目の控え, { a: { 項目: ['title'], 回: '1-1' } }, '送れていない記録の分だけ');
+  assert.deepEqual(
+    控え.G1.直した項目の控え,
+    { a: { 項目: ['title'], 回: '1-1' } },
+    '送れていない記録の分だけ'
+  );
   assert.deepEqual(控え.G1.直したメンバーの項目, { m: { 項目: ['grade'], 回: '3-1' } });
   const { 手元 } = 控.控えを戻す(控え, 'G1', { sessions: [], members: [], 直した項目の控え: {} });
   assert.deepEqual(手元.直した項目の控え, { a: { 項目: ['title'], 回: '1-1' } });
@@ -143,9 +162,33 @@ test('手元のほうが新しくて控えの中身を捨てたものは、直�
 test('選んで戻すときは、戻さなかったものの直した項目の控えを控えに残す（12/12）', () => {
   const 控え = 控.控えに入れる({}, 'G1:member', {
     members: [記録('m1', false, 5), 記録('m2', false, 5)],
-    直したメンバーの項目: { m1: { 項目: ['equipments'], 回: '1-1' }, m2: { 項目: ['equipments'], 回: '2-1' } },
+    直したメンバーの項目: {
+      m1: { 項目: ['equipments'], 回: '1-1' },
+      m2: { 項目: ['equipments'], 回: '2-1' },
+    },
   });
-  const { 控え: 後, 手元 } = 控.控えを戻す(控え, 'G1:member', { members: [] }, 控.前の形の控えから本人の分('m1'));
+  const { 控え: 後, 手元 } = 控.控えを戻す(
+    控え,
+    'G1:member',
+    { members: [] },
+    控.前の形の控えから本人の分('m1')
+  );
   assert.deepEqual(Object.keys(手元.直したメンバーの項目), ['m1']);
   assert.deepEqual(Object.keys(後['G1:member'].直したメンバーの項目), ['m2']);
+});
+
+test('控えを合わせる：このタブで変えた鍵は手元、変えていない鍵は置き場。両方で変えたら重ねる', () => {
+  const { 控えを合わせる } = require('../src/unsentStash');
+  const 箱 = (...ids) => ({ 退避した時刻: 1, sessions: ids.map((id) => ({ id, lastModified: 1 })) });
+  const ids = (出, 鍵) => ((出[鍵] || {}).sessions || []).map((一つ) => 一つ.id);
+  // ほかのタブが足した・消した分
+  assert.deepEqual(ids(控えを合わせる({}, {}, { a: 箱('1') }), 'a'), ['1']);
+  assert.deepEqual(控えを合わせる({ a: 箱('1') }, { a: 箱('1') }, {}), {});
+  // このタブが足した・消した分
+  assert.deepEqual(ids(控えを合わせる({}, { a: 箱('1') }, {}), 'a'), ['1']);
+  assert.deepEqual(控えを合わせる({ a: 箱('1') }, {}, { a: 箱('1') }), {});
+  // 両方
+  assert.deepEqual(ids(控えを合わせる({}, { a: 箱('1') }, { a: 箱('2') }), 'a').sort(), ['1', '2']);
+  // このタブで戻して消したあいだに、ほかのタブが足していたら、足した分ごと残す（同じ id は次に戻すとき新しいほうになる）
+  assert.deepEqual(ids(控えを合わせる({ a: 箱('1') }, {}, { a: 箱('1', '2') }), 'a'), ['1', '2']);
 });
