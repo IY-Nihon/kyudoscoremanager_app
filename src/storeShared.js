@@ -77,6 +77,16 @@ const 端末の置き場 = {
   removeItem: (鍵) => AsyncStorage.removeItem(鍵),
 };
 /**
+ * 同じブラウザでタブを 2 つ開いているとき、控えの記録表は最後に直したタブのものにする（src/hikaeNoTab.js）。web だけ。
+ * localStorage に触れない設定のブラウザ・置き場の無い検査では投げるので、呼ぶ側はどれも囲む
+ */
+const タブの見張り = require('./hikaeNoTab').タブの見張りを作る({
+  置き場: {
+    getItem: (鍵) => window.localStorage.getItem(鍵),
+    setItem: (鍵, 値) => window.localStorage.setItem(鍵, 値),
+  },
+});
+/**
  * 端末への控えは、少しまとめてから書く。
  *
  * persist は状態が変わるたびに、控え全体を JSON にして書き直す。控えは
@@ -104,7 +114,13 @@ const 控えの書き出し = {
     const 待ち = this.待ち;
     this.待ち = null;
     if (!待ち) return;
-    await 端末の置き場.setItem(待ち.名, JSON.stringify(待ち.値));
+    let 値 = 待ち.値;
+    try {
+      値 = タブの見張り.書く前に(待ち.名, 値);
+    } catch {
+      /* 見張れない場では、今までどおり自分の持っている全部を書く */
+    }
+    await 端末の置き場.setItem(待ち.名, JSON.stringify(値));
   },
   捨てる() {
     if (this.札 !== null) clearTimeout(this.札);
@@ -163,6 +179,11 @@ const 控えの置き場 = {
       if (控え && 控え.state && 控え.state.表示の大きさを決めた === undefined) {
         const 倍 = 控え.state.viewScale;
         控え.state.表示の大きさを決めた = typeof 倍 === 'number' && 倍 !== 1;
+      }
+      try {
+        タブの見張り.読んだ(名, 控え);
+      } catch {
+        /* 見張れない場。書くときも同じ */
       }
       return 控え;
     } catch (誤り) {
