@@ -546,6 +546,47 @@ test('起動の取り込み：閉じている間に役が替わっていたら�
   }
 });
 
+test('全員を見る役に上がったら、中継でそろえた控え（ほかの人の列が空）を雲の記録で全部そろえ直す（12/31）', async () => {
+  // 前は、閉じている間に上がると差分だけで済ませ、ほかの人の列が空のまま最長 7 日残った。運営の役の人が
+  // その記録の ○× を直すと、空の列ごと雲へ送って、ほかの人の ○× を消すおそれがあった
+  const ほかの人 = { id: 'a2', name: '佐藤 花子', memberId: 'm2', marks: ['○', '×'] };
+  const 控え = () => ({
+    雲の境目: { 団体, 取り方: '中継', 記録: 時(20), 部員: 0, ごみ箱: 0, 卒業生: 0 },
+    全部そろえた時刻: Date.now(),
+    sessions: [
+      {
+        id: 's1',
+        date: 時(0),
+        lastModified: 時(5),
+        syncStatus: '同期済み',
+        archers: [自分の列(), { id: 'a2', name: '', marks: [], substitutions: {}, substitutionIds: {} }],
+      },
+    ],
+  });
+  const 役 = { 役: {}, 割り当て: { m1: 'unei' } };
+  const 道たち = {
+    // 閉じている間に上がった
+    起動: async (store, 雲) => {
+      await 雲.api.setDoc(雲.api.doc(null, `groups/${団体}/config`, 'roles'), 役);
+      await store.getState().起動時に取り込む();
+    },
+    // 開いている間に上がったが、そのときの取り直しに失敗した。次の同期（5 分ごと・引いて更新）でそろえ直す
+    次の同期: async (store) => {
+      store.setState({ 役の設定: 役 });
+      await store.getState().syncSessions();
+      await 待つ(50);
+    },
+  };
+  for (const [名, する] of Object.entries(道たち)) {
+    const { store, 雲 } = 部員の店(控え());
+    雲.置く(記録の道, 's1', { id: 's1', date: 時(0), lastModified: 時(5), archers: [自分の列(), ほかの人] });
+    await する(store, 雲);
+    assert.equal(store.getState().sessions[0].archers[1].name, '佐藤 花子', 名);
+    assert.deepEqual(store.getState().sessions[0].archers[1].marks.slice(0, 2), ['○', '×'], 名);
+    assert.equal(store.getState().雲の境目.取り方, '直接', 名);
+  }
+});
+
 test('見張りを付ける前に印が進んでいたら、付けたときに取り直す（最後の同期より新しい印）', async () => {
   const 中継 = 偽の中継(() => ({ 記録: [], 外す: [], 続き: null, 境目: { 記録: 0, ごみ箱: 0 } }));
   const 戻す = 中継を差し替える(中継);
