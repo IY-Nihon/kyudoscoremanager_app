@@ -549,6 +549,18 @@ const RecordScreen = () => {
   const 並んだ列 = (Array.isArray(archers) ? archers : []).filter((射手) => !!射手);
   const 選んだ列の順 = 並んだ列.findIndex((射手) => 射手.id === 選んだ射手ID);
   const 選んだ列 = 選んだ列の順 >= 0 ? 並んだ列[選んだ列の順] : null;
+  // 窓（人・途中交代・矢所）を開いているあいだに、ライブのほかの端末がその列を消したら、閉じて知らせる。
+  // 前は窓だけが残り、名前を選んでも的を押しても何も起きなかった（12/31）
+  const 触っている列が消えた =
+    ((人の窓 || 交代の窓) && !!選んだ射手ID && !選んだ列) ||
+    (!!activeArrowLocationEdit && !並んだ列.some((射手) => 射手.id === activeArrowLocationEdit.archerId));
+  React.useEffect(() => {
+    if (!触っている列が消えた) return;
+    人の窓を出す(false);
+    交代の窓を出す(false);
+    useScoreStore.getState().setActiveArrowLocationEdit(null);
+    知らせる('この列は削除されました');
+  }, [触っている列が消えた]);
   const 人を選ぶ = (射手ID, _, 順) => {
     // 閲覧用のときは人の選択も開かない。開いても名前も交代も削除も
     // 止めてあるので、開くだけ無駄に迷わせる

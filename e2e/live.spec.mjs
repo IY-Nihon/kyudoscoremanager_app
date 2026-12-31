@@ -1476,6 +1476,42 @@ test('ライブ：保存の窓を開いているあいだにほかの端末で�
 });
 
 /**
+ * 射手の窓を開いているあいだに、ほかの端末が列を消したとき（2026-12-31）。
+ * 前は、開いたときの番号で足していたので「左に射手を追加」が 1 つずれた所に入り、窓の列そのものが消えても
+ * 窓だけが残って、名前を選んでも何も起きなかった
+ */
+test('ライブ：射手の窓を開いているあいだに相手が列を消しても、足す場所はずれず、その列が消えたら窓が閉じる', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const { A, B } = await 二台でライブに入る(browser, 'mado', 3);
+  const [甲, 乙, 丙] = await 列のid(A);
+  await 操作を開く(A, 乙);
+  const 窓 = A.getByLabel('射手の操作', { exact: true });
+  await expect(窓).toBeVisible();
+  await 列を消す(B, 甲);
+  await expect.poll(async () => (await 列のid(A)).join(), { timeout: 30_000 }).toBe([乙, 丙].join());
+  await A.getByText('左に射手を追加', { exact: true }).click();
+  await expect.poll(async () => (await 列のid(A)).length).toBe(3);
+  const 並び = await 列のid(A);
+  expect([並び[0], 並び[2]], '足した人が乙の隣に入っていない').toEqual([乙, 丙]);
+  await expect(窓).toHaveCount(0);
+
+  await expect.poll(async () => (await 列のid(B)).length, { timeout: 30_000 }).toBe(3);
+  await 操作を開く(A, 丙);
+  await expect(窓).toBeVisible();
+  await 列を消す(B, 丙);
+  await expect(A.getByText('この列は削除されました', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(窓).toHaveCount(0);
+  // 自分で消したときは、その知らせは出ない
+  await 列を消す(B, 並び[1]);
+  await expect.poll(async () => (await 列のid(B)).length).toBe(1);
+  await expect(B.getByText('この列は削除されました', { exact: true })).toHaveCount(0);
+  await A.context().close();
+  await B.context().close();
+});
+
+/**
  * よその団体のライブに、もらったリンクで入ったあと（2026-12-25）。
  * 前は、ライブが終わっても「よその団体」の印と相手の記録表が残り、自分の記録の「終了・保存」が断られ続けたり、
  * 相手の記録を自分の団体の記録として保存できたりした
