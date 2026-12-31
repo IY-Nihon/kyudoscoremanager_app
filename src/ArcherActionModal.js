@@ -98,6 +98,14 @@ const ArcherActionModal = ({
   const [検索の文, 検索の文を置く] = React.useState('');
   const [客名の入力中, 客名の入力中を置く] = React.useState(false);
   const [客名の下書き, 客名の下書きを置く] = React.useState('');
+  // 開くたびに、探す字と書きかけを空にする。窓は閉じても残るので、前は 1 人めを探して選ぶと、次の列でも
+  // その字で絞られたままだった（途中交代の窓と同じにした。12/31）。男女の絞りは続けて使うので残す
+  React.useEffect(() => {
+    if (!visible) return;
+    検索の文を置く('');
+    客名の入力中を置く(false);
+    客名の下書きを置く('');
+  }, [visible]);
   // 開いた期（卒業生）と、閉じた組（学年・区分の鍵）。初めは期は閉じ、組はどれも開いている（高専・6 年制の 5・6 年や区分の組も）
   const [expandedTerms, toggleTerm] = use入れ替える組();
   const [閉じた組, toggleActiveGrade] = use入れ替える組();

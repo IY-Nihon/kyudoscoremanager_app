@@ -148,6 +148,23 @@ test('分析：検索で 0 人なら「いません」と出る。比較した�
   await expect(page.getByText('比較をすべて解除', { exact: true })).toHaveCount(0);
 });
 
+test('射手を選ぶ窓：探した字は、次の列に残らない', async ({ page }) => {
+  await タブ(page, '記録');
+  const 名の欄 = page.locator('[data-testid^="名の欄-射手-"]');
+  const 前 = await 名の欄.count();
+  for (let 番 = 1; 番 <= 2; 番++) {
+    await page.getByText('人', { exact: true }).first().click();
+    await expect(名の欄).toHaveCount(前 + 番);
+  }
+  const 検索 = page.getByRole('dialog').getByPlaceholder(/検索/);
+  await 名の欄.nth(前).click();
+  await 確かに打つ(検索, '佐藤 拓');
+  await page.getByRole('dialog').getByText('佐藤 拓海', { exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await 名の欄.nth(前 + 1).click();
+  await expect(検索).toHaveValue('');
+});
+
 test('弓具の記録の削除は、確かめてから', async ({ page }) => {
   await タブ(page, 'メンバー');
   await page.getByText('弓具未登録', { exact: true }).first().click();
