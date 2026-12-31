@@ -171,7 +171,7 @@ test('ゴミ箱の送り直し：捨てた日時は日時型で送る（数や�
   store.setState({
     trash: [
       Object.assign(記録('t1', 今 - 日), {
-        deletedAt: 今 - 1000,
+        deletedAt: 今 - 60 * 60 * 1000,
         pendingDelete: true,
         syncStatus: '未同期',
       }),
@@ -183,7 +183,7 @@ test('ゴミ箱の送り直し：捨てた日時は日時型で送る（数や�
   const 雲のt1 = 雲.値(ゴミ箱の道, 't1');
   assert.ok(雲のt1, 'ゴミ箱へ届く');
   assert.ok(雲のt1.deletedAt instanceof 偽の日時, '日時型で入る');
-  assert.strictEqual(雲のt1.deletedAt.toMillis(), 今 - 1000, '捨てた日時は変えない');
+  assert.strictEqual(雲のt1.deletedAt.toMillis(), 今 - 60 * 60 * 1000, '捨てた日時は変えない');
 });
 
 // ── 書く側（2 段目の後半・2026-10-10）────────────────────────

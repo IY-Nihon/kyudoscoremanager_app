@@ -75,6 +75,8 @@ function 境目を進める(今の境目, 文書たち) {
  * 出てこないので、差分で起動すると手元のゴミ箱に古い写しが残り、戻された記録を
  * 履歴から外してしまう（見張りの窓の外の古い記録は、7 日後の全件取得まで出てこない）。
  * 逆に捨てたときはゴミ箱の文書のほうが新しいので、ここには入らない。
+ * この端末で捨てて、まだ雲へ送れていないもの（pendingDelete）も入れない。雲の記録が新しいのは、ほかの端末が
+ * そのあいだに直したから（消すほうが勝つ。直した中身のままゴミ箱へ移す。src/storeUtsushi.js）
  *
  * @param {Array<object>} 雲の記録 今回雲から届いた記録（lastModified はミリ秒か日時型）
  * @param {Array<object>} ごみ箱 手元のゴミ箱（雲から届いたぶんを合流したもの）
@@ -83,7 +85,7 @@ function 境目を進める(今の境目, 文書たち) {
 function 雲で戻された記録(雲の記録, ごみ箱) {
   const 捨てた時刻 = new Map(
     (ごみ箱 || [])
-      .filter((項目) => 項目 && 項目.id)
+      .filter((項目) => 項目 && 項目.id && !(項目.pendingDelete && 項目.syncStatus === UNSYNCED))
       .map((項目) => [項目.id, Math.max(toMillis(項目.lastModified), toMillis(項目.deletedAt))])
   );
   const 出 = new Set();

@@ -1691,54 +1691,6 @@ function 分けた一括(db, 上限 = 400) {
 }
 
 /**
- * 記録を、雲の「記録」と「ゴミ箱」のあいだで移す（消す・戻す・その送り直し）。同じ一括で、先に置いて元から消す。
- *
- * 部員の端末（役に「消す」のある人）は 1 件ずつ書く。決まり（firestore.rules）が 1 件ごとに移す前の文書を見に行くので、
- * まとめると 1 回に見てよい数（20）を超える（運営の役の人が 16 件以上まとめて戻すと、全部断られていた。12/31）。
- * 決まりは、移す前と中身が同じときだけ通す（「消す」だけの役の人が、ゴミ箱を通して記録を書き換えられないように。12/31）。
- * 手元の写しが古い（ほかの端末が直したばかりなど）と断られるので、そのときは雲の文書をそのまま移す。
- * @param {Function} 状態
- * @param {string} 団体
- * @param {'ゴミ箱へ'|'記録へ'} 向き
- * @param {{id: string, 中身: object}[]} 件たち 中身は、移した先に書く形
- * @returns {Promise<void>} 全部届いたら終わる。1 件でも送れなければ投げる
- */
-function 記録を移す(状態, 団体, 向き, 件たち) {
-  const [元, 先] = 向き === 'ゴミ箱へ' ? ['sessions', 'trash'] : ['trash', 'sessions'];
-  const 場所 = (置き場, id) => Firestore.doc(Firebaseの器.db, `groups/${団体}/${置き場}`, id);
-  const 積む = (一括, { id, 中身 }) => {
-    一括.set(場所(先, id), 中身);
-    一括.delete(場所(元, id));
-    return 一括;
-  };
-  if (状態().activeRole !== 'member') return 件たち.reduce(積む, 分けた一括(Firebaseの器.db)).commit();
-  // 変わった印は 1 件ごとに置かず、全部済んでから 1 回だけ置く（素のFirestore で書く）
-  const 一件を移す = (一件) =>
-    積む(素のFirestore.writeBatch(Firebaseの器.db), 一件)
-      .commit()
-      .catch(async (誤り) => {
-        if (!String((誤り && 誤り.code) || '').includes('permission-denied')) throw 誤り;
-        const 雲の = await Firestore.getDocFromServer(場所(元, 一件.id));
-        if (!雲の.exists()) {
-          // 元が雲に無い。消すほうは、もう消えている（前の送りが届いていた）ので済み
-          if (向き === 'ゴミ箱へ') return;
-          throw 誤り;
-        }
-        const { syncStatus, lastModified, deletedAt } = 一件.中身;
-        const 印 = { syncStatus, lastModified, ...(deletedAt === undefined ? {} : { deletedAt }) };
-        await 積む(素のFirestore.writeBatch(Firebaseの器.db), {
-          id: 一件.id,
-          中身: Object.assign({}, 雲の.data(), 印),
-        }).commit();
-      });
-  return Promise.allSettled(件たち.map(一件を移す)).then((結果たち) => {
-    if (結果たち.some((結果) => 結果.status === 'fulfilled')) 記録が変わった印を書く(団体);
-    const 失敗 = 結果たち.find((結果) => 結果.status === 'rejected');
-    if (失敗) throw 失敗.reason;
-  });
-}
-
-/**
  * 直した項目の控え（店の 直した項目の控え。端末に残す）：雲にある記録を直したとき、まだ雲へ届いていない項目の名前。
  * { [記録ID]: { 項目: [...], 回 } }。雲へは直した項目だけを送る（直してすぐ送るときも、同期で送り直すときも）。
  * 手元の写しを丸ごと送ると、ほかの端末で直したばかりの項目（日付・題・○× など）を古い写しで戻す（12/11・12/12 本人）。
@@ -1789,8 +1741,70 @@ function 直した項目が届いた(書く, 状態, 一覧の鍵, id, 回, 置�
   clearTimeout(予約);
   書く({ _pendingUpdateTimers: 残りの予約 });
 }
-/** 送っている最中の、記録ごとの送り（直した項目を送る） */
+/** 送っている最中の、記録ごとの送り（直した項目を送る・src/storeUtsushi.js の 移しを送る） */
 const 送っている記録 = new Map();
+/** 同じ記録の送りを 1 つずつ順にする。前の送りが終わったら（失敗でも）手を走らせる */
+function 順番に送る(ids, 手) {
+  const 前の送り = ids.map((id) => 送っている記録.get(id)).filter(Boolean);
+  const 送り = 前の送り.length ? Promise.allSettled(前の送り).then(手) : 手();
+  ids.forEach((id) => 送っている記録.set(id, 送り));
+  const 終わり = () =>
+    ids.forEach((id) => {
+      if (送っている記録.get(id) === 送り) 送っている記録.delete(id);
+    });
+  送り.then(終わり, 終わり);
+  return 送り;
+}
+/** 記録の、控えにある項目だけを、雲へ送る形にする */
+function 直した分(記録, 控え) {
+  const 全部 = 雲へ書く記録(JSON.parse(JSON.stringify(記録)));
+  const 中身 = { syncStatus: '同期済み', lastModified: Firestore.serverTimestamp() };
+  for (const 鍵 of 控え.項目) if (鍵 in 全部 && !(鍵 in 中身)) 中身[鍵] = 全部[鍵];
+  const 重ねるか = !!控え.元の射手 && !!中身.archers;
+  // 出欠は直した人の分だけ（src/kawattaKoumoku.js の 出欠の控え）
+  const 出欠の分 = !!中身.attendance && !!控え.出欠;
+  if (出欠の分) delete 中身.attendance;
+  const 読むか = 重ねるか || (出欠の分 && (控え.埋めた出席 || []).length > 0);
+  return { 記録, 控え, 中身, 重ねるか, 出欠の分, 読むか };
+}
+/** 送る中身に、直した人の出欠を足す */
+const 出欠を足す = ({ 控え, 中身, 出欠の分 }, 雲の出欠) => {
+  if (出欠の分)
+    for (const [id, 印] of Object.entries(送る出欠(控え, 雲の出欠))) 中身[`attendance.${id}`] = 印;
+  return 中身;
+};
+/** 直した分を、雲の今の記録に重ねる。中身 は updateDoc の形、重ねた は重ねた射手（射手を直していなければ null） */
+function 雲に重ねる(物, 雲の) {
+  const { 記録, 控え } = 物;
+  const 中身 = 出欠を足す(物, 雲の.attendance || {});
+  if (!物.重ねるか) return { 中身, 重ねた: null };
+  const 重ねた = 同期規則.直しを今の記録に重ねる(
+    控え.元の射手,
+    記録.archers,
+    記録の射手を整える(記録の日時を数に(雲の))
+  );
+  // 重ねられないとき（射数が違うなど）は手元のまま。射数も手元にそろえる
+  const 射手の分 =
+    重ねた === 記録.archers
+      ? 記録.shotCount
+        ? { shotCount: 記録.shotCount }
+        : null
+      : {
+          archers: 雲へ書く記録(JSON.parse(JSON.stringify({ archers: 重ねた }))).archers,
+          archerNames: 名前の整合.射手の名前たち(重ねた),
+        };
+  return { 中身: Object.assign({}, 中身, 射手の分), 重ねた };
+}
+/** 雲の記録に、直した分を重ねた文書（丸ごと書く形。記録をゴミ箱へ移すときに使う） */
+function 直しを重ねた中身(記録, 控え, 雲の) {
+  const 出 = Object.assign({}, 雲の);
+  for (const [鍵, 値] of Object.entries(雲に重ねる(直した分(記録, 控え), 雲の).中身)) {
+    if (鍵.startsWith('attendance.'))
+      出.attendance = Object.assign({}, 出.attendance, { [鍵.slice('attendance.'.length)]: 値 });
+    else 出[鍵] = 値;
+  }
+  return 出;
+}
 /**
  * 雲にある記録の、直した項目を送る（直してすぐの送りと、同期の送り直し）。送るのは、送る瞬間の手元の版。
  * 射手（○×・名前・矢所・ロック）は 1 つの項目にまとめて入っているので、手元の一覧を送ると、同じ記録を同時に直している
@@ -1798,7 +1812,9 @@ const 送っている記録 = new Map();
  * 直す前の射手（控えの 元の射手）があれば、雲の今の射手を読み、直した分だけを重ねて書く（取引）。
  * 同じ記録の送りは 1 つずつ。重なると、○ を送っているあいだに押して空へ戻したことが「直していない」に見えて、○ に戻る
  *（取引の通信は 1 回 15 秒で切れるので、前の送りは必ず終わる）。電波が無くて送れなければ、控えと未同期の印が残り、
- * つながったとき・次に開いたときの同期で送る
+ * つながったとき・次に開いたときの同期で送る。
+ * ほかの端末がゴミ箱へ移していたら、消すほうが勝つ。直した分はゴミ箱の記録に重ね、手元の記録もゴミ箱へ移す
+ *（前は、直した端末が次の同期で記録を丸ごと書き、消した記録が履歴に戻った。2027-01-01）
  * @returns {Promise<{記録: any, 控え: any}|null>} 送った版。送るものが無ければ null。失敗はそのまま投げる
  */
 function 直した項目を送る(書く, 状態, 団体, 記録ID) {
@@ -1806,24 +1822,11 @@ function 直した項目を送る(書く, 状態, 団体, 記録ID) {
     if (状態().activeGroupId !== 団体) return null;
     const 記録 = (状態().sessions || []).find((一つ) => 一つ && 一つ.id === 記録ID);
     const 控え = (状態().直した項目の控え || {})[記録ID];
-    if (!記録 || !控え) return null;
-    const 全部 = 雲へ書く記録(JSON.parse(JSON.stringify(記録)));
-    const 中身 = { syncStatus: '同期済み', lastModified: Firestore.serverTimestamp() };
-    for (const 鍵 of 控え.項目) if (鍵 in 全部 && !(鍵 in 中身)) 中身[鍵] = 全部[鍵];
-    const 重ねるか = !!控え.元の射手 && !!中身.archers;
-    // 出欠は直した人の分だけ（src/kawattaKoumoku.js の 出欠の控え）
-    const 出欠の分 = !!中身.attendance && !!控え.出欠;
-    if (出欠の分) delete 中身.attendance;
-    const 読むか = 重ねるか || (出欠の分 && (控え.埋めた出席 || []).length > 0);
-    return { 記録, 控え, 中身, 重ねるか, 出欠の分, 読むか };
-  };
-  /** 送る中身に、直した人の出欠を足す */
-  const 出欠を足す = ({ 控え, 中身, 出欠の分 }, 雲の出欠) => {
-    if (出欠の分)
-      for (const [id, 印] of Object.entries(送る出欠(控え, 雲の出欠))) 中身[`attendance.${id}`] = 印;
-    return 中身;
+    // ゴミ箱から戻したことがまだ雲に届いていない記録は、届いてから送る（移しを送る が続けて送る）
+    return 記録 && 控え && !記録.pendingRestore ? 直した分(記録, 控え) : null;
   };
   const 文書 = Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID);
+  const ゴミ箱の文書 = Firestore.doc(Firebaseの器.db, `groups/${団体}/trash`, 記録ID);
   const 手元のまま = async () => {
     const 物 = 送るもの();
     if (物) await Firestore.updateDoc(文書, 出欠を足す(物));
@@ -1833,41 +1836,46 @@ function 直した項目を送る(書く, 状態, 団体, 記録ID) {
     let 物 = null;
     let 重ねた = null;
     let 雲の出欠 = null;
+    let 捨てた記録 = null;
     if (!送るもの()) return null; // 前の送りが、まとめて届けた
     try {
       await Firestore.runTransaction(Firebaseの器.db, async (取引) => {
+        捨てた記録 = null;
         const 返り = await 取引.get(文書);
+        const ゴミ箱の = 返り.exists() ? null : await 取引.get(ゴミ箱の文書);
         物 = 送るもの();
         if (!物) return;
-        if (!返り.exists()) throw Object.assign(new Error('雲に記録がありません'), { code: 'not-found' });
-        const { 記録, 控え } = 物;
-        雲の出欠 = 返り.data().attendance || {};
-        const 中身 = 出欠を足す(物, 雲の出欠);
-        重ねた = null;
-        if (!物.重ねるか) return void 取引.update(文書, 中身);
-        重ねた = 同期規則.直しを今の記録に重ねる(
-          控え.元の射手,
-          記録.archers,
-          記録の射手を整える(記録の日時を数に(返り.data()))
-        );
-        取引.update(
-          文書,
-          // 重ねられないとき（射数が違うなど）は手元のまま。射数も手元にそろえる
-          重ねた === 記録.archers
-            ? Object.assign({}, 中身, 記録.shotCount ? { shotCount: 記録.shotCount } : null)
-            : Object.assign({}, 中身, {
-                archers: 雲へ書く記録(JSON.parse(JSON.stringify({ archers: 重ねた }))).archers,
-                archerNames: 名前の整合.射手の名前たち(重ねた),
-              })
-        );
+        if (ゴミ箱の && !ゴミ箱の.exists())
+          throw Object.assign(new Error('雲に記録がありません'), { code: 'not-found' });
+        const 雲の = (ゴミ箱の || 返り).data();
+        雲の出欠 = 雲の.attendance || {};
+        const 重ねたもの = 雲に重ねる(物, 雲の);
+        重ねた = 重ねたもの.重ねた;
+        if (!ゴミ箱の) return void 取引.update(文書, 重ねたもの.中身);
+        捨てた記録 = 雲の;
+        取引.update(ゴミ箱の文書, Object.assign(重ねたもの.中身, { syncStatus: 'trashed' }));
       });
     } catch (誤り) {
-      // 雲の記録を読めない役なら、前と同じく手元のまま送る
       if (!String((誤り && 誤り.code) || '').includes('permission-denied')) throw 誤り;
-      return 手元のまま();
+      // 雲の記録を読めない役なら、前と同じく手元のまま送る。ゴミ箱の記録を直せない役なら、直した分はあきらめる
+      if (!捨てた記録) return 手元のまま();
     }
-    if (物) 重ねたものを手元に入れる(物.記録, 重ねた, 雲の出欠);
+    if (物 && 捨てた記録) 手元でもゴミ箱へ移す(捨てた記録);
+    else if (物) 重ねたものを手元に入れる(物.記録, 重ねた, 雲の出欠);
     return 物;
+  };
+  /** ゴミ箱の一覧にまだ無ければ、読んだ写しを入れておく（直した分の入った写しは、続くゴミ箱の便りで届く） */
+  const 手元でもゴミ箱へ移す = (捨てた記録) => {
+    if (状態().activeGroupId !== 団体) return;
+    書く((前) => ({
+      sessions: (前.sessions || []).filter((一つ) => !一つ || 一つ.id !== 記録ID),
+      trash: (前.trash || []).some((一つ) => 一つ && 一つ.id === 記録ID)
+        ? 前.trash
+        : [
+            Object.assign(記録の日時を数に(捨てた記録), { id: 記録ID, syncStatus: '同期済み' }),
+            ...(前.trash || []),
+          ],
+    }));
   };
   /** 送っているあいだにまた直していたら、その分を重ね直し、次に比べる元も今送ったものにする */
   const 重ねたものを手元に入れる = (送った, 重ねた, 雲の出欠) => {
@@ -1903,22 +1911,21 @@ function 直した項目を送る(書く, 状態, 団体, 記録ID) {
   };
   const 初めの物 = 送るもの();
   if (!初めの物) return Promise.resolve(null);
-  if (!初めの物.読むか) return 手元のまま();
-  const 前の送り = 送っている記録.get(記録ID);
-  const 送り = 前の送り ? 前の送り.then(重ねて送る, 重ねて送る) : 重ねて送る();
-  送っている記録.set(記録ID, 送り);
-  const 終わり = () => {
-    if (送っている記録.get(記録ID) === 送り) 送っている記録.delete(記録ID);
-  };
-  送り.then(終わり, 終わり);
-  return 送り;
+  if (初めの物.読むか) return 順番に送る([記録ID], 重ねて送る);
+  return 手元のまま().catch((誤り) => {
+    // 雲の記録の置き場に無い。ほかの端末がゴミ箱へ移していないかを見る
+    if (!String((誤り && 誤り.code) || '').includes('not-found')) throw 誤り;
+    return 順番に送る([記録ID], 重ねて送る);
+  });
 }
 /**
- * 雲にある記録か（ほかの端末とぶつかりうるか）。同期済みか、直した項目の控えがあれば雲にある。
- * 未同期で控えが無いのは、電波の無い所で付けてまだ一度も送れていない記録
+ * 雲にある記録か（ほかの端末とぶつかりうるか）。同期済みか、直した項目の控えがあれば雲にある。捨てた・戻したことを
+ * まだ送れていない記録も、雲のどちらかの置き場に在る。
+ * 未同期でどれも無いのは、電波の無い所で付けてまだ一度も送れていない記録
  */
 function 雲にある記録か(状態, 記録) {
   if (!記録) return false;
+  if (記録.pendingDelete || 記録.pendingRestore) return true;
   return 記録.syncStatus !== '未同期' || !!(状態().直した項目の控え || {})[記録.id];
 }
 
@@ -1928,8 +1935,11 @@ module.exports = {
   直した項目が届いた,
   直した項目を送る,
   雲にある記録か,
+  直しを重ねた中身,
+  順番に送る,
+  溜まった書き込みを待つ,
+  記録が変わった印を書く,
   分けた一括,
-  記録を移す,
   送った版に印を付ける,
   送った版の表,
   場,
@@ -1964,6 +1974,7 @@ module.exports = {
   zustand,
   FirebaseAuth,
   Firestore,
+  素のFirestore,
   RTDB,
   Alert,
   IS_WEB,

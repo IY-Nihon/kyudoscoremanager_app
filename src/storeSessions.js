@@ -29,8 +29,6 @@ const {
   行動を控える,
   記録の射手を整える,
   雲へ書く記録,
-  分けた一括,
-  記録を移す,
   名前の整合,
   送った版に印を付ける,
   送った版の表,
@@ -43,6 +41,7 @@ const {
 const 役の決まり = require('./yaku');
 const { 直しを今の記録に重ねる, toMillis } = require('./syncRules');
 const { 出欠の控え } = require('./kawattaKoumoku');
+const { 移しを送る, 捨てた形, 戻した形, 雲から完全に消す } = require('./storeUtsushi');
 
 // 中身だけを写す（undefined の項目は落ちる。Firestore は undefined を受け付けない）
 const 深く写す = (値) => JSON.parse(JSON.stringify(値));
@@ -63,12 +62,10 @@ const 雲へ送る記録 = (記録) =>
     lastModified: Firestore.serverTimestamp(),
   });
 
-/** 捨てた記録を雲のゴミ箱へ書く形にする */
-const ゴミ箱へ送る記録 = (記録) =>
-  Object.assign(雲へ書く記録(深く写す(Object.assign({}, 記録, { syncStatus: 'trashed' }))), {
-    lastModified: Firestore.serverTimestamp(),
-    deletedAt: Firestore.serverTimestamp(),
-  });
+/** 記録をゴミ箱へ移す・戻す。完了は待たない。圏外なら印が残り、つながったときの同期が送る（src/storeUtsushi.js） */
+const 移しを送っておく = (書く, 状態, ids, 名) => {
+  移しを送る(書く, 状態, 状態().activeGroupId, ids).catch((誤り) => console.error(`${名} Error:`, 誤り));
+};
 
 /** 完全に消す記録の、捨てた時刻の表（前の表に足す。店の 完全に消した物を捨てた時刻） */
 const 捨てた時刻に足す = (前の表, 消すもの) => {
@@ -298,50 +295,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     行動を控える('履歴の編集を終える', 保存する ? '保存' : '取りやめ');
     書く(Object.assign({ 履歴の編集: null }, 編集.控え));
   },
-  deleteSession: async (記録ID) => {
-    const 元 = Array.isArray(状態().sessions) ? 状態().sessions : [];
-    const 消す記録 = 元.find((記録) => 記録 && 記録.id === 記録ID);
-    const 残り = 元.filter((記録) => 記録 && 記録.id !== 記録ID);
-    // 送信が済むまでは「未同期」にしておく。こうしないと、通信できない
-    // ときに削除がクラウドへ届かないまま消し込まれ、次の全件取得で
-    // 記録が復活しゴミ箱からも消えてしまう。
-    //
-    // pendingDelete は「この端末で捨てて、まだ送れていない」という印。
-    // クラウドの写しを読み込んだだけの項目と区別するために要る。これが
-    // ないと、ゴミ箱を空にした直後に写しを読み込んだ項目まで送り直しの
-    // 対象になり、空にしたはずのものが戻ってしまう。
-    書く(
-      消す記録
-        ? {
-            sessions: 残り,
-            trash: [
-              // 同じ記録がもうゴミ箱にあれば外してから足す（2026-11-26）。戻したばかりの記録は、戻したことが雲に届く前に
-              // 雲のゴミ箱の便りでゴミ箱にも戻ることがあり、そのまま消すとゴミ箱に同じ記録が 2 つ並んだ（E2E のゴミ箱の巡りが
-              // 重いときに iPhone で落ちた。次の雲の便りまで 2 行のまま）
-              ...状態().trash.filter((記録) => 記録 && 記録.id !== 記録ID),
-              // 捨てた時刻も手元に置く。無いと、ゴミ箱へ移したことが雲に届かないまま同期が走ったとき、雲に残る記録
-              // （サーバーの時刻で少し新しい）を「ほかの端末でゴミ箱から戻した」と取り違え、履歴に戻していた（A3）
-              Object.assign({}, 消す記録, {
-                syncStatus: '未同期',
-                pendingDelete: true,
-                deletedAt: Date.now(),
-              }),
-            ],
-          }
-        : { sessions: 残り }
-    );
-    try {
-      // 完了は待たない。通信できないと終わらないため、呼び出し側が
-      // 待つと画面が反応しなくなる。送信は待ち行列に任せる。
-      const 団体 = 状態().activeGroupId;
-      const 送り = 消す記録
-        ? 記録を移す(状態, 団体, 'ゴミ箱へ', [{ id: 記録ID, 中身: ゴミ箱へ送る記録(消す記録) }])
-        : Firestore.deleteDoc(Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID));
-      送り.catch((誤り) => console.error('Delete Session Error:', 誤り));
-    } catch (誤り) {
-      console.error('Delete Session Error:', 誤り);
-    }
-  },
+  deleteSession: async (記録ID) => 状態().deleteMultipleSessions([記録ID]),
   emptyTrash: async () => {
     const { trash, activeGroupId: 団体 } = 状態();
     if (!trash || trash.length === 0) return;
@@ -363,12 +317,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     }));
     if (!団体) return;
     try {
-      const 一括 = 分けた一括(Firebaseの器.db);
-      消すID.forEach((id) => {
-        一括.delete(Firestore.doc(Firebaseの器.db, `groups/${団体}/trash`, id));
-      });
-      // 完了は待たない（deleteSession と同じ理由）
-      一括.commit()
+      // 完了は待たない（通信できないと終わらない）
+      雲から完全に消す(団体, 消すID, trash)
         .then(() => console.log('[Store] Cloud trash emptied'))
         .catch((誤り) => console.error('[Store] Error emptying cloud trash:', 誤り));
     } catch (誤り) {
@@ -404,106 +354,56 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         return;
       }
       if (消すもの.length === 0) return;
-      const 一括 = Firestore.writeBatch(Firebaseの器.db);
-      消すもの.forEach((id) => 一括.delete(Firestore.doc(Firebaseの器.db, `groups/${団体}/trash`, id)));
-      一括.commit()
+      雲から完全に消す(団体, 消すもの, ごみ箱)
         .then(() => console.log('[Store] Successfully deleted trash items from cloud'))
         .catch((誤り) => console.error('[Store] Delete trash items error:', 誤り));
     } catch (誤り) {
       console.error('[Store] Delete trash items error:', 誤り);
     }
   },
+  /**
+   * 記録をゴミ箱へ移す。手元に無い記録（続けて 2 度押した・ほかの端末が先に消した）には何もしない。前は雲から直に消していて、
+   * そのあいだに戻した記録が、ゴミ箱にも残らずに消えることがあった（2027-01-01）。
+   *
+   * 送信が済むまでは「未同期」にしておく。こうしないと、通信できないときに削除がクラウドへ届かないまま消し込まれ、次の全件取得で
+   * 記録が復活しゴミ箱からも消えてしまう。pendingDelete は「この端末で捨てて、まだ送れていない」という印。クラウドの写しを
+   * 読み込んだだけの項目と区別するために要る。これがないと、ゴミ箱を空にした直後に写しを読み込んだ項目まで送り直しの
+   * 対象になり、空にしたはずのものが戻ってしまう
+   */
   deleteMultipleSessions: async (消すID) => {
-    const 消す記録 = 状態().sessions.filter((記録) => 消すID.includes(記録.id));
-    const 残り = 状態().sessions.filter((記録) => !消すID.includes(記録.id));
-    書く({
-      sessions: 残り,
+    const 消すか = (記録) => !!記録 && 消すID.includes(記録.id);
+    const 消す記録 = (状態().sessions || []).filter(消すか);
+    if (!消す記録.length) return;
+    const 消えるid = 消す記録.map((記録) => 記録.id);
+    書く((前) => ({
+      sessions: 前.sessions.filter((記録) => !消すか(記録)),
       trash: [
-        // 同じ記録がもうゴミ箱にあれば外してから足す（deleteSession と同じ。2026-11-26）
-        ...状態().trash.filter((記録) => 記録 && !消す記録.some((消す) => 消す.id === 記録.id)),
-        ...消す記録.map((記録) =>
-          Object.assign({}, 記録, { syncStatus: '未同期', pendingDelete: true, deletedAt: Date.now() })
-        ),
+        // 同じ記録がもうゴミ箱にあれば外してから足す（2026-11-26）。戻したばかりの記録は、戻したことが雲に届く前に
+        // 雲のゴミ箱の便りでゴミ箱にも戻ることがあり、そのまま消すとゴミ箱に同じ記録が 2 つ並んだ（E2E のゴミ箱の巡りが
+        // 重いときに iPhone で落ちた。次の雲の便りまで 2 行のまま）
+        ...(前.trash || []).filter((記録) => 記録 && !消えるid.includes(記録.id)),
+        ...消す記録.map(捨てた形),
       ],
-    });
-    try {
-      const 団体 = 状態().activeGroupId;
-      const 手元にある = new Set(消す記録.map((記録) => 記録.id));
-      const 消すだけ = 分けた一括(Firebaseの器.db);
-      消すID
-        .filter((id) => !手元にある.has(id))
-        .forEach((id) => 消すだけ.delete(Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, id)));
-      const 移すもの = 消す記録.map((記録) => ({ id: 記録.id, 中身: ゴミ箱へ送る記録(記録) }));
-      Promise.all([記録を移す(状態, 団体, 'ゴミ箱へ', 移すもの), 消すだけ.commit()]).catch((誤り) =>
-        console.error('Batch Delete Error:', 誤り)
-      );
-    } catch (誤り) {
-      console.error('Batch Delete Error:', 誤り);
-    }
+    }));
+    移しを送っておく(書く, 状態, 消えるid, 'Delete Session');
   },
-  restoreSession: async (記録ID) => {
-    const ごみ箱 = Array.isArray(状態().trash) ? 状態().trash : [];
-    const 戻す記録 = ごみ箱.find((記録) => 記録 && 記録.id === 記録ID);
-    if (!戻す記録) return;
-    const 戻した形 = Object.assign({}, 戻す記録, {
-      // 送信が済むまでは「未同期」にしておく。こうしないと、通信できない
-      // ときに復元がクラウドへ届かないまま同期済み扱いになり、次の全件取得
-      // でゴミ箱へ戻ってしまう。
-      syncStatus: '未同期',
-      // ゴミ箱側の印は記録に持ち込まない
-      pendingDelete: undefined,
-    });
-    const 今の記録 = Array.isArray(状態().sessions) ? 状態().sessions : [];
-    // 戻したなら、完全に消した控えからも外す。残っていると画面に出なくなる
-    const 控え = Object.assign({}, 状態().permanentlyDeleted);
-    delete 控え[記録ID];
-    書く({
-      trash: ごみ箱.filter((記録) => 記録 && 記録.id !== 記録ID),
-      // 同じ id が手元にも残っていれば（未同期のまま別の端末で捨てられた）入れ替える。足すと二重になる
-      sessions: [戻した形, ...今の記録.filter((記録) => !記録 || 記録.id !== 記録ID)],
-      permanentlyDeleted: 控え,
-    });
-    try {
-      // 雲には同期済みとして書き、届いたら手元も同期済みにする（雲へ送る記録）
-      記録を移す(状態, 状態().activeGroupId, '記録へ', [{ id: 記録ID, 中身: 雲へ送る記録(戻した形) }])
-        .then(() => 届いた記録を同期済みに(書く, [戻した形]))
-        .catch((誤り) => console.error('Restore Session Error:', 誤り));
-    } catch (誤り) {
-      console.error('Restore Session Error:', 誤り);
-    }
-  },
+  restoreSession: async (記録ID) => 状態().restoreTrashItems([記録ID]),
+  /** ゴミ箱の記録を履歴へ戻す。消すときと同じく、送信が済むまでは「未同期」にしておく（次の全件取得でゴミ箱へ戻らないように） */
   restoreTrashItems: async (戻すID) => {
-    if (!戻すID || 戻すID.length === 0) return;
-    const ごみ箱 = 状態().trash || [];
-    const 戻す記録 = ごみ箱.filter((記録) => 戻すID.includes(記録.id));
-    const 残り = ごみ箱.filter((記録) => !戻すID.includes(記録.id));
-    const 戻した形 = 戻す記録.map((記録) =>
-      Object.assign({}, 記録, {
-        syncStatus: '未同期',
-        // ゴミ箱側の印は記録に持ち込まない
-        pendingDelete: undefined,
-      })
-    );
-    // restoreSession と同じく、完全に消した控えから外す
-    const 控え = Object.assign({}, 状態().permanentlyDeleted);
-    戻すID.forEach((id) => delete 控え[id]);
-    書く({
-      trash: 残り,
-      // 同じ id が手元にも残っていれば入れ替える（restoreSession と同じ）
-      sessions: [
-        ...戻した形,
-        ...(状態().sessions || []).filter((記録) => !記録 || !戻すID.includes(記録.id)),
-      ],
-      permanentlyDeleted: 控え,
-    });
-    try {
-      const 移すもの = 戻した形.map((記録) => ({ id: 記録.id, 中身: 雲へ送る記録(記録) }));
-      記録を移す(状態, 状態().activeGroupId, '記録へ', 移すもの)
-        .then(() => 届いた記録を同期済みに(書く, 戻した形))
-        .catch((誤り) => console.error('Restore Trash Items Error:', 誤り));
-    } catch (誤り) {
-      console.error('Restore Trash Items Error:', 誤り);
-    }
+    const 戻す記録 = (状態().trash || []).filter((記録) => 記録 && (戻すID || []).includes(記録.id));
+    if (!戻す記録.length) return;
+    const 戻るid = 戻す記録.map((記録) => 記録.id);
+    const 残す = (一覧) => (一覧 || []).filter((記録) => 記録 && !戻るid.includes(記録.id));
+    書く((前) => ({
+      trash: 残す(前.trash),
+      // 同じ id が手元にも残っていれば（未同期のまま別の端末で捨てられた）入れ替える。足すと二重になる
+      sessions: [...戻す記録.map(戻した形), ...残す(前.sessions)],
+      // 戻したなら、完全に消した控えからも外す。残っていると画面に出なくなる
+      permanentlyDeleted: Object.fromEntries(
+        Object.entries(前.permanentlyDeleted || {}).filter(([id]) => !戻るid.includes(id))
+      ),
+    }));
+    移しを送っておく(書く, 状態, 戻るid, 'Restore Session');
   },
   updateState: (変更) => {
     書く(変更);
@@ -515,7 +415,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
    */
   記録を今直せるか: (記録ID) => {
     const 記録 = (状態().sessions || []).find((記録1件) => 記録1件 && 記録1件.id === 記録ID);
-    return !!状態().isNetworkOnline || !雲にある記録か(状態, 記録);
+    // 戻したことをまだ送れていない記録は、オフラインでも直せる（つながったら、戻したあとに直した分だけを重ねて送る）
+    return !!状態().isNetworkOnline || !雲にある記録か(状態, 記録) || !!(記録 && 記録.pendingRestore);
   },
   /** オフラインのために止めた操作を、下の札（OfflineIndicator）で知らせる。押すたびに出し直す */
   オフラインで止めたと知らせる: (文) => 書く({ オフラインの知らせ: { 文, 時刻: Date.now() } }),
@@ -582,7 +483,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       const 控え = (状態().直した項目の控え || {})[記録ID];
       // 控えが無く同期済みなら、送るものは無い（0.8 秒のうちに同期の送り直し（5 分ごと・引いて更新など）が直した項目を
       // 届けて控えを外した）。全部の項目を送ると、そのあいだにほかの端末が直した日付などを手元の古い写しで戻した（12/13 の点検）
-      if (!控え && 記録.syncStatus !== '未同期') return;
+      if (!控え && (記録.pendingRestore || 記録.syncStatus !== '未同期')) return;
       // 送信の完了は待たない。届いたら、送った版のままなら同期済みにし、控えを外す。届かなければ、控えと未同期の印が
       // 残り、つながったときの同期で送り直す
       const 送り = 控え

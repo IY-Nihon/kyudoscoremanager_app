@@ -1648,6 +1648,35 @@ test('手元の写しが古いまま運営の役の人が消したら、雲の�
   assert.equal(雲.値(ゴミ箱の道, 'ses-1').syncStatus, 'trashed');
 });
 
+test('「直す」の無い役の人が、直してすぐ消したら、直しは入らないが、雲の中身のままゴミ箱へ移る', async () => {
+  const { store, 雲 } = 運営の端末(1);
+  store.getState().updateSession('ses-1', { title: '送る前の題' });
+  await store.getState().deleteSession('ses-1');
+  await 待つ(20);
+  assert.equal(雲.値(記録の道, 'ses-1'), undefined, '記録の置き場に残った');
+  assert.equal(雲.値(ゴミ箱の道, 'ses-1').title, '練習1');
+  assert.deepEqual(
+    store.getState().trash.map((s) => [s.id, s.title, s.syncStatus, s.pendingDelete]),
+    [['ses-1', '練習1', '同期済み', undefined]]
+  );
+  assert.deepEqual(store.getState().直した項目の控え, {});
+});
+
+test('続けて 2 度消しても、ゴミ箱に入ったまま（雲から直に消さない。2027-01-01）', async () => {
+  const { store, 雲 } = 用意();
+  雲.状態.オフライン = true;
+  store.getState().deleteSession('ses-2');
+  store.getState().deleteSession('ses-2');
+  store.getState().deleteMultipleSessions(['ses-2']);
+  await 待つ(20);
+  雲.状態.オフライン = false;
+  assert.deepEqual(雲.中身(記録の道), ['ses-1', 'ses-2', 'ses-3'], '雲の記録を直に消した');
+  await store.getState().syncSessions();
+  await 待つ(50);
+  assert.deepEqual(雲.中身(ゴミ箱の道), ['ses-2']);
+  assert.equal(store.getState().countUnsynced(), 0);
+});
+
 test('運営の役の人が電波の無い所で戻した記録は、次の同期で、ゴミ箱から消すのと一緒に届く', async () => {
   const { store, 雲 } = 運営の端末(2);
   await store.getState().deleteMultipleSessions(['ses-1', 'ses-2']);

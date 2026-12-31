@@ -29,7 +29,6 @@ const {
   読んだままの中身,
   雲から読んだか,
   分けた一括,
-  記録を移す,
   送った版に印を付ける,
   送った版の表,
   名簿へ書く形,
@@ -39,6 +38,7 @@ const {
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
 const 自分の記録 = require('./jibunKiroku');
+const { 移しを送る, 移す前の写しか } = require('./storeUtsushi');
 
 /**
  * 中継から記録を取り、取り始めた時刻を控える。記録が変わった印は、取り終えた時刻（lastSyncTime）ではなく、これと比べる。
@@ -409,14 +409,18 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       const 記録 = 記録の合流.filter((記録1件) => !ごみ箱のID.has(記録1件.id));
       // 送れない（決まりに断られた）印の付いた記録は、一括に入れない（一括ごと断られ、ほかの記録も送れなくなる。
       // 起動のたびに印を外して 1 回だけ送り直す。4 段目・11/20 本人）
-      const 未送信の記録 = 記録.filter((記録1件) => 記録1件.syncStatus === '未同期' && !記録1件.送れない);
-      // 直した項目の控えの片付け：手元に無い記録（ゴミ箱へ移ったなど）・もう送り終えた（未同期でない）記録の控えは外す。
+      // ゴミ箱から戻したことをまだ送れていない記録は、下の 移しを送る が送る
+      const 未送信の記録 = 記録.filter(
+        (記録1件) => 記録1件.syncStatus === '未同期' && !記録1件.送れない && !記録1件.pendingRestore
+      );
+      // 直した項目の控えの片付け：手元に無い記録・もう送り終えた（未同期でない）記録の控えは外す（捨てたことをまだ送れて
+      // いない記録の分は残す。ゴミ箱へ移すときに重ねる）。
       // 同期を始めたときの写しではなく、いまの手元で決める（同期の最中に直した記録の控えを外すと、雲にまだ無い記録と
       // 見なされ、次の同期で丸ごと送って、ほかの端末の直しを戻す）
       {
         const 表 = 状態().直した項目の控え || {};
         const 未同期のid = new Set(
-          (状態().sessions || [])
+          [...(状態().sessions || []), ...(状態().trash || [])]
             .filter((一つ) => 一つ && 一つ.syncStatus === '未同期')
             .map((一つ) => 一つ.id)
         );
@@ -523,7 +527,16 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
                 } catch (置けない) {
                   // ゴミ箱から戻した記録は、ゴミ箱から消すのと同じ一括でだけ置ける（決まりの「消す」の句。12/31）
                   if (!役の決まり.できるか(状態(), '記録を消す')) throw 置けない;
-                  await 記録を移す(状態, 送る団体, '記録へ', [{ id: 記録.id, 中身 }]);
+                  const ゴミ箱の = await Firestore.getDocFromServer(
+                    Firestore.doc(Firebaseの器.db, `groups/${送る団体}/trash`, 記録.id)
+                  );
+                  if (!ゴミ箱の.exists()) throw 置けない;
+                  書く((前) => ({
+                    sessions: 前.sessions.map((一つ) =>
+                      一つ && 一つ.id === 記録.id ? Object.assign({}, 一つ, { pendingRestore: true }) : 一つ
+                    ),
+                  }));
+                  await 移しを送る(書く, 状態, 送る団体, [記録.id]);
                 }
                 書く((前) => ({
                   sessions: 送った版に印を付ける(前.sessions, 送った版の表([記録]), {
@@ -553,50 +566,18 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             }
           });
       }
-      // 送信が済んでいない削除を送り直す。通信できないときに削除した場合、
-      // 待ち行列ごと失われることがあり、そのままだと次の全件取得で記録が
-      // 復活してしまう。
-      // 送り直すのは「この端末で捨てて、まだ送れていない」ものだけ。
-      // クラウドの写しを読み込んだだけの項目まで送ると、ゴミ箱を空にした
-      // 直後に読み込んだ分が戻ってきてしまう。
-      const 未送信の削除 = ごみ箱.filter(
-        (記録1件) => 記録1件 && 記録1件.id && 記録1件.pendingDelete && 記録1件.syncStatus === '未同期'
-      );
-      // 送り直すのは団体ログインのときだけ。記録を消す・ゴミ箱に書くのは決まりで団体だけ（firestore.rules・
-      // 2026-11-02）。部員の端末から送ると断られ続ける（部員には消す操作を出していないので、残っているのは
-      // 同じ端末で前に団体で入っていたときのものだけ）
-      if (未送信の削除.length > 0 && 役の決まり.できるか(状態(), '記録を消す')) {
-        console.log(`[syncSessions] Syncing ${未送信の削除.length} pending deletions...`);
-        try {
-          const 送った削除 = 送った版の表(未送信の削除);
-          const 移すもの = 未送信の削除.map((記録) => {
-            const 送る形 = dropUndefinedDeep(Object.assign({}, 記録, { syncStatus: 'trashed' }));
-            // pendingDelete は端末の中だけの印。クラウドへは持ち込まない
-            delete 送る形.pendingDelete;
-            送る形.lastModified = Firestore.serverTimestamp();
-            // 捨てた日時は日時型で送る。手元では数で持っている（記録の日時を数に）
-            送る形.deletedAt = 送る形.deletedAt
-              ? Firestore.Timestamp.fromMillis(同期規則.toMillis(送る形.deletedAt))
-              : Firestore.serverTimestamp();
-            return { id: 記録.id, 中身: 雲へ書く記録(送る形) };
-          });
-          // 記録の送信と同じ理由で完了は待たない。印を付けるのも
-          // 送った版だけにする。
-          記録を移す(状態, 状態().activeGroupId, 'ゴミ箱へ', 移すもの)
-            .then(() => {
-              書く((前) => ({
-                trash: 送った版に印を付ける(前.trash, 送った削除, {
-                  syncStatus: '同期済み',
-                  pendingDelete: false,
-                }),
-              }));
-            })
-            .catch((誤り) => {
-              console.error('[syncSessions] 削除の送り直しに失敗:', 誤り);
-            });
-        } catch (誤り) {
-          console.error('[syncSessions] 削除の送り直しの組み立てに失敗:', 誤り);
-        }
+      // まだ送れていない移し（捨てた・戻した）を送り直す。印のあるものだけ（クラウドの写しを読み込んだだけの項目まで送ると、
+      // ゴミ箱を空にした直後に読み込んだ分が戻ってくる）。送るのは「消す」の役のある人だけ（決まりと同じ。部員の端末に
+      // 残っているのは、同じ端末で前に団体で入っていたときのもの）。完了は待たない
+      const 移し待ちのid = [
+        ...ごみ箱.filter((一つ) => 一つ.id && 一つ.pendingDelete && 一つ.syncStatus === '未同期'),
+        ...記録.filter((一つ) => 一つ.pendingRestore && 一つ.syncStatus === '未同期'),
+      ].map((一つ) => 一つ.id);
+      if (移し待ちのid.length > 0 && 役の決まり.できるか(状態(), '記録を消す')) {
+        console.log(`[syncSessions] Syncing ${移し待ちのid.length} pending moves...`);
+        移しを送る(書く, 状態, 状態().activeGroupId, 移し待ちのid).catch((誤り) => {
+          console.error('[syncSessions] 削除・復元の送り直しに失敗:', 誤り);
+        });
       }
       // 完全に消したものは、クラウドにまだ残っていても画面に出さない。
       // 控えの整理と消し直しは、記録もゴミ箱も全件そろう
@@ -1186,7 +1167,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           .map((記録1件) => 記録1件.id)
       );
       const merged = 雲の記録
-        .filter((記録1件) => !捨てて送り待ち.has(記録1件.id))
+        .filter((記録1件) => !捨てて送り待ち.has(記録1件.id) && !移す前の写しか('sessions', 記録1件))
         .map((cloudSession) => {
           const pendingTimer = 状態()._pendingUpdateTimers[cloudSession.id];
           const localSession = 手元の記録.find((記録1件) => 記録1件 && 記録1件.id === cloudSession.id);
@@ -1444,12 +1425,24 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             .filter((記録1件) => 記録1件 && 記録1件.id)
             .map((記録1件) => [記録1件.id, 記録1件])
         );
-        const 写し = 雲のごみ箱.map((記録) => {
-          const 手元の = 手元のゴミ箱.get(記録.id);
-          return 手元の && 手元の.pendingDelete && 記録.syncStatus === '未同期'
-            ? Object.assign({}, 記録, { pendingDelete: true })
-            : 記録;
-        });
+        // 捨てる直前の、まだ送れていない直しがあるもの（控え）も、重ね終わるまで手元のまま。
+        // 戻したばかりの記録（まだ送れていない・送った直後に届いた、戻す前の便り）は、ゴミ箱に出さない
+        const 控え = 状態().直した項目の控え || {};
+        const 戻し待ち = new Set(
+          (状態().sessions || [])
+            .filter((一つ) => 一つ && 一つ.pendingRestore && 一つ.syncStatus === '未同期')
+            .map((一つ) => 一つ.id)
+        );
+        const 写し = 雲のごみ箱
+          .filter((記録) => !戻し待ち.has(記録.id) && !移す前の写しか('trash', 記録))
+          .map((記録) => {
+            const 手元の = 手元のゴミ箱.get(記録.id);
+            const 捨て待ち = 手元の && 手元の.pendingDelete && 手元の.syncStatus === '未同期';
+            if (捨て待ち && 控え[記録.id]) return 手元の;
+            return 捨て待ち && 記録.syncStatus === '未同期'
+              ? Object.assign({}, 記録, { pendingDelete: true })
+              : 記録;
+          });
         // まだ送れていない削除は、クラウドの写しに無くても残す。ここで
         // 消すと送り直しの対象から外れ、次の全件取得で記録が復活する。
         const クラウドのid = new Set(写し.map((記録1件) => 記録1件.id));
