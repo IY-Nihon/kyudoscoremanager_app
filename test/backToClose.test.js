@@ -138,3 +138,69 @@ test('タブの戻りが空振りしたとき（戻れる履歴が無い）は�
   await 休む(1500);
   assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false });
 });
+
+/** 戻るを 1 回押して、下の窓（記録詳細など）が閉じるか */
+async function 戻るで下が閉じるか(手順) {
+  const { window, 開く, 片付ける } = 用意(20);
+  try {
+    let 下が閉じた = false;
+    // 本当に閉じる（閉じないと、断ったとみて 0.3 秒後に積み直し、次の検査の履歴に入る）
+    const 下を閉じる = 開く(() => {
+      下が閉じた = true;
+      下を閉じる();
+    });
+    await 手順(開く);
+    await 休む(700);
+    assert.equal(下が閉じた, false, '戻るを押す前に閉じた');
+    window.history.back();
+    await 休む(100);
+    return 下が閉じた;
+  } finally {
+    await 休む(100);
+    片付ける();
+  }
+}
+
+test('窓から次の窓を開いて閉じたあとも、戻る 1 回で下の画面が閉じる（記録の道具 → 記録の情報を変える）', async () => {
+  const 閉じた = await 戻るで下が閉じるか(async (開く) => {
+    const 道具を閉じる = 開く();
+    await 休む(200);
+    道具を閉じる();
+    const 情報を閉じる = 開く();
+    await 休む(200);
+    情報を閉じる();
+  });
+  assert.equal(閉じた, true);
+});
+
+for (const 順 of ['確かめの窓が先', '下の窓が先'])
+  test(`窓と確かめの窓を一緒に閉じたあとも、戻る 1 回で下の画面が閉じる（${順}）`, async () => {
+    const 閉じた = await 戻るで下が閉じるか(async (開く) => {
+      const 情報を閉じる = 開く();
+      await 休む(200);
+      const 確かめを閉じる = 開く();
+      await 休む(200);
+      const 並び = [確かめを閉じる, 情報を閉じる];
+      if (順 === '下の窓が先') 並び.reverse();
+      並び.forEach((する) => する());
+    });
+    assert.equal(閉じた, true);
+  });
+
+test('続けて開いた窓を戻るで閉じたときも、前の窓の履歴が残らない', async (t) => {
+  const { window, 開く, 片付ける } = 用意(20);
+  t.after(片付ける);
+  const 前を閉じる = 開く();
+  await 休む(200);
+  前を閉じる();
+  let 後が閉じた = null;
+  const 後を閉じる = 開く(() => {
+    後が閉じた = true;
+    後を閉じる();
+  });
+  await 休む(200);
+  window.history.back();
+  await 休む(500);
+  assert.equal(後が閉じた, true);
+  assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false });
+});
