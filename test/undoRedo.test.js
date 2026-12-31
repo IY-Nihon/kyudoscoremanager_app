@@ -1311,3 +1311,128 @@ test('○× を空に戻したら、その射の矢所も同じ一手で消え�
   store.getState().toggleMark('a1', 1);
   assert.deepEqual(store.getState().archers[0].arrowLocations[1], 矢);
 });
+
+// ──────────────────────────────────────────────────────────────
+// 乱数の手順で見つかったもの（12/31）
+// ──────────────────────────────────────────────────────────────
+const 空の矢所 = (数) => Array(数).fill(null);
+
+test('共有履歴：区切りのチーム名と、計・総計の切り替えは、字だけでなく中身も戻る', async () => {
+  const A = ライブの端末(undefined, [
+    射手({ arrowLocations: 空の矢所(4) }),
+    { id: 's1', name: '---', marks: [], isSeparator: true, lastModified: 1 },
+    {
+      id: 't1',
+      name: '計',
+      marks: ['', '', '', ''],
+      isTotalCalculator: true,
+      またぐ合計: false,
+      lastModified: 1,
+    },
+  ]);
+  const 列 = (id) => A.store.getState().archers.find((a) => a.id === id);
+
+  A.store.getState().setSeparatorTeam('s1', '甲大学');
+  await 待つ(10);
+  A.store.getState().undo();
+  await 待つ(10);
+  assert.equal(列('s1').name, '---');
+  assert.equal(列('s1').teamName || '', '', '見出しは戻ったのに、中のチーム名が残った');
+  A.store.getState().redo();
+  await 待つ(10);
+  assert.equal(列('s1').teamName, '甲大学', 'やり直しでチーム名が戻らない');
+
+  A.store.getState().toggleTotalScope('t1');
+  await 待つ(10);
+  A.store.getState().undo();
+  await 待つ(10);
+  assert.equal(列('t1').name, '計');
+  assert.ok(!列('t1').またぐ合計, '字は「計」なのに、総計の範囲で数えている');
+  A.store.getState().redo();
+  await 待つ(10);
+  assert.equal(列('t1').またぐ合計, true);
+});
+
+test('共有履歴：射数を減らした手を取り消しても、あとから入った相手の○×は残る（矢所の列がある射手）', async () => {
+  // 記録画面で足した射手は、いつも空の矢所の列を持つ。射数を減らすとその列も短くなる
+  const 八 = (o) => 射手(Object.assign({ marks: Array(8).fill(''), arrowLocations: 空の矢所(8) }, o));
+  const A = ライブの端末(undefined, [八(), 八({ id: 'a2', name: '二人目' })]);
+  A.store.setState({ shotsPerRound: 8 });
+  A.store.getState().setShotsPerRound(4);
+  await 待つ(0);
+  A.store.setState({
+    archers: A.store
+      .getState()
+      .archers.map((a) => (a.id === 'a2' ? Object.assign({}, a, { marks: ['○', '', '', ''] }) : a)),
+  });
+  await A.store.getState().sharedUndo(-1);
+  await 待つ(0);
+  assert.equal(A.store.getState().shotsPerRound, 8, '射数が戻っていない');
+  const a2 = A.store.getState().archers.find((a) => a.id === 'a2');
+  assert.equal(a2.marks.length, 8);
+  assert.equal(a2.marks[0], '○', '相手の○×を巻き込んで消した');
+});
+
+test('共有履歴：盤面まるごとの控えでも、射数を減らした手のやり直しで射数が進む', async () => {
+  // 切り捨てる射に矢所があると「長さの伸び縮みだけ」の控えにできず、まるごとで戻す
+  const 矢所 = 空の矢所(8);
+  矢所[6] = { x: 0.1, y: 0.2 };
+  const A = ライブの端末(undefined, [射手({ marks: Array(8).fill('○'), arrowLocations: 矢所 })]);
+  A.store.setState({ shotsPerRound: 8 });
+  A.store.getState().setShotsPerRound(4);
+  await 待つ(10);
+  A.store.getState().undo();
+  await 待つ(10);
+  assert.equal(A.store.getState().shotsPerRound, 8);
+  assert.deepEqual(
+    A.store.getState().archers[0].arrowLocations[6],
+    { x: 0.1, y: 0.2 },
+    '切り捨てた矢所が戻らない'
+  );
+  A.store.getState().redo();
+  await 待つ(10);
+  assert.equal(A.store.getState().shotsPerRound, 4, 'やり直しで射数が進んでいない');
+  assert.equal(A.store.getState().archers[0].marks.length, 4);
+});
+
+test('共有履歴：矢所を戻したあとの空欄は、手元の形（null）のまま', () => {
+  // 送るときは空欄を '' にする。そのまま当てると、手元の矢所に '' が残った
+  const { 項目差分を当てる } = require('../src/syncRules');
+  const 点 = { x: 0.1, y: 0.2 };
+  const 出 = 項目差分を当てる(
+    [射手({ arrowLocations: [null, 点, 点, null] })],
+    [{ 射手: 'a1', 項目: { arrowLocations: { 前: ['', 点, '', ''], 後: ['', 点, 点, ''] } } }],
+    -1
+  );
+  assert.deepStrictEqual(出.archers[0].arrowLocations, [null, 点, null, null]);
+});
+
+test('取り消し：射手のいない表で射数を変えても、空振りする一手を積まない', () => {
+  const { store } = 端末();
+  store.getState().setShotsPerRound(12);
+  assert.equal(store.getState().shotsPerRound, 12);
+  assert.equal(store.getState().historyStack.length, 0);
+});
+
+test('列の人を入れ替えたら、前の人の弓力を残さない', () => {
+  const { store } = 端末();
+  store.setState({ archers: [射手()] });
+  const 人を当てる = (人) => store.getState().setArcherMember('a1', 人);
+  const 弓力 = () => store.getState().archers[0].bowWeight;
+  人を当てる({ id: 'm1', name: '一', equipments: [{ date: 1, weight: '14' }] });
+  assert.equal(弓力(), '14');
+  人を当てる({ id: 'm2', name: '二' });
+  assert.equal(弓力(), undefined, '弓具の記録の無い人に、前の人の弓力が付いた');
+  // いちばん新しい記録が弦や矢だけなら、その前の弓力を使う
+  人を当てる({
+    id: 'm3',
+    name: '三',
+    equipments: [
+      { date: 1, weight: '11' },
+      { date: 2, kind: '弦' },
+    ],
+  });
+  assert.equal(弓力(), '11');
+  store.getState().setArcherGuestName('a1', 'ゲスト');
+  assert.equal(弓力(), undefined, 'ゲストに前の人の弓力が付いた');
+});

@@ -607,7 +607,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     // 盤面を一手として積む。控えの○×の長さがそのときの射数になるので、
     // 取り消し側はそれを見て射数ごと戻す
     const 変える前 = Array.isArray(状態().archers) ? 状態().archers : [];
-    const 射数が変わる = 本数 !== 状態().shotsPerRound;
+    // 射手も計も無い表では積まない（控えに射数が残らず、取り消しを押しても何も戻らない一手になる。12/31）
+    const 射数が変わる = 本数 !== 状態().shotsPerRound && 変える前.some((射手) => 射手 && !射手.isSeparator);
     const 直した = 変える前.map((射手) => {
       if (!射手 || 射手.isSeparator) return 射手;
       const 今の印 = Array.isArray(射手.marks) ? 射手.marks : [];

@@ -515,10 +515,11 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
     setArcherMember: (射手ID, 部員) => {
       if (状態().書き換えを止めるか()) return;
       const 元 = 今の盤面();
-      // 弓力は、弓具の履歴のいちばん新しいもの
-      const 弓力 = 部員?.equipments?.length
-        ? [...部員.equipments].sort((甲, 乙) => 乙.date - 甲.date)[0]?.weight
-        : undefined;
+      // 弓力は、その人の弓具の履歴で、弓力の入ったいちばん新しいもの。無ければ付けない
+      //（前は、列に前からいた人の弓力がそのまま残った。12/31）
+      const 弓力 = [...(部員?.equipments || [])]
+        .sort((甲, 乙) => 乙.date - 甲.date)
+        .find((弓具) => 弓具 && 弓具.weight)?.weight;
       const 直した = その射手を直す(元, 射手ID, (射手) =>
         Object.assign({}, 射手, {
           name: 部員 ? 部員.name : '',
@@ -526,7 +527,7 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
           grade: 部員 ? 部員.grade : 1,
           memberId: 部員 ? 部員.id : undefined,
           isGuest: false,
-          bowWeight: 弓力 || 射手.bowWeight,
+          bowWeight: 弓力,
           lastModified: Date.now(),
         })
       );
@@ -550,6 +551,7 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
           isGuest: true,
           gender: '未設定',
           memberId: undefined,
+          bowWeight: undefined,
           lastModified: Date.now(),
         })
       );

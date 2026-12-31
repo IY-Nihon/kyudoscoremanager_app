@@ -417,15 +417,25 @@ const 射手の単純な項目 = [
   'isGuest',
   'memberId',
   'bowWeight',
+  // 区切りのチーム名と、計の数える範囲（総計か）。無いと、ライブ中の取り消しで字だけが戻り、
+  // 中のチーム名と範囲が残った（12/31）
+  'teamName',
+  'またぐ合計',
   'lastModified',
 ];
+/**
+ * 見比べるときの値。無いものは null。チーム名と総計の印は、列によって「無い」「空」「偽」が混ざる
+ * （ライブから届いた列にはどれにも偽が付く）ので、どれも null と見る
+ */
+const 項目の値 = (射手, 項目) =>
+  項目 === 'teamName' || 項目 === 'またぐ合計'
+    ? 射手[項目] || null
+    : 射手[項目] === undefined
+      ? null
+      : 射手[項目];
 function 射手が同じ(甲, 乙) {
   if (!甲 || !乙) return 甲 === 乙;
-  for (const 項目 of 射手の単純な項目) {
-    const 甲の値 = 甲[項目] === undefined ? null : 甲[項目];
-    const 乙の値 = 乙[項目] === undefined ? null : 乙[項目];
-    if (甲の値 !== 乙の値) return false;
-  }
+  for (const 項目 of 射手の単純な項目) if (項目の値(甲, 項目) !== 項目の値(乙, 項目)) return false;
   const 同じ入れ物 = (甲, 乙) => JSON.stringify(甲 || null) === JSON.stringify(乙 || null);
   return (
     同じ入れ物(甲.marks, 乙.marks) &&
@@ -471,20 +481,28 @@ function 印だけの差分(前, 後) {
   return 出.length ? 出 : null;
 }
 
-/** ○×と更新日時をのぞいて、射手の中身が同じか */
+/** 矢所の中身。空欄は null にし、後ろの空欄は落とす（射数だけが違う 2 つを同じと見る） */
+function 矢所の中身(一覧) {
+  const 出 = [...(normalizeArrowLocations(一覧) || [])];
+  while (出.length && 出[出.length - 1] === null) 出.pop();
+  return 出;
+}
+
+/**
+ * ○×と更新日時をのぞいて、射手の中身が同じか。矢所の列の長さの違い（空欄だけ）は見ない。
+ * 見ると、射数を減らした手が「射数だけの変更」にならず、取り消しが盤面まるごとになって、
+ * そのあいだに相手が入れた○×が消えた（12/31）
+ */
 function 印以外が同じ(甲, 乙) {
   for (const 項目 of 射手の単純な項目) {
-    if (項目 === 'lastModified') continue;
-    const 甲の値 = 甲[項目] === undefined ? null : 甲[項目];
-    const 乙の値 = 乙[項目] === undefined ? null : 乙[項目];
-    if (甲の値 !== 乙の値) return false;
+    if (項目 !== 'lastModified' && 項目の値(甲, 項目) !== 項目の値(乙, 項目)) return false;
   }
   const 同じ入れ物 = (甲, 乙) => JSON.stringify(甲 || null) === JSON.stringify(乙 || null);
   return (
     同じ入れ物(甲.lockedBlocks, 乙.lockedBlocks) &&
     同じ入れ物(甲.substitutions, 乙.substitutions) &&
     同じ入れ物(甲.substitutionIds, 乙.substitutionIds) &&
-    同じ入れ物(甲.arrowLocations, 乙.arrowLocations)
+    同じ入れ物(矢所の中身(甲.arrowLocations), 矢所の中身(乙.arrowLocations))
   );
 }
 
@@ -567,11 +585,10 @@ function 項目の差分(前, 後) {
     const 項目 = {};
     let あり = false;
     for (const 鍵 of 射手の項目) {
-      if (同じ値(前の射手[鍵], 後の射手[鍵])) continue;
-      項目[鍵] = {
-        前: 前の射手[鍵] === undefined ? null : 前の射手[鍵],
-        後: 後の射手[鍵] === undefined ? null : 後の射手[鍵],
-      };
+      const 前の値 = 項目の値(前の射手, 鍵);
+      const 後の値 = 項目の値(後の射手, 鍵);
+      if (同じ値(前の値, 後の値)) continue;
+      項目[鍵] = { 前: 前の値, 後: 後の値 };
       あり = true;
     }
     if (あり) 出.push({ 射手: 後の射手.id, 項目 });
@@ -710,7 +727,12 @@ function 射数差を当てる(いまの一覧, 差, 向き) {
         marks.push(印 == null ? '' : 印);
       }
     }
-    return Object.assign({}, 射手, { marks });
+    // 減らすときは、無くなる射の矢所も落とす（setShotsPerRound と同じ。残すと分析に混ざる）
+    const 矢所 =
+      Array.isArray(射手.arrowLocations) && 射手.arrowLocations.length > 目標
+        ? { arrowLocations: 射手.arrowLocations.slice(0, 目標) }
+        : null;
+    return Object.assign({}, 射手, { marks }, 矢所);
   });
   return { archers, 本数: 目標 };
 }
@@ -757,7 +779,8 @@ function 項目差分を当てる(いまの一覧, 差分, 向き) {
         鍵 === 'marks'
           ? 射数に合わせる(生, 射数, '')
           : 鍵 === 'arrowLocations'
-            ? 射数に合わせる(生, 射数, null)
+            ? // 送るときに空欄を '' にしてあるので、手元の形（null）へ戻す
+              射数に合わせる(normalizeArrowLocations(生), 射数, null)
             : 生;
       if (同じ値(射手[鍵], 値)) continue;
       直す[鍵] = 値 === null ? undefined : 値;
