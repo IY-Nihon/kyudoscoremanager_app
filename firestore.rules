@@ -554,7 +554,7 @@ service cloud.firestore {
         allow read: if isGroupOwner(groupId) || memberSeesAll(groupId);
         allow delete: if isGroupOwner(groupId) || memberCan(groupId, '消す');
         // 「消す」の役の人がゴミ箱に置けるのは、同じ一括で記録から消すものだけ（中身は変えずに）。まだ雲に無い
-        // 自分の記録（電波の無い所で付けて、送る前に消した）は、そのまま置ける。src/storeShared.js の 記録を移す
+        // 自分の記録（電波の無い所で付けて、送る前に消した）は、そのまま置ける。src/storeUtsushi.js の 移しを送る
         allow create, update: if isGroupOwner(groupId)
           || (memberCan(groupId, '消す')
               && (movedAsIs(groupId, /databases/$(database)/documents/groups/$(groupId)/sessions/$(docId))

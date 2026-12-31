@@ -225,7 +225,10 @@ function mergeById(localList, cloudList, force = false, purge = false, 始めの
     for (const [id, item] of byId.entries()) {
       const 送信済み = item.syncStatus !== UNSYNCED;
       const クラウドに無い = !cloudIds.has(id);
-      if (送信済み && クラウドに無い && (!始め || 始め.has(id))) {
+      // 読み始めに送り待ちだった物は、読んでいる間に届いた。答えに無くて当たり前なので外さない（2027-01-01）
+      const 始めの物 = 始め && 始め.get(id);
+      const 前から雲に在った = !始め || (!!始めの物 && 始めの物.syncStatus !== UNSYNCED);
+      if (送信済み && クラウドに無い && 前から雲に在った) {
         console.log(`[Store] Purging local item deleted in cloud: ${id} (${item.name || 'unknown'})`);
         byId.delete(id);
       }

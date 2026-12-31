@@ -310,6 +310,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       for (const 文書 of 取り戻した記録) if (!届いたid.has(文書.id)) 取り込む記録.push(文書);
       取り込む記録.forEach((文書) => {
         const 中身 = 記録の日時を数に(文書.data());
+        if (移す前の写しか('sessions', { id: 文書.id, lastModified: 中身.lastModified })) return;
         const 更新時刻 = ミリ秒にする(中身.lastModified);
         const { タグ: cleanedTags, 変わった } = タグを整える(中身);
         // 中継から受け取った（自分の行だけの）記録では雲へ書かない（直すのは団体の端末）。「直す」の無い部員は
@@ -349,7 +350,9 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         return 出;
       };
       const 雲の部員 = 店の形にする(部員の返り);
-      const 雲のごみ箱 = 店の形にする(ごみ箱の返り, 記録の日時を数に);
+      const 雲のごみ箱 = 店の形にする(ごみ箱の返り, 記録の日時を数に).filter(
+        (記録1件) => !移す前の写しか('trash', 記録1件)
+      );
       const 雲の卒業生 = 店の形にする(卒業生の返り);
       console.log(
         `[syncSessions] Fetched counts: S=${雲の記録.length}, M=${雲の部員.length}, T=${雲のごみ箱.length}, A=${雲の卒業生.length}`
@@ -879,7 +882,10 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           Firestore.collection(Firebaseの器.db, `groups/${始めた団体}/${置き場}`)
         );
         const 中身たち = [];
-        返り.forEach((文書) => 中身たち.push(整える(文書.data())));
+        返り.forEach((文書) => {
+          const 中身 = 整える(文書.data());
+          if (!移す前の写しか(置き場, { id: 文書.id, lastModified: 中身.lastModified })) 中身たち.push(中身);
+        });
         return [返り, 中身たち];
       };
       // 3 段目：記録を直接読めない役（部員（自分））は、記録を中継から自分の行だけ受け取り、ゴミ箱は読まない（11/19 本人）

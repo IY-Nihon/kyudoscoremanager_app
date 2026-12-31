@@ -168,6 +168,7 @@ async function 二台(種 = 1) {
     開いているか: (番) => 機[番].開いている,
     店: (番) => 機[番].store.getState(),
     store: (番) => 機[番].store,
+    口: (番) => 機[番].口.api,
     雲: (置き場) => サーバー.表(`groups/${団体}/${置き場}`),
     記録: (番, id) => 機[番].store.getState().sessions.find((記録) => 記録.id === id),
     電波を切る: (番) => {

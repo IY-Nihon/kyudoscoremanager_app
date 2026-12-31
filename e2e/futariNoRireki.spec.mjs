@@ -28,9 +28,9 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const 合言葉 = 検証のパスワード();
 const 題 = '二台で直す記録';
-const 記録の場所 = (団体) => `${文書の根}/groups/${団体}/sessions/futari-no-rireki`;
-const 雲の記録 = async (団体) => {
-  const 返り = await fetch(記録の場所(団体), { headers: 管理 });
+const 記録の場所 = (団体, 置き場 = 'sessions') => `${文書の根}/groups/${団体}/${置き場}/futari-no-rireki`;
+const 雲の記録 = async (団体, 置き場) => {
+  const 返り = await fetch(記録の場所(団体, 置き場), { headers: 管理 });
   return 返り.ok ? fromFields((await 返り.json()).fields || {}) : null;
 };
 const 雲の印 = async (団体) => ((await 雲の記録(団体))?.archers || []).map((射手) => 射手.marks.join('|'));
@@ -133,6 +133,52 @@ test('履歴の詳細で、同じ記録の別のマスを 2 台で続けて押�
     await マス(甲, 2, 1).click();
     await expect.poll(() => 雲の印(団体), { timeout: 30_000 }).toEqual(['×|○|○|○', '|○||']);
     expect((await 雲の記録(団体)).syncStatus).toBe('同期済み');
+  } finally {
+    await 別の端末.close();
+  }
+});
+
+// 消すほうが勝つのは前のまま。前は、消した端末の手元の写しをゴミ箱に置いていて、圏外のあいだにほかの端末が直した
+// ○× が、ゴミ箱から戻しても無かった（src/storeUtsushi.js）
+test('圏外で消した記録を、もう 1 台が直していたら、直した ○× のままゴミ箱に入り、戻せる', async ({
+  page: 甲,
+  context,
+  browser,
+  browserName,
+}, 情報) => {
+  test.skip(browserName !== 'webkit', 'オフラインは WebKit でだけ作れる（e2e/offlineEdit.spec.mjs）');
+  test.setTimeout(180_000);
+  const 団体 = await 検査の団体を作る('futari');
+  await 記録を置く(団体);
+  const 別の端末 = await browser.newContext({
+    ...情報.project.use,
+    storageState: { cookies: [], origins: [] },
+  });
+  try {
+    const 乙 = await 別の端末.newPage();
+    await Promise.all([詳細を開く(甲, 団体), 詳細を開く(乙, 団体)]);
+    await context.setOffline(true);
+    await expect(甲.getByText('オフラインモード', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await 甲.getByRole('button', { name: 'この記録を削除' }).click();
+    await 甲.getByText('移動する', { exact: true }).click();
+    await マス(乙, 1, 1).click();
+    await マス(乙, 2, 3).click();
+    await expect.poll(() => 雲の印(団体), { timeout: 20_000 }).toEqual(['○|||', '||○|']);
+
+    await context.setOffline(false);
+    await expect
+      .poll(async () => (await 雲の記録(団体, 'trash'))?.archers.map((射手) => 射手.marks.join('|')), {
+        timeout: 40_000,
+        message: 'ゴミ箱に、もう 1 台の直した ○× が無い',
+      })
+      .toEqual(['○|||', '||○|']);
+    expect(await 雲の記録(団体), '記録の置き場に残っている').toBeNull();
+
+    await 甲.getByRole('button', { name: 'ゴミ箱を開く' }).click();
+    await 甲.getByTestId('ゴミ箱の記録-futari-no-rireki').click();
+    await 甲.getByRole('button', { name: 'この記録を復元する' }).click();
+    await expect.poll(() => 雲の印(団体), { timeout: 20_000 }).toEqual(['○|||', '||○|']);
+    expect(await 雲の記録(団体, 'trash'), 'ゴミ箱に残っている').toBeNull();
   } finally {
     await 別の端末.close();
   }
