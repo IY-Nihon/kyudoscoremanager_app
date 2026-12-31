@@ -114,6 +114,22 @@ function タグを整える(中身) {
   return { タグ, 変わった: タグ.length !== 元.length || タグ.some((一つ, 番) => 一つ !== 元[番]) };
 }
 
+/**
+ * 完全に消したと控えている記録のうち、ほかの端末が戻した（捨てたあとに雲で書かれた）ものを控えから外す。
+ * 控えを見て隠す・消し直す前に呼ぶ（2026-12-31）
+ */
+function 戻された記録の控えを外す(書く, 状態, 雲の記録) {
+  const { permanentlyDeleted: 控え, 完全に消した物を捨てた時刻: 捨てた時刻 } = 状態();
+  const 戻された = 同期規則.消したあと雲で書かれた記録(雲の記録, 控え, 捨てた時刻);
+  if (!戻された.length) return;
+  console.log(`[Store] 完全に消したあと、ほかの端末が戻した記録 ${戻された.length} 件を出します`);
+  const 除く = (表) => Object.fromEntries(Object.entries(表 || {}).filter(([id]) => !戻された.includes(id)));
+  書く({ permanentlyDeleted: 除く(控え), 完全に消した物を捨てた時刻: 除く(捨てた時刻) });
+}
+
+// 見張りの窓に無い手元の記録を、雲に聞くまで待つ長さ。ゴミ箱へ移っただけなら、この間にゴミ箱の見張りが履歴から外す
+const 雲に聞くまでの間 = 3000;
+
 // 消したもの（記録・メンバー）の控えを持つ長さ。雲から消えたのを確かめられないまま、これを過ぎたら手放す
 const 消した控えを持つ長さ = 30 * 24 * 60 * 60 * 1000;
 
@@ -576,6 +592,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       // 控えの整理と消し直しは、記録もゴミ箱も全件そろう
       // fetchAndOverwriteFromCloud 側で行う（ここは差分取得なので、
       // クラウドに残っているかを正しく判定できない）。
+      戻された記録の控えを外す(書く, 状態, 雲の記録);
       const 完全削除ずみ = new Set(Object.keys(状態().permanentlyDeleted || {}));
       // 送信が済んでいないメンバーを送り直す。記録やゴミ箱と同じで、
       // 通信できないときの変更は待ち行列ごと失われることがあり、
@@ -947,6 +964,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       //   ・まだ残っている → 消し直して控えは残す
       //   ・もう無い       → 消し終わったので控えから外す
       //   ・30日を過ぎた   → 手放す（控えが際限なく増えないように）
+      戻された記録の控えを外す(書く, 状態, 記録);
       const 控え = 状態().permanentlyDeleted || {};
       const 控えのid = Object.keys(控え);
       let 完全削除ずみ = new Set(控えのid);
@@ -980,7 +998,13 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             console.error('[Store] 完全削除の送り直しの組み立てに失敗:', 誤り);
           }
         }
-        書く({ permanentlyDeleted: 残す });
+        const 捨てた時刻 = 状態().完全に消した物を捨てた時刻 || {};
+        書く({
+          permanentlyDeleted: 残す,
+          完全に消した物を捨てた時刻: Object.fromEntries(
+            Object.entries(捨てた時刻).filter(([id]) => 残す[id])
+          ),
+        });
       }
       // 消したメンバーの控えも同じように整理する。
       //   ・まだクラウドに残っている → 消し直して控えは残す
@@ -1079,8 +1103,9 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
     if (役の決まり.自分の分だけか(状態())) return 状態().記録の印を見張る();
     console.log('[Store] Starting real-time session listener');
     const 記録の置き場 = Firestore.collection(Firebaseの器.db, `groups/${団体}/sessions`);
-    // 見張るのは直近 30 日の記録だけ（古い記録は 7 日ごとの全件のそろえ直しで届く）
+    // 見張るのは、直近 30 日の記録と、見張りを始めたあとに変わった記録（下の 変わった記録）
     const 見張る始まり = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const 見張る上限 = 100;
     // 雲の date は数から日時型へ移している途中（2026-09-24〜）。範囲の問い合わせは
     // 同じ型の値にしか当たらないので、数と日時型の両方で絞る。数だけで絞ると、
     // 日時型になった記録が 1 件も届かず、画面から消える
@@ -1091,70 +1116,139 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         Firestore.where('date', '>', Firestore.Timestamp.fromMillis(見張る始まり))
       ),
       Firestore.orderBy('date', 'desc'),
-      Firestore.limit(100)
+      Firestore.limit(見張る上限)
     );
-    const 止める = Firestore.onSnapshot(
+    // 日付に関わらず、取り込んだあとに変わった記録。前は 30 日より前の記録をほかの端末が直しても・ゴミ箱から戻しても、
+    // 5 分ごとの同期まで届かず、その間に古い写しで直すと相手の直しが消えた（2026-12-31）。読むのは変わった記録の分だけ
+    const 境目 = 状態().雲の境目;
+    const 変わった記録 = Firestore.query(
+      記録の置き場,
+      Firestore.where(
+        'lastModified',
+        '>',
+        Firestore.Timestamp.fromMillis(
+          (境目 && 境目.団体 === 団体 && 境目.記録) || Date.now() - 24 * 60 * 60 * 1000
+        )
+      ),
+      Firestore.orderBy('lastModified', 'desc'),
+      Firestore.limit(見張る上限)
+    );
+    /** 届いた記録を手元に合流させる。返りに無い記録には触らない */
+    const 受け取る = (返り) => {
+      const 雲の記録 = [];
+      返り.forEach((文書) => {
+        const 中身 = 記録の日時を数に(文書.data());
+        // 雲のタグを直すのは syncSessions の側だけ（ここは手元で整えて受け取る）
+        const { タグ: cleanedTags } = タグを整える(中身);
+        雲の記録.push(
+          Object.assign({}, 中身, {
+            id: 文書.id,
+            tags: cleanedTags,
+            // tags と同じように、ここで形を整えてから渡す
+            archers: 記録の射手を整える(中身),
+            syncStatus: 文書.metadata && 文書.metadata.hasPendingWrites ? '未同期' : '同期済み',
+          })
+        );
+      });
+      const 手元の記録 = 状態().sessions;
+      const 雲にあるID = new Set(雲の記録.map((記録1件) => 記録1件.id));
+      // この端末でゴミ箱へ移して、まだ雲に届いていない記録は戻さない（2026-11-28。ゴミ箱へ移した直後に、雲の削除が
+      // 済む前の記録の便りが届くと、一覧にも戻り、ゴミ箱の行を押すと一覧の記録として開いた。ゴミ箱の便りが来るまで
+      // 一覧に 1 秒ほど出ていた。E2E のゴミ箱の巡りが iPhone でときどき落ちた原因）
+      const 捨てて送り待ち = new Set(
+        (状態().trash || [])
+          .filter((記録1件) => 記録1件 && 記録1件.pendingDelete && 記録1件.syncStatus === '未同期')
+          .map((記録1件) => 記録1件.id)
+      );
+      const merged = 雲の記録
+        .filter((記録1件) => !捨てて送り待ち.has(記録1件.id))
+        .map((cloudSession) => {
+          const pendingTimer = 状態()._pendingUpdateTimers[cloudSession.id];
+          const localSession = 手元の記録.find((記録1件) => 記録1件 && 記録1件.id === cloudSession.id);
+          // 送信待ちの編集は、クラウドの古い写しで上書きしない。タイマーが動いて
+          // いる 800ms の間だけでなく、送信が済むまで（「未同期」の間）守る。
+          if (localSession && (pendingTimer || localSession.syncStatus === '未同期')) return localSession;
+          // この端末からの送信がまだ途中の便り（cloudSession が「未同期」）も、手元に在るなら使わない。開き直した直後は
+          // 同じ記録を続けて 2 回送る。1 回目が届いて「同期済み」になったあと、2 回目の途中の便りで「未同期」に戻すと、
+          // 直した項目の控えが無いので「雲にまだ無い記録」に見え、次の同期で古い写しを丸ごと送り、その間に
+          // ほかの端末が直した題や○×を戻していた（2026-12-31）。送り終えたら、便りがもう一度届く
+          if (localSession && cloudSession.syncStatus === '未同期') return localSession;
+          return cloudSession;
+        });
+      // 見張りが受け取るのは一部の記録だけ。手元にあってその中に無い記録は、
+      // 見張りの窓の外なので届かないだけのことが多い。だからここでは落とさない
+      // （一律に落としていたころは、30日を過ぎた記録が見張りが動くたびに履歴から消えた）。
+      // 雲で消えたことは、ゴミ箱へ移ったこと（ゴミ箱の見張りが履歴から外す）と、雲に id で聞くこと
+      //（下の 雲に無い記録を外す）と、7 日ごとの全件のそろえ直し（起動時に取り込む）で届く
+      const 手元だけの記録 = 手元の記録.filter((記録1件) => !雲にあるID.has(記録1件.id));
+      // 完全に消したものは、クラウドにまだ残っていても画面に出さない（ほかの端末が戻したものは出す）
+      戻された記録の控えを外す(書く, 状態, 雲の記録);
+      const 完全削除ずみ = new Set(Object.keys(状態().permanentlyDeleted || {}));
+      const 並べた記録 = [...merged, ...手元だけの記録].filter(
+        (記録1件) => 記録1件 && !完全削除ずみ.has(記録1件.id)
+      );
+      並べた記録.sort((甲, 乙) => (乙.date || 0) - (甲.date || 0));
+      // 同じ中身なら書かない。書くと画面ぜんぶの描き直しと端末への控えの
+      // 書き直し（大きい団体で 2MB）が走る。起動時は直前の全件取得と同じものが届く
+      if (同期規則.一覧が同じか(手元の記録, 並べた記録) && 状態().syncStatus === '同期済み') {
+        console.log(`[Store] Real-time session update received: ${雲の記録.length} items (no change)`);
+        return;
+      }
+      書く({ sessions: 並べた記録, syncStatus: '同期済み', lastSyncTime: Date.now() });
+      console.log(
+        `[Store] Real-time session update received: ${雲の記録.length} items (reflected deletions)`
+      );
+    };
+    let 止めた = false;
+    let 聞く予約 = null;
+    /**
+     * 見張りの窓（直近 30 日）に入るのに届かなかった手元の記録が、雲に在るかを id で聞き、無ければ手元から外す。
+     * ほかの端末が消してゴミ箱も空にした記録は、その間閉じていた端末には消えたことが届かず、7 日ごとの全件まで履歴と
+     * 分析に残った（2026-12-31）。雲に在れば（ほかの端末が日付を直して窓から出た）、雲の中身に合わせる
+     */
+    const 雲に無い記録を外す = async (窓にあるid) => {
+      const 怪しい = () =>
+        (状態().sessions || []).filter(
+          (記録) =>
+            記録 &&
+            !窓にあるid.has(記録.id) &&
+            記録.syncStatus === '同期済み' &&
+            !状態()._pendingUpdateTimers[記録.id] &&
+            同期規則.toMillis(記録.date) > 見張る始まり
+        );
+      const 始めの手元 = 怪しい();
+      if (止めた || 状態().activeGroupId !== 団体 || !始めの手元.length) return;
+      const 返り = await idで記録を取る(
+        記録の置き場,
+        始めの手元.map((記録) => 記録.id)
+      );
+      if (止めた || 状態().activeGroupId !== 団体 || !返り.雲から) return;
+      const 在るid = new Set(返り.文書たち.map((文書) => 文書.id));
+      const 無いid = new Set(
+        怪しい()
+          .filter((記録) => 始めの手元.includes(記録) && !在るid.has(記録.id))
+          .map((記録) => 記録.id)
+      );
+      if (無いid.size) {
+        console.log(`[Store] 雲に無い記録 ${無いid.size} 件を手元から外します`);
+        書く((前) => ({ sessions: 前.sessions.filter((記録) => !記録 || !無いid.has(記録.id)) }));
+      }
+      if (返り.文書たち.length) 受け取る({ forEach: (手) => 返り.文書たち.forEach(手) });
+    };
+    const 窓を止める = Firestore.onSnapshot(
       問い,
       (返り) => {
-        const 雲の記録 = [];
-        返り.forEach((文書) => {
-          const 中身 = 記録の日時を数に(文書.data());
-          // 雲のタグを直すのは syncSessions の側だけ（ここは手元で整えて受け取る）
-          const { タグ: cleanedTags } = タグを整える(中身);
-          雲の記録.push(
-            Object.assign({}, 中身, {
-              id: 文書.id,
-              tags: cleanedTags,
-              // tags と同じように、ここで形を整えてから渡す
-              archers: 記録の射手を整える(中身),
-              syncStatus: 文書.metadata && 文書.metadata.hasPendingWrites ? '未同期' : '同期済み',
-            })
+        受け取る(返り);
+        clearTimeout(聞く予約);
+        const 窓にあるid = new Set();
+        返り.forEach((文書) => 窓にあるid.add(文書.id));
+        // 端末の控えから答えたとき・上限に届いたときは、窓を全部見ていないので決めない
+        if (!雲から読んだか(返り) || 窓にあるid.size >= 見張る上限) return;
+        聞く予約 = setTimeout(() => {
+          雲に無い記録を外す(窓にあるid).catch((誤り) =>
+            console.warn('[Store] 雲に無い記録を確かめられませんでした:', 誤り && 誤り.message)
           );
-        });
-        const 手元の記録 = 状態().sessions;
-        const 雲にあるID = new Set(雲の記録.map((記録1件) => 記録1件.id));
-        // この端末でゴミ箱へ移して、まだ雲に届いていない記録は戻さない（2026-11-28。ゴミ箱へ移した直後に、雲の削除が
-        // 済む前の記録の便りが届くと、一覧にも戻り、ゴミ箱の行を押すと一覧の記録として開いた。ゴミ箱の便りが来るまで
-        // 一覧に 1 秒ほど出ていた。E2E のゴミ箱の巡りが iPhone でときどき落ちた原因）
-        const 捨てて送り待ち = new Set(
-          (状態().trash || [])
-            .filter((記録1件) => 記録1件 && 記録1件.pendingDelete && 記録1件.syncStatus === '未同期')
-            .map((記録1件) => 記録1件.id)
-        );
-        const merged = 雲の記録
-          .filter((記録1件) => !捨てて送り待ち.has(記録1件.id))
-          .map((cloudSession) => {
-            const pendingTimer = 状態()._pendingUpdateTimers[cloudSession.id];
-            const localSession = 手元の記録.find((記録1件) => 記録1件 && 記録1件.id === cloudSession.id);
-            // 送信待ちの編集は、クラウドの古い写しで上書きしない。タイマーが動いて
-            // いる 800ms の間だけでなく、送信が済むまで（「未同期」の間）守る。
-            if (localSession && (pendingTimer || localSession.syncStatus === '未同期')) return localSession;
-            return cloudSession;
-          });
-        // 見張りが受け取るのは直近30日・最大100件だけ。手元にあってその中に無い記録は、
-        // 見張りの窓の外なので届かないだけのことが多い。だから見張りでは落とさない
-        // （一律に落としていたころは、30日を過ぎた記録が見張りが動くたびに履歴から消えた）。
-        // 雲で消えたことは、ゴミ箱へ移ったこと（ゴミ箱の見張りが履歴から外す）と、
-        // 7 日ごとの全件のそろえ直し（起動時に取り込む）で届く。
-        // 前は「雲に在った印（serverCreatedTime）があり窓の中なら落とす」分岐があったが、
-        // その印をどこでも付けておらず、働いていなかった（2026-09-24 に片付けた）
-        const 手元だけの記録 = 手元の記録.filter((記録1件) => !雲にあるID.has(記録1件.id));
-        // 完全に消したものは、クラウドにまだ残っていても画面に出さない
-        const 完全削除ずみ = new Set(Object.keys(状態().permanentlyDeleted || {}));
-        const 並べた記録 = [...merged, ...手元だけの記録].filter(
-          (記録1件) => 記録1件 && !完全削除ずみ.has(記録1件.id)
-        );
-        並べた記録.sort((甲, 乙) => (乙.date || 0) - (甲.date || 0));
-        // 同じ中身なら書かない。書くと画面ぜんぶの描き直しと端末への控えの
-        // 書き直し（大きい団体で 2MB）が走る。起動時は直前の全件取得と同じものが届く
-        if (同期規則.一覧が同じか(手元の記録, 並べた記録) && 状態().syncStatus === '同期済み') {
-          console.log(`[Store] Real-time session update received: ${雲の記録.length} items (no change)`);
-          return;
-        }
-        書く({ sessions: 並べた記録, syncStatus: '同期済み', lastSyncTime: Date.now() });
-        console.log(
-          `[Store] Real-time session update received: ${雲の記録.length} items (reflected deletions)`
-        );
+        }, 雲に聞くまでの間);
       },
       (誤り) => {
         console.error('[Store] Real-time session listener error:', 誤り);
@@ -1164,7 +1258,22 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         if (入り直せば直るか(誤り)) 入り直しを頼む(書く, 状態);
       }
     );
-    書く({ sessionUnsubscribe: 止める });
+    // 断られたときの知らせと入り直しは、上の見張りが受け持つ
+    const 変わりを止める = Firestore.onSnapshot(
+      変わった記録,
+      (返り) => {
+        if (返り.size) 受け取る(返り);
+      },
+      (誤り) => console.error('[Store] 変わった記録の見張り:', 誤り)
+    );
+    書く({
+      sessionUnsubscribe: () => {
+        止めた = true;
+        clearTimeout(聞く予約);
+        窓を止める();
+        変わりを止める();
+      },
+    });
   },
   /**
    * 記録が変わった印を見張る（3 段目・11/19 本人「すぐ届く」）。記録を直接読めない役の端末で、記録の見張りの代わりに使う。

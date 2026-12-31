@@ -38,7 +38,7 @@ const {
   雲にある記録か,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
-const { 直しを今の記録に重ねる } = require('./syncRules');
+const { 直しを今の記録に重ねる, toMillis } = require('./syncRules');
 
 // 中身だけを写す（undefined の項目は落ちる。Firestore は undefined を受け付けない）
 const 深く写す = (値) => JSON.parse(JSON.stringify(値));
@@ -65,6 +65,14 @@ const ゴミ箱へ送る記録 = (記録) =>
     lastModified: Firestore.serverTimestamp(),
     deletedAt: Firestore.serverTimestamp(),
   });
+
+/** 完全に消す記録の、捨てた時刻の表（前の表に足す。店の 完全に消した物を捨てた時刻） */
+const 捨てた時刻に足す = (前の表, 消すもの) => {
+  const 表 = Object.assign({}, 前の表);
+  for (const 記録 of 消すもの)
+    if (記録 && 記録.id) 表[記録.id] = Math.max(toMillis(記録.lastModified), toMillis(記録.deletedAt));
+  return 表;
+};
 
 /** 記録に載せる射手の名前の一覧（archerNames。検索に使う）。空と重なりは除く */
 const 名前の一覧 = 名前の整合.射手の名前たち;
@@ -331,7 +339,11 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       控え[id] = Date.now();
     });
     console.log('[Store] Emptying trash:', 消すID.length, 'items');
-    書く({ trash: [], permanentlyDeleted: 控え });
+    書く((前) => ({
+      trash: [],
+      permanentlyDeleted: 控え,
+      完全に消した物を捨てた時刻: 捨てた時刻に足す(前.完全に消した物を捨てた時刻, trash),
+    }));
     if (!団体) return;
     try {
       const 一括 = 分けた一括(Firebaseの器.db);
@@ -362,7 +374,14 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         控え[id] = Date.now();
       });
       // emptyTrash と同じ理由で、通信できるかでは止めない
-      書く({ trash: 残り, permanentlyDeleted: 控え });
+      書く((前) => ({
+        trash: 残り,
+        permanentlyDeleted: 控え,
+        完全に消した物を捨てた時刻: 捨てた時刻に足す(
+          前.完全に消した物を捨てた時刻,
+          (ごみ箱 || []).filter((記録) => 記録 && 消すもの.includes(記録.id))
+        ),
+      }));
       if (!団体) {
         console.warn('[Store] Skipping cloud deletion: activeGroupId が無い');
         return;
