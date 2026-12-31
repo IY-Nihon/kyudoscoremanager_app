@@ -149,3 +149,24 @@ test('お問い合わせ：空のまま送ると止まり、キャンセルで�
   await page.getByText('お問い合わせ', { exact: true }).first().click();
   await expect(page.getByLabel('お問い合わせ内容', { exact: true })).toHaveValue('');
 });
+
+test('お問い合わせ：電波が無くても「送信中」のまま閉じ込めない。電波が戻ると送られると伝えて閉じる', async ({
+  page,
+  context,
+}) => {
+  // 12/31：雲への書き込みは電波が無いと返事が来ず、窓を閉じられなくなっていた（src/denpaMachi.js）
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await page.getByText('設定', { exact: true }).first().click();
+  await 設定の中を開く(page, 'ヘルプ');
+  await page.getByText('お問い合わせ', { exact: true }).first().click();
+  const 本文 = page.getByLabel('お問い合わせ内容', { exact: true });
+  await 本文.fill('検査：電波が無いとき');
+  // 電波を戻さずに終わるので、雲へは届かない
+  await context.setOffline(true);
+  await page.getByText('送信', { exact: true }).click();
+  await expect(page.getByText('まだ送れていません', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(本文).toHaveCount(0);
+});

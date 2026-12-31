@@ -198,3 +198,26 @@ test.afterAll(async () => {
   for (const 合言葉1つ of 作った合言葉.splice(0))
     await fetch(`${根}/${合言葉1つ}`, { method: 'DELETE', headers: { Authorization: `Bearer ${鍵}` } });
 });
+
+test('招待リンク：電波が無いと、作っている途中のまま止まらず、電波のよい所でと伝える', async ({
+  page,
+  context,
+}) => {
+  // 12/31：雲への書き込みは電波が無いと返事が来ず、ボタンが押せないまま何も出なかった（src/denpaMachi.js）
+  test.setTimeout(120_000);
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 合言葉);
+  await 管理者モードにする(page);
+  await page.getByText('メンバー', { exact: true }).first().click();
+  await page.getByText('部員1', { exact: true }).first().click();
+  const 欄 = page.getByTestId('招待リンクの欄');
+  const 作る = 欄.getByText('招待リンクを作る', { exact: true });
+  await expect(作る).toBeVisible({ timeout: 20_000 });
+  // 電波を戻さずに終わるので、雲へは届かない
+  await context.setOffline(true);
+  await 作る.click();
+  await expect(欄.getByText('電波のよい所で', { exact: false })).toBeVisible({ timeout: 20_000 });
+});

@@ -6,6 +6,9 @@ const { Text, StyleSheet, TextInput, View, TouchableOpacity, Modal, ScrollView }
 const { Ionicons } = require('./ionicons-only');
 // 見た目の決まりは読み取りの窓と同じ
 const { styles } = require('./ocrStyles');
+const 学 = require('./gakunen');
+const { use団体の決まり } = require('./useGakunen');
+const { useScoreStore } = require('./useScoreStore');
 
 /**
  * 写真から記録を読み取る窓の中の「名前を割り当てる」窓（2026-10-05 に OCRRecordModal.js から切り出した。動きは変えていない）。
@@ -33,6 +36,8 @@ const 名前を割り当てる窓 = ({
   動かす = null,
   足す = null,
 }) => {
+  const 決まり = use団体の決まり();
+  const 期を使う = useScoreStore((状態) => 状態.useTerm);
   /** 人の行（メンバーも卒業生も同じ形）。男女で字の色を分け、選んである人は薄く「選択済」 */
   const 人の行 = (人, 添え書き = '') => {
     const isSelected = selectedMemberIds.has(人.id);
@@ -54,7 +59,7 @@ const 名前を割り当てる窓 = ({
         >
           <Text style={[styles.pickerRowText, { color: textColor }, isSelected && { opacity: 0.5 }]}>
             {人.name}
-            {添え書き}
+            {添え書き ? ` ${添え書き}` : ''}
           </Text>
           {isSelected && (
             <View style={styles.selectedBadge}>
@@ -154,7 +159,7 @@ const 名前を割り当てる窓 = ({
                     <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={色.灰} />
                   </TouchableOpacity>
                   {isOpen &&
-                    group.members.map((部員) => 人の行(部員, 部員.termKi ? ` (${部員.termKi}期)` : ''))}
+                    group.members.map((部員) => 人の行(部員, 学.期の添え書き(部員, 決まり, 期を使う)))}
                 </React.Fragment>
               );
             })}

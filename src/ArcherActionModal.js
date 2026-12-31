@@ -79,6 +79,7 @@ const ArcherActionModal = ({
     addTotalCalculator,
     deleteArcher,
     divisions: 区分たち = [],
+    useTerm: 期を使う,
   } = useストアの一部([
     'members',
     'alumni',
@@ -90,6 +91,7 @@ const ArcherActionModal = ({
     'addTotalCalculator',
     'deleteArcher',
     'divisions',
+    'useTerm',
   ]);
   const 決まり = use団体の決まり();
   const [検索の文, 検索の文を置く] = React.useState('');
@@ -436,7 +438,7 @@ const ArcherActionModal = ({
                           group.members.map((部員, idx) => (
                             <React.Fragment key={部員.id}>
                               {idx > 0 && <View style={[styles.divider, { marginLeft: 32 }]} />}
-                              {人の行(部員, 部員.termKi ? `(${部員.termKi}期)` : '')}
+                              {人の行(部員, 学.期の添え書き(部員, 決まり, 期を使う))}
                             </React.Fragment>
                           ))}
                       </React.Fragment>

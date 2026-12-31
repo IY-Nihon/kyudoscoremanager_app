@@ -365,3 +365,11 @@ test('名簿の順に比べる：学年の順、性別（男子・女子・そ�
   // 期で並べたあとの、性別と名前だけの比べ
   assert.ok(学.性別と名前で比べる(人('い', 1, '男子'), 人('あ', 1, '女子')) < 0);
 });
+
+test('期の添え書き：人を選ぶ窓でも、期は使う団体だけ（2026-12-31）', () => {
+  const 太郎 = { name: '太郎', grade: 3, termKi: 52 };
+  assert.strictEqual(学.期の添え書き(太郎, null, true), '(52期)');
+  assert.strictEqual(学.期の添え書き(太郎, null, false), '', '期を使わない団体');
+  assert.strictEqual(学.期の添え書き(太郎, 学.決まりを作る('club'), true), '', '学年の無い会');
+  assert.strictEqual(学.期の添え書き({ name: '次郎', grade: 1 }, null, true), '', '期の無い人');
+});

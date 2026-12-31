@@ -289,6 +289,34 @@ test.describe('予定表もほかのタブに移っても読み続ける', () =>
     expect(中継.呼ばれた()).toBe(1);
   });
 
+  test('読めた練習日の保存は、電波が無くても「保存中」のまま止まらず、暦に印が付く', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    // 今の月の 2 日と 3 日（暦は今の月を出している）
+    const 今 = new Date();
+    const 日 = (番) =>
+      `${今.getFullYear()}-${String(今.getMonth() + 1).padStart(2, '0')}-${String(番).padStart(2, '0')}`;
+    const 中継 = await 中継を止めておく(page, 200, [{ date: 日(2) }, { date: 日(3) }]);
+    await 予定表を読み始める(page);
+    中継.開ける();
+    await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeVisible({ timeout: 30_000 });
+    // 電波を戻さずに終わるので、雲へは届かない
+    await context.setOffline(true);
+    await page.getByText('これらを保存する', { exact: true }).click();
+    await expect(page.getByText('電波が届いていないようです。', { exact: false })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.getByText('予定を保存中...', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('解析結果プレビュー', { exact: true })).toHaveCount(0);
+    for (const 番 of [2, 3])
+      await expect(page.getByLabel(`${今.getMonth() + 1}月${番}日`, { exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+  });
+
   test('キャンセルすると枠が消え、あとで答えが来ても一覧も帯も出ない', async ({ page }) => {
     test.setTimeout(120_000);
     const 中継 = await 中継を止めておく(page, 200, 予定表の返事);
@@ -316,12 +344,16 @@ test.describe('予定表もほかのタブに移っても読み続ける', () =>
     await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています');
   });
 
-  test('出欠の画面を開いたまま読めなかったときも、赤い字が画面に残る（12/24 本人「赤い字で残す」）', async ({ page }) => {
+  test('出欠の画面を開いたまま読めなかったときも、赤い字が画面に残る（12/24 本人「赤い字で残す」）', async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
     const 中継 = await 中継を止めておく(page, 503);
     await 予定表を読み始める(page);
     中継.開ける();
-    await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています', { timeout: 30_000 });
+    await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています', {
+      timeout: 30_000,
+    });
     // 帯が消えたあとも残る。次に読み始めると消える
     await page.waitForTimeout(8000);
     await expect(page.getByTestId('予定表の読み取りの誤り')).toBeInViewport();
@@ -329,19 +361,26 @@ test.describe('予定表もほかのタブに移っても読み続ける', () =>
     await page.getByText('ファイルを選択', { exact: true }).click();
     await (await 選ぶ).setFiles('docs/ocr-samples/hitotsu.png');
     await expect.poll(() => 中継.呼ばれた(), { timeout: 20_000 }).toBe(2);
-    await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています', { timeout: 30_000 });
+    await expect(page.getByTestId('予定表の読み取りの誤り')).toContainText('混み合っています', {
+      timeout: 30_000,
+    });
     // 混雑（503）はアプリが送り直さないので、1 回の読み取りで 1 回
     expect(中継.呼ばれた()).toBe(2);
   });
 
-  test('横向きのスマホでも、読み取り中と結果が見える所まで送られる（12/24 本人「自動で動かす」）', async ({ page }) => {
+  test('横向きのスマホでも、読み取り中と結果が見える所まで送られる（12/24 本人「自動で動かす」）', async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 844, height: 390 });
     const 中継 = await 中継を止めておく(page, 200, 予定表の返事);
     await 予定表を読み始める(page);
     await expect(page.getByText('予定表を読み取っています', { exact: true })).toBeInViewport({ ratio: 1 });
     中継.開ける();
-    await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeInViewport({
+      ratio: 1,
+      timeout: 30_000,
+    });
     await expect(page.getByText('2026-12-20', { exact: true })).toBeInViewport({ ratio: 1 });
   });
 });

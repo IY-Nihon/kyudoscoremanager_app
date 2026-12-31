@@ -9,11 +9,18 @@ const { useストアの一部 } = require('./storeSlice');
 // 出欠の自動判定。交代で入った人も数えるため、決まりは切り出してある
 const { 出ていた部員たち } = require('./attendanceRules');
 const 学 = require('./gakunen');
+const { use団体の決まり } = require('./useGakunen');
 const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   // 低い画面（横向き）では、題と縦に並ぶ 2 つのボタンで場所が無くなり、参加者が 1 人も見えなかった。
   // 余白を詰めて、ボタンを横に並べる（12/29）
   const 低い = useWindowDimensions().height < 480;
-  const { members, archers } = useストアの一部(['members', 'archers']);
+  const {
+    members,
+    archers,
+    divisions: 区分たち,
+    useTerm: 期を使う,
+  } = useストアの一部(['members', 'archers', 'divisions', 'useTerm']);
+  const 決まり = use団体の決まり();
   const [attendance, setAttendance] = React.useState({});
   // 組み直すのは開いたときだけ。前は名簿や盤面が動くたび（ライブで相手が ○× を入れるたび）に組み直し、
   // 窓で直した出欠の印が戻った（A36）。開いたときの名簿と盤面は、ここで読む
@@ -86,13 +93,8 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
           </Text>
           <Text style={styles.memberName}>{部員.name}</Text>
         </View>
-        <Text style={styles.memberSub}>
-          {部員.termKi ? `${部員.termKi}期 / ` : ''}
-          {部員.gender}
-          {' / '}
-          {/* 前は 学年 0（その他）を「卒業生」、卒業生（学年 5）を「5年」と出していた */}
-          {学.学年の名前(部員)}
-        </Text>
+        {/* 出欠・メンバーの一覧と同じ行。前は、期を使わない団体にも期を、学年の無い会にも「男子」を出していた（12/31） */}
+        <Text style={styles.memberSub}>{学.人の説明(部員, 決まり, { 期を使う, 区分たち })}</Text>
       </View>
       <View style={styles.statusGroup}>
         <StatusButton

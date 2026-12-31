@@ -202,7 +202,7 @@ test('伝えるのは、4 つとも雲に書けたあと', () => {
   const 読む = (道) =>
     require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 道), 'utf8');
   for (const [道, 書けた, 名] of [
-    ['SettingsInquiry.js', 'await 一括.commit();', 'お問い合わせ'],
+    ['SettingsInquiry.js', '一括.commit().then(() => {', 'お問い合わせ'],
     [
       'errorReporter.js',
       'await 決まり.間に合わなければ諦める(一括.commit(), 送るのを待つ時間);',

@@ -26,6 +26,8 @@ const { use横流し } = require('./yokoNagashi');
 const { db, auth } = require('./db');
 const { メールを整える } = require('./totonoeru');
 const { 版と端末 } = require('./errorReporter');
+const { 届くまで待つ } = require('./denpaMachi');
+const { useScoreStore } = require('./useScoreStore');
 const Firestore = require('./kumo').Firestore;
 const ExpoImagePicker = require('expo-image-picker');
 const _IM = require('expo-image-manipulator');
@@ -154,9 +156,25 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
         appVersion: String(使っている.版 || '').slice(0, 40),
         device: String(使っている.端末 || '').slice(0, 300),
       });
-      await 一括.commit();
-      require('./kaisu').届いたと伝える('お問い合わせ');
-      Alert.alert('完了', 'お問い合わせを送信しました');
+      // 電波が戻って遅れて届いたときも、届いたと伝える
+      const 書き込み = 一括.commit().then(() => {
+        require('./kaisu').届いたと伝える('お問い合わせ');
+      });
+      if (await 届くまで待つ(書き込み, !!useScoreStore.getState().isNetworkOnline))
+        Alert.alert('完了', 'お問い合わせを送信しました');
+      else {
+        Alert.alert(
+          'まだ送れていません',
+          '電波が届いていないようです。アプリを開いているときに電波が戻ると、自動で送られます。もう一度書く必要はありません。'
+        );
+        // あとで断られたら（2 分以内に 2 通目など）、黙って消えないように知らせる
+        書き込み.catch(() =>
+          Alert.alert(
+            'お問い合わせを送れませんでした',
+            'お手数ですが、もう一度お送りください。続けて送るときは、2 分ほど空けてください。'
+          )
+        );
+      }
       空にして閉じる();
     } catch (err) {
       console.error('Inquiry send error:', err);

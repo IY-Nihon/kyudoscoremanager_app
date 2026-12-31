@@ -167,9 +167,16 @@ const 招待リンクの欄 = ({ 団体, 部員 }) => {
       難ありかを置く(false);
       try {
         // 前の合言葉（期限切れのものも）は名指しで消す（雲へ問い合わせずに済む）
-        招待を置く(
-          await 招.招待を作り直す(道具を取る(), 団体, memberId, { 前の合言葉: 招待 ? 招待.合言葉 : null })
+        const 書き込み = 招.招待を作り直す(道具を取る(), 団体, memberId, {
+          前の合言葉: 招待 ? 招待.合言葉 : null,
+        });
+        // 電波が無いと返事が来ない。待ち続けず、下の「電波のよい所で」を出す
+        const 届いた = await require('./denpaMachi').届くまで待つ(
+          書き込み,
+          !!useScoreStore.getState().isNetworkOnline
         );
+        if (!届いた) throw new Error('招待の書き込みに返事がありません');
+        招待を置く(await 書き込み);
         知らせを置く(作り直しか ? '作り直しました。前のリンクはもう使えません。' : '作りました。');
       } catch (誤り) {
         const 管 = require('./kanriAikotoba');

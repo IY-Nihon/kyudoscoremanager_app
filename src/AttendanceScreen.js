@@ -516,15 +516,26 @@ const AttendanceScreen = () => {
     if (!aiPreviewItems || !activeGroupId) return;
     setLoadingMsg('予定を保存中...');
     try {
-      const 保存した日 = [];
-      for (const item of aiPreviewItems) {
-        await firestore.setDoc(firestore.doc(db, `groups/${activeGroupId}/officialPracticeDays`, item.date), {
-          date: item.date,
-          created: new Date(),
-        });
-        保存した日.push(item.date);
-      }
+      const 保存した日 = aiPreviewItems.map((item) => item.date);
+      // まとめて書く。1 日ずつ返事を待つと遅く、電波が切れると残りの日を書かないまま幕が閉じなかった（12/31）
+      const 書き込み = Promise.all(
+        保存した日.map((日) =>
+          firestore.setDoc(firestore.doc(db, `groups/${activeGroupId}/officialPracticeDays`, 日), {
+            date: 日,
+            created: new Date(),
+          })
+        )
+      );
+      const 届いた = await require('./denpaMachi').届くまで待つ(
+        書き込み,
+        !!useScoreStore.getState().isNetworkOnline
+      );
       setAiPreviewItems(null);
+      if (!届いた)
+        Alert.alert(
+          'お知らせ',
+          '電波が届いていないようです。アプリを開いているときに電波が戻ると、自動で保存されます。'
+        );
       予定表のあとを残す({ 段階: '保存', 保存した日 });
     } catch (誤り) {
       console.error(誤り);
@@ -589,14 +600,16 @@ const AttendanceScreen = () => {
       ))}
     </View>
   );
+  // 年度を見ているときは年度を送る。読み上げの名前も合わせる
+  const 送る幅 = tab === 'days' || rangeType === 'month' ? '月' : '年度';
   const 月送り = (tab === 'days' || rangeType !== 'all') && (
     <View style={[styles.monthNav, 横長 && styles.横の月]}>
       <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
         accessible
         accessibilityRole="button"
-        accessibilityLabel="前の月へ"
-        aria-label="前の月へ"
-        onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(-1) : changeYear(-1))}
+        accessibilityLabel={`前の${送る幅}へ`}
+        aria-label={`前の${送る幅}へ`}
+        onPress={() => (送る幅 === '月' ? changeMonth(-1) : changeYear(-1))}
         style={styles.月の矢印}
       >
         <Icons.Ionicons name="chevron-back" size={24} color={色.青} />
@@ -609,9 +622,9 @@ const AttendanceScreen = () => {
       <TouchableOpacity // 絵だけのボタン。読み上げにはアイコンの字しか渡らないので名前を付ける
         accessible
         accessibilityRole="button"
-        accessibilityLabel="次の月へ"
-        aria-label="次の月へ"
-        onPress={() => (tab === 'days' || rangeType === 'month' ? changeMonth(1) : changeYear(1))}
+        accessibilityLabel={`次の${送る幅}へ`}
+        aria-label={`次の${送る幅}へ`}
+        onPress={() => (送る幅 === '月' ? changeMonth(1) : changeYear(1))}
         style={styles.月の矢印}
       >
         <Icons.Ionicons name="chevron-forward" size={24} color={色.青} />
@@ -749,6 +762,9 @@ const AttendanceScreen = () => {
               return (
                 <TouchableOpacity
                   key={dStr}
+                  // 練習日かは色だけで見せている。読み上げにも伝える
+                  aria-label={`${selectedMonth}月${番 + 1}日`}
+                  aria-pressed={isP}
                   style={[styles.calendarCell, 横長 && styles.横の日]}
                   onPress={() => togglePracticeDay(dStr)}
                 >
