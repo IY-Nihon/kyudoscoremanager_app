@@ -111,6 +111,15 @@ test('mergeById: 日時の差が5分以上あれば、古いクラウドは勝�
   assert.equal(勝者(r), '手元');
 });
 
+test('mergeById: 雲から読んだ答えなら、手元の時計が進んでいても、送信済みの手元は雲に合わせる', () => {
+  const 進んだ手元 = (印) => 手元({ lastModified: 9999999, syncStatus: 印 });
+  const 合わせる = (印, 始め) =>
+    mergeById(進んだ手元(印), 雲({ lastModified: 1000 }), false, false, 始め, true)[0];
+  assert.equal(合わせる('同期済み').lastModified, 1000);
+  assert.equal(合わせる('未同期').lastModified, 9999999, '送れていない直しは残す');
+  assert.equal(合わせる('同期済み', []).lastModified, 9999999, '読んでいる間に手元が替わったら残す');
+});
+
 test('mergeById: force ならいつでもクラウドが勝つ', () => {
   const r = mergeById(手元({ lastModified: 999999, syncStatus: '未同期' }), 雲({ lastModified: 1 }), true);
   assert.equal(勝者(r), 'クラウド');

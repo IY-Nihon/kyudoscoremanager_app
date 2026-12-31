@@ -352,7 +352,14 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       console.log(
         `[syncSessions] Fetched counts: S=${雲の記録.length}, M=${雲の部員.length}, T=${雲のごみ箱.length}, A=${雲の卒業生.length}`
       );
-      let 記録の合流 = mergeById(状態().sessions, 雲の記録, false, false, 始めの手元.sessions);
+      let 記録の合流 = mergeById(
+        状態().sessions,
+        雲の記録,
+        false,
+        false,
+        始めの手元.sessions,
+        雲から読んだか(記録の返り)
+      );
       // 中継の答えで、写っていない記録とゴミ箱へ移った記録を手元から外す（送れていない記録は残す）
       if (中継の答え) 記録の合流 = 自分の記録.外すものを外す(記録の合流, 中継の答え);
       // 消したのにまだ雲へ届いていないメンバーは、雲に残っていても戻さない（見張り・全件の取り直しと同じ。A4）
@@ -362,13 +369,21 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         雲の部員.filter((部員1人) => !消したメンバー.has(部員1人.id)),
         false,
         false,
-        始めの手元.members
+        始めの手元.members,
+        雲から読んだか(部員の返り)
       );
       // 記録を直接読めない役は、ゴミ箱を持たない（ほかの人の記録が入っている）
       const ごみ箱の合流 = 中継の答え
         ? []
-        : mergeById(状態().trash, 雲のごみ箱, false, false, 始めの手元.trash);
-      const 卒業生の合流 = mergeById(状態().alumni, 雲の卒業生, false, false, 始めの手元.alumni);
+        : mergeById(状態().trash, 雲のごみ箱, false, false, 始めの手元.trash, 雲から読んだか(ごみ箱の返り));
+      const 卒業生の合流 = mergeById(
+        状態().alumni,
+        雲の卒業生,
+        false,
+        false,
+        始めの手元.alumni,
+        雲から読んだか(卒業生の返り)
+      );
       const 卒業生のID = new Set(卒業生の合流.map((卒業生1人) => 卒業生1人.id));
       const 部員 = 部員の合流.filter((部員1人) => !卒業生のID.has(部員1人.id));
       const 部員のID = new Set(部員.map((部員1人) => 部員1人.id));

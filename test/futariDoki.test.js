@@ -262,6 +262,35 @@ test('直してすぐ閉じて開き直した端末が、あとの同期で、�
   }
 );
 
+二台で(
+  '時計が 1 時間進んだ端末でメンバーを直しても、そのあとほかの端末が直した名前・学年が、その端末に出る',
+  async ({ 店 }) => {
+    const 本当の今 = Date.now;
+    Date.now = () => 本当の今() + 60 * 60 * 1000;
+    try {
+      店(1).updateMember('m2', { grade: 3 });
+      店(1).updateMember('m3', { grade: 3 });
+    } finally {
+      Date.now = 本当の今;
+    }
+    await 進める(3000);
+    店(0).updateMember('m2', { name: 'あとから直した名前' });
+    await 進める(3000);
+    const 人 = (番, id) => 店(番).members.find((一人) => 一人.id === id);
+    for (const 番 of [0, 1]) {
+      assert.strictEqual(人(番, 'm2').name, 'あとから直した名前', '端末' + 番);
+      assert.strictEqual(人(番, 'm2').grade, 3, '端末' + 番);
+    }
+    // 見張りを止めている間に直された分も、次の同期で出る
+    店(1).stopListeningToMembers();
+    店(0).updateMember('m3', { name: '見張りの外で直した名前' });
+    await 進める(3000);
+    店(1).syncSessions();
+    await 進める(3000);
+    assert.strictEqual(人(1, 'm3').name, '見張りの外で直した名前');
+  }
+);
+
 /** 2 台とも、手元の一覧が雲と同じか。違えば文を返す */
 function 食い違い(台) {
   const 出 = [];

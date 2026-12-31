@@ -181,8 +181,12 @@ function trashedAtMillis(item) {
  * 雲の答えのほうが古い。答えに無くても外さず、答えのほうが古ければ手元を残す（2026-12-30。開いてすぐの取り込みと
  * 同期が重なり、ほかの端末が保存したばかりの記録を「雲で消えた」と見て外していた）。読んでいる間に手元から無くなった物も
  * 入れ直さない（2026-12-31。ほかの端末がゴミ箱から戻した記録を、古い答えでゴミ箱に入れ直し、履歴から消していた）
+ *
+ * 雲から … 端末の控えではなく、雲から読んだ答え。送信済みの手元は、日時を比べずに雲に合わせる（2026-12-31）。
+ * 手元の日時は端末の時計なので、時計が 5 分より進んだ端末で名簿を直すと、そのあとほかの端末が直した名前・学年・
+ * 在籍が「古い」と見なされ、その端末にいつまでも出なかった（時計が追いついたあとも、次に誰かが直すまで）
  */
-function mergeById(localList, cloudList, force = false, purge = false, 始めの手元 = null) {
+function mergeById(localList, cloudList, force = false, purge = false, 始めの手元 = null, 雲から = purge) {
   const 始め = 始めの手元 && new Map(始めの手元.filter(Boolean).map((item) => [item.id, item]));
   const byId = new Map();
   (localList || []).forEach((item) => {
@@ -210,7 +214,7 @@ function mergeById(localList, cloudList, force = false, purge = false, 始めの
 
     const 読む間に替わった = !!始め && 始め.get(cloudItem.id) !== localItem && cloudAt < localAt;
 
-    if (force || ((クラウドが新しい || 日時が近い) && 手元は送信済み && !読む間に替わった)) {
+    if (force || ((雲から || クラウドが新しい || 日時が近い) && 手元は送信済み && !読む間に替わった)) {
       byId.set(cloudItem.id, cloudItem);
     }
   });
@@ -570,6 +574,9 @@ const 射手の項目 = [
   'arrowLocations',
 ];
 
+/** 射番や立の番号を鍵にした入れ物の項目（無いときは {} で持つ） */
+const 入れ物の項目 = ['lockedBlocks', 'substitutions', 'substitutionIds'];
+
 const 同じ値 = (甲, 乙) =>
   typeof 甲 === 'object' || typeof 乙 === 'object'
     ? JSON.stringify(甲 === undefined ? null : 甲) === JSON.stringify(乙 === undefined ? null : 乙)
@@ -798,7 +805,10 @@ function 項目差分を当てる(いまの一覧, 差分, 向き) {
           : 鍵 === 'arrowLocations'
             ? // 送るときに空欄を '' にしてあるので、手元の形（null）へ戻す
               射数に合わせる(normalizeArrowLocations(生), 射数, null)
-            : 生;
+            : // 空の {} は雲が落とすので、無いで届く。手元の形（{}）へ戻す
+              生 == null && 入れ物の項目.includes(鍵)
+              ? {}
+              : 生;
       if (同じ値(射手[鍵], 値)) continue;
       直す[鍵] = 値 === null ? undefined : 値;
       この射手が変わった = true;
