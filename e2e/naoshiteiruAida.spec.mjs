@@ -17,13 +17,10 @@ import {
   確かに打つ,
 } from './helpers.mjs';
 import { fromFields, req, setDoc, 検証のパスワード } from '../scripts/fb-rest.mjs';
-import { 検査の団体を作る } from './emu-dantai.mjs';
+import { 検査の団体を作る, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 const 家 = 'kyudoscoremanager-stg';
-test.skip(
-  process.env.FB_EMULATOR !== '1',
-  '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
-);
+test.skip(!管理で書ける, 管理が要る訳);
 
 /** 記録を 1 つ雲に置き、管理者モードで開く。返すのは、ほかの端末が削除した・戻したことにする関数 */
 async function 記録を置いて開く(page, 題) {

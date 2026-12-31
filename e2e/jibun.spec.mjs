@@ -14,12 +14,10 @@
  */
 import { test, expect } from '@playwright/test';
 import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ } from './helpers.mjs';
+import { 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 const 団体 = '100002';
-test.skip(
-  process.env.FB_EMULATOR !== '1',
-  '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
-);
+test.skip(!管理で書ける, 管理が要る訳);
 // 控えは使わない（この検査で作ったメンバーで入り直す）
 test.use({ storageState: { cookies: [], origins: [] } });
 

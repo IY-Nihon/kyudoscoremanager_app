@@ -6,18 +6,12 @@
  * お試しモード（アカウントなし）で見る。雲には書かない
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 確かに打つ } from './helpers.mjs';
+import { 確かに打つ, お試しに入る, お試しで管理者モードにする } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] }, actionTimeout: 15_000 });
 
 test.beforeEach(async ({ page }) => {
-  await 案内を止める(page);
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-  await page.getByText('高校', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
-  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
+  await お試しに入る(page, '高校');
 });
 
 const タブ = (page, 名) => page.getByRole('tab', { name: 名 }).click();
@@ -35,8 +29,7 @@ async function 一射入れる(page) {
 
 /** 管理者モードにして、いちばん新しい記録の詳細を開く */
 async function 記録の詳細を開く(page) {
-  await タブ(page, '設定');
-  await page.getByRole('switch', { name: '管理者モード' }).click();
+  await お試しで管理者モードにする(page);
   await タブ(page, '履歴');
   await page
     .getByText(/^\d{4}\/\d{1,2}\/\d{1,2}/)

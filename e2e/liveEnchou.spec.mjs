@@ -20,18 +20,16 @@ import {
   残った端末を閉じる,
   低い画面でも収まるか,
 } from './helpers.mjs';
-import { 検証のパスワード } from '../scripts/fb-rest.mjs';
-import { 文書の根, 管理, 検査の団体を作る } from './emu-dantai.mjs';
+import { configFor, 検証のパスワード } from '../scripts/fb-rest.mjs';
+import { 文書の根, 管理, 検査の団体を作る, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
-test.skip(
-  process.env.FB_EMULATOR !== '1',
-  '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
-);
+test.skip(!管理で書ける, 管理が要る訳);
 
-/** エミュレーターの Realtime Database（管理の資格。決まりを通らない） */
-const RTDB = 'http://127.0.0.1:9010';
+/** Realtime Database（管理の資格。決まりを通らない）。エミュレーターか、検証環境の本物（npm run e2e:stg） */
+const RTDB =
+  process.env.STG_KANRI === '1' ? configFor('stg').databaseURL.replace(/\/+$/, '') : 'http://127.0.0.1:9010';
 const ns = 'kyudoscoremanager-stg-default-rtdb';
 const 道に = (道) => 道.split('/').map(encodeURIComponent).join('/');
 const ライブを読む = async (道) =>

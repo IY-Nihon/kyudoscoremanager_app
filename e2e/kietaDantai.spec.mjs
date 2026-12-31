@@ -14,9 +14,9 @@ import {
   個人で入る,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
-import { 検査の団体を作る, 管理, 文書の根 } from './emu-dantai.mjs';
+import { 検査の団体を作る, 管理, 文書の根, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
-test.skip(process.env.FB_EMULATOR !== '1', '毎回団体を作るので、手元のエミュレーターだけで流す');
+test.skip(!管理で書ける, 管理が要る訳);
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const 頼む = async (道, 方法, 体) => {

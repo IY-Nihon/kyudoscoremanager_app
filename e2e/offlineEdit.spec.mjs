@@ -11,20 +11,14 @@
  * あり、netinfo がその変化だけを見るので、Playwright で通信を切っても「切れた」にならない）
  */
 import { test, expect } from '@playwright/test';
+import { お試しに入る, お試しで管理者モードにする } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function お試しの記録を開く(page) {
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-  await page.getByText('大学', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  await expect(page.getByTestId('お試しの帯')).toBeVisible({ timeout: 60_000 });
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 20_000 });
-  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
+  await お試しに入る(page, '大学');
   // 管理者モード（お試しは合言葉なし）で、直せる人にする
-  await page.getByRole('tab', { name: '設定' }).click();
-  await page.getByLabel('管理者モード').click();
+  await お試しで管理者モードにする(page);
   await page.getByRole('tab', { name: '履歴' }).click();
   await page.getByText('正規練習').first().waitFor({ timeout: 20_000 });
   await page.locator('text=/^\\d{4}\\/\\d{2}\\/\\d{2}$/').first().click();

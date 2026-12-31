@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 案内を止める, 画面が出るまで待つ, 確かに打つ, 同意の窓なら同意する } from './helpers.mjs';
+import { 文書の根, 管理で書ける, 管理が要る訳, 空いている団体ID, 片付けに控える } from './emu-dantai.mjs';
 
 // 控えを使わない。まっさらな端末として始める
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -157,12 +158,11 @@ test('「パスワードを忘れた」はメールアドレスでも送れる�
   await expect(page.getByText('ログイン', { exact: true })).toBeVisible();
 });
 
-test.describe('口座と団体の様子ごと（手元のエミュレーターだけ）', () => {
-  test.skip(process.env.FB_EMULATOR !== '1', '口座を作り替えるので、手元のエミュレーターだけで流す');
+test.describe('口座と団体の様子ごと', () => {
+  test.skip(!管理で書ける, 管理が要る訳);
 
   const 企画 = 'kyudoscoremanager-stg';
-  const 認証 = `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${企画}`;
-  const 帳面の根 = `http://127.0.0.1:8080/v1/projects/${企画}/databases/(default)/documents`;
+  const 認証 = `https://identitytoolkit.googleapis.com/v1/projects/${企画}`;
   const 送る = async (道, 中身, 方法 = 'POST') => {
     const r = await fetch(道, {
       method: 方法,
@@ -175,8 +175,11 @@ test.describe('口座と団体の様子ごと（手元のエミュレーター�
   const 合言葉 = 'Meado-2026';
   let 通し番 = 0;
   const 新しい印 = () => `${Date.now()}-${++通し番}-${Math.floor(Math.random() * 1e4)}`;
-  const 口座を作る = async (メール, 確認済み = true) =>
-    (await 送る(`${認証}/accounts`, { email: メール, password: 合言葉, emailVerified: 確認済み })).localId;
+  const 口座を作る = async (メール, 確認済み = true) => {
+    片付けに控える(メール);
+    return (await 送る(`${認証}/accounts`, { email: メール, password: 合言葉, emailVerified: 確認済み }))
+      .localId;
+  };
   const 欄に = (o) =>
     Object.fromEntries(
       Object.entries(o).map(([k, v]) => [
@@ -186,13 +189,13 @@ test.describe('口座と団体の様子ごと（手元のエミュレーター�
     );
   /** 団体を作って団体IDを返す */
   async function 団体を作る(帳面) {
-    const 番号 = String(Math.floor(1e5 + 9e5 * Math.random()));
-    await 送る(`${帳面の根}/group_accounts/${番号}`, { fields: 欄に({ id: 番号, ...帳面 }) }, 'PATCH');
-    await 送る(`${帳面の根}/groups/${番号}`, { fields: 欄に({ groupName: '検査の部' }) }, 'PATCH');
+    const 番号 = await 空いている団体ID();
+    await 送る(`${文書の根}/group_accounts/${番号}`, { fields: 欄に({ id: 番号, ...帳面 }) }, 'PATCH');
+    await 送る(`${文書の根}/groups/${番号}`, { fields: 欄に({ groupName: '検査の部' }) }, 'PATCH');
     return 番号;
   }
   const 帳面を読む = async (番号) => {
-    const { fields } = await 送る(`${帳面の根}/group_accounts/${番号}`, null, 'GET');
+    const { fields } = await 送る(`${文書の根}/group_accounts/${番号}`, null, 'GET');
     return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.stringValue ?? v.booleanValue]));
   };
 

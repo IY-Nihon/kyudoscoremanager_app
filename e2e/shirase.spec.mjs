@@ -30,11 +30,11 @@ import {
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { リンクを作る, 共有の荷を組む, 共有の種を作る } from '../src/liveShare.js';
-import { 検査の団体を作る, 管理, 文書の根 } from './emu-dantai.mjs';
+import { 検査の団体を作る, 管理, 文書の根, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
-test.skip(process.env.FB_EMULATOR !== '1', '団体を作るので、手元のエミュレーターだけで流す');
+test.skip(!管理で書ける, 管理が要る訳);
 
 const 時 = 60 * 60 * 1000;
 const 見出し = { 'access-control-allow-origin': '*' };
@@ -584,6 +584,7 @@ test('お知らせ：配信なしのお知らせが窓に混ざり、チェッ�
 });
 
 test('画面ごとの回数：タブを回って裏に回ると、団体と回数だけが 1 回届く', async ({ page }) => {
+  test.skip(process.env.FB_EMULATOR !== '1', '届いた数は、手元の中継の代わりからしか読めない');
   test.setTimeout(180_000);
   await 印を決める(page);
   const 団体 = await 新しい団体で入る(page);

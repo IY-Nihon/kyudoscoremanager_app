@@ -15,7 +15,7 @@ import {
   個人で入る,
   残った端末を閉じる,
 } from './helpers.mjs';
-import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
+import { 文書の根, 管理, 検査の団体を作る, 名簿で引く, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
@@ -185,7 +185,7 @@ test.describe('部員0人の団体', () => {
 });
 
 test('登録すると名簿に入り、記録画面で案内が始まる', async ({ page }, 情報) => {
-  test.skip(process.env.FB_EMULATOR !== '1', '団体を作るのでエミュレーターでだけ流す');
+  test.skip(!管理で書ける, 管理が要る訳);
   const 団体 = await 検査の団体を作る('meibo');
   await AIを差し替える(page, []);
   // 案内は見る。開き直したときのお知らせだけ止める
@@ -218,7 +218,7 @@ test('登録すると名簿に入り、記録画面で案内が始まる', async
 });
 
 test('部員0人のうちに案内を見終えた人には、登録のあと案内をもう一度出さない', async ({ page }) => {
-  test.skip(process.env.FB_EMULATOR !== '1', '団体を作るのでエミュレーターでだけ流す');
+  test.skip(!管理で書ける, 管理が要る訳);
   const 団体 = await 検査の団体を作る('meibo2');
   await AIを差し替える(page, []);
   await page.addInitScript((版) => localStorage.setItem('whatsNewDismissedVersion', 版), お知らせの版);
@@ -250,7 +250,7 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
   page,
   context,
 }) => {
-  test.skip(process.env.FB_EMULATOR !== '1', '団体を作るのでエミュレーターでだけ流す');
+  test.skip(!管理で書ける, 管理が要る訳);
   const 団体 = await 検査の団体を作る('meibo3');
   await 案内を止める(page);
   let 回 = 0;
@@ -392,7 +392,7 @@ test('連打・途中でやめる・読めないファイル・電波切れで�
 test('運営の役の人が合言葉なしで登録しても、全員に個人ID が付き、団体の端末にもすぐ出る', async ({
   browser,
 }, 情報) => {
-  test.skip(process.env.FB_EMULATOR !== '1', '役を直に書くのでエミュレーターでだけ流す');
+  test.skip(!管理で書ける, 管理が要る訳);
   test.setTimeout(240_000);
   const 団体 = await 検査の団体を作る('meibo4');
   const 数える = async (集まり) =>

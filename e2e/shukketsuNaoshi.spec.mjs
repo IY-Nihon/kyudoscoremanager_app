@@ -14,7 +14,10 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   管理者の窓で入る,
+  お試しに入る,
+  お試しで管理者モードにする,
 } from './helpers.mjs';
+import { 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 import { setDoc, req, fromFields, 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -24,19 +27,13 @@ const 管理者モードにする = async (page) => {
   await page.getByRole('switch', { name: '管理者モード' }).click();
 };
 const お試しで出欠を開く = async (page, { 管理者 }) => {
-  await 案内を止める(page);
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click();
-  await page.getByText('高校', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
-  if (管理者) await 管理者モードにする(page);
+  await お試しに入る(page, '高校');
+  if (管理者) await お試しで管理者モードにする(page);
   await page.getByRole('tab', { name: '出欠' }).click();
   await page.getByText('年度', { exact: true }).click();
-  await page
-    .getByText(/^\d+\/\d+$/)
-    .first()
-    .click();
+  const 分数 = page.getByText(/^\d+\/\d+$/).first();
+  await expect(分数).not.toHaveText(/\/0$/, { timeout: 60_000 }); // 練習日が届くまで（本物の雲のとき）
+  await 分数.click();
   return page.getByRole('dialog', { name: /の出欠$/ });
 };
 /** 団体 100008 に管理者モードで入り、出欠の画面で、その名前の人の窓を開く */
@@ -121,7 +118,7 @@ test('お試し：オフラインの間は直さず、わけを窓の手前に�
 });
 
 test('欠席の人を直すと雲に届く。2 台で同時に別の人を直しても両方残る', async ({ page, browser }, 情報) => {
-  test.skip(process.env.FB_EMULATOR !== '1', '管理の資格で雲へ直に書くので、手元のエミュレーターだけで流す');
+  test.skip(!管理で書ける, 管理が要る訳);
   test.setTimeout(180_000);
   const 事業 = 'kyudoscoremanager-stg';
   const 団体 = '100008';

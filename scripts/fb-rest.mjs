@@ -318,7 +318,7 @@ export async function 検証環境で登録のリンクを作る(メール, 戻�
 }
 
 /** 検証環境だけ。Firebase CLI の権限で取る通行証（決まりを通らない。台帳の外の片付けに使う） */
-async function 検証環境の通行証() {
+export async function 検証環境の通行証() {
   const os = await import('node:os');
   const path = await import('node:path');
   const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');

@@ -9,7 +9,7 @@
  * 打つだけで保存はしない（団体には書き込まない扱い）。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, お試しに入る } from './helpers.mjs';
 
 test.use({ storageState: 'e2e/.auth/100001.json' });
 
@@ -40,12 +40,7 @@ test.describe('空白や日付の書き方が違っても当たる', () => {
   // 12/31：言葉の後ろに空白が付くと 0 件、「山田太郎」で「山田 太郎」が出ない、「4/5」で「04/05」の記録が出なかった
   //（src/kensaku.js）。お試しの架空の部で見る
   test('履歴とメンバーの検索', async ({ page }) => {
-    await 案内を止める(page);
-    await page.goto('/');
-    await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-    await page.getByText('大学', { exact: true }).click();
-    await page.getByTestId('お試しを始める').click();
-    await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+    await お試しに入る(page, '大学');
 
     await page.getByRole('tab', { name: '履歴' }).click();
     const 日付の字 = page.getByText(/^\d{4}\/\d{2}\/\d{2}/);

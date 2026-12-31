@@ -3,16 +3,13 @@
  * お試しの部で見る（雲へ通信しない）
  */
 import { test, expect } from '@playwright/test';
+import { お試しに入る, お試しで管理者モードにする } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const 開く = async (page, 大きさ, タブ, 題) => {
   await page.setViewportSize(大きさ);
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click();
-  await page.getByText('大学', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 40_000 });
+  await お試しに入る(page, '大学');
   await page.getByRole('tab', { name: タブ }).click();
   await expect(page.getByText(題, { exact: true })).toBeVisible({ timeout: 20_000 });
 };
@@ -121,7 +118,7 @@ for (const [タブ, 題, 欄] of [
 // 途中交代があると計の欄が広がる。前は外側の箱が昔の幅のままで、左右が空いていても表の端が隠れていた（12/30）
 test('履歴の横並び：途中交代で計の欄が広がっても、入る画面では表が全部見える', async ({ page }) => {
   await 開く(page, { width: 1000, height: 763 }, '設定', '管理者モード');
-  await page.getByLabel('管理者モード').click();
+  await お試しで管理者モードにする(page);
   await page.getByRole('tab', { name: '履歴' }).click();
   await page.getByText('13人').first().click();
   await page.getByRole('button', { name: '記録の道具' }).click();

@@ -6,23 +6,22 @@
  * お試しモード（アカウントなし）で見る。雲には書かない
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める } from './helpers.mjs';
+import { 案内を止める, お試しに入る as 部に入る } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function お試しに入る(page) {
-  await 案内を止める(page);
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-  await page.getByText('大学', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  // 使い方の案内は窓として伝わり、手順が替わるたびに焦点が移って題を読む（2026-12-31）
-  const 案内 = page.getByRole('dialog', { name: /^使い方の案内 1 \/ \d+ ようこそ$/ });
-  await expect(案内).toBeFocused({ timeout: 60_000 });
-  await page.getByText('次へ', { exact: true }).click();
-  await expect(page.getByRole('dialog', { name: /^使い方の案内 2 \/ / })).toBeFocused({ timeout: 10_000 });
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
-  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
+  await 部に入る(page, '大学', {
+    // 使い方の案内は窓として伝わり、手順が替わるたびに焦点が移って題を読む（2026-12-31）
+    案内を見る: async () => {
+      const 案内 = page.getByRole('dialog', { name: /^使い方の案内 1 \/ \d+ ようこそ$/ });
+      await expect(案内).toBeFocused({ timeout: 60_000 });
+      await page.getByText('次へ', { exact: true }).click();
+      await expect(page.getByRole('dialog', { name: /^使い方の案内 2 \/ / })).toBeFocused({
+        timeout: 10_000,
+      });
+    },
+  });
 }
 
 /** いま見えている所の、役割の無い押す所・名前の無い押す所・押す所の中の押す所 */

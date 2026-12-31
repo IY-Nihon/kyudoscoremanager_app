@@ -492,3 +492,66 @@ export async function 低い画面でも収まるか(page, 窓, 下のボタン)
   await page.setViewportSize(元);
   await page.waitForTimeout(300);
 }
+
+/**
+ * お試しモードに入る（架空の部。雲へ通信しない）。npm run e2e:stg のとき（STG_KANRI=1）は、同じ中身の本物の団体を
+ * 検証環境に作ってログインする（2027-01-01 本人「お試しモードではなくちゃんと検証環境で確認して」。e2e/honmono-no-bu.mjs）
+ * @param {'高校'|'大学'} [種類]
+ * @param {{ 時?: Date, 案内を見る?: (page) => Promise<void> }} [足す] 時：画面の時計を替えたときの時刻
+ */
+export async function お試しに入る(page, 種類 = '大学', { 時, 案内を見る } = {}) {
+  await 案内を止める(page);
+  if (process.env.STG_KANRI === '1') {
+    const [{ 本物の部 }, { 検証のパスワード }] = await Promise.all([
+      import('./honmono-no-bu.mjs'),
+      import('../scripts/fb-rest.mjs'),
+    ]);
+    const 団体 = await 本物の部(種類, 時);
+    // お試しだけ初めから入っている設定（src/useScoreStore.js。矢所の記録・的の種類）をそろえる
+    await page.addInitScript(() => {
+      const 鍵 = 'archery-score-storage';
+      if (localStorage.getItem(鍵)) return;
+      const state = { enableArrowLocation: true, arrowTargetType: 'hoshi36' };
+      localStorage.setItem(鍵, JSON.stringify({ state, version: 0 }));
+    });
+    await page.goto('/');
+    await 画面が出るまで待つ(page);
+    await 入り口が決まるまで待つ(page);
+    await 団体で入る(page, 団体, 検証のパスワード());
+    // お試しは入ったときに中身がそろっている。本物は雲から届くのを待つ（控えは古い記録を省くので、数では決められない。
+    // 1 秒おいて記録が増えなくなるまで）
+    let 前の数 = -1;
+    await こうなるまで待つ(
+      async () => {
+        const [人, 記録] = await page.evaluate(() => {
+          const 字 = globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage');
+          const s = JSON.parse(字 || '{}').state || {};
+          return [(s.members || []).length, (s.sessions || []).length];
+        });
+        const そろった = 人 >= 40 && 記録 > 20 && 記録 === 前の数;
+        前の数 = 記録;
+        if (!そろった) await page.waitForTimeout(1_000);
+        return そろった;
+      },
+      (そろった) => そろった,
+      60_000
+    );
+    return;
+  }
+  await page.goto('/');
+  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
+  await page.getByText(種類, { exact: true }).click();
+  await page.getByTestId('お試しを始める').click();
+  if (案内を見る) await 案内を見る(page);
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
+}
+
+/** 設定で管理者モードにする。お試しは合言葉を聞かない。本物の団体（npm run e2e:stg）では窓で入る */
+export async function お試しで管理者モードにする(page) {
+  await page.getByRole('tab', { name: '設定' }).click();
+  await page.getByRole('switch', { name: '管理者モード' }).click();
+  if (process.env.STG_KANRI !== '1') return;
+  const { 検証のパスワード } = await import('../scripts/fb-rest.mjs');
+  await 管理者の窓で入る(page, 検証のパスワード());
+}

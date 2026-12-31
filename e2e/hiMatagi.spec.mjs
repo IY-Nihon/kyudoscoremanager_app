@@ -8,18 +8,13 @@
  * 年度が替わると、新しく保存した記録が履歴に出なかった。時計を進めて見る。お試しの架空の部を使う。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める } from './helpers.mjs';
+import { お試しに入る as 部に入る } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function お試しに入る(page, 時) {
   await page.clock.install({ time: 時 });
-  await 案内を止める(page);
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-  await page.getByText('大学', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+  await 部に入る(page, '大学', { 時 });
 }
 /** 時計を進めて、裏に回していたアプリに戻る */
 async function 進める(page, 時) {
@@ -180,6 +175,7 @@ test('出欠：今日の練習日は、記録が入るまで欠席に数えな�
   const 分数 = () => page.getByText(/^\d+\/\d+$/).locator('visible=true');
   await page.getByRole('tab', { name: '出欠' }).click();
   await expect(分数().first()).toBeVisible();
+  await expect(分数().first()).not.toHaveText(/\/0$/, { timeout: 60_000 }); // 練習日が届くまで（本物の雲のとき）
   const 前の分母 = Number((await 分数().first().innerText()).split('/')[1]);
   const 練習日にする = async (日) => {
     await page.getByText('練習日設定', { exact: true }).click();

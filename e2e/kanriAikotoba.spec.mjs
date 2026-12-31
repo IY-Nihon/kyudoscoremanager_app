@@ -12,11 +12,11 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
-import { 検証のパスワード } from '../scripts/fb-rest.mjs';
-import { 検査の団体を作る } from './emu-dantai.mjs';
+import { listAll, 検証のパスワード } from '../scripts/fb-rest.mjs';
+import { 検査の団体を作る, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 const ログインの字 = 検証のパスワード();
-test.skip(process.env.FB_EMULATOR !== '1', '毎回団体を作るので、手元のエミュレーターだけで流す');
+test.skip(!管理で書ける, 管理が要る訳);
 
 const 撮る = async (page, 名, 情報) => {
   if (!process.env.SHOT_DIR) return;
@@ -139,20 +139,12 @@ test('管理者の合言葉：初めて作り、入り、変える', async ({ pa
   );
 
   // 管理者モードでログアウトすると、中継の「管理者」の印も消える（11/19 の見直し：印は口座ごとで、残すと同じ団体の
-  // アカウントで入っているほかの端末にも 12 時間効いたままだった）。印はエミュレーターを管理の資格で読んで数える
-  const 印の数 = async () => {
-    const 返り = await fetch(
-      'https://firestore.googleapis.com/v1/projects/kyudoscoremanager-stg/databases/(default)/documents/admin_sessions?pageSize=300',
-      { headers: { Authorization: 'Bearer owner' } }
-    );
-    const 中身 = await 返り.json();
-    return (中身.documents || []).filter((文書) =>
-      文書.name
-        .split('/')
-        .pop()
-        .startsWith(団体 + '_')
+  // アカウントで入っているほかの端末にも 12 時間効いたままだった）。印は管理の資格で読んで数える（検証環境には 300 件より
+  // 多く溜まっているので、続きの頁まで読む）
+  const 印の数 = async () =>
+    (await listAll('kyudoscoremanager-stg', '/admin_sessions', 'owner', ['__name__'])).filter((文書) =>
+      文書.id.startsWith(団体 + '_')
     ).length;
-  };
   await 切り替える();
   await expect(page.getByLabel('管理者の合言葉')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('管理者の合言葉').fill('yumi-2028');

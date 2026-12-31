@@ -6,19 +6,9 @@
  * お試しモード（アカウントなし）で見る。雲には書かない
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める } from './helpers.mjs';
+import { お試しに入る } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
-
-async function お試しに入る(page) {
-  await 案内を止める(page);
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-  await page.getByText('大学', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
-  await expect(page.getByText('ようこそ', { exact: true })).toHaveCount(0);
-}
 
 /** 部品が、画面の中に全部見えているか */
 async function 画面の中か(page, 部品, 名) {

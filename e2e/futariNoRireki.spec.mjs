@@ -1,7 +1,8 @@
 /**
  * 同じ記録を 2 台で同時に直す（2027-01-01）。
  *
- *   npm run e2e:emu -- e2e/futariNoRireki.spec.mjs --project=スマホ
+ *   npm run e2e:emu -- e2e/futariNoRireki.spec.mjs --project=スマホ      （手元のエミュレーター）
+ *   npm run e2e:stg -- e2e/futariNoRireki.spec.mjs --project=iPhone      （検証環境の本物の雲）
  *
  * 前は射手の一覧を丸ごと送っていて、履歴の詳細で 2 台が続けて押すと、あとから届いたほうの ○× だけが残った。
  * いまは雲の射手を読み、直した分だけを重ねて書く（src/storeShared.js の 直した項目を送る）。取引と決まりは、
@@ -18,12 +19,9 @@ import {
   管理者の窓で入る,
 } from './helpers.mjs';
 import { 検証のパスワード, toFields, fromFields } from '../scripts/fb-rest.mjs';
-import { 検査の団体を作る, 文書の根, 管理 } from './emu-dantai.mjs';
+import { 検査の団体を作る, 文書の根, 管理, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
-test.skip(
-  process.env.FB_EMULATOR !== '1',
-  '管理の資格（エミュレーターだけの Bearer owner）で団体を作るので、手元のエミュレーターだけで流す'
-);
+test.skip(!管理で書ける, 管理が要る訳);
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const 合言葉 = 検証のパスワード();
@@ -35,7 +33,7 @@ const 雲の記録 = async (団体, 置き場) => {
 };
 const 雲の印 = async (団体) => ((await 雲の記録(団体))?.archers || []).map((射手) => 射手.marks.join('|'));
 
-async function 記録を置く(団体) {
+async function 記録を置く(団体, { 日 = new Date(), 置き場 = 'sessions' } = {}) {
   const 射手 = (番) => ({
     id: `futari-${番}`,
     name: `二台${番}`,
@@ -49,7 +47,7 @@ async function 記録を置く(団体) {
     id: 'futari-no-rireki',
     title: 題,
     note: '',
-    date: new Date(),
+    date: 日,
     shotCount: 4,
     archers: [射手(1), 射手(2)],
     archerNames: ['二台1', '二台2'],
@@ -57,8 +55,9 @@ async function 記録を置く(団体) {
     includeInStats: false,
     syncStatus: '同期済み',
     lastModified: new Date(),
+    ...(置き場 === 'trash' ? { deletedAt: new Date() } : {}),
   };
-  const 返り = await fetch(記録の場所(団体), {
+  const 返り = await fetch(記録の場所(団体, 置き場), {
     method: 'PATCH',
     headers: 管理,
     body: JSON.stringify({ fields: toFields(中身) }),
@@ -66,8 +65,8 @@ async function 記録を置く(団体) {
   expect(返り.ok, '記録を置けない').toBe(true);
 }
 
-/** 管理者モードにして、置いた記録の詳細を開く */
-async function 詳細を開く(page, 団体) {
+/** 団体に入り、管理者モードにして、履歴を開く */
+async function 履歴を開く(page, 団体) {
   await 案内を止める(page);
   await page.goto('/');
   await 画面が出るまで待つ(page);
@@ -77,8 +76,15 @@ async function 詳細を開く(page, 団体) {
   await page.getByRole('switch', { name: '管理者モード' }).click();
   await 管理者の窓で入る(page, 合言葉);
   await page.getByRole('tab', { name: '履歴' }).click();
+}
+/** 履歴の一覧から、置いた記録の詳細を開く */
+async function 記録へ(page) {
   await page.getByText(`[${題}]`, { exact: false }).first().click({ timeout: 30_000 });
   await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
+}
+async function 詳細を開く(page, 団体) {
+  await 履歴を開く(page, 団体);
+  await 記録へ(page);
 }
 /** ○× のマス。読み上げの名前は「1立目 大前 二台1 3射目 未記入」の形 */
 const マス = (page, 人, 射) =>
@@ -183,3 +189,204 @@ test('圏外で消した記録を、もう 1 台が直していたら、直し�
     await 別の端末.close();
   }
 });
+
+// ここから下は、消す・戻すが 2 台で重なる場面（2027-01-01。src/storeUtsushi.js）。npm run e2e:stg なら検証環境の本物の雲で通す
+
+/** 端末の控えにある、その記録の置き場（無ければ「無い」）と、まだ送れていないか */
+const 手元 = (page, id = 'futari-no-rireki') =>
+  page.evaluate((探す) => {
+    const s =
+      JSON.parse((globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}')
+        .state || {};
+    const 在る = (置き場) => (s[置き場] || []).find((x) => x && x.id === 探す);
+    const 記録 = 在る('sessions') || 在る('trash');
+    if (!記録) return '無い';
+    return (在る('sessions') ? '履歴' : 'ゴミ箱') + (記録.syncStatus === '未同期' ? '・未同期' : '');
+  }, id);
+async function 一覧へ(page) {
+  for (let 回 = 0; 回 < 3; 回++) {
+    if (await page.getByText('過去の記録表', { exact: true }).isVisible()) return;
+    const 戻る = page.getByText('戻る', { exact: true }).first();
+    if (await 戻る.isVisible()) await 戻る.click();
+    await page.waitForTimeout(700);
+  }
+}
+/** 40 日前の記録が出るよう、履歴の月を選ぶ */
+async function 履歴の月を選ぶ(page) {
+  const 日 = new Date(Date.now() - 40 * 24 * 3600 * 1000);
+  await page
+    .getByText(`${String(日.getMonth() + 1).padStart(2, '0')}月`, { exact: true })
+    .first()
+    .click({ timeout: 20_000 });
+}
+async function 消す(page) {
+  await page.getByRole('button', { name: 'この記録を削除' }).click();
+  await page.getByText('移動する', { exact: true }).click();
+  await expect.poll(() => 手元(page), { timeout: 10_000 }).toMatch(/^ゴミ箱/);
+}
+async function ゴミ箱の記録へ(page, id = 'futari-no-rireki') {
+  await 一覧へ(page);
+  await page.getByRole('button', { name: 'ゴミ箱を開く' }).click();
+  await page.getByTestId(`ゴミ箱の記録-${id}`).click({ timeout: 20_000 });
+}
+async function 戻す(page, id) {
+  await ゴミ箱の記録へ(page, id);
+  await page.getByRole('button', { name: 'この記録を復元する' }).click();
+  await expect.poll(() => 手元(page, id), { timeout: 10_000 }).toMatch(/^履歴/);
+  await 一覧へ(page);
+}
+async function 完全に消す(page) {
+  await ゴミ箱の記録へ(page);
+  await page.getByRole('button', { name: 'この記録を完全に削除する' }).click();
+  await expect(page.getByText('完全に削除', { exact: true }).first()).toBeVisible();
+  await page.getByText('削除', { exact: true }).last().click();
+  await expect.poll(() => 手元(page), { timeout: 10_000 }).toBe('無い');
+}
+async function 圏外にする(場, page) {
+  await 場.setOffline(true);
+  await expect(page.getByText('オフラインモード', { exact: true })).toBeVisible({ timeout: 15_000 });
+}
+/** 雲と 2 台がその姿に落ち着き、少し待っても変わらないこと */
+async function 落ち着く(団体, 端末たち, 置き場, 印) {
+  const 今 = async () => ({
+    履歴: (await 雲の記録(団体, 'sessions'))?.archers.map((射手) => 射手.marks.join('|')) || null,
+    ゴミ箱: (await 雲の記録(団体, 'trash'))?.archers.map((射手) => 射手.marks.join('|')) || null,
+    手元: await Promise.all(端末たち.map((page) => 手元(page))),
+  });
+  const 望み = {
+    履歴: 置き場 === '履歴' ? 印 : null,
+    ゴミ箱: 置き場 === 'ゴミ箱' ? 印 : null,
+    手元: 端末たち.map(() => 置き場),
+  };
+  await expect.poll(今, { timeout: 45_000 }).toEqual(望み);
+  await 端末たち[0].waitForTimeout(6_000);
+  expect(await 今(), 'いったん落ち着いたあとに変わった').toEqual(望み);
+}
+
+/** 2 台を開いて流す検査。甲だけ圏外にできる */
+const 二台で = (名, 手, { 圏外も = true, ...置き方 } = {}) =>
+  test(名, async ({ page: 甲, context: 甲の場, browser, browserName }, 情報) => {
+    test.skip(
+      圏外も && browserName !== 'webkit',
+      'オフラインは WebKit でだけ作れる（e2e/offlineEdit.spec.mjs）'
+    );
+    test.setTimeout(240_000);
+    const 団体 = await 検査の団体を作る('futari');
+    await 記録を置く(団体, 置き方);
+    const 乙の場 = await browser.newContext({
+      ...情報.project.use,
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      const 乙 = await 乙の場.newPage();
+      await Promise.all([履歴を開く(甲, 団体), 履歴を開く(乙, 団体)]);
+      await 手({ 団体, 甲, 乙, 甲の場 });
+    } finally {
+      await 乙の場.close();
+    }
+  });
+
+二台で(
+  'ほかの端末が完全に消した記録を、圏外だった端末があとから消しても、ゴミ箱に戻らない',
+  async ({ 団体, 甲, 乙, 甲の場 }) => {
+    await Promise.all([記録へ(甲), 記録へ(乙)]);
+    await 圏外にする(甲の場, 甲);
+    await 消す(乙);
+    await 完全に消す(乙);
+    await expect.poll(() => 雲の記録(団体, 'trash'), { timeout: 20_000 }).toBeNull();
+    await 消す(甲);
+    expect(await 手元(甲)).toBe('ゴミ箱・未同期');
+    await 甲の場.setOffline(false);
+    await 落ち着く(団体, [甲, 乙], '無い');
+  }
+);
+
+二台で(
+  '閉じているあいだに完全に消された古い記録が残っていて、それを消しても、ゴミ箱に戻らない',
+  async ({ 団体, 甲, 乙, 甲の場 }) => {
+    await expect.poll(() => 手元(甲), { timeout: 30_000 }).toBe('履歴');
+    await 甲.waitForTimeout(3_000); // 端末の控えに書き終わるまで
+    await 甲.close();
+    await 履歴の月を選ぶ(乙);
+    await 記録へ(乙);
+    await 消す(乙);
+    await 完全に消す(乙);
+    await expect.poll(() => 雲の記録(団体, 'trash'), { timeout: 20_000 }).toBeNull();
+    const 開き直し = await 甲の場.newPage();
+    await 案内を止める(開き直し);
+    await 開き直し.goto('/');
+    await 画面が出るまで待つ(開き直し);
+    await 入り口が決まるまで待つ(開き直し);
+    await 開き直し.waitForTimeout(6_000);
+    // 残っていれば（30 日より前の記録は、全件のそろえ直しまで残る）、それを消す
+    const 残っていた = (await 手元(開き直し)) !== '無い';
+    test
+      .info()
+      .annotations.push({ type: '開き直したとき', description: 残っていた ? '残っていた' : '消えていた' });
+    if (残っていた) {
+      await 開き直し.getByRole('tab', { name: '履歴' }).click();
+      await 履歴の月を選ぶ(開き直し);
+      await 記録へ(開き直し);
+      await 消す(開き直し);
+    }
+    await 落ち着く(団体, [開き直し, 乙], '無い');
+  },
+  { 圏外も: false, 日: new Date(Date.now() - 40 * 24 * 3600 * 1000) }
+);
+
+二台で('圏外で続けて消す・戻すを繰り返しても、つながったあと記録が残る', async ({ 団体, 甲, 乙, 甲の場 }) => {
+  await Promise.all([記録へ(甲), 記録へ(乙)]);
+  await 圏外にする(甲の場, 甲);
+  await 甲.getByRole('button', { name: 'この記録を削除' }).click();
+  await 甲.getByText('移動する', { exact: true }).dblclick(); // 続けて 2 度押す
+  await 戻す(甲);
+  await 記録へ(甲);
+  await 消す(甲);
+  await 戻す(甲);
+  await マス(乙, 2, 4).click(); // そのあいだに、もう 1 台が直す
+  await expect.poll(() => 雲の印(団体), { timeout: 20_000 }).toEqual(['|||', '|||○']);
+  await 甲の場.setOffline(false);
+  await 落ち着く(団体, [甲, 乙], '履歴', ['|||', '|||○']);
+});
+
+二台で(
+  '消すのと直すのがほぼ同時でも、記録は履歴に戻らず、直した ○× はゴミ箱の記録に入る',
+  async ({ 団体, 甲, 乙 }) => {
+    await Promise.all([記録へ(甲), 記録へ(乙)]);
+    await 甲.getByRole('button', { name: 'この記録を削除' }).click();
+    await Promise.all([甲.getByText('移動する', { exact: true }).click(), マス(乙, 1, 2).click()]);
+    await 落ち着く(団体, [甲, 乙], 'ゴミ箱', ['|○||', '|||']);
+  },
+  { 圏外も: false }
+);
+
+二台で(
+  '圏外で戻した記録を、ほかの端末が先に戻して直していたら、直したほうが残る',
+  async ({ 団体, 甲, 乙, 甲の場 }) => {
+    await expect.poll(() => 手元(甲), { timeout: 30_000 }).toBe('ゴミ箱');
+    await 圏外にする(甲の場, 甲);
+    await 戻す(乙);
+    await 記録へ(乙);
+    await マス(乙, 1, 1).click();
+    await マス(乙, 2, 2).click();
+    await expect.poll(() => 雲の印(団体), { timeout: 20_000 }).toEqual(['○|||', '|○||']);
+    await 戻す(甲);
+    expect(await 手元(甲)).toBe('履歴・未同期');
+    await 甲の場.setOffline(false);
+    await 落ち着く(団体, [甲, 乙], '履歴', ['○|||', '|○||']);
+  },
+  { 置き場: 'trash' }
+);
+
+二台で(
+  '圏外で消して、ゴミ箱からも完全に消すと、つながったあと、どこからも消える',
+  async ({ 団体, 甲, 乙, 甲の場 }) => {
+    await 記録へ(甲);
+    await 圏外にする(甲の場, 甲);
+    await 消す(甲);
+    await 完全に消す(甲);
+    expect(await 雲の記録(団体), '圏外なので、雲にはまだある').not.toBeNull();
+    await 甲の場.setOffline(false);
+    await 落ち着く(団体, [甲, 乙], '無い');
+  }
+);

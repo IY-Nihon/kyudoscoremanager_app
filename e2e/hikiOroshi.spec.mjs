@@ -2,7 +2,7 @@
 // 「離すと更新」が出て、雲から取り直す。指の出来事は TouchEvent を一覧の DOM へ直に送る
 //（Playwright には指で引く操作が無い）。パソコンは指が無いので流さない
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, お試しに入る } from './helpers.mjs';
 
 test.use({ storageState: 'e2e/.auth/100003.json' });
 
@@ -137,12 +137,7 @@ test.describe('一覧が作り直されたあと', () => {
   // 引いても何も起きなくなっていた（2026-12-31）
   test('記録を開いて戻ったあとも、引いて更新が効く', async ({ page }, 情報) => {
     test.skip(情報.project.name === 'パソコン', 'パソコンには指が無い');
-    await 案内を止める(page);
-    await page.goto('/');
-    await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-    await page.getByText('高校', { exact: true }).click();
-    await page.getByTestId('お試しを始める').click();
-    await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+    await お試しに入る(page, '高校');
     await page.getByRole('tab', { name: '履歴' }).click();
     const 回数 = () => page.evaluate(() => globalThis.__引いて更新した回数 || 0);
     const 一覧 = page.getByTestId('履歴の一覧');

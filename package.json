@@ -19,6 +19,7 @@
     "build:emu": "node scripts/build-stg.mjs --emu",
     "emu:seed": "firebase emulators:exec --project kyudoscoremanager-stg --only auth,firestore,database --export-on-exit e2e/.emu-data \"node scripts/emu-seed.mjs\"",
     "e2e:emu": "node scripts/e2e-emu.mjs",
+    "e2e:stg": "node scripts/e2e-stg.mjs",
     "deploy:rules:stg": "node scripts/database-rules.mjs --check && node scripts/kimari-sashikomi.mjs && firebase deploy --config firebase.kimari.json --only database,firestore:rules --project kyudoscoremanager-stg",
     "ops:check": "node scripts/check-release-state.mjs prod",
     "ops:audit": "node scripts/audit-prod-data.mjs prod",

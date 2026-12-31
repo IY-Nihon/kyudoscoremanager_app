@@ -10,13 +10,11 @@
  */
 import { test, expect } from '@playwright/test';
 import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
+import { 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 import { setDoc, 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 const 団体 = '100008';
-test.skip(
-  process.env.FB_EMULATOR !== '1',
-  '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
-);
+test.skip(!管理で書ける, 管理が要る訳);
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test('前の年度には今の 1 年生が出ず、去年の記録がある留年した人と上級生は出る', async ({ page }) => {

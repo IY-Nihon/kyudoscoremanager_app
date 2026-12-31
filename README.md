@@ -290,6 +290,7 @@ npm test        # 型（tsconfig.check.json）・未定義の名前・単体（n
 npm run lint    # src・App.js・e2e・scripts・test の全部
 npm run test:rules  # 決まり（firestore.rules・database.rules.json）を模擬環境で（firebase emulators:exec。Java が要る）
 npm run build:emu   # 手元のエミュレーターにつなぐ束（dist-emu）
+npm run e2e:stg -- e2e/kesuMae.spec.mjs --project=スマホ   # お試しモードとエミュレーター専用の検査を、検証環境に本物の団体を作って流す（終わると消す。firebase login が要る。先に BUILD_OUT=dist-stg-e2e npm run build:stg）
 npm run e2e:emu -- --project=スマホ   # それで E2E。検証環境の枠を使わない。遅れが無いので、時間の兼ね合いの不具合も出やすい
 ```
 

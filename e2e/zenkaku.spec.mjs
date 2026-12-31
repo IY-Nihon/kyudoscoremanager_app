@@ -8,7 +8,7 @@
  * 日本語入力の組み立ては Chromium の口（Input.imeSetComposition）で起こす。iPhone（WebKit）では 1 字ずつ打つだけ。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める } from './helpers.mjs';
+import { 案内を止める, お試しに入る } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -48,12 +48,7 @@ test('個人ID：全角・小文字で打っても二重に入らず、欄を離
 });
 
 test('最低射数・弓力・射数：全角の数字がそのまま使える', async ({ page }) => {
-  await 案内を止める(page);
-  await page.goto('/');
-  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
-  await page.getByText('大学', { exact: true }).click();
-  await page.getByTestId('お試しを始める').click();
-  await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+  await お試しに入る(page, '大学');
 
   await page.getByRole('tab', { name: '分析' }).click();
   const 最低 = page.getByLabel('ランキング対象の最低射数', { exact: true });

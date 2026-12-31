@@ -22,14 +22,11 @@ import {
   残った端末を閉じる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
-import { 文書の根, 管理, 検査の団体を作る, 名簿で引く } from './emu-dantai.mjs';
+import { 文書の根, 管理, 検査の団体を作る, 名簿で引く, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 test.afterEach(({ browser, page }) => 残った端末を閉じる(browser, page));
 
-test.skip(
-  process.env.FB_EMULATOR !== '1',
-  '管理の資格（エミュレーターだけの Bearer owner）で雲へ直に書くので、手元のエミュレーターだけで流す'
-);
+test.skip(!管理で書ける, 管理が要る訳);
 
 /** エミュレーターの団体を管理の資格で読む（e2e/emu-fetch.mjs が手元へ向ける） */
 const 読む = async (団体, 道 = '') =>

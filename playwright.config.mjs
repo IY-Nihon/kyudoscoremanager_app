@@ -17,6 +17,8 @@
 import { defineConfig, devices } from '@playwright/test';
 // 手元のエミュレーターで流すとき（npm run e2e:emu）は、検査の側の問い合わせも手元へ向ける（e2e/emu-fetch.mjs）
 if (process.env.FB_EMULATOR === '1') await import('./e2e/emu-fetch.mjs');
+// 検証環境に検査の団体を作って流すとき（npm run e2e:stg。e2e/stg-kanri.mjs）
+else if (process.env.STG_KANRI === '1') await import('./e2e/stg-kanri.mjs');
 
 // 港と配り元は環境変数で差し替えられる。検査を流している最中に、
 // 別の束を別の港で試したいときに使う（既定はこれまでと同じ）。
