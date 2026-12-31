@@ -2,7 +2,7 @@
 
 const { 色 } = require('./iro.js');
 const React = require('react');
-const { 変えた項目だけ } = require('./kawattaKoumoku');
+const { 変えた項目だけ, 出欠を重ねる, タグを重ねる } = require('./kawattaKoumoku');
 const { HiroiSwitch } = require('./HiroiSwitch');
 const { View, Modal, StyleSheet, Text, TouchableOpacity, TextInput, ScrollView, Alert } = require('./rn');
 const { IS_IOS } = require('./IS_WEB');
@@ -36,6 +36,10 @@ function 記録に出た部員のid(session, allMembers) {
   });
   return [...出];
 }
+
+/** 記録のタグを、整えて重なりを除いた一覧で返す */
+const 整えたタグたち = (session) =>
+  Array.from(new Set(((session && session.tags) || []).map(normalizeTag).filter(Boolean)));
 
 /** 出欠の 4 つの状態の、札の字と色（並びは札の並び） */
 const 出欠の見た目 = {
@@ -103,7 +107,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
       // そのまま置くと切りに見え、ほかを直して保存しただけで統計から外れた
       統計に入れるを置く(session.includeInStats !== false);
       日付を置く(new Date(session.date));
-      タグたちを置く(Array.from(new Set((session.tags || []).map(normalizeTag).filter(Boolean))));
+      タグたちを置く(整えたタグたち(session));
       // 出欠がまだ無い記録は、記録に出ている人を出席にしておく
       const 出欠 = session.attendance ? Object.assign({}, session.attendance) : {};
       if (session.archers && Object.keys(出欠).length === 0) {
@@ -117,7 +121,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
         shotCount: session.shotCount || 8,
         includeInStats: session.includeInStats !== false,
         date: new Date(session.date).getTime(),
-        tags: Array.from(new Set((session.tags || []).map(normalizeTag).filter(Boolean))),
+        tags: 整えたタグたち(session),
         // 出欠は記録に入っていた値と比べる。まだ無い記録は上で出た人を出席にして見せており、前から保存すると残した
         attendance: session.attendance || {},
       };
@@ -166,6 +170,11 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
   const 保存する = () => {
     /** @type {any} */
     const 変更 = 今の値();
+    // 出欠とタグは、自分が変えた分だけを記録の今の値に重ねる（窓を開いている間にほかの端末が付けた分を消さない）
+    const 今の出欠 = (session && session.attendance) || {};
+    const 今のタグ = 整えたタグたち(session);
+    if (変更.attendance) 変更.attendance = 出欠を重ねる(見せた出欠.current, 変更.attendance, 今の出欠);
+    変更.tags = タグを重ねる(開いたときの値.current.tags || [], 変更.tags, 今のタグ);
     // 射数を変えたときだけ射手の印を作り直す。開いたときの射数と比べる（射数の入っていない記録は 8 として開くので、記録の
     // 射数と比べると、触っていないのに 8 射に切り詰めて送った）
     if (session && 本数 !== 開いたときの値.current.shotCount) {
@@ -206,7 +215,10 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
     }
     // 保存を止められたら（オフラインで雲にある記録を直そうとした。12/12）、窓は閉じずに直した中身を残す
     // 変えていない項目は送らない（開いたときの値と同じもの。src/kawattaKoumoku.js）
-    const 送る変更 = 変えた項目だけ(変更, 開いたときの値.current);
+    const 送る変更 = 変えた項目だけ(
+      変更,
+      Object.assign({}, 開いたときの値.current, { attendance: 今の出欠, tags: 今のタグ })
+    );
     if (Object.keys(送る変更).length === 0) {
       onClose();
       return;

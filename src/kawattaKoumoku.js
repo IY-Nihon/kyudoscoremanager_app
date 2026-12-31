@@ -19,4 +19,30 @@ function 変えた項目だけ(変更, 開いたとき) {
   return 出;
 }
 
-module.exports = { 変えた項目だけ };
+/**
+ * 出欠とタグは 1 つの項目にまとめて入っているので、変えた項目だけを送っても、窓を開いている間にほかの端末が付けた
+ * 遅刻・早退やタグを、開いたときの一覧で消した。自分が変えた分だけを、記録の今の値に重ねる（2026-12-31）
+ *
+ * @param {Object<string, string>} 見せた 開いたときに見せた出欠（人の id → 印）
+ * @param {Object<string, string>} 下書き 窓の今の出欠
+ * @param {Object<string, string>|undefined} 今 記録の今の出欠。まだ無ければ下書きのまま
+ */
+function 出欠を重ねる(見せた, 下書き, 今) {
+  if (!今 || !Object.keys(今).length) return 下書き;
+  const 前 = 見せた || {};
+  const 出 = Object.assign({}, 今);
+  for (const id of Object.keys(下書き || {})) if (下書き[id] !== 前[id]) 出[id] = 下書き[id];
+  return 出;
+}
+
+/**
+ * @param {string[]} 前 開いたときのタグ
+ * @param {string[]} 下書き 窓の今のタグ
+ * @param {string[]} 今 記録の今のタグ
+ */
+function タグを重ねる(前, 下書き, 今) {
+  const 残す = 今.filter((タグ) => 下書き.includes(タグ) || !前.includes(タグ));
+  return [...残す, ...下書き.filter((タグ) => !前.includes(タグ) && !残す.includes(タグ))];
+}
+
+module.exports = { 変えた項目だけ, 出欠を重ねる, タグを重ねる };

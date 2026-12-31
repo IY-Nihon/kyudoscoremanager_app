@@ -5,7 +5,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { 変えた項目だけ } = require('../src/kawattaKoumoku');
+const { 変えた項目だけ, 出欠を重ねる, タグを重ねる } = require('../src/kawattaKoumoku');
 
 const 開いたとき = {
   title: '練習',
@@ -47,4 +47,37 @@ test('出欠がまだ無い記録は、出た人を出席にして見せた分�
   const 今 = Object.assign({}, 開いたとき, { attendance: { m1: 'present' } });
   const 前 = Object.assign({}, 開いたとき, { attendance: {} });
   assert.deepStrictEqual(変えた項目だけ(今, 前), { attendance: { m1: 'present' } });
+});
+
+test('出欠：自分が変えた人だけを重ね、窓を開いている間にほかの端末が付けた分は残す（2026-12-31）', () => {
+  // 前は 1 人だけ直しても、全員分を開いたときの値で書き戻した
+  const 開いた = { m1: 'present', m2: 'absent' };
+  const 自分 = { m1: 'late', m2: 'absent' };
+  assert.deepStrictEqual(出欠を重ねる(開いた, 自分, { m1: 'present', m2: 'early', m3: 'present' }), {
+    m1: 'late',
+    m2: 'early',
+    m3: 'present',
+  });
+  // 同じ人を両方が変えたら、後から保存したほう
+  assert.deepStrictEqual(出欠を重ねる(開いた, 自分, { m1: 'early', m2: 'absent' }), 自分);
+  // 記録に出欠がまだ無ければ、窓に見せたまま（出た人を出席にして見せている）
+  assert.deepStrictEqual(出欠を重ねる(開いた, 開いた, {}), 開いた);
+  assert.deepStrictEqual(出欠を重ねる(開いた, 開いた, undefined), 開いた);
+});
+
+test('タグ：自分が足した・外した分だけを重ね、ほかの端末が付けた分は残す（2026-12-31）', () => {
+  assert.deepStrictEqual(タグを重ねる(['#甲', '#乙'], ['#乙', '#自'], ['#甲', '#乙', '#相']), [
+    '#乙',
+    '#相',
+    '#自',
+  ]);
+  // ほかの端末が触っていなければ、窓のタグのまま
+  assert.deepStrictEqual(タグを重ねる(['#甲', '#乙'], ['#甲', '#乙', '#自'], ['#甲', '#乙']), [
+    '#甲',
+    '#乙',
+    '#自',
+  ]);
+  // 自分が何もしていなければ、記録の今のまま。両方が同じタグを足しても 1 つ
+  assert.deepStrictEqual(タグを重ねる(['#甲'], ['#甲'], ['#相']), ['#相']);
+  assert.deepStrictEqual(タグを重ねる([], ['#同'], ['#同']), ['#同']);
 });
