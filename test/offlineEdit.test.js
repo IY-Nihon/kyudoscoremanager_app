@@ -63,6 +63,59 @@ test('雲にある記録を直すと、直した項目を端末に控え、雲�
   assert.deepStrictEqual(store.getState().直した項目の控え, {}, '届いたら外す');
 });
 
+const 射手 = (名, 印) => ({ id: 名, name: 名, gender: '男子', grade: 1, marks: 印, lastModified: 1 });
+
+test('○× を直して送れないあいだに、ほかの端末が同じ記録の別のマスと人を直しても、送り直しで重なる', async () => {
+  const { store, 雲 } = 用意();
+  const 元 = 記録('s1', {
+    syncStatus: '同期済み',
+    archers: [射手('甲', ['○', '', '', '']), 射手('乙', ['', '', '', ''])],
+  });
+  雲.置く(記録の道, 's1', Object.assign({}, 元));
+  store.setState({ sessions: [Object.assign({}, 元)] });
+  雲.状態.失敗させる = true;
+  await store.getState().updateSession('s1', { archers: [射手('甲', ['○', '×', '', '']), 元.archers[1]] });
+  await 待つ(1000);
+  assert.equal(store.getState().sessions[0].syncStatus, '未同期', '送れていない');
+  const 控え = JSON.parse(JSON.stringify(store.persist.getOptions().partialize(store.getState())));
+  assert.deepStrictEqual(控え.直した項目の控え.s1.元の射手[0].marks, ['○', '', '', ''], '元も端末に残す');
+  // その間に、ほかの端末が甲の 4 射目を直し、丙を足した
+  const 相手の = [
+    射手('甲', ['○', '', '', '○']),
+    射手('乙', ['', '', '', '']),
+    射手('丙', ['×', '', '', '']),
+  ];
+  雲.置く(記録の道, 's1', Object.assign({}, 元, { archers: 相手の, lastModified: Date.now() }));
+  雲.状態.失敗させる = false;
+  await store.getState().syncSessions();
+  for (let i = 0; i < 20 && Object.keys(store.getState().直した項目の控え).length; i++) await 待つ(50);
+  for (const 一つ of [雲.値(記録の道, 's1'), store.getState().sessions[0]]) {
+    assert.deepStrictEqual(
+      一つ.archers.map((人) => [人.name, 人.marks.join('|')]),
+      [
+        ['甲', '○|×||○'],
+        ['乙', '|||'],
+        ['丙', '×|||'],
+      ]
+    );
+    assert.deepStrictEqual(一つ.archerNames, ['甲', '乙', '丙']);
+  }
+  assert.equal(store.getState().sessions[0].syncStatus, '同期済み');
+});
+
+test('雲の記録を読めない役（取引を決まりに断られる）でも、○× の直しは届く', async () => {
+  const { store, 雲 } = 用意();
+  const 元 = 記録('s1', { syncStatus: '同期済み', archers: [射手('甲', ['', ''])] });
+  雲.置く(記録の道, 's1', Object.assign({}, 元));
+  store.setState({ sessions: [Object.assign({}, 元)] });
+  雲.状態.断る = (やること) => やること.種別 === 'transaction';
+  await store.getState().updateSession('s1', { archers: [射手('甲', ['○', ''])] });
+  await 待つ(1000);
+  assert.deepStrictEqual(雲.値(記録の道, 's1').archers[0].marks, ['○', '']);
+  assert.equal(store.getState().sessions[0].syncStatus, '同期済み');
+  assert.deepStrictEqual(store.getState().直した項目の控え, {});
+});
+
 test('直した直後に送れなかったら、同期の送り直しは直した項目だけ送る（その間にほかの端末が直した日付を戻さない）', async () => {
   const { store, 雲 } = 用意();
   const 元 = 記録('s1', { syncStatus: '同期済み' });
