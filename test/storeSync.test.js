@@ -1095,6 +1095,26 @@ test('設定：初めからあるタグのまま（雲に候補がまだ無い�
   }
 });
 
+test('設定：電波が無くても、団体の種類を変えると、無くなる学年の人がその場で「その他」になる（12/31）', async () => {
+  // 前は雲の返事を待ってから学年を直した。電波が無いと返事が来ないので、戻る前にアプリを閉じると学年がそのまま残った
+  const { store, 雲 } = 用意();
+  store.setState({
+    groupType: 'univ4',
+    isNetworkOnline: false,
+    members: [
+      { id: 'm1', name: '四年', grade: 4, status: 'active' },
+      { id: 'm2', name: '二年', grade: 2, status: 'active' },
+    ],
+  });
+  雲.api.setDoc = () => new Promise(() => {}); // 電波が無いと返事が来ない
+  store.getState().setGroupType('school3');
+  await 待つ(20);
+  assert.deepEqual(
+    store.getState().members.map((人) => 人.grade),
+    [0, 2]
+  );
+});
+
 test('設定：電波の無いときに足したタグの候補も送り待ちに積み、次の同期で消えない（12/13 の点検）', async () => {
   // 前は電波が無いと送らず手元だけ変え、次の同期で雲の一覧（足す前）に戻されて消えた
   const { store, 雲 } = 用意();

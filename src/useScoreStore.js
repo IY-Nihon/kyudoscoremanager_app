@@ -1214,7 +1214,8 @@ const useScoreStore = zustand.create()(
         setGroupType: async (種類) => {
           const 決まり = 学.決まりを作る(種類);
           const はみ出す人 = 学.学年がはみ出す人(状態().members, 決まり);
-          await 状態().学年の設定を書く({ groupType: 決まり.種類 });
+          // 雲の返事は待たない。電波が無いと返事が来ず、下の「その他」にするところまで進まない（12/31）
+          状態().学年の設定を書く({ groupType: 決まり.種類 });
           はみ出す人.forEach((部員) => 状態().updateMember(部員.id, { grade: 0 }));
           return はみ出す人.length;
         },
