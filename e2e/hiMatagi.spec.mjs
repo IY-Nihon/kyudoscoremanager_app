@@ -174,3 +174,52 @@ test('弓具の記録：日付は今日になり、書きかけを別の人に�
       .first()
   ).toBeVisible();
 });
+
+test('出欠：今日の練習日は、記録が入るまで欠席に数えない。日が変われば数える', async ({ page }) => {
+  await お試しに入る(page, new Date(2026, 11, 16, 9, 0));
+  const 分数 = () => page.getByText(/^\d+\/\d+$/).locator('visible=true');
+  await page.getByRole('tab', { name: '出欠' }).click();
+  await expect(分数().first()).toBeVisible();
+  const 前の分母 = Number((await 分数().first().innerText()).split('/')[1]);
+  const 練習日にする = async (日) => {
+    await page.getByText('練習日設定', { exact: true }).click();
+    await page.getByLabel(日, { exact: true }).click();
+    await page.getByText('出席統計', { exact: true }).first().click();
+  };
+  const 分母が = (数) =>
+    expect(async () => {
+      const 字たち = await 分数().allInnerTexts();
+      expect([...new Set(字たち.map((字) => Number(字.split('/')[1])))]).toEqual([数]);
+    }).toPass({ timeout: 10_000 });
+
+  // 練習日にしただけでは、誰にも欠席が付かない（前は全員の分母が 1 つ増えた）
+  await 練習日にする('12月16日');
+  await 分母が(前の分母);
+  await 分数().first().click();
+  await expect(page.getByRole('dialog').getByText('2026-12-16', { exact: true })).toBeVisible();
+  // 新しい日が上。表の上の「出席・遅刻・早退・欠席」の見出し 4 つの次が、今日の行
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByText(/^(出席|遅刻|早退|欠席|予定|記録なし)$/)
+      .nth(4)
+  ).toHaveText('記録なし');
+  await page.getByRole('dialog').getByLabel('閉じる').last().click();
+
+  // 記録を保存すると、今日も数える
+  await page.getByRole('tab', { name: '記録' }).click();
+  await page.getByText('人', { exact: true }).first().click();
+  await page.getByLabel('終了・保存').click();
+  await page.getByText('出欠を確定して次へ', { exact: true }).click();
+  await page.getByPlaceholder('大会名・練習名（例: ○○大会）').fill('今日の練習');
+  await page.getByText('保存', { exact: true }).last().click();
+  await page.getByRole('tab', { name: '出欠' }).click();
+  await 分母が(前の分母 + 1);
+
+  // 記録の無いまま日が変わった練習日は、今までどおり欠席
+  await 進める(page, new Date(2026, 11, 17, 9, 0));
+  await 練習日にする('12月17日');
+  await 分母が(前の分母 + 1);
+  await 進める(page, new Date(2026, 11, 18, 9, 0));
+  await 分母が(前の分母 + 2);
+});
