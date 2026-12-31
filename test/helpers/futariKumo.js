@@ -84,7 +84,7 @@ const undefinedを探す = (値, 名) => {
 
 /** 端末 1 台の口。開き直しは 閉じる() のあと、同じ口を新しい店に渡す */
 function 端末を作る(サーバー, 乱) {
-  const 自 = { 電波: true, 列: [], 見張り: new Set(), 控え: null, 流している: false, 断られた: [] };
+  const 自 = { 電波: true, 列: [], 見張り: new Set(), 控え: null, 流している: false, 断られた: [], 代: 0 };
   const 往復 = () => 5 + Math.floor(乱() * 60);
   const 待つ = (ms) => new Promise((r) => setTimeout(r, ms));
   /** 今この端末に見える中身。送り待ちを重ねる（送り待ちのサーバー日時は null＝本物の data() と同じ） */
@@ -158,10 +158,12 @@ function 端末を作る(サーバー, 乱) {
         サーバー.届く(束.操作);
         自.列.shift();
         束.済んだ && 束.済んだ();
+        (束.待つ人 || []).forEach((済んだ) => 済んだ());
       } catch (e) {
         自.列.shift();
         自.断られた.push(e.code);
         束.だめ && 束.だめ(e);
+        (束.待つ人 || []).forEach((済んだ) => 済んだ());
       }
       自.知らせる();
     }
@@ -231,11 +233,20 @@ function 端末を作る(サーバー, 乱) {
         commit: () => (操作.length ? 送る(操作) : Promise.resolve()),
       };
     },
+    // 溜まっている自分の書き込みが全部届くまで（断られた分も届いたうち）。圏外なら、つながるまで返らない
+    waitForPendingWrites: async () => {
+      const 終わり = 自.列[自.列.length - 1];
+      if (終わり) await new Promise((済んだ) => (終わり.待つ人 = [...(終わり.待つ人 || []), 済んだ]));
+    },
     // 本物と同じく、読んでから書くまでにほかの端末が書いていたら、読み直してやり直す（5 回まで）
     runTransaction: async (db, 手) => {
+      const 代 = 自.代;
+      // 途中で閉じたら、続きは走らない（本物はアプリごと消える）
+      const 閉じたら止まる = () => (自.代 === 代 ? null : new Promise(() => {}));
       for (let 回 = 0; 回 < 5; 回++) {
         if (!自.電波) throw 誤り('unavailable');
         await 待つ(往復());
+        await 閉じたら止まる();
         if (!自.電波) throw 誤り('unavailable');
         const 操作 = [];
         const 読んだ = [];
@@ -251,6 +262,7 @@ function 端末を作る(サーバー, 乱) {
         });
         if (!操作.length) return 返り;
         await 待つ(往復());
+        await 閉じたら止まる();
         if (!自.電波) throw 誤り('unavailable');
         if (読んだ.some(([r, v]) => サーバー.表(r.道).get(r.id) !== v)) continue;
         サーバー.届く(操作);
@@ -297,7 +309,14 @@ function 端末を作る(サーバー, 乱) {
   自.閉じる = () => {
     for (const v of 自.見張り) v.生きて = false;
     自.見張り.clear();
-    for (const 束 of 自.列) 束.済んだ = 束.だめ = null;
+    for (const 束 of 自.列) 束.済んだ = 束.だめ = 束.待つ人 = null;
+    自.代++;
+    // 閉じたアプリの続き（時間切れのあとの送り直しなど）は、もう何も書けない。次に開く店には新しい口を渡す
+    const 古い = 自.api;
+    自.api = Object.assign({}, 古い);
+    for (const 名 of ['setDoc', 'updateDoc', 'deleteDoc', 'runTransaction', 'waitForPendingWrites'])
+      古い[名] = () => new Promise(() => {});
+    古い.writeBatch = () => ({ set() {}, update() {}, delete() {}, commit: () => new Promise(() => {}) });
   };
   自.状態 = {};
   サーバー.端末たち.add(自);

@@ -1145,7 +1145,7 @@ const 部員の詳細の窓 = ({
                       selectedLabel: selectedModalTrendLabel,
                       onSelectLabel: setSelectedModalTrendLabel,
                       onJumpToRecord: (sessionId) => {
-                        詳細の部員を置く(null);
+                        閉じる();
                         goToHistoryRecord(sessionId, 詳細の部員?.id);
                       },
                     })}

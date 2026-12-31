@@ -299,6 +299,7 @@ function 偽Firestore() {
       const 値 = 取り出す(参照.道).get(参照.id);
       return { exists: () => 値 !== undefined, data: () => 値, id: 参照.id };
     },
+    waitForPendingWrites: () => Promise.resolve(),
     // Firestore の runTransaction。読んで、書く。実物は競合すると読み直してやり直すが、偽物は 1 回で通す
     // （競合の検査はここではしない）。本物と同じく、オフラインなら待ち行列に入れずに断る（unavailable。取引はサーバーで読むため）
     runTransaction: async (db, 決める) => {

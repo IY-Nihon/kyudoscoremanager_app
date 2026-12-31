@@ -51,6 +51,35 @@ function 出欠の変わった分(前, 後) {
 }
 
 /**
+ * 出欠を直したときに控える分（src/storeSessions.js の updateSession）。直した人の分と、そのうち埋めた出席の id。
+ * まだ出欠の無い記録に印を付けると、引いた人は出席で埋める。埋めた分まで送ると、ほぼ同時にほかの端末が付けた遅刻などを
+ * 出席に戻したので、送るときに雲にもう印のある人の分は外す（送る出欠。2027-01-01）。丸ごと送るときは 出欠 が null
+ * @param {any} 前の控え まだ送れていない控え（無ければ undefined）
+ * @param {Object<string, string>|undefined} 前
+ * @param {Object<string, string>} 後
+ */
+function 出欠の控え(前の控え, 前, 後) {
+  const 控えていた = 前の控え && 前の控え.項目.includes('attendance') ? 前の控え : null;
+  const 分 = 出欠の変わった分(前, 後);
+  if (!分 || (控えていた && !控えていた.出欠)) return { 出欠: null, 埋めた出席: [] };
+  return {
+    出欠: Object.assign({}, 控えていた && 控えていた.出欠, 分),
+    埋めた出席: [
+      ...((控えていた && 控えていた.埋めた出席) || []).filter((id) => !(id in 分)),
+      ...Object.keys(分).filter((id) => 分[id] === 'present' && !(前 || {})[id]),
+    ],
+  };
+}
+
+/** 控えた出欠のうち、雲へ送る分（埋めた出席は、雲にもう印のある人には送らない） */
+const 送る出欠 = (控え, 雲の出欠) =>
+  Object.fromEntries(
+    Object.entries(控え.出欠).filter(
+      ([id]) => !((控え.埋めた出席 || []).includes(id) && (雲の出欠 || {})[id])
+    )
+  );
+
+/**
  * @param {string[]} 前 開いたときのタグ
  * @param {string[]} 下書き 窓の今のタグ
  * @param {string[]} 今 記録の今のタグ
@@ -80,4 +109,12 @@ function メンバーの変えた項目(変更, 開いたとき, 期を使う) {
   return 出;
 }
 
-module.exports = { 変えた項目だけ, 出欠を重ねる, 出欠の変わった分, タグを重ねる, メンバーの変えた項目 };
+module.exports = {
+  変えた項目だけ,
+  出欠を重ねる,
+  出欠の変わった分,
+  出欠の控え,
+  送る出欠,
+  タグを重ねる,
+  メンバーの変えた項目,
+};

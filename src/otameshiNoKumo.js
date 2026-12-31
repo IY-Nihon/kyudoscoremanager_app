@@ -79,7 +79,6 @@ function お試しの雲を作る(種類) {
     getDocsFromServer: (対象) => 素の手.getDocs(対象),
     enableNetwork: () => Promise.resolve(),
     disableNetwork: () => Promise.resolve(),
-    waitForPendingWrites: () => Promise.resolve(),
   });
 
   const 使う人 = {
