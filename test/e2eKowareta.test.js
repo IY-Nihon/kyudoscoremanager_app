@@ -34,3 +34,29 @@ test('故障の印は、ブラウザが書いた文だけに当たる', async ()
   );
   assert.doesNotMatch('locator.click: Timeout 30000ms exceeded.', 故障の印);
 });
+
+test('やり直して通った検査：落ちた回の全部に印があれば故障、無ければ「見に行く」', async () => {
+  const { 揺れを分ける } = await import('../scripts/e2e-kowareta.mjs');
+  const 検査 = (名, 落ちた, 回) => ({ 名, 落ちた, 回: 回.map(([通った, 故障]) => ({ 通った, 故障 })) });
+  assert.deepStrictEqual(
+    揺れを分ける([
+      検査('ずっと通った', false, [[true, false]]),
+      検査('ブラウザの故障', false, [
+        [false, true],
+        [true, false],
+      ]),
+      検査('印なし', false, [
+        [false, false],
+        [true, false],
+      ]),
+      検査('落ちたまま', true, [
+        [false, false],
+        [false, true],
+      ]),
+    ]),
+    [
+      { 名: 'ブラウザの故障', 故障: true },
+      { 名: '印なし', 故障: false },
+    ]
+  );
+});

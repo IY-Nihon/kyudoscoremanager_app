@@ -29,6 +29,16 @@ export function 分ける(検査たち) {
   return { やり直す: 落ちた.filter(故障だけ), 本物: 落ちた.filter((x) => !故障だけ(x)) };
 }
 
+/**
+ * 1 回目は落ちて、やり直しで通った検査（全体は緑のまま）。落ちた回の全部に印があれば検査用ブラウザの故障、
+ * 1 回でも印が無ければ、アプリが揺れているかもしれないので見に行く（12/31。それまでは見分けられなかった）
+ */
+export function 揺れを分ける(検査たち) {
+  return 検査たち
+    .filter((x) => !x.落ちた && x.回.some((r) => !r.通った) && x.回.some((r) => r.通った))
+    .map((x) => ({ 名: x.名, 故障: x.回.filter((r) => !r.通った).every((r) => r.故障) }));
+}
+
 /** Playwright の報告係。検査ごとに、ブラウザの故障の印が出たかを控える */
 export default class 報告 {
   表 = new Map();
@@ -84,6 +94,8 @@ function 流す(引数, 足す = {}) {
 const 直に呼ばれた = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (直に呼ばれた && !process.env.KOWARETA_SAKI) {
   let { 番号, 控え } = 流す(process.argv.slice(2));
+  for (const x of 揺れを分ける(控え ? 控え.検査たち : []))
+    console.log(`[やり直して通った・${x.故障 ? '検査用ブラウザの故障' : '印なし（見に行く）'}] ${x.名}`);
   for (let 回 = 1; 番号 !== 0; 回++) {
     // 検査の外の誤り（配り口が立たないなど）や、控えの無いときは、そのまま赤
     if (!控え || 控え.誤り) process.exit(番号);
