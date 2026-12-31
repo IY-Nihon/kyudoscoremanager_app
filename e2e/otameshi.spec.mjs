@@ -338,3 +338,24 @@ test('入力の欄の見本の字は、打った字と違う色（もう入力�
   const [AIの見本, AIの字] = await 欄の色('メッセージを入力...');
   expect(AIの見本).not.toBe(AIの字);
 });
+
+test('お試しで役を 2 つ作っても、先に作った役が残る', async ({ page }) => {
+  // 2027-01-01：お試しの雲（src/nisenoKumo.js）が役の一覧を重ねずに置き換え、先に作った役が消えていた
+  await 案内を止める(page);
+  await page.goto('/');
+  await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
+  await page.getByText('高校', { exact: true }).click();
+  await page.getByTestId('お試しを始める').click();
+  await page.getByText('スキップ', { exact: true }).click({ timeout: 30_000 });
+  await page.getByRole('tab', { name: '設定' }).click();
+  await page.getByRole('switch', { name: '管理者モード' }).click();
+  await page.getByTestId('部員の役を開く').click();
+  const 窓 = page.getByTestId('部員の役の窓');
+  for (const 名 of ['出欠の係', '記録の係']) {
+    await 窓.getByTestId('役を作る').click();
+    await 窓.getByLabel('役の名前').fill(名);
+    await 窓.getByTestId('役を保存').click();
+    await expect(窓.getByText(名, { exact: true })).toBeVisible();
+  }
+  await expect(窓.getByText('出欠の係', { exact: true })).toBeVisible();
+});
