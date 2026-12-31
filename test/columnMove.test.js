@@ -175,14 +175,29 @@ test('並べ替え：閲覧用では動かせない', () => {
 });
 
 // 立の鍵は立のもの（12/8 本人「確認して直して」）。別の立へ移った人は、移った先の立の鍵になる
-const 仕切り = (id, 鍵) => ({ id, name: '計', marks: ['', '', '', ''], isSeparator: !1, isTotalCalculator: !0, lockedBlocks: 鍵 || {} });
-const 鍵の = (store, id) => JSON.stringify(store.getState().archers.find((x) => x.id === id).lockedBlocks || {});
+const 仕切り = (id, 鍵) => ({
+  id,
+  name: '計',
+  marks: ['', '', '', ''],
+  isSeparator: !1,
+  isTotalCalculator: !0,
+  lockedBlocks: 鍵 || {},
+});
+const 鍵の = (store, id) =>
+  JSON.stringify(store.getState().archers.find((x) => x.id === id).lockedBlocks || {});
 
 test('並べ替え：開いた立の人を、鍵をかけた立へ移すと、その人も閉じる', () => {
   const store = 端末();
   const 閉 = { 0: true };
   store.setState({
-    archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 射手('d', '丁'), 仕切り('t2')],
+    archers: [
+      { ...射手('a', '甲'), lockedBlocks: 閉 },
+      { ...射手('b', '乙'), lockedBlocks: 閉 },
+      仕切り('t1', 閉),
+      射手('c', '丙'),
+      射手('d', '丁'),
+      仕切り('t2'),
+    ],
   });
   store.getState().列を並べ替える('c', 1);
   assert.equal(並びの名(store), '甲,丙,乙,計,丁,計');
@@ -194,7 +209,13 @@ test('並べ替え：鍵をかけた立の人を、開いた立へ移すと、�
   const store = 端末();
   const 閉 = { 0: true, 1: true };
   store.setState({
-    archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')],
+    archers: [
+      { ...射手('a', '甲'), lockedBlocks: 閉 },
+      { ...射手('b', '乙'), lockedBlocks: 閉 },
+      仕切り('t1', 閉),
+      射手('c', '丙'),
+      仕切り('t2'),
+    ],
   });
   store.getState().列を並べ替える('a', 3);
   assert.equal(並びの名(store), '乙,計,丙,甲,計');
@@ -205,7 +226,14 @@ test('並べ替え：鍵をかけた立の人を、開いた立へ移すと、�
 test('並べ替え：同じ立の中で動かしても、鍵は変わらない', () => {
   const store = 端末();
   const 閉 = { 0: true };
-  store.setState({ archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙')] });
+  store.setState({
+    archers: [
+      { ...射手('a', '甲'), lockedBlocks: 閉 },
+      { ...射手('b', '乙'), lockedBlocks: 閉 },
+      仕切り('t1', 閉),
+      射手('c', '丙'),
+    ],
+  });
   store.getState().列を並べ替える('a', 1);
   assert.equal(鍵の(store, 'a'), '{"0":true}');
   assert.equal(鍵の(store, 'b'), '{"0":true}');
@@ -214,7 +242,9 @@ test('並べ替え：同じ立の中で動かしても、鍵は変わらない',
 test('1 つ動かす：計をまたいで隣の立へ行くと、その立の鍵になる', () => {
   const store = 端末();
   const 閉 = { 0: true };
-  store.setState({ archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')] });
+  store.setState({
+    archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')],
+  });
   store.getState().列を動かす('c', '前');
   assert.equal(並びの名(store), '甲,丙,計,計');
   assert.equal(鍵の(store, 'c'), '{"0":true}');
@@ -226,9 +256,63 @@ test('1 つ動かす：計をまたいで隣の立へ行くと、その立の鍵
 test('計を動かすと、立から外れた人は新しい立の鍵になる', () => {
   const store = 端末();
   const 閉 = { 0: true };
-  store.setState({ archers: [{ ...射手('a', '甲'), lockedBlocks: 閉 }, { ...射手('b', '乙'), lockedBlocks: 閉 }, 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')] });
+  store.setState({
+    archers: [
+      { ...射手('a', '甲'), lockedBlocks: 閉 },
+      { ...射手('b', '乙'), lockedBlocks: 閉 },
+      仕切り('t1', 閉),
+      射手('c', '丙'),
+      仕切り('t2'),
+    ],
+  });
   store.getState().列を動かす('t1', '前');
   assert.equal(並びの名(store), '甲,計,乙,丙,計');
   assert.equal(鍵の(store, 'a'), '{"0":true}');
   assert.equal(鍵の(store, 'b'), '{}');
+});
+
+test('鍵をかけた立の計・間隔を消すと、そこにいた人は移った先の立の鍵になる（右に計も間隔も無ければ開く。12/31）', () => {
+  // 前は閉じたまま残り、「赤い鍵で解除できます」と出るのに、赤い鍵がどこにも無かった
+  const store = 端末();
+  const 閉 = { 0: true };
+  const 閉じた人 = (id, 名) => ({ ...射手(id, 名), lockedBlocks: 閉 });
+  store.setState({ archers: [閉じた人('a', '甲'), 仕切り('t1', 閉)] });
+  store.getState().deleteArcher('t1');
+  assert.equal(鍵の(store, 'a'), '{}', '右に鍵の列が無い');
+  store.getState().undo();
+  assert.equal(鍵の(store, 'a'), '{"0":true}', '取り消しで鍵も戻る');
+
+  store.setState({ archers: [閉じた人('a', '甲'), 仕切り('t1', 閉), 射手('c', '丙'), 仕切り('t2')] });
+  store.getState().deleteArcher('t1');
+  assert.equal(鍵の(store, 'a'), '{}', '開いた立に入った');
+
+  store.setState({ archers: [射手('a', '甲'), 仕切り('t1'), 閉じた人('c', '丙'), 仕切り('t2', 閉)] });
+  store.getState().deleteArcher('t1');
+  assert.equal(鍵の(store, 'a'), '{"0":true}', '閉じた立に入った');
+
+  // 人を消しただけなら、ほかの人の鍵は変わらない
+  store.setState({ archers: [閉じた人('a', '甲'), 閉じた人('b', '乙'), 仕切り('t1', 閉)] });
+  store.getState().deleteArcher('b');
+  assert.equal(鍵の(store, 'a'), '{"0":true}');
+});
+
+test('鍵をかけた立に計・間隔を足すと、その列の鍵も閉じた印になる（印だけ開いて見えない。12/31）', () => {
+  const 閉 = { 0: true };
+  for (const 足す of ['addSeparator', 'addTotalCalculator']) {
+    const store = 端末();
+    store.setState({
+      archers: [
+        { ...射手('a', '甲'), lockedBlocks: 閉 },
+        { ...射手('b', '乙'), lockedBlocks: 閉 },
+        仕切り('t1', 閉),
+        射手('c', '丙'),
+      ],
+    });
+    store.getState()[足す](1); // 甲と乙のあいだ
+    assert.deepEqual(store.getState().archers[1].lockedBlocks, 閉, 足す);
+    store.getState()[足す](4); // 計のすぐ後ろ（受け持つ人がいない）
+    assert.deepEqual(store.getState().archers[4].lockedBlocks, {}, 足す);
+    store.getState()[足す](); // 末尾（開いている丙の後ろ）
+    assert.deepEqual(store.getState().archers.at(-1).lockedBlocks, {}, 足す);
+  }
 });

@@ -19,6 +19,7 @@ const { 控えを読む, 控えを書く, 控えの値, use位置の控え } = r
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
 const { newArcher, newSeparator, newTotalCalculator } = require('./archerFactory');
+const { 隣の鍵, 受け持つ人の鍵, 移った人の鍵をそろえる } = require('./tachiNoKagi');
 const { ArcherColumnView } = require('./ArcherColumnView');
 const { LabelColumn } = require('./LabelColumn');
 const 組 = require('./teamGrouping');
@@ -1217,6 +1218,7 @@ const HistoryScreen = () => {
             gender: '未設定',
             grade: 0,
             memberId: undefined,
+            bowWeight: '',
           })
         : 射手
     );
@@ -1229,6 +1231,7 @@ const HistoryScreen = () => {
         ? Object.assign({}, 射手, {
             name: '',
             memberId: undefined,
+            bowWeight: '',
             isGuest: false,
             gender: '未設定',
             grade: 0,
@@ -1243,8 +1246,15 @@ const HistoryScreen = () => {
     const 記録ID = 見ている記録.id;
     const 消す = () => {
       const 今の = useScoreStore.getState().sessions.find((記録) => 記録 && 記録.id === 記録ID);
-      if (今の)
-        updateSession(記録ID, { archers: 並びにする(今の.archers).filter((射手) => 射手.id !== 射手ID) });
+      if (!今の) return;
+      // 計・間隔を消したら、そこにいた人の鍵を移った先の立にそろえる（記録画面と同じ。src/tachiNoKagi.js）
+      const 元 = 並びにする(今の.archers);
+      updateSession(記録ID, {
+        archers: 移った人の鍵をそろえる(
+          元,
+          元.filter((射手) => 射手.id !== 射手ID)
+        ),
+      });
     };
     const 射手 = 並びにする(見ている記録.archers).find((一人) => 一人.id === 射手ID);
     const 引いた =
@@ -1811,22 +1821,28 @@ const HistoryScreen = () => {
         横に並べている={!!横に並べる}
         onAddArcher={(位置) => {
           if (!見ている記録) return;
-          const 新しい射手 = newArcher(見ている記録.shotCount || 8);
           const 直した = [...並びにする(見ている記録.archers)];
+          const 新しい射手 = {
+            ...newArcher(見ている記録.shotCount || 8),
+            lockedBlocks: 隣の鍵(直した, 位置),
+          };
           直した.splice(位置, 0, 新しい射手);
           updateSession(見ている記録.id, { archers: 直した });
         }}
         onAddSeparator={(位置) => {
           if (!見ている記録) return;
-          const 区切り = newSeparator();
           const 直した = [...並びにする(見ている記録.archers)];
+          const 区切り = { ...newSeparator(), lockedBlocks: 受け持つ人の鍵(直した, 位置) };
           直した.splice(位置, 0, 区切り);
           updateSession(見ている記録.id, { archers: 直した });
         }}
         onAddTotal={(位置) => {
           if (!見ている記録) return;
-          const 合計の列 = newTotalCalculator(見ている記録.shotCount || 8);
           const 直した = [...並びにする(見ている記録.archers)];
+          const 合計の列 = {
+            ...newTotalCalculator(見ている記録.shotCount || 8),
+            lockedBlocks: 受け持つ人の鍵(直した, 位置),
+          };
           直した.splice(位置, 0, 合計の列);
           updateSession(見ている記録.id, { archers: 直した });
         }}

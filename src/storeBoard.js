@@ -17,6 +17,7 @@ const {
   盤面を射数にそろえる,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
+const { 隣の鍵, 受け持つ人の鍵, 移った人の鍵をそろえる } = require('./tachiNoKagi');
 
 /** 位置に差し込んだ新しい一覧を返す。位置が数でなければ末尾に足す（範囲の外は端に寄せる） */
 function 差し込む(一覧, 位置, 列) {
@@ -42,53 +43,6 @@ function 立の鍵を掛け替える(一覧, 押した列, 塊, 掛ける) {
         })
       : 射手
   );
-}
-
-/** 射手の列か（区切り・計ではない） */
-const 射手の列か = (列) => !!列 && !列.isSeparator && !列.isTotalCalculator;
-
-/**
- * 位置に人を差し込むとき、同じ立の隣の人が閉じている塊（鍵）。差し込む先の手前の列が射手ならその人、
- * そうでなければ後ろの列が射手ならその人から写す。どちらも区切りか計（立の端）なら、新しい立なので空
- */
-function 隣の鍵(一覧, 位置) {
-  const 先 =
-    typeof 位置 === 'number' && !isNaN(位置) ? Math.max(0, Math.min(位置, 一覧.length)) : 一覧.length;
-  const 隣 = 射手の列か(一覧[先 - 1]) ? 一覧[先 - 1] : 射手の列か(一覧[先]) ? 一覧[先] : null;
-  const 出 = {};
-  for (const [塊, 閉じた] of Object.entries((隣 && 隣.lockedBlocks) || {})) if (閉じた) 出[塊] = true;
-  return 出;
-}
-
-/** その列の右にある、立の端（区切りか計）の番号。無ければ -1（最後の立は鍵の押し場所が無い） */
-function 右の端(一覧, 番) {
-  for (let 次 = 番 + 1; 次 < 一覧.length; 次++) if (一覧[次] && !射手の列か(一覧[次])) return 次;
-  return -1;
-}
-
-/**
- * 並べ替えのあと、別の立へ移った射手の鍵を、移った先の立の鍵にそろえる（12/8 本人）。
- * 立の鍵は、立の端の列（計・区切り。鍵を押す所）も同じものを持っているので、それを写す。
- * 立が変わったかは、右の端の列が並べ替えの前と同じかで見る。同じ立の中の並べ替えでは触らない
- */
-function 移った人の鍵をそろえる(元, 直した) {
-  const 前の端 = new Map();
-  元.forEach((列, 番) => {
-    if (射手の列か(列)) {
-      const 端 = 右の端(元, 番);
-      前の端.set(列.id, 端 < 0 ? null : 元[端].id);
-    }
-  });
-  const 今 = Date.now();
-  return 直した.map((列, 番) => {
-    if (!射手の列か(列) || !前の端.has(列.id)) return 列;
-    const 端 = 右の端(直した, 番);
-    if ((端 < 0 ? null : 直した[端].id) === 前の端.get(列.id)) return 列;
-    const 鍵 = {};
-    if (端 >= 0)
-      for (const [塊, 閉じた] of Object.entries(直した[端].lockedBlocks || {})) if (閉じた) 鍵[塊] = true;
-    return Object.assign({}, 列, { lockedBlocks: 鍵, lastModified: 今 });
-  });
 }
 
 const 盤面の操作 = (書く, 状態, そのまま書く) => {
@@ -151,7 +105,7 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
         grade: 0,
         isGuest: false,
         isTotalCalculator: false,
-        lockedBlocks: {},
+        lockedBlocks: 受け持つ人の鍵(元, 位置),
         lastModified: Date.now(),
       };
       一手として書く(元, 差し込む(元, 位置, 区切り));
@@ -289,7 +243,7 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
         grade: 0,
         isGuest: false,
         isSeparator: false,
-        lockedBlocks: {},
+        lockedBlocks: 受け持つ人の鍵(元, 位置),
         lastModified: Date.now(),
       };
       一手として書く(元, 差し込む(元, 位置, 合計の列));
@@ -297,9 +251,14 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
     deleteArcher: (射手ID) => {
       if (状態().書き換えを止めるか()) return;
       const 元 = 今の盤面();
+      // 計・間隔を消すと、そこにいた人は右の立に入る（右に何も無ければ鍵の押し場所も無い）。鍵もそろえる。前は閉じたまま
+      // 残り、「赤い鍵で解除できます」と出るのに、赤い鍵がどこにも無かった（12/31）
       一手として書く(
         元,
-        元.filter((射手) => 射手 && 射手.id !== 射手ID)
+        移った人の鍵をそろえる(
+          元,
+          元.filter((射手) => 射手 && 射手.id !== 射手ID)
+        )
       );
     },
     applyOCRResult: (読み取った射手) => {
