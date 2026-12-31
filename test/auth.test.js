@@ -88,6 +88,7 @@ test('団体を離れると、期・進級した年・順位の基準も初め�
     currentFreshmanTerm: 55,
     lastPromotionYear: 2025,
     analysisRankingSettings: { 'すべて': { type: 'count', value: 20 } },
+    tagTemplates: ['#前の団体のタグ'],
   };
   // ログアウトして入り直す道と、ログアウトせずに別の団体へ替わる道
   for (const 出る of [true, false]) {
@@ -102,6 +103,10 @@ test('団体を離れると、期・進級した年・順位の基準も初め�
     assert.equal(s.currentFreshmanTerm, 1);
     assert.notEqual(s.lastPromotionYear, 2025);
     assert.deepEqual(s.analysisRankingSettings['すべて'], { type: 'ratio', value: 0 });
+    assert.ok(
+      !s.tagTemplates.includes('#前の団体のタグ') && s.tagTemplates.length === 5,
+      `タグ（出る ${出る}）`
+    );
   }
 });
 

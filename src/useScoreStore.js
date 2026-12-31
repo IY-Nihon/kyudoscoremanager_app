@@ -611,6 +611,8 @@ const useScoreStore = zustand.create()(
                 メールの確認: null,
                 個人IDの表: {},
                 役の設定: null,
+                // 雲に候補が無い団体へ移ると、前の団体のタグが残った（ログアウトの側は前から戻している。12/31）
+                tagTemplates: 既定のタグ,
                 ...学年まわりの初めの値,
               });
             }
