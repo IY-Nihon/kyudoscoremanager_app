@@ -184,6 +184,23 @@ export async function 確かに打つ(欄, 文字, 回数 = 5) {
 }
 
 /**
+ * ログインが通らなかったときの誤りに、画面に出ている知らせ（窓・帯）の文を足して投げ直す。
+ * 「ログインが通らない」だけでは、回数の上限なのか、雲が返事をしないのか、あとから分からなかった（2026-12-31、GitHub の全件で）
+ */
+export async function 画面の知らせを足して投げる(page, 誤り) {
+  const 文 = [];
+  for (const 印 of ['アプリの窓', 'アプリの帯'])
+    文.push(
+      ...(await page
+        .getByTestId(印)
+        .allInnerTexts()
+        .catch(() => []))
+    );
+  誤り.message += `\n画面の知らせ: ${文.join(' / ') || '無し'}`;
+  throw 誤り;
+}
+
+/**
  * 団体でログインする。控え（storageState）があれば素通りする。
  *
  * 決まった秒数で待たない。iPhone(WebKit) では9秒に収まらないことがあり、
@@ -207,7 +224,8 @@ export async function 団体で入る(page, 団体, 合言葉) {
         }),
       { timeout: 60_000, message: 'ログインが通らない（団体IDが入らない）' }
     )
-    .not.toBeNull();
+    .not.toBeNull()
+    .catch((誤り) => 画面の知らせを足して投げる(page, 誤り));
   // 認証の保存（IndexedDB）が書き終わるまでの余裕。
   // ここは外から見える合図が無いので、決まった秒数のまま残してある
   await page.waitForTimeout(1500);
