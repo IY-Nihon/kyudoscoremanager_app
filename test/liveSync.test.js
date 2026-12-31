@@ -598,6 +598,106 @@ test('リセット：受け取ったリセットを送り返さない', async ()
   assert.equal(主.ライブ.記録.length, 前の書き込み数, '送り返していない');
 });
 
+// ── 盤面が空になったこと・片付けが、相手にも届くか（2026-12-31）──
+// 本物の Realtime Database は空の配列を消すので、列の無い盤面は archers の無い形で届く
+const 列の名 = (端) => 端.store.getState().archers.map((一人) => 一人.name + 一人.marks.join(''));
+const 主と参 = async (主の射手, 参の射手 = []) => {
+  const 主 = 端末(null, 主の射手);
+  await 主.store.getState().startLiveSync(ライブ名);
+  await 待つ(10);
+  const 参 = 端末(主.ライブ, 参の射手);
+  参.store.getState().joinLiveSync(ライブ名);
+  await 待つ(20);
+  return [主, 参];
+};
+
+test('空の盤面：最後の列を消す・取り消す・やり直すが、相手にも届く', async () => {
+  const [主, 参] = await 主と参([射手({ marks: ['○', '', '', ''] })]);
+  const 前 = 列の名(主);
+  主.store.getState().deleteArcher('a1');
+  await 待つ(20);
+  assert.deepEqual([列の名(主), 列の名(参)], [[], []], '最後の列を消した');
+  主.store.getState().undo();
+  await 待つ(40);
+  assert.deepEqual([列の名(主), 列の名(参)], [前, 前], '取り消した');
+  参.store.getState().redo();
+  await 待つ(40);
+  assert.deepEqual([列の名(主), 列の名(参)], [[], []], '相手がやり直した');
+});
+
+test('空の盤面：まだ列の無いライブに入ると、手元に残っていた記録表は消える', async () => {
+  const [主, 参] = await 主と参([], [射手({ id: 'z9', name: '前の盤面' })]);
+  assert.deepEqual([列の名(主), 列の名(参)], [[], []]);
+});
+
+test('空の盤面：印の無い「archers が無い」便り（一覧がまだ着いていない）では、手元の盤面を消さない', async () => {
+  const [主] = await 主と参([射手()]);
+  const { archers: _一覧, ...残り } = 主.ライブ.値(道);
+  主.ライブ.置く(道, Object.assign(残り, { timestamp: Date.now() + 5 }));
+  await 待つ(20);
+  assert.equal(列の名(主).length, 1);
+});
+
+test('片付け：時計の進んだ端末が一度片付けていても、そのあとの相手の片付けが届く', async () => {
+  const 主 = 端末(null, []);
+  const 本当の今 = Date.now;
+  Date.now = () => 本当の今() + 60 * 60 * 1000;
+  try {
+    主.store.getState().resetCurrentSession();
+  } finally {
+    Date.now = 本当の今;
+  }
+  主.store.setState({ archers: [射手()] });
+  await 主.store.getState().startLiveSync(ライブ名);
+  await 待つ(10);
+  const 参 = 端末(主.ライブ, []);
+  参.store.getState().joinLiveSync(ライブ名);
+  await 待つ(20);
+  参.store.getState().resetCurrentSession();
+  await 待つ(20);
+  assert.deepEqual([列の名(主), 列の名(参)], [[], []]);
+  assert.notEqual(
+    主.store.getState().lastResetHandled,
+    主.store.getState().lastPushedTimestamp,
+    '知らせも出る'
+  );
+});
+
+test('片付け：片付けと足し直しが 1 つの便りで届いても（圏外から戻った）、主催の盤面に足し直した列が出る', async () => {
+  const [主] = await 主と参([射手()]);
+  const 今 = Date.now() + 50;
+  主.ライブ.置く(
+    道,
+    Object.assign({}, 主.ライブ.値(道), {
+      reset_at: 今,
+      timestamp: 今,
+      archers: [射手({ id: 'b1', name: '足し直した人' })],
+      marks_by_id: { b1: ['○', '', '', ''] },
+      history_len: 2,
+      history_max: 2,
+    })
+  );
+  await 待つ(20);
+  assert.deepEqual(列の名(主), ['足し直した人○']);
+  assert.equal(主.store.getState().historySharedLen, 2, '取り消せる手の数');
+});
+
+test('片付け：片付けのあったライブに入った人は、取り消しがすぐ押せて、「リセットしました」は出ない', async () => {
+  const 主 = 端末(null, [射手()]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  主.store.getState().resetCurrentSession();
+  await 待つ(10);
+  主.store.getState().addArcher(0, '男子');
+  await 待つ(20);
+  const 参 = 端末(主.ライブ, []);
+  参.store.getState().joinLiveSync(ライブ名);
+  await 待つ(20);
+  const 参の = 参.store.getState();
+  assert.equal(参の.historySharedLen, 主.store.getState().historySharedLen);
+  assert.ok(参の.historySharedLen > 0, '前提：取り消せる手がある');
+  assert.equal(参の.lastResetHandled, 参の.lastPushedTimestamp, '入る前の片付けは知らせない');
+});
+
 test('入り直し：最後に書いたのが自分でも、参加した直後に盤面が出る', async () => {
   // 自分の送信の返りを無視する判定が、参加して最初の1通にも当たっていた。
   // 当たると、誰かが次に何かするまで盤面が空のままになる

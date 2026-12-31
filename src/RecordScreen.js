@@ -216,7 +216,7 @@ const RecordScreen = () => {
   const [交代の窓, 交代の窓を出す] = React.useState(false);
   const [知らせ, 知らせを置く] = React.useState(null);
   const [警告を閉じた, 警告を閉じる] = React.useState(false);
-  const 扱ったリセット = React.useRef(0);
+  const 扱ったリセット = React.useRef(lastResetHandled); // 開く前の片付けは知らせない
   const 共有履歴を出した = React.useRef(0);
   const 鍵の知らせを出した = React.useRef(0);
   // 使い方の案内が指す先
@@ -392,7 +392,8 @@ const RecordScreen = () => {
     if (syncStatus === '同期エラー') 知らせを置く('同期エラー: クラウドとの同期に失敗しました');
   }, [syncStatus]);
   React.useEffect(() => {
-    if (lastResetHandled > 0 && 扱ったリセット.current < lastResetHandled) {
+    // 片付けた端末の時計の時刻なので、前後では比べない（src/storeLive.js の リセットを受ける）
+    if (lastResetHandled > 0 && 扱ったリセット.current !== lastResetHandled) {
       const 自分のリセット = lastResetHandled === useScoreStore.getState().lastPushedTimestamp;
       扱ったリセット.current = lastResetHandled;
       if (!自分のリセット) {

@@ -439,11 +439,13 @@ function 偽RTDB() {
   /**
    * 本物に合わせる。Realtime Database は null の要素を保存しないので、
    * 配列の末尾の null は落ち、途中の null は穴として残る。
-   * 全部 null なら値ごと消える。
+   * 全部 null なら値ごと消える。空の配列・空の入れ物も消える（前はここだけ残していて、最後の列を消した盤面が
+   * 相手に届かないことに検査で気づけなかった。2026-12-31）。
    * （scripts/verify-live.mjs で実際のサーバー相手に確かめた振る舞い）
    */
   const 雲の形へ = (値) => {
     if (Array.isArray(値)) {
+      if (!値.length) return undefined;
       if (値.some((v) => v == null)) {
         let 最後 = -1;
         値.forEach((v, i) => {
@@ -459,8 +461,11 @@ function 偽RTDB() {
     if (値 && typeof 値 === 'object') {
       if (値.__サーバー日時) return Date.now();
       const out = {};
-      for (const k in 値) if (値[k] !== undefined) out[k] = 雲の形へ(値[k]);
-      return out;
+      for (const k in 値) {
+        const 形 = 値[k] == null ? undefined : 雲の形へ(値[k]);
+        if (形 !== undefined) out[k] = 形;
+      }
+      return Object.keys(out).length ? out : undefined;
     }
     return 値;
   };

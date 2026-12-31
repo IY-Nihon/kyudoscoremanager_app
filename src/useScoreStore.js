@@ -28,6 +28,7 @@ const {
   cleanUpSessions,
   外した記録のid,
   載っている印を捨てる,
+  写しへも流す,
   共有履歴へ積む,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
@@ -1498,8 +1499,9 @@ const useScoreStore = zustand.create()(
           const 枝 = ライブの枝();
           if (相手にも知らせる && isLiveActive && liveSessionName && Firebaseの器.rtdb && 枝) {
             const 盤面の場所 = RTDB.ref(Firebaseの器.rtdb, `live_sessions/${枝}/${liveSessionName}/state`);
-            RTDB.update(盤面の場所, {
+            const 空の中身 = {
               archers: [],
+              空の盤面: true,
               marks_by_id: {},
               archer_timestamps: {},
               reset_at: 今,
@@ -1508,7 +1510,10 @@ const useScoreStore = zustand.create()(
               // 共有履歴の目印も全員ぶん戻す
               history_len: 0,
               history_max: 0,
-            }).catch((誤り) => console.error('Reset Live Sync Error:', 誤り));
+            };
+            RTDB.update(盤面の場所, 空の中身).catch((誤り) => console.error('Reset Live Sync Error:', 誤り));
+            // 見るだけのリンクの人の画面も空にする（前は、誰かが次に列を足すまで片付ける前の盤面が残った。2026-12-31）
+            写しへも流す(liveSessionName, 空の中身);
             書く({ lastPushedTimestamp: 今 });
           }
         },

@@ -1540,6 +1540,47 @@ test('ライブ：圏外で付けていた○×は、そのあいだに相手が
 });
 
 /**
+ * 盤面が空になったこと（最後の列を消した・リセットした）が、相手にも届くか（2026-12-31）。
+ * 空の一覧は Realtime Database に残らないので、前は「最後の列を消した」が届かず、相手の端末に列が残った。
+ * リセットは押した端末の時計で前後を比べていて、時計の進んだ端末がリセットしたあとの、相手のリセットも届かなかった
+ */
+test('ライブ：最後の列を消しても、時計のずれた端末どうしでリセットしても、相手の盤面も空になる', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const { A, B } = await 二台でライブに入る(browser, 'kara', 1);
+  const 列の数 = async (page) => (await ストアの盤(page)).列.length;
+  const 両方が = async (数, 題) => {
+    for (const page of [A, B])
+      await expect.poll(() => 列の数(page), { timeout: 20_000, message: 題 }).toBe(数);
+  };
+  const リセットする = async (page) => {
+    await page.locator('[aria-label="リセット"]:visible').first().click();
+    await expect(page.getByText('すべての記録をリセット')).toBeVisible();
+    await page.getByText('リセット', { exact: true }).last().click();
+  };
+  await 両方が(1, '前提：1 列ずつ出ていない');
+  await 列を消す(A, (await 列のid(A))[0]);
+  await 両方が(0, '最後の列を消したのが相手に届かない');
+  await 取り消す(A);
+  await 両方が(1, '取り消しで列が戻らない');
+
+  // A の時計だけ 1 時間進める。A が先にリセットし、列を足し直したあとで、B がリセットする
+  await A.evaluate(() => {
+    const 本当の今 = Date.now;
+    Date.now = () => 本当の今() + 60 * 60 * 1000;
+  });
+  await リセットする(A);
+  await 両方が(0, 'A のリセットが届かない');
+  await A.locator('[aria-label="人（射手を追加）"]').first().click();
+  await 両方が(1, '足し直した列が届かない');
+  await リセットする(B);
+  await 両方が(0, 'B のリセットが、時計の進んだ A に届かない');
+  await A.context().close();
+  await B.context().close();
+});
+
+/**
  * 射手の窓を開いているあいだに、ほかの端末が列を消したとき（2026-12-31）。
  * 前は、開いたときの番号で足していたので「左に射手を追加」が 1 つずれた所に入り、窓の列そのものが消えても
  * 窓だけが残って、名前を選んでも何も起きなかった
