@@ -239,6 +239,115 @@ test('参加している人が配っても、ライブが分裂しない', async
   assert.ok(本物, '主催者が新しい枝へ付いていっていない');
 });
 
+/**
+ * 主催の端末と、同じライブに入っている部員の端末。主催が RTDB へ 1 つ置くたびに、割り込み（部員の操作）をはさめる。
+ * 盤面を読んでから新しい枝へ写し、ほかの端末に「移った」と知らせるまで、何回も通信する。電波が弱いと数秒かかる
+ */
+async function 割り込める二台() {
+  const 器 = 端末(null, []).ライブ;
+  const 元の口 = 器.口を作る;
+  const 仕掛け = { 割り込み: null };
+  器.口を作る = (...引) => {
+    const 口 = 元の口.apply(器, 引);
+    const 元 = 口.set;
+    return Object.assign({}, 口, {
+      set: async (...渡) => {
+        const 出 = await 元(...渡);
+        if (仕掛け.割り込み) await 仕掛け.割り込み();
+        return 出;
+      },
+    });
+  };
+  const 主 = 端末(器, [射手()]);
+  器.口を作る = 元の口;
+  assert.equal(await 主.store.getState().startLiveSync(ライブ名), '開始した');
+  const 部 = 端末(器, []);
+  await 部.store.getState().fetchActiveLiveSessions();
+  await 待つ(10);
+  部.store.getState().joinLiveSync(ライブ名);
+  await 待つ(20);
+  return { 主, 部, 器, 仕掛け };
+}
+const 一人目の印 = (端) => 端.store.getState().archers.find((x) => x && x.id === 'a1').marks;
+
+test('リンクを作っている最中に、ほかの端末が入れた○×が消えない（12/31）', async () => {
+  // 前は、そのあいだに前の枝へ書かれた○×が写しに入らず、移った全員の画面と保存した記録から消えた
+  for (const 何回目 of [1, 2, 3]) {
+    const { 主, 部, 仕掛け } = await 割り込める二台();
+    let 回 = 0;
+    仕掛け.割り込み = async () => {
+      回 += 1;
+      if (回 !== 何回目) return;
+      部.store.getState().toggleMark('a1', 2);
+      await 待つ(5);
+    };
+    assert.ok(await 主.store.getState().ライブを共有する(合言葉));
+    仕掛け.割り込み = null;
+    await 待つ(60);
+    assert.ok(回 >= 何回目, `割り込めていない（${回}）`);
+    assert.deepEqual(
+      [一人目の印(主)[2], 一人目の印(部)[2]],
+      ['○', '○'],
+      `${何回目} 回目の書き込みのあとに入れた○が消えた`
+    );
+  }
+});
+
+test('リンクを作っている最中に、ほかの人が先に作り終えたら、同じリンクを出してライブを割らない（12/31）', async () => {
+  const { 主, 部, 器, 仕掛け } = await 割り込める二台();
+  let 部の荷 = null;
+  仕掛け.割り込み = async () => {
+    仕掛け.割り込み = null;
+    部の荷 = await 部.store.getState().ライブを共有する(合言葉);
+    await 待つ(5);
+  };
+  const 主の荷 = await 主.store.getState().ライブを共有する(合言葉);
+  await 待つ(60);
+  assert.ok(主の荷 && 部の荷);
+  assert.equal(主の荷.編集の荷, 部の荷.編集の荷, '2 本の違うリンクが出た');
+  主.store.getState().toggleMark('a1', 1);
+  await 待つ(30);
+  assert.deepEqual([一人目の印(主)[1], 一人目の印(部)[1]], ['○', '○'], '別々のライブに分かれた');
+  // 作りかけの枝は残さない（団体の枝の道しるべと、配った先の 2 つだけ）
+  assert.equal(Object.keys(器.値('live_sessions')).length, 2);
+});
+
+test('リンクを作っている最中に保存されて終わったら、終わったライブを参加一覧に戻さない（12/31）', async () => {
+  const { 主, 器, 仕掛け } = await 割り込める二台();
+  const 道 = `live_sessions/${検査の合言葉}/${ライブ名}/state`;
+  仕掛け.割り込み = async () => {
+    仕掛け.割り込み = null;
+    器.置く(道, { status: 'finished', timestamp: Date.now() });
+    await 待つ(5);
+  };
+  assert.equal(await 主.store.getState().ライブを共有する(合言葉), null);
+  await 待つ(30);
+  assert.equal(器.値(道).status, 'finished', '終わったライブが続いていることになった');
+  assert.deepEqual(Object.keys(器.値('live_sessions')), [検査の合言葉], '作りかけの枝が残った');
+});
+
+test('写し直しにも間に合わなかった○×は、入れた端末が移った先で入れ直す（12/31）', async () => {
+  const 主 = 端末(null, [射手()]);
+  assert.equal(await 主.store.getState().startLiveSync(ライブ名), '開始した');
+  const 部 = 端末(主.ライブ, []);
+  await 部.store.getState().fetchActiveLiveSessions();
+  await 待つ(10);
+  部.store.getState().joinLiveSync(ライブ名);
+  await 待つ(20);
+  // 部員の端末の画面にだけ入っていて、前の枝にも写しにも届いていない ○ と、ずっと前に押したマス
+  部.store.setState({
+    archers: [射手({ marks: ['○', '', '×', ''] })],
+    入れた時刻: { 'a1:2': Date.now() - 2000, 'a1:0': Date.now() - 10 * 60 * 1000 },
+  });
+  assert.ok(await 主.store.getState().ライブを共有する(合言葉));
+  await 待つ(60);
+  for (const [名, 端] of Object.entries({ 主, 部 })) {
+    const 印 = 端.store.getState().archers.find((x) => x && x.id === 'a1').marks;
+    assert.equal(印[2], '×', `${名}：入れ直されていない`);
+    assert.equal(印[0], '', `${名}：前に押しただけのマスまで書き換えた`);
+  }
+});
+
 test('配られたのに気づく前に押しても、道しるべを上書きせず、同じリンクを出す', async () => {
   // 主催者が配ると、団体の枝は道しるべになる。部員の台がまだ移っていない（電波が弱いなど）ときに
   // 「配る」を押すと、前は道しるべを盤面として新しい枝へ写し、道しるべを上書きしていた

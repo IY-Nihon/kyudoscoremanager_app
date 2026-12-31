@@ -138,6 +138,22 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
     状態().resetCurrentSession(false);
     return true;
   };
+  /**
+   * ライブが配られて新しい枝へ移ったとき、移る直前に自分が入れて、写しに間に合わなかった ○× を入れ直す（12/31）。
+   * 新しい枝の最初の盤面を取り込んだあとに 1 回だけ。同じなら何もしない
+   */
+  const 持ち越した印を入れ直す = (枝) => {
+    const 持ち越し = 場.持ち越す印;
+    if (!持ち越し || 持ち越し.枝 !== 枝) return;
+    場.持ち越す印 = null;
+    // 移る途中で切れて、あとから入り直したときは使わない（そのあいだに直されているかもしれない）
+    if (Date.now() - 持ち越し.時刻 > 60 * 1000) return;
+    for (const { 射手ID, 番, 印 } of 持ち越し.印たち) {
+      const 射手 = (状態().archers || []).find((一人) => 一人 && 一人.id === 射手ID);
+      if (射手 && Array.isArray(射手.marks) && 番 < 射手.marks.length && (射手.marks[番] || '') !== 印)
+        状態().updateMark(射手ID, 番, 印);
+    }
+  };
   const 終わりを知らせる = (文) => {
     try {
       Alert.alert('ライブが終わりました', 文);
@@ -244,6 +260,7 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
     // 主催者はリセットを受けたらここまで（同じ通知の射手は取り込まない）
     if (リセットを受ける(届いた) && 主催) return;
     届いた盤面を取り込む(届いた);
+    持ち越した印を入れ直す(枝);
   };
 
   return {
@@ -570,36 +587,58 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
             RTDB.ref(Firebaseの器.rtdb),
             両方の枝に(配った団体の場所, 配った団体の印(団))
           ).catch(() => {});
-        // 盤面をそのまま新しい枝へ写す。種もここに置く（編集の枝を知る人だけが読める）
-        await RTDB.set(
-          RTDB.ref(Firebaseの器.rtdb, `live_sessions/${編集の枝}/${名前}/state`),
-          Object.assign({}, 今の中身, {
-            閲覧の枝,
-            種: { 編集: 編集の種, 閲覧: 閲覧の種 },
-            鍵が要るか: !!鍵,
-            期限,
-            移った先: null,
-            timestamp: Date.now(),
-            updated_at: RTDB.serverTimestamp(),
-          })
-        );
-        // 閲覧用の写しも、ここで一度作っておく。作らないと、配った直後に
-        // 閲覧リンクを開いた人が「見つからない」になる。
-        // 種と閲覧の枝は写しに入れないこと。閲覧の人に編集側の手がかりを渡さない
-        const 写しの中身 = Object.assign({}, 今の中身, { 期限 });
-        delete 写しの中身.種;
-        delete 写しの中身.閲覧の枝;
-        delete 写しの中身.移った先;
-        delete 写しの中身.移った先の閲覧枝;
-        await RTDB.set(
-          RTDB.ref(Firebaseの器.rtdb, 写しの場所(閲覧の枝, 名前)),
-          Object.assign(写しの中身, { timestamp: Date.now(), updated_at: RTDB.serverTimestamp() })
-        );
-        // 共有履歴も引き継ぐ。取り消しの目印は state に載っているので、
-        // 中身を移さないと押した瞬間に無い手を読みにいく
-        const 元の履歴 = await RTDB.get(RTDB.ref(Firebaseの器.rtdb, 共有履歴の場所(今の枝, 名前)));
-        if (元の履歴.exists())
-          await RTDB.set(RTDB.ref(Firebaseの器.rtdb, 共有履歴の場所(編集の枝, 名前)), 元の履歴.val());
+        const 新しい枝へ写す = async () => {
+          // 盤面をそのまま新しい枝へ写す。種もここに置く（編集の枝を知る人だけが読める）
+          await RTDB.set(
+            RTDB.ref(Firebaseの器.rtdb, `live_sessions/${編集の枝}/${名前}/state`),
+            Object.assign({}, 今の中身, {
+              閲覧の枝,
+              種: { 編集: 編集の種, 閲覧: 閲覧の種 },
+              鍵が要るか: !!鍵,
+              期限,
+              移った先: null,
+              timestamp: Date.now(),
+              updated_at: RTDB.serverTimestamp(),
+            })
+          );
+          // 閲覧用の写しも、ここで一度作っておく。作らないと、配った直後に
+          // 閲覧リンクを開いた人が「見つからない」になる。
+          // 種と閲覧の枝は写しに入れないこと。閲覧の人に編集側の手がかりを渡さない
+          const 写しの中身 = Object.assign({}, 今の中身, { 期限 });
+          delete 写しの中身.種;
+          delete 写しの中身.閲覧の枝;
+          delete 写しの中身.移った先;
+          delete 写しの中身.移った先の閲覧枝;
+          await RTDB.set(
+            RTDB.ref(Firebaseの器.rtdb, 写しの場所(閲覧の枝, 名前)),
+            Object.assign(写しの中身, { timestamp: Date.now(), updated_at: RTDB.serverTimestamp() })
+          );
+          // 共有履歴も引き継ぐ。取り消しの目印は state に載っているので、
+          // 中身を移さないと押した瞬間に無い手を読みにいく
+          const 元の履歴 = await RTDB.get(RTDB.ref(Firebaseの器.rtdb, 共有履歴の場所(今の枝, 名前)));
+          if (元の履歴.exists())
+            await RTDB.set(RTDB.ref(Firebaseの器.rtdb, 共有履歴の場所(編集の枝, 名前)), 元の履歴.val());
+        };
+        // 写しているあいだ（何回も通信する。電波が弱いと数秒）に、ほかの端末が前の枝へ入れた ○× は写しに入らない。
+        // 「移った」と知らせる前に読み直し、変わっていたら写し直す（まだ誰も新しい枝に居ないので、丸ごと置いてよい）。
+        // 前は、そのあいだの ○× が全員の画面と保存した記録から消えた（12/31）。読み直してから知らせが届くまでの
+        // 分は、入れた端末が移った先で入れ直す（storeShared の 移ったら付いていく）
+        for (let 回 = 0; 回 < 4; 回++) {
+          await 新しい枝へ写す();
+          const 返り = await RTDB.get(RTDB.ref(Firebaseの器.rtdb, 状態の道));
+          const 読み直した = 返り.exists() ? 返り.val() || {} : null;
+          // 写しているあいだに、ほかの人が先に配った・保存や止めで終わった。このまま道しるべを置くと、ライブが 2 つに
+          // 割れたり、終わったライブが参加一覧に戻ったりする。作りかけを消してやめる（先に配られていたら、そのリンクを出す）
+          const 先に配られた =
+            !!読み直した &&
+            (秘.枝として使えるか(読み直した.共有の枝) || 秘.枝として使えるか(読み直した.移った先));
+          if (先に配られた || !読み直した || ['finished', 'stopped'].includes(読み直した.status)) {
+            await ライブを枝ごと消す(編集の枝, 名前, { 共有の枝: 編集の枝, 閲覧の枝 });
+            return 先に配られた ? 状態().ライブを共有する(合言葉, 持ち) : null;
+          }
+          if (JSON.stringify(読み直した) === JSON.stringify(今の中身)) break;
+          今の中身 = 読み直した;
+        }
         // 参加一覧に出すための道しるべ
         await RTDB.set(RTDB.ref(Firebaseの器.rtdb, 道しるべの場所(団, 名前)), {
           共有の枝: 編集の枝,
