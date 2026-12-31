@@ -744,9 +744,15 @@ test('ライブ：2 台が同時に同じ操作をしても、2 台の盤面が�
   );
   await 段(A, B, '同時に取り消す', () => Promise.all([取り消す(A), 取り消す(B)]));
   列 = await 列のid(A);
-  await 段(A, B, '同時に同じ列を消す', () =>
-    Promise.all([列を消す(A, 列[列.length - 1]), 列を消す(B, 列[列.length - 1])])
-  );
+  const 消す列 = 列[列.length - 1];
+  // 遅れた側は、窓を開いているあいだに列が消えて、窓が閉じる（12/31）。そのときは「削除」を押せなくてよい
+  const 同時に消す = (page) =>
+    列を消す(page, 消す列).catch(async (誤り) => {
+      if ((await 列のid(page)).includes(消す列)) throw 誤り;
+      await expect(page.getByLabel('射手の操作', { exact: true })).toHaveCount(0);
+    });
+  await 段(A, B, '同時に同じ列を消す', () => Promise.all([同時に消す(A), 同時に消す(B)]));
+  expect(await 列のid(A), '列が 1 つだけ消えていない').toEqual(列.slice(0, -1));
 });
 
 test('ライブ：2 台が同時に高速でいろいろな操作を続けても、2 台の盤面がそろう', async ({ browser }) => {
