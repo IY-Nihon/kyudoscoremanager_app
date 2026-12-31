@@ -1407,11 +1407,67 @@ test('共有履歴：矢所を戻したあとの空欄は、手元の形（null�
   assert.deepStrictEqual(出.archers[0].arrowLocations, [null, 点, null, null]);
 });
 
-test('取り消し：射手のいない表で射数を変えても、空振りする一手を積まない', () => {
-  const { store } = 端末();
+// 射手も計も無い表は、控えの○×から射数を読めない。射数を変えた一手だけは、射数も一緒に控える（2026-12-31 本人「直して」）
+test('取り消し：間隔だけの表・空の表で変えた射数も、取り消しとやり直しで戻る', () => {
+  for (const 始め of [[], [{ id: 's1', isSeparator: true }]]) {
+    const { store } = 端末();
+    store.setState({ archers: 始め });
+    const 射数 = () => store.getState().shotsPerRound;
+    store.getState().setShotsPerRound(12);
+    store.getState().setShotsPerRound(12); // 同じ射数は積まない
+    store.getState().addArcher();
+    store.getState().setShotsPerRound(8);
+    assert.equal(store.getState().historyStack.length, 3);
+    const 進んだ = [12, 12, 8];
+    const 戻した = [];
+    for (let 回 = 0; 回 < 3; 回++) {
+      store.getState().undo();
+      戻した.push(射数());
+    }
+    assert.deepEqual(戻した, [12, 12, 4]);
+    assert.equal(store.getState().archers.length, 始め.length);
+    const やり直した = [];
+    for (let 回 = 0; 回 < 3; 回++) {
+      store.getState().redo();
+      やり直した.push(射数());
+    }
+    assert.deepEqual(やり直した, 進んだ);
+    assert.equal(store.getState().archers.length, 始め.length + 1);
+    store.getState().undo();
+    store.getState().undo();
+    store.getState().undo();
+    assert.equal(射数(), 4);
+  }
+});
+
+test('ライブ：間隔だけの表で変えた射数も、取り消しとやり直しで 2 台とも戻る', async () => {
+  const { store, ライブ } = 端末();
+  store.setState({ archers: [{ id: 's1', isSeparator: true }] });
+  await store.getState().startLiveSync('朝練');
+  const 参 = 端末(ライブ).store;
+  参.getState().joinLiveSync('朝練', false);
+  const 射数 = async (値, 印) => {
+    for (let 回 = 0; 回 < 60; 回++) {
+      if ([store, 参].every((店) => 店.getState().shotsPerRound === 値)) return;
+      await new Promise((解く) => setTimeout(解く, 5));
+    }
+    assert.deepEqual(
+      [store, 参].map((店) => 店.getState().shotsPerRound),
+      [値, 値],
+      印
+    );
+  };
+  await 射数(4, '始め');
   store.getState().setShotsPerRound(12);
-  assert.equal(store.getState().shotsPerRound, 12);
-  assert.equal(store.getState().historyStack.length, 0);
+  await 射数(12, '変えた');
+  for (let 回 = 0; 回 < 60 && !store.getState().historySharedLen; 回++)
+    await new Promise((解く) => setTimeout(解く, 5));
+  参.getState().undo();
+  await 射数(4, '取り消し');
+  store.getState().redo();
+  await 射数(12, 'やり直し');
+  store.getState().stopLiveSync(true);
+  参.getState().stopLiveSync();
 });
 
 test('列の人を入れ替えたら、前の人の弓力を残さない', () => {

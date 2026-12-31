@@ -13,7 +13,8 @@ const {
   ライブへ1射を送る,
   ライブへ盤面を送る,
   履歴の一手,
-  控えの射数,
+  一手の控え,
+  一手の射数,
   盤面を射数にそろえる,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
@@ -543,13 +544,14 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
       if (historyStack.length === 0) return;
       // 中身が変わった射手には新しい日時を打ち直す。打たないと、ライブ中の
       // 取り消しが相手に届かず、主催者の画面だけ戻る食い違いになる
-      const 戻す元 = 履歴の一手(historyStack[historyStack.length - 1]);
+      const 一手 = historyStack[historyStack.length - 1];
+      const 戻す元 = 履歴の一手(一手);
       // 射数の変更も一手なので、控えが持っていた射数へ戻す
-      const 射数 = 控えの射数(戻す元) ?? 状態().shotsPerRound;
+      const 射数 = 一手の射数(一手) ?? 状態().shotsPerRound;
       const 戻した = restampChangedArchers(盤面を射数にそろえる(戻す元, 射数), 今の射手, Date.now());
       書く({
         historyStack: historyStack.slice(0, -1),
-        redoStack: [...状態().redoStack, 今の射手],
+        redoStack: [...状態().redoStack, 一手の控え(今の射手, 状態().shotsPerRound)],
         archers: 戻した,
         shotsPerRound: 射数,
         lastLocalChange: Date.now(),
@@ -565,12 +567,13 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
       const { redoStack, archers: 今の射手 } = 状態();
       if (redoStack.length === 0) return;
       // 取り消しと同じ理由で日時を打ち直す。射数を戻すのも同じ
-      const 戻す元 = 履歴の一手(redoStack[redoStack.length - 1]);
-      const 射数 = 控えの射数(戻す元) ?? 状態().shotsPerRound;
+      const 一手 = redoStack[redoStack.length - 1];
+      const 戻す元 = 履歴の一手(一手);
+      const 射数 = 一手の射数(一手) ?? 状態().shotsPerRound;
       const 進めた = restampChangedArchers(盤面を射数にそろえる(戻す元, 射数), 今の射手, Date.now());
       書く({
         redoStack: redoStack.slice(0, -1),
-        historyStack: [...状態().historyStack, 今の射手],
+        historyStack: [...状態().historyStack, 一手の控え(今の射手, 状態().shotsPerRound)],
         archers: 進めた,
         shotsPerRound: 射数,
         lastLocalChange: Date.now(),

@@ -36,7 +36,6 @@ const {
   直した項目の控えを外す,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
-const 学 = require('./gakunen');
 const 自分の記録 = require('./jibunKiroku');
 
 /**
@@ -162,6 +161,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
       書く({ syncStatus: '同期エラー' });
       return;
     }
+    状態().並びの操作を送る(); // 届いていなかった区分・学年の並びの変更（待たない）
     await 状態().checkAndAutoIncrementGrades();
     if (!状態().activeGroupId) return; // 待っている間にログアウトした
     if (場.同期している) {
@@ -945,7 +945,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           if (設定.lastPromotionYear !== undefined) {
             lastPromotionYear = 設定.lastPromotionYear;
           }
-          学年まわり = 学.設定から読む(設定);
+          学年まわり = 状態().設定を読む(設定);
         }
       }
       // 雲に無いものを手元から外す（purge）のは、雲から全件を読めたときだけ。

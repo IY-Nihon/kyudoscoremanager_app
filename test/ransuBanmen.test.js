@@ -59,9 +59,7 @@ const 整える = (状態) => {
         .filter(([, v]) => !空か(v))
     )
   );
-  // 射手も計も無い表の射数は、取り消しで戻さない（控えに残らない）
-  const 射数 = 状態.archers.some((列) => !列.isSeparator) ? 状態.shotsPerRound : 0;
-  return JSON.stringify({ 射数, 列たち });
+  return JSON.stringify({ 射数: 状態.shotsPerRound, 列たち });
 };
 
 const 乱数 = (種) => {

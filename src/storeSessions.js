@@ -37,6 +37,7 @@ const {
   直した項目を控える,
   直した項目の控えを外す,
   雲にある記録か,
+  一手の控え,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
 const { 直しを今の記録に重ねる, toMillis } = require('./syncRules');
@@ -638,10 +639,10 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     const 本数 = Math.min(500, Math.trunc(数));
     // 射数を減らすと○×を切り捨てる。取り消しで戻せるよう、変える前の
     // 盤面を一手として積む。控えの○×の長さがそのときの射数になるので、
-    // 取り消し側はそれを見て射数ごと戻す
+    // 取り消し側はそれを見て射数ごと戻す（射手も計も無い表は読めないので、射数も控える。一手の控え）
     const 変える前 = Array.isArray(状態().archers) ? 状態().archers : [];
-    // 射手も計も無い表では積まない（控えに射数が残らず、取り消しを押しても何も戻らない一手になる。12/31）
-    const 射数が変わる = 本数 !== 状態().shotsPerRound && 変える前.some((射手) => 射手 && !射手.isSeparator);
+    const 前の本数 = 状態().shotsPerRound;
+    const 射数が変わる = 本数 !== 前の本数;
     const 直した = 変える前.map((射手) => {
       if (!射手 || 射手.isSeparator) return 射手;
       const 今の印 = Array.isArray(射手.marks) ? 射手.marks : [];
@@ -682,7 +683,9 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         { shotsPerRound: 本数, archers: 直した, lastLocalChange: Date.now() },
         // 同じ射数を選び直したときは積まない。押しても何も起きない
         // 一手が挟まり、取り消しが空振りして見える
-        射数が変わる ? { historyStack: [...状態().historyStack, 変える前], redoStack: [] } : null
+        射数が変わる
+          ? { historyStack: [...状態().historyStack, 一手の控え(変える前, 前の本数)], redoStack: [] }
+          : null
       )
     );
     const { isLiveActive, liveSessionName } = 状態();

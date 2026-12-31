@@ -37,7 +37,7 @@ const { 盤面の操作 } = require('./storeBoard');
 const { 部員の操作 } = require('./storeMembers');
 const { 役の操作 } = require('./storeYaku');
 const 学 = require('./gakunen');
-const 区 = require('./kubun');
+const 並 = require('./narabiNoOkuri');
 const 未送信 = require('./unsentStash');
 // 目印（タグ）の候補の初めの値。# 付きで持つ（normalizeTag の形）。出たときもここへ戻す
 const 既定のタグ = Object.freeze(['#立', '#練習試合', '#大会', '#自主練習', '#合宿']);
@@ -125,7 +125,8 @@ const useScoreStore = zustand.create()(
           共有履歴へ積む(
             中身.historyStack[中身.historyStack.length - 1],
             中身.archers || 状態().archers,
-            状態
+            状態,
+            中身.shotsPerRound
           );
         そのまま書く(中身);
       };
@@ -224,6 +225,9 @@ const useScoreStore = zustand.create()(
         shotsPerRound: 8,
         historyStack: [],
         redoStack: [],
+        // 区分・自分で決める学年の並びを変えた操作のうち、まだ雲に届いていないもの（src/narabiNoOkuri.js）。団体の id 付きなので、
+        // ログアウトしても残し、その団体に入り直したら送る
+        並びの送り待ち: [],
         // 履歴の記録を記録画面で直しているあいだの目印。{ id, 控え }。
         // 控え は直す前の盤面（archers など）で、終えるときに据え直す
         履歴の編集: null,
@@ -1149,57 +1153,101 @@ const useScoreStore = zustand.create()(
           }
         },
         setPromotionCheck: (入れる) => 状態().学年の設定を書く({ promotionCheck: !!入れる }),
-        // 区分（src/kubun.js）。足す・直すは、断るとき（空・同じ名前）に画面へ出す文を返す
-        区分を足す: (名前) => {
-          const 結果 = 区.区分を足す(状態().divisions, 名前, generateUUID());
+        /**
+         * 区分（divisions）・自分で決める学年（customGrades）の並びを 1 つ変える。手元はすぐ変え、雲へは「何をしたか」を
+         * 送り待ちに積んで送る（丸ごと送ると、2 台で同時に変えたときに先の分が消える。src/narabiNoOkuri.js）。
+         * 断るとき（空・同じ名前）は画面へ出す文を、変えたら null を返す
+         */
+        並びを変える: (欄, 操作) => {
+          const 今 = 状態();
+          const 結果 = 並.当てる(欄, 今[欄], 操作);
           if (結果.誤り) return 結果.誤り;
-          状態().学年の設定を書く({ divisions: 結果.一覧 });
+          if (!今.activeGroupId || !結果.変わった) return null;
+          const 鍵 = 結果.鍵 === undefined ? 操作.鍵 : 結果.鍵;
+          const 積む = Object.assign({}, 操作, { 鍵, 欄, 団体: 今.activeGroupId, 印: generateUUID() });
+          書く({ [欄]: 結果.一覧, 並びの送り待ち: [...(今.並びの送り待ち || []), 積む] });
+          状態().並びの操作を送る();
           return null;
         },
-        区分の名前を直す: (id, 名前) => {
-          const 結果 = 区.区分の名前を直す(状態().divisions, id, 名前);
-          if (結果.誤り) return 結果.誤り;
-          状態().学年の設定を書く({ divisions: 結果.一覧 });
-          return null;
+        /**
+         * 送り待ちの並びの操作を、雲の今の並びに当てて送る。取引（runTransaction）で読んで書くので、ほかの端末の変更は消えない。
+         * 届かなければ送り待ちに残し、次のきっかけ（変えたとき・同期のとき・開いたとき・つながったとき）でまた送る
+         */
+        並びの操作を送る: async () => {
+          if (場.並びを送っている) return;
+          場.並びを送っている = true;
+          try {
+            for (;;) {
+              const 団体 = 状態().activeGroupId;
+              const 待ち = 並.この団体の(状態().並びの送り待ち, 団体);
+              if (!待ち.length || 状態().isNetworkOnline === false) return;
+              if (!役の決まり.できるか(状態(), '団体の設定') || !(await waitForDb())) return;
+              const 設定の場所 = Firestore.doc(Firebaseの器.db, `groups/${団体}/config`, 'app_settings');
+              const 送った = new Set(待ち.map((操作) => 操作.印));
+              let 出;
+              try {
+                出 = await Firestore.runTransaction(Firebaseの器.db, async (取引) => {
+                  const 帳面 = await 取引.get(設定の場所);
+                  const 当てた = 並.まとめて当てる(帳面.exists() ? 帳面.data() : {}, 待ち);
+                  if (Object.keys(当てた.変わった).length)
+                    取引.set(
+                      設定の場所,
+                      Object.assign({}, 当てた.変わった, {
+                        autoPromotionEnabled: false,
+                        lastModified: Firestore.serverTimestamp(),
+                      }),
+                      { merge: true }
+                    );
+                  return 当てた;
+                });
+              } catch (誤り) {
+                console.error('[Store] 区分・学年の並びを送れませんでした:', 誤り);
+                const 断られた = /permission-denied|invalid-argument/.test(String((誤り && 誤り.code) || ''));
+                // ログインが外れているだけなら残し、入り直したら送る
+                const 外れている = Firebaseの器.auth && !Firebaseの器.auth.currentUser;
+                if (!断られた || 外れている || 状態().activeGroupId !== 団体) return;
+                不具合を控える('学年の設定', 誤り);
+                出 = null;
+              }
+              let 雲の並び = 出 && 出.並び;
+              if (!雲の並び)
+                try {
+                  // 断られたので、手元だけ変わったままにせず、雲の並びに戻す
+                  const 帳面 = await Firestore.getDoc(設定の場所);
+                  雲の並び = 並.まとめて当てる(帳面.exists() ? 帳面.data() : {}, []).並び;
+                } catch {
+                  /* 読めなければ、次に雲から届いたときに戻る */
+                }
+              書く((今) => {
+                const 残り = 並.鍵を付け替える(
+                  (今.並びの送り待ち || []).filter((操作) => !送った.has(操作.印)),
+                  団体,
+                  出 ? 出.付け替え : {}
+                );
+                return Object.assign(
+                  { 並びの送り待ち: 残り },
+                  雲の並び && 今.activeGroupId === 団体 ? 並.重ねる(雲の並び, 残り, 団体) : null
+                );
+              });
+            }
+          } finally {
+            場.並びを送っている = false;
+          }
         },
-        // 消しても部員の divisionIds は書き換えない（今の一覧に無い id は無いものとして読む）
-        区分を消す: (id) => 状態().学年の設定を書く({ divisions: 区.区分を消す(状態().divisions, id) }),
-        区分を動かす: (id, 向き) =>
-          状態().学年の設定を書く({ divisions: 区.区分を動かす(状態().divisions, id, 向き) }),
-        // 自分で決める学年（値は学年ごとに持ち、名前を直しても並べ替えても変えない。src/gakunen.js）。
-        // 足す・直すは、断るとき（空・同じ名前）に画面へ出す文を返す
-        学年を足す: (名前) => {
-          const 今 = 学.自分の学年たち(状態().customGrades);
-          const 名 = 学.学年の名前を整える(名前);
-          if (!名) return '学年の名前を入力してください';
-          if (今.some((学年) => 学年.name === 名)) return `「${名}」はもうあります`;
-          const 値 = Math.max(0, ...今.map((学年) => 学年.value)) + 1;
-          状態().学年の設定を書く({ customGrades: [...今, { value: 値, name: 名 }] });
-          return null;
-        },
-        学年の名前を直す: (値, 名前) => {
-          const 今 = 学.自分の学年たち(状態().customGrades);
-          const 名 = 学.学年の名前を整える(名前);
-          if (!名) return '学年の名前を入力してください';
-          if (今.some((学年) => 学年.value !== 値 && 学年.name === 名)) return `「${名}」はもうあります`;
-          状態().学年の設定を書く({
-            customGrades: 今.map((学年) => (学年.value === 値 ? { value: 値, name: 名 } : 学年)),
-          });
-          return null;
-        },
-        学年を動かす: (値, 向き) => {
-          const 今 = 学.自分の学年たち(状態().customGrades);
-          const 番 = 今.findIndex((学年) => 学年.value === 値);
-          const 先 = 番 + (向き < 0 ? -1 : 1);
-          if (番 < 0 || 先 < 0 || 先 >= 今.length) return;
-          const 次 = [...今];
-          [次[番], 次[先]] = [次[先], 次[番]];
-          状態().学年の設定を書く({ customGrades: 次 });
-        },
+        /** 雲から届いた団体の設定を読む。まだ送れていない並びの操作は重ねる（押した結果が一瞬戻って見えない） */
+        設定を読む: (設定) => 並.重ねる(学.設定から読む(設定), 状態().並びの送り待ち, 状態().activeGroupId),
+        // 区分（src/kubun.js）。消しても部員の divisionIds は書き換えない（今の一覧に無い id は無いものとして読む）
+        区分を足す: (名前) => 状態().並びを変える('divisions', { 種: '足す', 鍵: generateUUID(), 名前 }),
+        区分の名前を直す: (id, 名前) => 状態().並びを変える('divisions', { 種: '直す', 鍵: id, 名前 }),
+        区分を消す: (id) => 状態().並びを変える('divisions', { 種: '消す', 鍵: id }),
+        区分を動かす: (id, 向き) => 状態().並びを変える('divisions', { 種: '動かす', 鍵: id, 向き }),
+        // 自分で決める学年（値は学年ごとに持ち、名前を直しても並べ替えても変えない。足すときの値は当てるときに決まる）
+        学年を足す: (名前) => 状態().並びを変える('customGrades', { 種: '足す', 名前 }),
+        学年の名前を直す: (値, 名前) => 状態().並びを変える('customGrades', { 種: '直す', 鍵: 値, 名前 }),
+        学年を動かす: (値, 向き) => 状態().並びを変える('customGrades', { 種: '動かす', 鍵: 値, 向き }),
         // 消した学年の人は「その他」にする（画面で確かめてから呼ぶ）
         学年を消す: (値) => {
-          const 今 = 学.自分の学年たち(状態().customGrades);
-          状態().学年の設定を書く({ customGrades: 今.filter((学年) => 学年.value !== 値) });
+          状態().並びを変える('customGrades', { 種: '消す', 鍵: 値 });
           (状態().members || [])
             .filter((部員) => 学.現役か(部員) && 値 === 学.学年の値(部員))
             .forEach((部員) => 状態().updateMember(部員.id, { grade: 0 }));
@@ -1269,7 +1317,7 @@ const useScoreStore = zustand.create()(
             if (状態().activeGroupId !== 団体) return;
             if (設定の帳面.exists()) {
               設定 = 設定の帳面.data();
-              const 取り込む = Object.assign({}, 学.設定から読む(設定));
+              const 取り込む = 状態().設定を読む(設定);
               if (typeof 設定.currentFreshmanTerm === 'number') {
                 取り込む.currentFreshmanTerm = 設定.currentFreshmanTerm;
               }
@@ -1581,7 +1629,7 @@ const useScoreStore = zustand.create()(
               const 設定 = 設定の帳面.data();
               console.log('[Store] Config initial fetch from cloud:', 設定);
               書く({
-                ...学.設定から読む(設定),
+                ...状態().設定を読む(設定),
                 currentFreshmanTerm: 設定.currentFreshmanTerm || 状態().currentFreshmanTerm,
                 tagTemplates: 設定.tagTemplates || 状態().tagTemplates,
                 lastPromotionYear: 設定.lastPromotionYear || 状態().lastPromotionYear,
@@ -1613,7 +1661,7 @@ const useScoreStore = zustand.create()(
                 const 設定 = 返り.data();
                 console.log('[Store] Config updated from cloud (snapshot):', 設定);
                 書く({
-                  ...学.設定から読む(設定),
+                  ...状態().設定を読む(設定),
                   currentFreshmanTerm: 設定.currentFreshmanTerm || 状態().currentFreshmanTerm,
                   tagTemplates: 設定.tagTemplates || 状態().tagTemplates,
                   lastPromotionYear: 設定.lastPromotionYear || 状態().lastPromotionYear,
@@ -1745,6 +1793,7 @@ const useScoreStore = zustand.create()(
           customWording: 状態の中身.customWording,
           yearStartMonth: 状態の中身.yearStartMonth,
           divisions: 状態の中身.divisions,
+          並びの送り待ち: 状態の中身.並びの送り待ち,
           analysisRankingSettings: 状態の中身.analysisRankingSettings,
           enableArrowLocation: 状態の中身.enableArrowLocation,
           自動ロックする: 状態の中身.自動ロックする,
