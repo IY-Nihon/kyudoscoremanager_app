@@ -625,6 +625,25 @@ test('空の盤面：最後の列を消す・取り消す・やり直すが、�
   assert.deepEqual([列の名(主), 列の名(参)], [[], []], '相手がやり直した');
 });
 
+test('交代と鍵：相手が 2 射目の交代・2 立目の鍵を付けた記録を、受け取った側が保存しても、射の持ち主がずれない', async () => {
+  // 本物の Realtime Database は { 1: '二' } を [ <穴>, '二' ] で返す（src/nisenoKumo.js の 写し）
+  const { その射の部員id } = require('../src/statsRules');
+  const [主, 参] = await 主と参([射手({ memberId: 'm1', marks: ['○', '○', '○', '○'] })]);
+  主.store.getState().setSubstitution('a1', 1, '二人目', 'm2');
+  主.store.getState().toggleLock('a1', 1);
+  await 待つ(20);
+  assert.deepEqual(参.store.getState().archers[0].substitutions, { 1: '二人目' });
+  await 参.store.getState().saveSession('朝の記録', '', true, []);
+  const 保存した = 参.store.getState().sessions[0].archers[0];
+  assert.deepEqual(保存した.substitutions, { 1: '二人目' });
+  assert.deepEqual(保存した.substitutionIds, { 1: 'm2' });
+  assert.deepEqual(保存した.lockedBlocks, { 1: true });
+  assert.deepEqual(
+    [0, 1, 3].map((射) => その射の部員id(保存した, 射)),
+    ['m1', 'm2', 'm2']
+  );
+});
+
 test('空の盤面：まだ列の無いライブに入ると、手元に残っていた記録表は消える', async () => {
   const [主, 参] = await 主と参([], [射手({ id: 'z9', name: '前の盤面' })]);
   assert.deepEqual([列の名(主), 列の名(参)], [[], []]);

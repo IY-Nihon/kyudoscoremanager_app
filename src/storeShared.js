@@ -840,9 +840,9 @@ const 射手の形にそろえる = (射手, 本数) =>
         // 読み直しや同期のたびに落ちて、色分けが消える
         teamName: 射手.teamName || undefined,
         memberId: 射手.memberId || undefined,
-        lockedBlocks: 射手.lockedBlocks || {},
-        substitutions: 射手.substitutions || {},
-        substitutionIds: 射手.substitutionIds || {},
+        lockedBlocks: 同期規則.番号の入れ物にそろえる(射手.lockedBlocks),
+        substitutions: 同期規則.番号の入れ物にそろえる(射手.substitutions),
+        substitutionIds: 同期規則.番号の入れ物にそろえる(射手.substitutionIds),
         bowWeight: 射手.bowWeight || undefined,
         lastModified: 射手.lastModified || 0,
         // 入っていなければ undefined のままにする。突き合わせ側が

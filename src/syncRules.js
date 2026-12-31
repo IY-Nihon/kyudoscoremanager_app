@@ -280,6 +280,23 @@ function cleanUpTagsArray(tags) {
   return Array.from(new Set(tags.map(normalizeTag).filter(Boolean)));
 }
 
+/** 射番や立の番号を鍵にした入れ物の項目（無いときは {} で持つ） */
+const 入れ物の項目 = ['lockedBlocks', 'substitutions', 'substitutionIds'];
+/**
+ * 番号を鍵にした入れ物の形にそろえる。Realtime Database は、番号の鍵が詰まっていると配列で返す（{ 1: '二' } は
+ * [ <穴>, '二' ]）。そのまま持つと、保存で穴が null になり、分析が「1 射目から知らない人に交代した」と読んで、
+ * 交代する前の射がだれのものでもなくなった（2026-12-31。本番には 0 件）
+ */
+function 番号の入れ物にそろえる(値) {
+  if (!値 || typeof 値 !== 'object') return {};
+  if (!Array.isArray(値)) return 値;
+  const 出 = {};
+  値.forEach((中, 番) => {
+    if (中 != null) 出[番] = 中;
+  });
+  return 出;
+}
+
 /**
  * 記録の射手を、読む側が回せる形にして返す。
  *
@@ -289,13 +306,17 @@ function cleanUpTagsArray(tags) {
  * という記録で分析画面が落ちた。
  *
  * ○×の無い射手も同じ。marks を回している所が幾つもある。
+ * 鍵と交代が配列で入っている記録は、番号の入れ物に直す（ライブを受け取った端末が保存した記録。番号の入れ物にそろえる）。
  * 揃っているものは作り直さずそのまま返す（同じものだと分かるように）。
  */
 function 記録の射手を整える(session) {
   if (!session || !Array.isArray(session.archers)) return [];
-  return session.archers.map((射手) =>
-    射手 && Array.isArray(射手.marks) ? 射手 : Object.assign({}, 射手, { marks: [] })
-  );
+  return session.archers.map((射手) => {
+    const 直し = 射手 && Array.isArray(射手.marks) ? {} : { marks: [] };
+    for (const 項目 of 入れ物の項目)
+      if (射手 && Array.isArray(射手[項目])) 直し[項目] = 番号の入れ物にそろえる(射手[項目]);
+    return Object.keys(直し).length ? Object.assign({}, 射手, 直し) : 射手;
+  });
 }
 
 /**
@@ -574,9 +595,6 @@ const 射手の項目 = [
   'arrowLocations',
 ];
 
-/** 射番や立の番号を鍵にした入れ物の項目（無いときは {} で持つ） */
-const 入れ物の項目 = ['lockedBlocks', 'substitutions', 'substitutionIds'];
-
 const 同じ値 = (甲, 乙) =>
   typeof 甲 === 'object' || typeof 乙 === 'object'
     ? JSON.stringify(甲 === undefined ? null : 甲) === JSON.stringify(乙 === undefined ? null : 乙)
@@ -805,9 +823,9 @@ function 項目差分を当てる(いまの一覧, 差分, 向き) {
           : 鍵 === 'arrowLocations'
             ? // 送るときに空欄を '' にしてあるので、手元の形（null）へ戻す
               射数に合わせる(normalizeArrowLocations(生), 射数, null)
-            : // 空の {} は雲が落とすので、無いで届く。手元の形（{}）へ戻す
-              生 == null && 入れ物の項目.includes(鍵)
-              ? {}
+            : // 空の {} は雲が落とすので無いで届き、番号の鍵は配列で届くことがある。手元の形へ戻す
+              入れ物の項目.includes(鍵)
+              ? 番号の入れ物にそろえる(生)
               : 生;
       if (同じ値(射手[鍵], 値)) continue;
       直す[鍵] = 値 === null ? undefined : 値;
@@ -1360,6 +1378,7 @@ module.exports = {
   全部そろえ直す間隔,
   記録の日時を数に,
   記録を雲の形に,
+  番号の入れ物にそろえる,
   mergeById,
   ライブへ送る形の射手,
   射手の見比べ形,

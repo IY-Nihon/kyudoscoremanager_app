@@ -89,6 +89,19 @@ test('形を整える助けは、配列でないときに空の並びを返す',
   assert.strictEqual(記録の射手を整える({ archers: [射手] })[0], 射手, '揃っている射手は、そのまま渡す');
 
   // ○×の無い射手には、空の並びを持たせる（読む側が回せるように）
+  // ライブを受け取った端末が保存した記録には、交代と鍵が配列で入っていることがある（空いた番号は null）
+  const 配列で = {
+    id: 'c',
+    marks: ['○'],
+    substitutions: [null, '二'],
+    lockedBlocks: [true],
+    substitutionIds: {},
+  };
+  assert.deepStrictEqual(
+    記録の射手を整える({ archers: [配列で] })[0],
+    { id: 'c', marks: ['○'], substitutions: { 1: '二' }, lockedBlocks: { 0: true }, substitutionIds: {} },
+    '配列の交代と鍵は、番号の入れ物に直す'
+  );
   const 欠け = 記録の射手を整える({ archers: [{ id: 'b' }] });
   assert.deepStrictEqual(欠け[0].marks, [], '○×が無い射手に、空の並びを持たせていない');
   assert.strictEqual(欠け[0].id, 'b', '他の項目を落としている');

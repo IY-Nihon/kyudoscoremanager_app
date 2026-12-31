@@ -107,7 +107,8 @@ function 偽Firestore() {
   // 偽物が黙って受け取っていたので、期（termKi）に undefined を入れて送れない穴が検査で見えなかった（10/25）
   const undefinedを探す = (値, 名) => {
     if (値 === undefined) throw new Error(`Unsupported field value: undefined (found in field ${名})`);
-    if (Array.isArray(値)) 値.forEach((中, 番) => undefinedを探す(中, `${名}.${番}`));
+    // 配列の穴も undefined として断る（本物と同じ。forEach は穴を飛ばすので Array.from で見る）
+    if (Array.isArray(値)) Array.from(値).forEach((中, 番) => undefinedを探す(中, `${名}.${番}`));
     else if (値 && typeof 値 === 'object' && Object.getPrototypeOf(値) === Object.prototype)
       for (const [鍵, 中] of Object.entries(値)) undefinedを探す(中, 名 ? `${名}.${鍵}` : 鍵);
   };
@@ -409,7 +410,22 @@ function 偽RTDB() {
   const 保留 = [];
 
   const 分解 = (道) => String(道).split('/').filter(Boolean);
-  const 写し = (値) => (値 === undefined ? null : JSON.parse(JSON.stringify(値)));
+  /**
+   * 読んだ値の形。本物の val() と同じに作り替える（@firebase/database の ChildrenNode.val）：
+   * 鍵がぜんぶ番号で、半分より多く埋まっていれば配列（無い番号は穴）、そうでなければ番号を鍵にした入れ物。
+   * 前は書いた形のまま返していたので、{ 1: true } が [ <穴>, true ] で返ることに検査で気づけなかった（2026-12-31）
+   */
+  const 写し = (値) => {
+    if (値 == null) return null;
+    if (typeof 値 !== 'object') return 値;
+    const 鍵たち = Object.keys(値).filter((鍵) => 値[鍵] != null);
+    if (!鍵たち.length) return null;
+    const 配列か =
+      鍵たち.every((鍵) => /^(0|[1-9]\d*)$/.test(鍵)) && Math.max(...鍵たち.map(Number)) < 2 * 鍵たち.length;
+    const 出 = 配列か ? [] : {};
+    for (const 鍵 of 鍵たち) 出[鍵] = 写し(値[鍵]);
+    return 出;
+  };
   const 木に書く = (根, 部分, 値) => {
     if (部分.length === 0) return 値 == null ? {} : 値;
     let 今 = 根;
