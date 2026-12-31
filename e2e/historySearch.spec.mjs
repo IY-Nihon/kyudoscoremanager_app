@@ -33,3 +33,40 @@ test('履歴の検索：1 字ずつ打っても字が途切れず、結果が出
     .click({ timeout: 10_000 });
   await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
 });
+
+test.describe('空白や日付の書き方が違っても当たる', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  // 12/31：言葉の後ろに空白が付くと 0 件、「山田太郎」で「山田 太郎」が出ない、「4/5」で「04/05」の記録が出なかった
+  //（src/kensaku.js）。お試しの架空の部で見る
+  test('履歴とメンバーの検索', async ({ page }) => {
+    await 案内を止める(page);
+    await page.goto('/');
+    await page.getByTestId('お試しの入口').click({ timeout: 60_000 });
+    await page.getByText('大学', { exact: true }).click();
+    await page.getByTestId('お試しを始める').click();
+    await page.getByText('スキップ', { exact: true }).click({ timeout: 60_000 });
+
+    await page.getByRole('tab', { name: '履歴' }).click();
+    const 日付の字 = page.getByText(/^\d{4}\/\d{2}\/\d{2}/);
+    const [, 年, 月, 日] = (await 日付の字.first().innerText()).match(/^(\d{4})\/(\d{2})\/(\d{2})/);
+    const 欄 = page.getByPlaceholder('日付や内容を検索（全期間対象）');
+    for (const 言葉 of [
+      `${Number(月)}/${Number(日)}`,
+      `${Number(月)}月${Number(日)}日`,
+      `${年}/${月}/${日} `,
+    ]) {
+      await 欄.fill(言葉);
+      await expect(page.getByText('の全期間検索結果', { exact: false })).toBeVisible();
+      await expect(日付の字.first(), `「${言葉}」で探す`).toContainText(`${年}/${月}/${日}`);
+    }
+
+    await page.getByRole('tab', { name: 'メンバー' }).click();
+    const 名前の欄 = page.getByPlaceholder('メンバーを検索...');
+    for (const 言葉 of ['佐々木健太', '佐々木　健太', '佐々木 健太 ']) {
+      await 名前の欄.fill(言葉);
+      await expect(page.getByText('佐々木 健太', { exact: true }).first(), `「${言葉}」で探す`).toBeVisible();
+      await expect(page.getByText('伊藤 蓮', { exact: true })).toHaveCount(0);
+    }
+  });
+});

@@ -14,6 +14,7 @@ const 集 = require('./statsRules');
 const { useScoreStore } = require('./useScoreStore');
 const 役の決まり = require('./yaku');
 const 学 = require('./gakunen');
+const { 検索に当たる } = require('./kensaku');
 const { use団体の決まり } = require('./useGakunen');
 const { use引いて更新 } = require('./hikiOroshi');
 const { 控えを読む, 控えを書く, 控えの値, use位置の控え } = require('./yominaoshiHikae');
@@ -397,8 +398,7 @@ const AnalysisScreen = ({ navigation }) => {
   );
   // 名前の検索は、順位を付けたあとの表示だけを絞る。先に絞ると、検索で残った人だけで
   // 最多の射数と順位を数え直し、射数の足りない人が 1 位に見えた
-  const 名前で残す = (部員) =>
-    !名前の検索 || (部員.name || '').toLowerCase().includes(名前の検索.toLowerCase());
+  const 名前で残す = (部員) => 検索に当たる(部員.name, 名前の検索);
   const rankingConfig = analysisRankingSettings[期間の種類] || { type: 'ratio', value: 0 };
   const 割合 = rankingConfig.type === 'ratio' ? rankingConfig.value : 0;
   const 最多の射数 = Math.max(...順位の元.map((人) => 人.shots), 0);

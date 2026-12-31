@@ -23,6 +23,7 @@ const { useScoreStore } = require('./useScoreStore');
 const 役の決まり = require('./yaku');
 const { 役を選ぶ欄 } = require('./YakuModal');
 const 学 = require('./gakunen');
+const { 検索に当たる } = require('./kensaku');
 const { use団体の決まり } = require('./useGakunen');
 const 区 = require('./kubun');
 const { use引いて更新 } = require('./hikiOroshi');
@@ -142,9 +143,7 @@ const MemberScreen = () => {
   const 見せる名簿 = !管理できる
     ? (members || []).filter((部員1人) => 部員1人 && 部員1人.id === myMemberId)
     : members || [];
-  const filteredMembers = 見せる名簿.filter(
-    (部員) => 部員 && 部員.name && 部員.name.toLowerCase().includes(検索の文.toLowerCase())
-  );
+  const filteredMembers = 見せる名簿.filter((部員) => 部員 && 部員.name && 検索に当たる(部員.name, 検索の文));
   const activeMembers = filteredMembers.filter((部員) => 学.現役か(部員)).sort(学.名簿の順に比べる);
   const graduateMembers = filteredMembers
     .filter((部員) => 学.卒業生か(部員))

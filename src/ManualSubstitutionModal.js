@@ -16,6 +16,7 @@ const {
 const { use並べる窓 } = require('./yokonaga');
 
 const 学 = require('./gakunen');
+const { 検索に当たる } = require('./kensaku');
 
 const { use入れ替える組 } = require('./useIrekae');
 const { useストアの一部 } = require('./storeSlice');
@@ -50,9 +51,7 @@ const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を
   const [検索の文, 検索の文を置く] = React.useState('');
   const [客名の入力, 客名の入力を置く] = React.useState('');
   const 候補 = (
-    検索の文.trim() === ''
-      ? [...選べる人]
-      : 選べる人.filter((部員) => (部員.name || '').toLowerCase().includes(検索の文.toLowerCase()))
+    検索の文.trim() === '' ? [...選べる人] : 選べる人.filter((部員) => 検索に当たる(部員.name, 検索の文))
   ).sort(学.名簿の順に比べる);
   const 立か = 単位 === '立目';
   const 上限 = 立か ? 立の数(shotsPerRound) : shotsPerRound;

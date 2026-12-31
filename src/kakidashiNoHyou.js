@@ -10,6 +10,7 @@
 
 const 集 = require('./statsRules');
 const 学 = require('./gakunen');
+const { 検索に当たる, 日付の言い方 } = require('./kensaku');
 
 const 二桁 = (数) => String(数).padStart(2, '0');
 /** 2026-08-05 の形。Excel が日付として解釈でき、文字列で並べても崩れない */
@@ -74,11 +75,9 @@ function 書き出す記録を選ぶ(記録たち, 条件) {
     自分id,
     自分名,
   } = 条件;
-  // 言葉は題・メモ・日付（2026/08/05）のどれかに入っていれば当たり
-  const 当たる = (記録, 言葉) => {
-    const 小 = 言葉.toLowerCase();
-    return [記録.title, 記録.note, 日付の文(記録.date)].some((文) => (文 || '').toLowerCase().includes(小));
-  };
+  // 言葉は題・メモ・日付のどれかに入っていれば当たり（決まりは履歴の検索と同じ）
+  const 当たる = (記録, 言葉) =>
+    [記録.title, 記録.note, ...日付の言い方(記録.date)].some((文) => 検索に当たる(文, 言葉));
   return (記録たち || []).filter((記録) => {
     if (!記録) return false;
     if (自分id && !自分の分がある記録か(記録, 自分id, 自分名)) return false;
@@ -146,7 +145,7 @@ function この人を書くか(区間, 条件) {
   // 名簿で名前を直した人は、今の名前でも当てる（2026-12-19。直す前の記録が、今の名前で選ぶと漏れていた）
   const 名たち = [名を整える(区間.名前), 今の名前(区間, 条件)].filter(Boolean);
   if (選んだ部員.length > 0) return 名たち.some((名) => 選んだ部員.includes(名));
-  return 部員名の絞り === 'all' || 名たち.some((名) => 名.toLowerCase().includes(部員名の絞り.toLowerCase()));
+  return 部員名の絞り === 'all' || 名たち.some((名) => 検索に当たる(名, 部員名の絞り));
 }
 
 /** 列を人ごとの区間に分ける。○×が 1 つも入っていない列も、誰が立っていたかは残す */

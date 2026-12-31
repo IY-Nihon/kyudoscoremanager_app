@@ -18,6 +18,7 @@ const { useScoreStore } = require('./useScoreStore');
 
 const { use入れ替える組 } = require('./useIrekae');
 const 学 = require('./gakunen');
+const { 検索に当たる } = require('./kensaku');
 const { use団体の決まり } = require('./useGakunen');
 const { useストアの一部 } = require('./storeSlice');
 const { getShadowStyle } = require('./shadowStyle');
@@ -122,7 +123,7 @@ const ArcherActionModal = ({
     return (
       members
         .filter((部員) => 学.現役か(部員))
-        .filter((部員) => 検索の文 === '' || (部員.name || '').includes(検索の文))
+        .filter((部員) => 検索に当たる(部員.name, 検索の文))
         // 男女で絞る。男女別の立ちを組むとき、毎回名前を探さずに済む
         .filter((部員) => 男女の絞り === '全員' || (部員.gender || '') === 男女の絞り)
         // 選んである人は後ろへ。残りは名簿の並び（「その他」（学年0）は後ろへ）
@@ -149,7 +150,7 @@ const ArcherActionModal = ({
     const 候補 = members
       .filter((部員) => 学.卒業生か(部員))
       .concat(alumniState || [])
-      .filter((部員) => 検索の文 === '' || (部員.name || '').includes(検索の文));
+      .filter((部員) => 検索に当たる(部員.name, 検索の文));
     const 期ごと = {};
     候補.forEach((部員) => {
       const 期 = 部員.termKi || 999;

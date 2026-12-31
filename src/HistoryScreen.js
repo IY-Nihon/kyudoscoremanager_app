@@ -1,6 +1,7 @@
 'use strict';
 
 const 学 = require('./gakunen');
+const 検索 = require('./kensaku');
 
 const { 色: 基本色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
@@ -390,24 +391,14 @@ const HistoryScreen = () => {
           if (見ている月 !== 月すべて && `${年}/${String(月).padStart(2, '0')}` !== 見ている月) return false;
         }
         if (検索中) {
-          const 言葉 = 検索の文.toLowerCase();
-          const 題に有る = (記録.title || '').toLowerCase().includes(言葉);
-          const 覚え書きに有る = (記録.note || '').toLowerCase().includes(言葉);
-          const 日付に有る =
-            `${日付.getFullYear()}/${String(日付.getMonth() + 1).padStart(2, '0')}/${String(日付.getDate()).padStart(2, '0')}`.includes(
-              言葉
-            );
+          const 当たる = (中身) => 検索.検索に当たる(中身, 検索の文);
           const 射手たち = 記録.archers || [];
           // 列の名前（区切りのチーム名も）と、途中交代で入った人の名前を見る。交代の人を見ないと、その人の名前で
           // 探しても記録が出なかった
           const 名前に有る = (
             Array.isArray(射手たち) ? 射手たち : typeof 射手たち === 'object' ? Object.values(射手たち) : []
-          ).some((射手) =>
-            [射手?.name, ...Object.values((射手 && 射手.substitutions) || {})].some(
-              (名) => typeof 名 === 'string' && 名.toLowerCase().includes(言葉)
-            )
-          );
-          if (!(題に有る || 日付に有る || 覚え書きに有る || 名前に有る)) return false;
+          ).some((射手) => [射手?.name, ...Object.values((射手 && 射手.substitutions) || {})].some(当たる));
+          if (!(名前に有る || [記録.title, 記録.note, ...検索.日付の言い方(日時)].some(当たる))) return false;
         }
         return true;
       })
