@@ -1476,6 +1476,64 @@ test('ライブ：保存の窓を開いているあいだにほかの端末で�
 });
 
 /**
+ * 圏外のまま付けていた○×（2026-12-31）。
+ * リンクを作ると、ライブは専用の枝へ移る。前は、そのとき前の枝に届いていなかった○×が写しに入らず、
+ * つながったあとに全員の画面と保存した記録から消えた
+ */
+test('ライブ：圏外で付けていた○×は、そのあいだに相手がリンクを作っても消えない', async ({ browser }) => {
+  test.setTimeout(360_000);
+  const 名 = ライブ名を作る('kengai');
+  const 鍵 = 'ひみつ123';
+  const A = await (await browser.newContext()).newPage();
+  const B = await (await browser.newContext()).newPage();
+  // B とサーバーのあいだの線を、つないだまま止められるようにする（電波の弱い所と同じで、切れたとは気づかない）
+  const 関 = { 止めた: false, 待ち: [] };
+  await B.routeWebSocket(/.*/, (手前) => {
+    const 先 = 手前.connectToServer();
+    const 通す = (送る) => (文) => (関.止めた ? 関.待ち.push(() => 送る(文)) : 送る(文));
+    手前.onMessage(通す((文) => 先.send(文)));
+    先.onMessage(通す((文) => 手前.send(文)));
+  });
+  await 入る(A);
+  await 射手を立てる(A, 2);
+  await ライブを始める(A, 名);
+  await 入る(B);
+  await ライブに参加する(B, 名);
+  await 盤面を待つ(B);
+  const 列 = await 列のid(A);
+  const 印 = async (page, id) => (await ストアの盤(page)).列.find((x) => x && x[0] === id)[4].slice(0, 3);
+
+  関.止めた = true;
+  await 連打(B, 列[1], 0, 3);
+  await expect.poll(() => 印(B, 列[1])).toBe('○○○');
+
+  await A.getByText(new RegExp('ライブ中')).click();
+  await 確かに打つ(A.getByPlaceholder(/文字以上/), 鍵);
+  await A.getByText('リンクを作る', { exact: true }).click();
+  await expect(A.getByText('編集用', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const URLたち = await A.evaluate(() =>
+    [...document.querySelectorAll('*')]
+      .map((x) => (x.childElementCount === 0 ? x.textContent || '' : ''))
+      .filter((x) => x.includes('#共有='))
+  );
+  for (const URL of URLたち) 作った共有の枝.push(枝を導く(共有の荷を解く(URLから荷を取る(URL)).種, 鍵));
+  await A.getByText('閉じる', { exact: true }).click();
+  await 連打(A, 列[0], 0, 1);
+  expect(await 印(A, 列[1]), 'B の線が止まっていない').toBe('・・・');
+
+  // 線を戻す。溜まっていた分を、溜まった順に通す
+  関.止めた = false;
+  while (関.待ち.length) 関.待ち.shift()();
+  expect(await そろうまで(A, B), '2 台の盤面がそろわない').toBeNull();
+  for (const page of [A, B]) {
+    expect(await 印(page, 列[1]), '圏外で付けた○×が消えた').toBe('○○○');
+    expect(await 印(page, 列[0])).toBe('○・・');
+  }
+  await A.context().close();
+  await B.context().close();
+});
+
+/**
  * 射手の窓を開いているあいだに、ほかの端末が列を消したとき（2026-12-31）。
  * 前は、開いたときの番号で足していたので「左に射手を追加」が 1 つずれた所に入り、窓の列そのものが消えても
  * 窓だけが残って、名前を選んでも何も起きなかった
