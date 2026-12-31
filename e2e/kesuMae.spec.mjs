@@ -154,6 +154,28 @@ test('分析：検索で 0 人なら「いません」と出る。比較した�
   await expect(page.getByLabel('組み合わせの名前')).toHaveValue('');
 });
 
+test('分析：比べる相手を選ぶ欄は、図の点から記録へ移ったあと、次の人に残らない', async ({ page }) => {
+  await タブ(page, '分析');
+  const 率 = page.getByText(/^\d+\.\d%$/);
+  await 率.first().click();
+  const 窓 = page.getByRole('dialog', { name: /の分析詳細$/ });
+  const 選ぶ欄 = page.getByText('比較するメンバーを選択', { exact: true });
+  await 窓.getByText('他のメンバーと比較', { exact: true }).click();
+  await expect(選ぶ欄).toBeVisible();
+  await 窓.getByTestId('的中率の推移の図').press('ArrowRight');
+  await expect(窓.getByText(/ の詳細$/)).toBeVisible();
+  await 窓
+    .getByText(/^[\d/]+ .+/)
+    .last()
+    .click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
+  // 上のタブで戻る（端末の「戻る」だと、直す前でも欄が閉じる）
+  await タブ(page, '分析');
+  await 率.nth(1).click();
+  await expect(窓.getByText('他のメンバーと比較', { exact: true })).toBeVisible();
+  await expect(選ぶ欄).toHaveCount(0);
+});
+
 test('射手を選ぶ窓：探した字は、次の列に残らない', async ({ page }) => {
   await タブ(page, '記録');
   const 名の欄 = page.locator('[data-testid^="名の欄-射手-"]');
