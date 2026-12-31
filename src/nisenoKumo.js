@@ -188,6 +188,25 @@ function 偽Firestore() {
     return out;
   };
 
+  /**
+   * setDoc の merge：本物と同じく、入れ物（地図）は中まで重ね、渡していない鍵は残す。deleteField() は中の欄でも消す。
+   * 前はいちばん上の鍵だけを重ねていたので、お試しで役を 2 つ作ると、先に作ったほうが消えた（2027-01-01）
+   */
+  const 素の入れ物か = (値) =>
+    !!値 &&
+    typeof 値 === 'object' &&
+    Object.getPrototypeOf(値) === Object.prototype &&
+    !Object.keys(値).some((鍵) => 鍵.startsWith('__'));
+  const 深く重ねる = (今, 値) => {
+    const out = 素の入れ物か(今) ? Object.assign({}, 今) : {};
+    for (const [鍵, 中] of Object.entries(配列を重ねる(今, 値))) {
+      if (中 && 中.__欄を消す) delete out[鍵];
+      else if (素の入れ物か(中) && Object.keys(中).length) out[鍵] = 深く重ねる(out[鍵], 中);
+      else out[鍵] = 中;
+    }
+    return out;
+  };
+
   const 適用 = (やること) => {
     for (const o of やること.操作) {
       const 表 = 取り出す(o.道);
@@ -197,11 +216,7 @@ function 偽Firestore() {
         // 差を付けないと「消えないはずの中身が消える」検査が書けない
         表.set(
           o.id,
-          解決(
-            o.重ねる
-              ? Object.assign({}, 表.get(o.id) || {}, 配列を重ねる(表.get(o.id), o.値))
-              : Object.assign({}, 配列を重ねる({}, o.値))
-          )
+          解決(o.重ねる ? 深く重ねる(表.get(o.id), o.値) : Object.assign({}, 配列を重ねる({}, o.値)))
         );
       else if (o.種類 === 'update')
         表.set(o.id, 解決(Object.assign({}, 表.get(o.id) || {}, 配列を重ねる(表.get(o.id), o.値))));
