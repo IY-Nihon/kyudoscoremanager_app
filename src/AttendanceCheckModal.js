@@ -10,6 +10,20 @@ const { useストアの一部 } = require('./storeSlice');
 const { 最終確認の初めの印 } = require('./attendanceRules');
 const 学 = require('./gakunen');
 const { use団体の決まり } = require('./useGakunen');
+/** 出席・遅刻・早退・欠席のボタン。画面の部品の中で定義すると、押すたびに全員の分が作り直され、キーボードの位置が外れた（12/31） */
+const StatusButton = ({ status, current, label, color, onPress }) => {
+  const isActive = current === status;
+  return (
+    <TouchableOpacity
+      aria-pressed={isActive}
+      onPress={() => onPress(status)}
+      style={[styles.statusBtn, isActive && { backgroundColor: color, borderColor: color }]}
+    >
+      <Text style={[styles.statusBtnText, isActive && { color: 色.白 }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+};
+
 const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   // 低い画面（横向き）では、題と縦に並ぶ 2 つのボタンで場所が無くなり、参加者が 1 人も見えなかった。
   // 余白を詰めて、ボタンを横に並べる（12/29）
@@ -38,18 +52,6 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
       next[memberId] = status;
       return next;
     });
-  };
-  const StatusButton = ({ memberId, status, current, label, color }) => {
-    const isActive = current === status;
-    return (
-      <TouchableOpacity
-        aria-pressed={isActive}
-        onPress={() => updateStatus(memberId, status)}
-        style={[styles.statusBtn, isActive && { backgroundColor: color, borderColor: color }]}
-      >
-        <Text style={[styles.statusBtnText, isActive && { color: 色.白 }]}>{label}</Text>
-      </TouchableOpacity>
-    );
   };
   const sortMembers = (甲, 乙) => {
     // 1. 学年順 (1→4年、その他、卒業生は末尾)
@@ -92,28 +94,28 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
       </View>
       <View style={styles.statusGroup}>
         <StatusButton
-          memberId={部員.id}
+          onPress={(印) => updateStatus(部員.id, 印)}
           status="present"
           current={attendance[部員.id]}
           label="出席"
           color={色.緑}
         />
         <StatusButton
-          memberId={部員.id}
+          onPress={(印) => updateStatus(部員.id, 印)}
           status="late"
           current={attendance[部員.id]}
           label="遅刻"
           color={色.橙}
         />
         <StatusButton
-          memberId={部員.id}
+          onPress={(印) => updateStatus(部員.id, 印)}
           status="early"
           current={attendance[部員.id]}
           label="早退"
           color={色.藍}
         />
         <StatusButton
-          memberId={部員.id}
+          onPress={(印) => updateStatus(部員.id, 印)}
           status="absent"
           current={attendance[部員.id]}
           label="欠席"

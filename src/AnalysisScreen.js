@@ -38,6 +38,47 @@ const { ふりかえる年 } = require('./furikaeriBu');
 const { useAIの下の余白 } = require('./aiNoKado');
 const { use横長 } = require('./yokonaga');
 
+/**
+ * 並んだ選択肢の帯（期間の種類・的の種類など）。画面の部品の中で定義すると、描くたびに別の部品になってボタンが作り直され、
+ * 押したあとにキーボードと読み上げの位置が外れた（12/31）
+ */
+const 選択肢の帯 = ({ options, selected, onSelect, label: 見出し = '', isWrap = false }) => (
+  <View
+    style={[
+      styles.segmentWrapper,
+      isWrap && { flexDirection: 'column', alignItems: 'stretch', width: '100%' },
+    ]}
+  >
+    {見出し ? <Text style={styles.segmentLabel}>{見出し}</Text> : null}
+    <View
+      style={[
+        styles.segmentContainer,
+        isWrap && { width: '100%', flexDirection: 'row', justifyContent: 'space-between' },
+      ]}
+    >
+      {options.map((選択肢) => {
+        const 字 = typeof 選択肢 === 'string' ? 選択肢 : 選択肢.label;
+        const 値 = typeof 選択肢 === 'string' ? 選択肢 : 選択肢.value;
+        const 選ばれている = selected === 値;
+        return (
+          <TouchableOpacity
+            key={値}
+            style={[styles.segmentButton, isWrap && styles.期間の帯の押す範囲]}
+            aria-pressed={選ばれている}
+            onPress={() => onSelect(値)}
+          >
+            <View style={[styles.segmentButtonFace, 選ばれている && styles.segmentButtonActive]}>
+              <Text style={[styles.segmentText, 選ばれている && styles.segmentTextActive]} numberOfLines={1}>
+                {字}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  </View>
+);
+
 const AnalysisScreen = ({ navigation }) => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
@@ -652,45 +693,6 @@ const AnalysisScreen = ({ navigation }) => {
       </View>
     );
   };
-  const 選択肢の帯 = ({ options, selected, onSelect, label: 見出し = '', isWrap = false }) => (
-    <View
-      style={[
-        styles.segmentWrapper,
-        isWrap && { flexDirection: 'column', alignItems: 'stretch', width: '100%' },
-      ]}
-    >
-      {見出し ? <Text style={styles.segmentLabel}>{見出し}</Text> : null}
-      <View
-        style={[
-          styles.segmentContainer,
-          isWrap && { width: '100%', flexDirection: 'row', justifyContent: 'space-between' },
-        ]}
-      >
-        {options.map((選択肢) => {
-          const 字 = typeof 選択肢 === 'string' ? 選択肢 : 選択肢.label;
-          const 値 = typeof 選択肢 === 'string' ? 選択肢 : 選択肢.value;
-          const 選ばれている = selected === 値;
-          return (
-            <TouchableOpacity
-              key={値}
-              style={[styles.segmentButton, isWrap && styles.期間の帯の押す範囲]}
-              aria-pressed={選ばれている}
-              onPress={() => onSelect(値)}
-            >
-              <View style={[styles.segmentButtonFace, 選ばれている && styles.segmentButtonActive]}>
-                <Text
-                  style={[styles.segmentText, 選ばれている && styles.segmentTextActive]}
-                  numberOfLines={1}
-                >
-                  {字}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </View>
-  );
   const 題とふりかえり = (
     <>
       <Text role="heading" aria-level={1} style={[styles.title, 横長 && styles.横の題]}>

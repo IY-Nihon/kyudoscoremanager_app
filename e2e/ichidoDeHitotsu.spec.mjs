@@ -98,3 +98,33 @@ test('矢所：指を欄の外まで滑らせて離しても、点が欄の中�
   const 点 = await 的.getByText('1', { exact: true }).boundingBox();
   expect(点.x + 点.width, '点が欄の外に出ている').toBeLessThanOrEqual(箱.x + 箱.width);
 });
+
+/** いま選ばれている部品の字 */
+const 今の位置の字 = (page) => page.evaluate(() => (document.activeElement?.textContent || '').trim());
+
+test('キーボードで押したあとも、押したボタンに位置が残る（分析の帯・出欠の最終確認）', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(120_000);
+  test.skip(browserName === 'webkit', 'WebKit はボタンにキーボードで入らない設定が初期値');
+  await お試しに入る(page);
+  await page.getByRole('tab', { name: '分析' }).click();
+  const 年度 = page.getByRole('button', { name: '年度', exact: true }).locator('visible=true').first();
+  await 年度.focus();
+  await page.keyboard.press('Enter');
+  await expect(年度).toHaveAttribute('aria-pressed', 'true');
+  expect(await 今の位置の字(page)).toBe('年度');
+
+  await page.getByRole('tab', { name: '記録' }).click();
+  await page.getByText('人', { exact: true }).first().click();
+  await page.getByLabel('終了・保存').click();
+  const 欠席 = page
+    .getByRole('dialog', { name: '出欠の最終確認' })
+    .getByRole('button', { name: '欠席', exact: true })
+    .first();
+  await 欠席.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  expect(await 今の位置の字(page)).toBe('欠席');
+});
