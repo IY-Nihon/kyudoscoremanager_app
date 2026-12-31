@@ -6,7 +6,7 @@
  *   端末 … つながっている間はサーバーの中身＋自分の送り待ち、切れている間は切れたときの控え＋送り待ちを見せる。
  *           書き込みは送り待ちの列に入り、つながっている間に 1 つずつ届く。開き直しても列は残る（返事を待つ人はいなくなる）
  */
-const { 偽の日時 } = require('../../src/nisenoKumo');
+const { 偽の日時, 点の道を入れる } = require('../../src/nisenoKumo');
 
 const 比べる値 = (x) => (x instanceof 偽の日時 ? x.toMillis() : x);
 const 型 = (x) => (x instanceof 偽の日時 ? '日時' : typeof x);
@@ -67,7 +67,9 @@ function 当てる(表, 操作, 時刻) {
     const 前 = t.get(o.id);
     if (o.種類 === 'update' && !前) continue; // 手元の見え方だけ。サーバーは先に断る
     const 次 =
-      o.種類 === 'set' && !o.重ねる ? 重ねる({}, o.値) : Object.assign({}, 前 || {}, 重ねる(前, o.値));
+      o.種類 === 'set' && !o.重ねる
+        ? 重ねる({}, o.値)
+        : Object.assign({}, 前 || {}, 重ねる(前, o.種類 === 'update' ? 点の道を入れる(前, o.値) : o.値));
     const 形 = 解く(次, 時刻);
     for (const k of Object.keys(形)) if (形[k] && 形[k].__欄を消す) delete 形[k];
     t.set(o.id, 形);

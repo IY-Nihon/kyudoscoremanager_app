@@ -42,6 +42,7 @@ const {
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
 const { 直しを今の記録に重ねる, toMillis } = require('./syncRules');
+const { 出欠の変わった分 } = require('./kawattaKoumoku');
 
 // 中身だけを写す（undefined の項目は落ちる。Firestore は undefined を受け付けない）
 const 深く写す = (値) => JSON.parse(JSON.stringify(値));
@@ -559,7 +560,14 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       // 射手を初めて直したときは、直す前の射手も控える（送るときに、雲の今の射手へ直した分だけを重ねる）
       const 前の控え = (状態().直した項目の控え || {})[記録ID];
       const 初めて = !!変更.archers && !(前の控え && 前の控え.項目.includes('archers'));
-      const 添え = 初めて ? { 元の射手: 元の記録.archers } : null;
+      const 添え = 初めて ? { 元の射手: 元の記録.archers } : {};
+      // 出欠は、直した人の分だけを控えて送る（ほかの端末が同時に直した人の分を戻さない）。前から控えていれば足す。
+      // 前の控えが丸ごとの分（null・前の版の控え）なら、丸ごとのまま
+      if (変更.attendance) {
+        const 控えていた = 前の控え && 前の控え.項目.includes('attendance');
+        const 分 = 出欠の変わった分(元の記録.attendance, 変更.attendance);
+        添え.出欠 = 分 && (!控えていた || 前の控え.出欠) ? { ...(控えていた && 前の控え.出欠), ...分 } : null;
+      }
       直した項目を控える(書く, 状態, 記録ID, 直す項目, undefined, 添え);
     }
     if (状態()._pendingUpdateTimers[記録ID]) clearTimeout(状態()._pendingUpdateTimers[記録ID]);

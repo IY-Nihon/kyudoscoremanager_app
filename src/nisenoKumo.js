@@ -49,6 +49,28 @@ class 偽の日時 {
   }
 }
 
+const 入れ物の写し = (物) =>
+  物 && typeof 物 === 'object' && !Array.isArray(物) ? Object.assign({}, 物) : {};
+/**
+ * update の点つきの鍵（'attendance.m1'）を、前の中身の入れ物に入れる（本物の updateDoc と同じ。その道だけを替える）
+ */
+const 点の道を入れる = (前, 値) => {
+  const 出 = {};
+  for (const [鍵, 中] of Object.entries(値)) {
+    const 道 = 鍵.split('.');
+    if (道.length === 1) {
+      出[鍵] = 中;
+      continue;
+    }
+    const 頭 = 道[0];
+    if (!(頭 in 出)) 出[頭] = 入れ物の写し((前 || {})[頭]);
+    let 先 = 出[頭];
+    for (const 段 of 道.slice(1, -1)) 先 = 先[段] = 入れ物の写し(先[段]);
+    先[道[道.length - 1]] = 中;
+  }
+  return 出;
+};
+
 /**
  * 問い合わせの比べ方。本物は、範囲（> >= < <=）で比べると**同じ型の値だけ**に当たる
  * （数で絞ると日時型の文書は返らない。本番で確かめた）。偽物も同じにする
@@ -219,7 +241,16 @@ function 偽Firestore() {
           解決(o.重ねる ? 深く重ねる(表.get(o.id), o.値) : Object.assign({}, 配列を重ねる({}, o.値)))
         );
       else if (o.種類 === 'update')
-        表.set(o.id, 解決(Object.assign({}, 表.get(o.id) || {}, 配列を重ねる(表.get(o.id), o.値))));
+        表.set(
+          o.id,
+          解決(
+            Object.assign(
+              {},
+              表.get(o.id) || {},
+              配列を重ねる(表.get(o.id), 点の道を入れる(表.get(o.id), o.値))
+            )
+          )
+        );
       // deleteField() の欄は消す（本物と同じ）
       if (o.種類 !== 'delete' && 表.has(o.id)) {
         const 中身 = 表.get(o.id);
@@ -744,4 +775,4 @@ function 偽RTDB() {
   };
 }
 
-module.exports = { 決着しない, 偽の日時, 偽Firestore, 偽RTDB };
+module.exports = { 決着しない, 偽の日時, 偽Firestore, 偽RTDB, 点の道を入れる };

@@ -170,6 +170,41 @@ const 二台で = (名, 手) =>
   assert.ok(記録(1, '古い'), '戻したことも届く');
 });
 
+// 出欠は記録 1 件に全員ぶんがまとめて入っている。丸ごと送ると、2 人がほぼ同時に別の人の出欠を直したとき、あとから
+// 届いたほうの写しで先の直しが消える。直した人の分だけを送る（2027-01-01。出欠の画面から直せるようにしたとき）
+二台で('出欠：同じ記録で、別の人の出欠を 2 台で同時に直しても、両方が残る', async ({ 店, 雲, 記録 }) => {
+  const 直す = (番, 分) =>
+    店(番).updateSession('近い', { attendance: { ...記録(番, '近い').attendance, ...分 } });
+  直す(0, { m1: 'late' });
+  直す(1, { m2: 'present' });
+  await 進める(300);
+  直す(0, { m3: 'early' }); // 送る前にもう 1 人
+  await 進める(4000);
+  const 期待 = { m1: 'late', m2: 'present', m3: 'early' };
+  assert.deepStrictEqual(雲('sessions').get('近い').attendance, 期待, '雲');
+  for (const 番 of [0, 1]) {
+    assert.deepStrictEqual(記録(番, '近い').attendance, 期待, `端末 ${番}`);
+    assert.deepStrictEqual(店(番).直した項目の控え, {}, `端末 ${番} に送り残し`);
+  }
+  // 同じ人を続けて直したら、あとのほう
+  直す(1, { m1: 'present' });
+  直す(1, { m1: 'absent' });
+  await 進める(4000);
+  assert.strictEqual(雲('sessions').get('近い').attendance.m1, 'absent');
+});
+// ○× を同時に直していても（取引で重ねて送る道）同じ
+二台で('出欠と ○× を 2 台で同時に直しても、どちらも残る', async ({ 店, 雲, 記録 }) => {
+  店(0).updateSession('近い', { attendance: { m1: 'late' } });
+  店(0).updateSession('近い', {
+    archers: 記録(0, '近い').archers.map((射手) => ({ ...射手, marks: ['○', '×', '○', ''] })),
+  });
+  店(1).updateSession('近い', { attendance: { m2: 'early' } });
+  await 進める(5000);
+  const 雲の = 雲('sessions').get('近い');
+  assert.deepStrictEqual(雲の.attendance, { m1: 'late', m2: 'early' });
+  assert.deepStrictEqual(雲の.archers[0].marks, ['○', '×', '○', '']);
+});
+
 // 前は一覧を丸ごと送っていて、片方が圏外だった・まだ届いていないあいだに 2 台で触ると、先に足した弓具が消え、
 // 消した弓具が戻った（2027-01-01）
 const 弓具 = (人たち, id = 'm1') =>

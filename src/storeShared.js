@@ -1770,6 +1770,11 @@ function 直した項目を送る(書く, 状態, 団体, 記録ID) {
     const 全部 = 雲へ書く記録(JSON.parse(JSON.stringify(記録)));
     const 中身 = { syncStatus: '同期済み', lastModified: Firestore.serverTimestamp() };
     for (const 鍵 of 控え.項目) if (鍵 in 全部 && !(鍵 in 中身)) 中身[鍵] = 全部[鍵];
+    // 出欠は直した人の分だけ（src/kawattaKoumoku.js の 出欠の変わった分）
+    if (中身.attendance && 控え.出欠) {
+      for (const [id, 印] of Object.entries(控え.出欠)) 中身[`attendance.${id}`] = 印;
+      delete 中身.attendance;
+    }
     return { 記録, 控え, 中身, 重ねるか: !!控え.元の射手 && !!中身.archers };
   };
   const 文書 = Firestore.doc(Firebaseの器.db, `groups/${団体}/sessions`, 記録ID);

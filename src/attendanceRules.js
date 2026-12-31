@@ -99,6 +99,20 @@ function 日付の文字(日付の元) {
 }
 
 /**
+ * その記録で、その部員が 1 本でも引いたか（途中交代の分も）
+ * @param {any} 記録
+ * @param {string|number} 部員ID
+ */
+const 記録で引いたか = (記録, 部員ID) =>
+  Array.isArray(記録 && 記録.archers) &&
+  記録.archers.some(
+    (射手) =>
+      射手 &&
+      Array.isArray(射手.marks) &&
+      射手.marks.some((印, 射目) => 集.引いた射か(印) && 集.その人の射か(射手, 射目, 部員ID))
+  );
+
+/**
  * 記録を日付（YYYY-MM-DD）ごとに分ける。人 × 練習日のたびに全部の記録の日付を見比べると、年度の表で
  * 1 回の描き直しに 0.5 秒かかった（50 人・300 記録・200 日。PC で。12/31）
  * @param {Array<object>} 記録たち
@@ -169,16 +183,7 @@ function その日の出欠(記録たち, 練習日, 部員, 日付, 今日, 現
   for (const 記録 of その日の記録) {
     if (Array.isArray(記録.archers) && 記録.archers.some((射手) => 射に出ているか(射手, 部員ID)))
       射った = true;
-    if (
-      Array.isArray(記録.archers) &&
-      記録.archers.some(
-        (射手) =>
-          射手 &&
-          Array.isArray(射手.marks) &&
-          射手.marks.some((印, 射目) => 集.引いた射か(印) && 集.その人の射か(射手, 射目, 部員ID))
-      )
-    )
-      引いた = true;
+    if (記録で引いたか(記録, 部員ID)) 引いた = true;
     const 印 = 記録.attendance && 記録.attendance[部員ID];
     if (印 === 'present') 出席の印 = true;
     if (印 === 'late') 遅刻の印 = true;
@@ -195,6 +200,55 @@ function その日の出欠(記録たち, 練習日, 部員, 日付, 今日, 現
     return 現役か(部員 || {}, 日付) ? 'absent' : 'none';
   }
   return 状態;
+}
+
+/** その日のどれかの記録で、その部員が 1 本でも引いたか（引いた人は欠席にできない） */
+const その日に引いたか = (記録たち, 部員ID, 日付) =>
+  (Array.isArray(記録たち) ? 記録たち : []).some(
+    (記録) => 日付の文字(記録 && 記録.date) === 日付 && 記録で引いたか(記録, 部員ID)
+  );
+
+/**
+ * 出欠の画面から、その人のその日の出欠を直すとき、どの記録に何を書くか（2027-01-01 本人）。
+ *
+ * 出欠は記録ごとに入っていて、同じ日に記録がいくつもあることがある。その人の印のある記録は全部そろえ、どこにも
+ * 無ければ 1 つの記録に足す（その人が出ている記録。無ければ出欠のある記録）。書いたあとに その日の出欠 で読み直すと
+ * 新しい になる（test/shukketsuNaoshi.test.js が総当たりで見る）。
+ * 出欠の無かった記録に足すときは、引いた人を出席にしておく。1 人だけ印を付けると、履歴の「記録の情報を変える」で
+ * ほかの引いた人が全員「欠席」に見える
+ *
+ * @param {Array<any>} 記録たち
+ * @param {string} 部員ID
+ * @param {string} 日付 YYYY-MM-DD
+ * @param {'present'|'late'|'early'|'absent'} 新しい
+ * @returns {Array<{id: string, attendance: Object<string, string>}>|null} 書く記録（変わらなければ空）。その日の記録が
+ *   無いとき・引いた人を欠席にしようとしたときは null
+ */
+function その日の出欠を直す(記録たち, 部員ID, 日付, 新しい) {
+  const その日の = (Array.isArray(記録たち) ? 記録たち : []).filter(
+    (記録) => 日付の文字(記録 && 記録.date) === 日付
+  );
+  if (!その日の.length) return null;
+  if (新しい === 'absent' && その日に引いたか(その日の, 部員ID, 日付)) return null;
+  const 出欠の = (記録) => 記録.attendance || {};
+  const 印のある = その日の.filter((記録) => {
+    const 印 = 出欠の(記録)[部員ID];
+    return 印 && 印 !== 'none';
+  });
+  if (印のある.length)
+    return 印のある
+      .filter((記録) => 出欠の(記録)[部員ID] !== 新しい)
+      .map((記録) => ({ id: 記録.id, attendance: { ...出欠の(記録), [部員ID]: 新しい } }));
+  const 出ている = その日の.find(
+    (記録) => Array.isArray(記録.archers) && 記録.archers.some((射手) => 射に出ているか(射手, 部員ID))
+  );
+  // 出ている人は、印が無くても出席
+  if (出ている && 新しい === 'present') return [];
+  const 足す先 = 出ている || その日の.find((記録) => Object.keys(出欠の(記録)).length) || その日の[0];
+  /** @type {Record<string, string>} */
+  const 元 = { ...出欠の(足す先) };
+  if (!Object.keys(元).length) for (const id of 出ていた部員たち(足す先.archers)) 元[id] = 'present';
+  return [{ id: 足す先.id, attendance: { ...元, [部員ID]: 新しい } }];
 }
 
 /**
@@ -321,6 +375,8 @@ module.exports = {
   最終確認の初めの印,
   日付の文字,
   その日の出欠,
+  その日に引いたか,
+  その日の出欠を直す,
   練習日で数える,
   その年度に現役だったか,
   入部の手がかり,

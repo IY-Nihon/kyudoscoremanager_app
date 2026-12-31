@@ -14,6 +14,7 @@ const 学 = require('./gakunen');
 const { useストアの一部 } = require('./storeSlice');
 const { normalizeTag, タグの見た目 } = require('./syncRules');
 const { 半角にする } = require('./totonoeru');
+const { 出欠の見た目 } = require('./shukketsuNoMitame');
 /**
  * 記録に出ている部員の id。部員は memberId で引き、無ければ名前で引く。途中交代で入った人
  * （substitutionIds）も入れる。前は personalId 同士も比べていて、どちらも未設定（undefined）だと
@@ -40,14 +41,6 @@ function 記録に出た部員のid(session, allMembers) {
 /** 記録のタグを、整えて重なりを除いた一覧で返す */
 const 整えたタグたち = (session) =>
   Array.from(new Set(((session && session.tags) || []).map(normalizeTag).filter(Boolean)));
-
-/** 出欠の 4 つの状態の、札の字と色（並びは札の並び） */
-const 出欠の見た目 = {
-  present: { label: '出席', color: 色.緑 },
-  late: { label: '遅刻', color: 色.橙 },
-  early: { label: '早退', color: 色.藍 },
-  absent: { label: '欠席', color: 色.灰 },
-};
 
 /**
  * 履歴の記録詳細の「記録の情報を変える」窓。日付・題・メモ・タグ・射数・統計に含めるか・出欠を直す。

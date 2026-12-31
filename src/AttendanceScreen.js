@@ -32,11 +32,15 @@ const {
   日付の文字,
   日ごとに分ける,
   その日の出欠,
+  その日に引いたか,
+  その日の出欠を直す,
   練習日で数える,
   その年度に現役だったか,
   入部の手がかり,
   まだいなかった人たち,
 } = require('./attendanceRules');
+const { 出欠の見た目 } = require('./shukketsuNoMitame');
+const 役の決まり = require('./yaku');
 const 予 = require('./yoteihyou');
 const 航 = require('@react-navigation/native');
 const 待ち = require('./ocrMatsu');
@@ -62,6 +66,10 @@ const docPicker = _docPickerModule || {
   getDocumentAsync: () => Promise.resolve({ canceled: true, assets: [] }),
 };
 const fs = _fsModule || { readAsStringAsync: () => Promise.resolve(''), EncodingType: { Base64: 'base64' } };
+/** 下に開いたボタンが窓の外に隠れるときは、見える所まで送る（開いたときに 1 回だけ呼ばれるよう、部品の外に置く） */
+const 見える所へ = (枠) => {
+  if (枠 && 枠.scrollIntoView) 枠.scrollIntoView({ block: 'nearest' });
+};
 const AttendanceScreen = () => {
   // 横向きのスマホ。題と 3 段の切り替えで画面が埋まり、一覧が 1 人も見えなかった（12/29 本人）。
   // 題を出さず切り替えを 1 段にまとめ、一覧は 2 列、暦は低くして横に並べる
@@ -90,7 +98,15 @@ const AttendanceScreen = () => {
     return 控え && 控え.団体 === activeGroupId ? 控え.練習日 : {};
   });
   const [loadingMsg, setLoadingMsg] = React.useState(null);
-  const [selectedMember, setSelectedMember] = React.useState(null);
+  const [selectedMember, 選んだ人を置く] = React.useState(null);
+  // 人の窓で、出欠を直すボタンを開いている日（2027-01-01 本人「出欠の画面から直す」。押した日だけ開く）。
+  // 直せるのは、履歴の「記録の情報を変える」と同じ人
+  const [直す日, 直す日を置く] = React.useState(null);
+  const 出欠を直せる = useScoreStore((状態) => 役の決まり.できるか(状態, '記録を直す'));
+  const setSelectedMember = (部員) => {
+    直す日を置く(null);
+    選んだ人を置く(部員);
+  };
   const [aiPreviewItems, setAiPreviewItems] = React.useState(null);
   // 予定表の読み取り（2026-12-05 本人「記録表と全部そろえる」）。前は画面全体の幕で塞ぎ、秒もやめる手も無かった。
   // 画面の中の枠で、待った秒・説明・「キャンセル」を出す。ほかのタブに移っても読み続け（タブは閉じても残る）、
@@ -341,17 +357,30 @@ const AttendanceScreen = () => {
       todayStr,
     ]
   );
-  const stats = 数えた
-    .map(({ 部員, 出席, 遅刻, 早退, 欠席, 来た回数, 練習日数, 出席率 }) => ({
-      ...部員,
-      rate: 出席率,
-      presentCount: 来た回数,
-      // 横の分数の分母。出席率と同じ（今日までの練習日。未来の予定日は入れない）
-      practiceDayCount: 練習日数,
-      lateCount: 遅刻,
-      earlyCount: 早退,
-      absentCount: 欠席,
-    }))
+  const 全員の数 = 数えた.map(({ 部員, 出席, 遅刻, 早退, 欠席, 来た回数, 練習日数, 出席率 }) => ({
+    ...部員,
+    rate: 出席率,
+    presentCount: 来た回数,
+    // 横の分数の分母。出席率と同じ（今日までの練習日。未来の予定日は入れない）
+    practiceDayCount: 練習日数,
+    lateCount: 遅刻,
+    earlyCount: 早退,
+    absentCount: 欠席,
+  }));
+  // 開いている人の窓の数。出欠を直したら、その場で数え直したものを出す
+  const 窓の人 = selectedMember && (全員の数.find((部員) => 部員.id === selectedMember.id) || selectedMember);
+  /** 人の窓から、その日の出欠を直す（押したらその場で保存） */
+  const 出欠を直す = (日, 新しい) => {
+    const 店 = useScoreStore.getState();
+    const 直す = その日の出欠を直す(店.sessions, selectedMember.id, 日, 新しい) || [];
+    // 雲にある記録は、オフラインの間は直さない（履歴と同じ。12/12 本人）
+    if (直す.some((一つ) => !店.記録を今直せるか(一つ.id))) {
+      店.オフラインで止めたと知らせる('オフラインのため直せません');
+      return;
+    }
+    for (const { id, attendance } of 直す) 店.updateSession(id, { attendance });
+  };
+  const stats = 全員の数
     .filter((部員) => {
       // 現役生、またはその期間内に一度でも出席実績がある卒業生を表示
       return (学.現役か(部員) && !いなかった人.has(String(部員.id))) || 部員.presentCount > 0;
@@ -964,10 +993,8 @@ const AttendanceScreen = () => {
                 <View // 名前が長くても閉じるボタンを押し出さない。名前は折り返す
                   style={styles.modalHeaderMain}
                 >
-                  <Text style={styles.modalTitle}>{selectedMember.name}</Text>
-                  <Text style={styles.memberSub}>
-                    {学.人の説明(selectedMember, 決まり, { 期を使う, 区分たち })}
-                  </Text>
+                  <Text style={styles.modalTitle}>{窓の人.name}</Text>
+                  <Text style={styles.memberSub}>{学.人の説明(窓の人, 決まり, { 期を使う, 区分たち })}</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.closeBtn}
@@ -983,27 +1010,23 @@ const AttendanceScreen = () => {
               </View>
               <View style={styles.modalStatRow}>
                 <View style={styles.modalStatItem}>
-                  <Text style={styles.modalStatVal}>{`${selectedMember.rate.toFixed(1)}%`}</Text>
+                  <Text style={styles.modalStatVal}>{`${窓の人.rate.toFixed(1)}%`}</Text>
                   <Text style={styles.modalStatLab}>出席率</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.緑_濃い }]}>
-                    {selectedMember.presentCount}
-                  </Text>
+                  <Text style={[styles.modalStatVal, { color: 色.緑_濃い }]}>{窓の人.presentCount}</Text>
                   <Text style={styles.modalStatLab}>出席</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>{selectedMember.lateCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>{窓の人.lateCount}</Text>
                   <Text style={styles.modalStatLab}>遅刻</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>
-                    {selectedMember.earlyCount}
-                  </Text>
+                  <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>{窓の人.earlyCount}</Text>
                   <Text style={styles.modalStatLab}>早退</Text>
                 </View>
                 <View style={styles.modalStatItem}>
-                  <Text style={[styles.modalStatVal, { color: 色.赤 }]}>{selectedMember.absentCount}</Text>
+                  <Text style={[styles.modalStatVal, { color: 色.赤 }]}>{窓の人.absentCount}</Text>
                   <Text style={styles.modalStatLab}>欠席</Text>
                 </View>
               </View>
@@ -1014,8 +1037,12 @@ const AttendanceScreen = () => {
                 renderItem={({ item: 日 }) => {
                   const 出欠 = getAttendanceStatus(日, selectedMember.id);
                   const isFuture = 日 > getLocalDateString(new Date());
-                  return (
-                    <View style={styles.historyRow}>
+                  const その日の記録 = 日ごとの記録.get(日) || [];
+                  // 直せるのは記録のある日だけ（出欠は記録に入っている）
+                  const 直せる = 出欠を直せる && その日の記録.length > 0;
+                  const 開いている = 直せる && 直す日 === 日;
+                  const 中身 = (
+                    <>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <Icons.Ionicons
                           name={
@@ -1068,7 +1095,65 @@ const AttendanceScreen = () => {
                                 : isFuture
                                   ? '予定'
                                   : '記録なし'}
+                        {直せる ? (
+                          <Text style={styles.開く印}>
+                            {'  '}
+                            <Icons.Ionicons
+                              name={開いている ? 'chevron-up' : 'chevron-down'}
+                              size={14}
+                              color={色.灰}
+                            />
+                          </Text>
+                        ) : null}
                       </Text>
+                    </>
+                  );
+                  if (!直せる) return <View style={styles.historyRow}>{中身}</View>;
+                  const 引いた = 開いている && その日に引いたか(その日の記録, selectedMember.id, 日);
+                  return (
+                    <View style={styles.直せる日}>
+                      <TouchableOpacity
+                        style={styles.直せる日の行}
+                        accessibilityRole="button"
+                        aria-expanded={開いている}
+                        onPress={() => 直す日を置く(開いている ? null : 日)}
+                      >
+                        {中身}
+                      </TouchableOpacity>
+                      {開いている && (
+                        <View ref={見える所へ}>
+                          <View style={styles.出欠の札たち} testID="出欠を直す">
+                            {Object.entries(出欠の見た目).map(([状態, 見た目]) => {
+                              const 今 = 出欠 === 状態;
+                              // 引いた人は欠席にできない（出欠は、引いた記録があれば出席と数える）
+                              const 押せない = 状態 === 'absent' && 引いた;
+                              return (
+                                <TouchableOpacity
+                                  key={状態}
+                                  accessibilityRole="button"
+                                  aria-pressed={今}
+                                  disabled={押せない}
+                                  onPress={() => 出欠を直す(日, 状態)}
+                                  style={[
+                                    styles.出欠の札,
+                                    今 && { backgroundColor: 見た目.color },
+                                    押せない && { opacity: 0.35 },
+                                  ]}
+                                >
+                                  <Text style={[styles.出欠の札の字, 今 && { color: 色.白 }]}>
+                                    {見た目.label}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                          {引いた && (
+                            <Text style={styles.欠席にできないわけ}>
+                              この日は引いた記録があるので、欠席にはできません
+                            </Text>
+                          )}
+                        </View>
+                      )}
                     </View>
                   );
                 }}
@@ -1271,6 +1356,25 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 色.地,
   },
+  直せる日: { borderBottomWidth: 1, borderBottomColor: 色.地 },
+  直せる日の行: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  開く印: { fontSize: 14 },
+  出欠の札たち: { flexDirection: 'row', gap: 8, paddingTop: 2, paddingBottom: 12 },
+  出欠の札: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 10,
+    backgroundColor: 色.地,
+  },
+  出欠の札の字: { fontSize: 15, fontWeight: 'bold', color: 色.灰_濃い },
+  欠席にできないわけ: { fontSize: 12, color: 色.灰_濃い, marginTop: -4, paddingBottom: 12 },
 });
 Object.defineProperty(exports, '__esModule', { value: true });
 exports.AttendanceScreen = AttendanceScreen;

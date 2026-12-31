@@ -22,9 +22,16 @@ const React = require('react');
 const { Modal, Pressable, ScrollView, Text, View, StyleSheet, useWindowDimensions } = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
-const { 団体で入る, 同じ部員で入り直す, 部員のログインの版, 止められている文 } = require('./groupLogin');
+const {
+  団体で入る,
+  同じ部員で入り直す,
+  部員のログインの版,
+  止められている文,
+  決め直しを送る,
+} = require('./groupLogin');
 const { 入り直しの窓を数える } = require('./backToClose');
 const { 画面に出せる文 } = require('./ayamariNoBun');
+const { 読み上げの知らせ } = require('./YomiageBuhin');
 
 const 道具を取る = () => require('./db').雲の道具();
 
@@ -32,13 +39,13 @@ const 道具を取る = () => require('./db').雲の道具();
 const { IDを整える: 整える } = require('./totonoeru');
 
 /** 入れなかった訳（src/LoginScreen.js の 誤りの文 と同じ言い方） */
-const 訳 = (誤り) => {
+const 訳 = (誤り, ほかの訳 = '入れませんでした。時間を置いて、もう一度お試しください') => {
   const 符号 = String((誤り && 誤り.code) || '');
   if (/wrong-password|invalid-credential|invalid-login/.test(符号)) return 'パスワードが正しくありません';
   if (/too-many-requests/.test(符号)) return '試した回数が上限に達しました。しばらくたってからお試しください';
   if (/network/.test(符号)) return '通信できませんでした。電波の良い場所でお試しください';
   if (/user-disabled/.test(符号)) return 止められている文;
-  return 画面に出せる文(誤り, '入れませんでした。時間を置いて、もう一度お試しください');
+  return 画面に出せる文(誤り, ほかの訳);
 };
 
 const 入り直しの窓 = () => {
@@ -55,6 +62,10 @@ const 入り直しの窓 = () => {
   const [入力, 入力を置く] = React.useState('');
   const [作業中, 作業中を置く] = React.useState(false);
   const [難点, 難点を置く] = React.useState(null);
+  // 「パスワードを忘れた」（団体だけ。2027-01-01 本人）。前は、忘れるとこの窓からは入り直せず、ログアウトして
+  // ログイン画面から送るしかなかった（ログアウトすると、送れていない記録が消えることがある）
+  const [送っている, 送っているを置く] = React.useState(false);
+  const [送った知らせ, 送った知らせを置く] = React.useState(null);
   const 走っている = React.useRef(false);
   // 横向きのスマホなど高さが低い画面では、余白を詰めて 1 画面に収める
   const 低い = useWindowDimensions().height < 480;
@@ -82,12 +93,29 @@ const 入り直しの窓 = () => {
 
   const あとで = () => {
     難点を置く(null);
+    送った知らせを置く(null);
     // 帯を出しておく（押すとこの窓に戻る）。開いたときにログインが無かった場合は、まだ帯が立っていない
     useScoreStore.setState({
       入り直しが要る: false,
       入り直しをあとに: true,
       再ログインの案内: require('./storeShared').入り直しの案内,
     });
+  };
+
+  const 忘れた = async () => {
+    if (走っている.current) return;
+    走っている.current = true;
+    送っているを置く(true);
+    難点を置く(null);
+    try {
+      const 文 = await 決め直しを送る(道具を取る(), 見える団体ID);
+      送った知らせを置く(`${文}新しいパスワードを決めたら、ここに入力してください。`);
+    } catch (誤り) {
+      難点を置く(訳(誤り, 'メールを送れませんでした。時間を置いて、もう一度お試しください'));
+    } finally {
+      走っている.current = false;
+      送っているを置く(false);
+    }
   };
 
   const 入り直す = async () => {
@@ -118,6 +146,7 @@ const 入り直しの窓 = () => {
       }
       useScoreStore.setState({ 入り直しが要る: false, 入り直しをあとに: false, 再ログインの案内: null });
       入力を置く('');
+      送った知らせを置く(null);
       // 送れていない記録をすぐ送る（見張りの付け直しは setAuth がしている）
       useScoreStore
         .getState()
@@ -182,6 +211,21 @@ const 入り直しの窓 = () => {
               onSubmitEditing={入り直す}
             />
             {難点 ? <Text style={styles.難点}>{難点}</Text> : null}
+            <読み上げの知らせ 字={送った知らせ || ''} />
+            {送った知らせ ? (
+              <View style={styles.添え書き}>
+                <Text style={styles.添え書きの字}>{送った知らせ}</Text>
+              </View>
+            ) : 部員 ? null : (
+              <Pressable
+                accessibilityRole="button"
+                disabled={作業中 || 送っている}
+                onPress={忘れた}
+                style={styles.忘れた}
+              >
+                <Text style={styles.忘れたの字}>{送っている ? '送っています…' : 'パスワードを忘れた'}</Text>
+              </Pressable>
+            )}
             <Pressable
               style={[styles.ボタン, 低い && styles.ボタン_低い, 作業中 && styles.作業中]}
               disabled={作業中}
@@ -242,6 +286,8 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   添え書きの字: { fontSize: 13, color: 色.文字_二, lineHeight: 19 },
+  忘れた: { alignSelf: 'flex-end', paddingVertical: 10, paddingHorizontal: 4 },
+  忘れたの字: { fontSize: 14, fontWeight: 'bold', color: 色.青 },
   添え書きのボタン: {
     alignSelf: 'flex-start',
     marginTop: 8,

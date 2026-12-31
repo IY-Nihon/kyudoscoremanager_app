@@ -36,6 +36,21 @@ function 出欠を重ねる(見せた, 下書き, 今) {
 }
 
 /**
+ * 記録の出欠で、変わった人の分だけ（部員の id → 印）。出欠は記録 1 件に全員ぶんがまとめて入っているので、丸ごと送ると、
+ * 2 台がほぼ同時に別の人を直したとき、あとから届いたほうの写しで先の直しが消えた（2027-01-01）。
+ * 印を消した人がいる・id が欄の道に使えない形のときは null（丸ごと送る）
+ * @param {Object<string, string>|undefined} 前
+ * @param {Object<string, string>} 後
+ * @returns {Object<string, string>|null}
+ */
+function 出欠の変わった分(前, 後) {
+  const 元 = 前 || {};
+  if (Object.keys(元).some((id) => !(id in 後))) return null;
+  const 分 = Object.fromEntries(Object.entries(後).filter(([id, 印]) => 元[id] !== 印));
+  return Object.keys(分).every((id) => /^[0-9A-Za-z_-]+$/.test(id)) ? 分 : null;
+}
+
+/**
  * @param {string[]} 前 開いたときのタグ
  * @param {string[]} 下書き 窓の今のタグ
  * @param {string[]} 今 記録の今のタグ
@@ -65,4 +80,4 @@ function メンバーの変えた項目(変更, 開いたとき, 期を使う) {
   return 出;
 }
 
-module.exports = { 変えた項目だけ, 出欠を重ねる, タグを重ねる, メンバーの変えた項目 };
+module.exports = { 変えた項目だけ, 出欠を重ねる, 出欠の変わった分, タグを重ねる, メンバーの変えた項目 };
