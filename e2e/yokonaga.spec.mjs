@@ -13,6 +13,23 @@ const 開く = async (page, 大きさ, タブ, 題) => {
   await page.getByRole('tab', { name: タブ }).click();
   await expect(page.getByText(題, { exact: true })).toBeVisible({ timeout: 20_000 });
 };
+/** 履歴で、年度の記録を全部出す。月が 1 つしか無い年度（5 月の初めなど）には「すべて」の札が無いので、前の年度へ移ってから押す */
+const 月すべてを押す = async (page) => {
+  await expect(
+    page
+      .getByText(/^矢数: /)
+      .locator('visible=true')
+      .first()
+  ).toBeVisible({ timeout: 20_000 });
+  const 札 = page.getByTestId('月すべて');
+  if (!(await 札.count())) {
+    const 年度 = page.getByText(/^\d{4}年度 \(/);
+    await 年度.first().click();
+    await expect(page.getByText('年度を選択', { exact: true })).toBeVisible();
+    await 年度.last().click();
+  }
+  await 札.click();
+};
 const 分析を開く = (page, 大きさ) => 開く(page, 大きさ, '分析', '的中分析');
 /** 1 位と 2 位の人の札の場所（順位の丸の字から探す） */
 const 札の場所 = (page) =>
@@ -124,7 +141,7 @@ test('履歴の横並び：途中交代で計の欄が広がっても、入る�
   await page.getByRole('tab', { name: '履歴' }).click();
   // 射数の少ない記録を開く（12 射より多いと、途中交代が無くても画面に入りきらない）。お試しの記録は今日から作るので、
   // 人数で探すと日によって違う記録に当たる（1/2 に 20 射の記録に替わって落ちた）
-  await page.getByTestId('月すべて').click();
+  await 月すべてを押す(page);
   await page.getByText('矢数: 8本', { exact: true }).first().click();
   await page.getByRole('button', { name: '記録の道具' }).click();
   await page.getByRole('button', { name: '記録画面で編集' }).click();
@@ -158,7 +175,7 @@ test('縦向きの履歴：開いたとき、選んでいる月が見える', as
     '選んでいる月が右に隠れている'
   ).toBeInViewport({ ratio: 1 });
   // 送っても、左の「すべて」は押せる（見える所まで流れる）
-  await page.getByTestId('月すべて').click();
+  await 月すべてを押す(page);
   await expect(page.getByText(/^矢数: /).first()).toBeVisible();
 });
 
@@ -170,7 +187,7 @@ for (const 大きさ of [
     page,
   }) => {
     await 開く(page, 大きさ, '履歴', '過去の記録表');
-    await page.getByTestId('月すべて').click();
+    await 月すべてを押す(page);
     await page
       .getByText(/^3\d人$/)
       .first()
