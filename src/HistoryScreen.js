@@ -277,7 +277,7 @@ const HistoryScreen = () => {
     } else if (!見ている記録) setゴミ箱の記録(null);
   };
   // 戻るボタンでも記録詳細を閉じる。閉じないと前のタブへ移り、履歴は詳細のまま残る（src/backToClose.js）
-  戻るで閉じる(historyViewMode === 'detail', 一覧へ戻る);
+  戻るで閉じる(historyViewMode === 'detail', 一覧へ戻る, true);
   const mySessions = React.useMemo(() => {
     let 一覧 = sessions || [];
     const 部員ID = myMemberId;

@@ -107,3 +107,43 @@ test('記録画面の人を選ぶ窓も、戻るで閉じる', async ({ page }) 
   await expect(見出し, '戻るで人を選ぶ窓が閉じない').toBeHidden({ timeout: 5_000 });
   expect(住所(page)).toContain('record');
 });
+
+// 2027-01-02：窓を閉じた直後（履歴を片付けている最中）にほかのタブを押すと、画面は移るのに履歴の位置が 1 つずれ、
+// 次にタブを押したときにアプリの外（前に見ていた頁・無ければ真っ白）へ出た。最中に当たるよう、片付けの戻るを合図に押す
+test('窓を閉じた直後にほかのタブを押しても、住所がずれず、次のタブでアプリの外へ出ない', async ({ page }) => {
+  test.setTimeout(240_000);
+  for (const 間 of [-1, 0, 5, 10, 20, 30]) {
+    await 始める(page);
+    await page.evaluate(() => (globalThis.__同じ頁 = true));
+    await page.getByText('画像', { exact: true }).first().click();
+    await expect(page.getByTestId('ocr-tojiru')).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.evaluate(
+      (間) =>
+        new Promise((次へ) => {
+          const 履歴 = [...document.querySelectorAll('[role=tab]')].find((e) =>
+            e.textContent.trim().endsWith('履歴')
+          );
+          const 押す = () => {
+            履歴.click();
+            次へ();
+          };
+          const 元 = window.history.back;
+          window.history.back = function () {
+            window.history.back = 元;
+            元.call(window.history);
+            if (間 < 0) 押す();
+            else setTimeout(押す, 間);
+          };
+          document.querySelector('[data-testid="ocr-tojiru"]').click();
+        }),
+      間
+    );
+    await page.waitForTimeout(800);
+    expect(住所(page), `${間} ミリ秒後：画面は履歴なのに、住所が違う`).toContain('history');
+    await page.getByRole('tab', { name: '記録' }).first().click();
+    await page.waitForTimeout(800);
+    expect(住所(page), `${間} ミリ秒後：次に押したタブの住所`).toContain('record');
+    expect(await page.evaluate(() => globalThis.__同じ頁), 'アプリの外へ出た・読み直された').toBe(true);
+  }
+});

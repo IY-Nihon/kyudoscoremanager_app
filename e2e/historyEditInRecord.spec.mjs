@@ -318,6 +318,58 @@ test('履歴の記録を記録画面で直している間に、メニューを�
   await expect(page.getByTestId('履歴の編集の帯')).toBeVisible();
 });
 
+// 2027-01-02：移ってから 0.8 秒後に「戻る」を編集が受け始める。その前に窓を開いていると、戻るで窓が閉じずに
+// 「変更を破棄しますか」を聞いた（GitHub の iPhone で上の検査が 1 回落ちた）。移ってすぐ、頁の中で続けて押す
+test('履歴の記録を記録画面で直し始めてすぐ窓を開いても、戻るで閉じるのはその窓', async ({ page }) => {
+  test.setTimeout(240_000);
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 合言葉);
+  await 管理者モードにする(page);
+  await page.getByText('履歴', { exact: true }).first().click();
+  await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByText('[練習3]', { exact: false }).first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  const 編集へ = page.getByRole('button', { name: '記録画面で編集' });
+  await expect(編集へ).toBeVisible();
+  const かかった = await 編集へ.evaluate(
+    (ボタン) =>
+      new Promise((次へ) => {
+        ボタン.click();
+        let 着いた = 0;
+        const 見る = setInterval(() => {
+          if (!着いた && document.querySelector('[data-testid="履歴の編集の帯"]')) 着いた = performance.now();
+          if (!着いた || location.pathname !== '/record') return;
+          // ボタンの字は絵の字（アイコンの字形）とつながるので、字だけの箱から探す
+          const 画像 = [...document.querySelectorAll('div')]
+            .find(
+              (e) => !e.childElementCount && e.textContent === '画像' && e.getBoundingClientRect().width > 0
+            )
+            ?.closest('[tabindex="0"],[role=button]');
+          if (!画像) return;
+          clearInterval(見る);
+          画像.click();
+          次へ(performance.now() - 着いた);
+        }, 10);
+      })
+  );
+  expect(かかった, '窓を開くのが遅く、確かめたい順番になっていない').toBeLessThan(700);
+  const 窓 = page.getByText('画像から立ち順を登録', { exact: true });
+  await expect(窓).toBeVisible();
+  await page.waitForTimeout(2000);
+  await page.goBack();
+  await expect(窓, '戻るで窓が閉じない').toBeHidden({ timeout: 10_000 });
+  await page.waitForTimeout(800);
+  await expect(page.getByText('変更を破棄しますか', { exact: true })).toHaveCount(0);
+  // 窓が無くなったら、戻るは今までどおり編集が受ける
+  await page.waitForTimeout(800);
+  await page.goBack();
+  await expect(page.getByText('変更を破棄しますか', { exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
 // 12/8 本人「履歴へ戻る（編集をやめるか聞く）にして」：編集中に戻る（窓は開いていない）を押すと、アプリの外や前の画面へ出ず、
 // 「変更を破棄しますか」を聞く。続けるなら記録画面のまま、破棄なら履歴へ戻る
 test('履歴の記録を記録画面で直している間に戻るを押すと、変更を破棄するか聞く', async ({ page }) => {

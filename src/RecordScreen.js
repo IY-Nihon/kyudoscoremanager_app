@@ -366,10 +366,21 @@ const RecordScreen = () => {
       編集の戻りを受けるを置く(false);
       return undefined;
     }
-    const 時計 = setTimeout(() => 編集の戻りを受けるを置く(true), 800);
+    // もう窓（計の見せ方など）が開いていたら、閉じるまで待つ。その上に載せると、戻るで窓が閉じずに「変更を破棄しますか」を
+    // 聞いた（2027-01-02。移ってすぐ窓を開いたとき）
+    let 時計 = null;
+    const 受け始める = () => {
+      if (require('./backToClose').窓が重なっているか()) 時計 = setTimeout(受け始める, 300);
+      else 編集の戻りを受けるを置く(true);
+    };
+    時計 = setTimeout(受け始める, 800);
     return () => clearTimeout(時計);
   }, [編集中で記録画面]);
-  戻るで閉じる(編集中で記録画面 && 編集の戻りを受ける, 編集中で記録画面 ? 編集をやめるか聞く : undefined);
+  戻るで閉じる(
+    編集中で記録画面 && 編集の戻りを受ける,
+    編集中で記録画面 ? 編集をやめるか聞く : undefined,
+    true
+  );
   React.useEffect(
     () => () => {
       if (知らせの時計.current) clearTimeout(知らせの時計.current);

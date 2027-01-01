@@ -13,15 +13,16 @@ const assert = require('node:assert/strict');
 const 休む = (ms) => new Promise((次へ) => setTimeout(次へ, ms));
 
 /** 履歴のあるブラウザの代わり。戻るは 遅れ ミリ秒あとに、頼まれた順に 1 つずつ動く */
-function ブラウザを作る(遅れ) {
+function ブラウザを作る(遅れ, 行き先は頼んだとき = false) {
   const 並び = ['前の頁', '記録', '設定'].map((名) => ({ 名, 状態: { id: 名 } }));
   let いま = 2;
   const 聞き手 = [];
   let 列 = Promise.resolve();
   const 動く = (数) => {
+    const 頼んだ所 = いま;
     列 = 列.then(async () => {
       await 休む(遅れ);
-      const 先 = いま + 数;
+      const 先 = (行き先は頼んだとき ? 頼んだ所 : いま) + 数;
       if (先 < 0 || 先 >= 並び.length || 数 === 0) return;
       いま = 先;
       const 出来事 = { state: 並び[いま].状態, stopImmediatePropagation() {} };
@@ -33,8 +34,8 @@ function ブラウザを作る(遅れ) {
       get state() {
         return 並び[いま].状態;
       },
-      pushState(状態) {
-        並び.splice(いま + 1, Infinity, { 名: 並び[いま].名, 状態 });
+      pushState(状態, _題, 道) {
+        並び.splice(いま + 1, Infinity, { 名: 道 || 並び[いま].名, 状態 });
         いま++;
       },
       replaceState(状態) {
@@ -49,9 +50,9 @@ function ブラウザを作る(遅れ) {
 }
 
 /** 窓を 1 つ開く手を返す。React の代わりに、効果（useEffect）をその場で動かす */
-function 用意(遅れ = 20) {
+function 用意(遅れ = 20, 行き先は頼んだとき = false) {
   const 前のwindow = global.window;
-  const window = ブラウザを作る(遅れ);
+  const window = ブラウザを作る(遅れ, 行き先は頼んだとき);
   global.window = window;
   const 後始末 = [];
   const 部品 = require.resolve('react');
@@ -202,5 +203,39 @@ test('続けて開いた窓を戻るで閉じたときも、前の窓の履歴�
   window.history.back();
   await 休む(500);
   assert.equal(後が閉じた, true);
+  assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false });
+});
+
+// 2027-01-02：窓が自分の履歴を消している最中（ブラウザの戻るは少し遅れて動く）にほかのタブを押すと、積んだばかりの履歴から
+// 引き戻されて位置が 1 つずれ、次にタブを押したときにアプリの外（前の頁・真っ白）へ出た
+for (const 行き先は頼んだとき of [true, false])
+  test(`窓が自分の履歴を消している最中にほかのタブへ移っても、履歴の位置がずれない（${行き先は頼んだとき ? '頼んだ所' : '動くときの所'}から戻るブラウザ）`, async (t) => {
+    const { window, 開く, 片付ける } = 用意(40, 行き先は頼んだとき);
+    t.after(片付ける);
+    const 閉じる = 開く();
+    閉じる();
+    await 休む(65); // 窓が戻しはじめて、まだ終わっていないとき
+    window.history.pushState({ id: '履歴' }, '', '履歴');
+    await 休む(400);
+    assert.deepEqual(window.見る(), { 所: '履歴', 窓の履歴: false });
+    assert.equal(window.history.state.id, '履歴', 'react-navigation は state.id で今の位置を探す');
+    window.history.go(-1);
+    await 休む(200);
+    assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false }, '1 つ戻ると、窓を開いていた画面');
+  });
+
+test('窓が自分の履歴を消している最中に次の窓を開いても、戻るでその窓だけが閉じる', async (t) => {
+  const { window, 開く, 片付ける } = 用意(40, true);
+  t.after(片付ける);
+  const 閉じる = 開く();
+  閉じる();
+  await 休む(65);
+  let 閉じた = 0;
+  開く(() => 閉じた++);
+  await 休む(300);
+  assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: true });
+  window.history.back();
+  await 休む(150);
+  assert.equal(閉じた, 1);
   assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false });
 });
