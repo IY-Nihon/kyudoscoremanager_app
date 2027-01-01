@@ -639,6 +639,23 @@ const AnalysisScreen = ({ navigation }) => {
                 onPress={() => 点を選ぶ(番)}
               />
             ))}
+            {/* 押せる所。丸は小さくて指で押しにくいので、隣の点との真ん中までを縦の帯で受ける（2027-01-02） */}
+            {点たち.map((点, 番) => {
+              const 左 = 番 === 0 ? 0 : (点たち[番 - 1].x + 点.x) / 2;
+              const 右 = 番 === 点たち.length - 1 ? 300 : (点.x + 点たち[番 + 1].x) / 2;
+              return (
+                <Svgの部品.Rect
+                  key={`hit-${番}`}
+                  testID={`推移の点-${番}`}
+                  x={左}
+                  y={0}
+                  width={右 - 左}
+                  height={高さ}
+                  fill="transparent"
+                  onPress={() => 点を選ぶ(番)}
+                />
+              );
+            })}
           </Svg>
         </図の箱>
         {選んだ番 !== null && data[選んだ番] && (

@@ -861,7 +861,9 @@ const HistoryScreen = () => {
                                 }}
                               >
                                 {射手.isGuest ? (
-                                  <Text style={{ fontSize: 9 * viewScale, color: 基本色.文字_二 }}>(ゲスト)</Text>
+                                  <Text style={{ fontSize: 9 * viewScale, color: 基本色.文字_二 }}>
+                                    (ゲスト)
+                                  </Text>
                                 ) : null}
                                 {射手.name ? (
                                   <View

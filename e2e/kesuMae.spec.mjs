@@ -155,6 +155,10 @@ test('分析：比べる相手を選ぶ欄は、図の点から記録へ移っ�
   const 選ぶ欄 = page.getByText('比較するメンバーを選択', { exact: true });
   await 窓.getByText('他のメンバーと比較', { exact: true }).click();
   await expect(選ぶ欄).toBeVisible();
+  // 点の丸から外れた所（図の下のほう）を押しても、その点が選べる（2027-01-02）
+  const 点 = 窓.getByTestId('推移の点-0');
+  await 点.click({ position: { x: 4, y: 100 } });
+  await expect(窓.getByText(/ の詳細$/)).toBeVisible();
   await 窓.getByTestId('的中率の推移の図').press('ArrowRight');
   await expect(窓.getByText(/ の詳細$/)).toBeVisible();
   await 窓

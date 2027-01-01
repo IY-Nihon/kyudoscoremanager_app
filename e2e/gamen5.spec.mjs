@@ -281,7 +281,9 @@ test('履歴の横並びにも、ゲストと性別の印が出る（縦並び�
       const 店 = m && m.useScoreStore;
       if (!店 || !店.getState) continue;
       const 元 = 店.getState().sessions;
-      const 人 = 店.getState().members.find((部員) => 部員.gender === '女子' && !部員.status?.match?.(/卒|退/));
+      const 人 = 店
+        .getState()
+        .members.find((部員) => 部員.gender === '女子' && !部員.status?.match?.(/卒|退/));
       const 射 = (足す) => ({ marks: Array(8).fill('○'), isSeparator: false, ...足す });
       店.setState({
         sessions: [

@@ -78,3 +78,8 @@ test('UpdateBar は、預けた読み取りの印を 自動で更新してよい
   );
   assert.match(字, /読み取りを預けている:\s*require\('\.\/ocrMatsu'\)\.預けた読み取りがあるか\(\)/);
 });
+
+test('1 日の上限に当たったら、少し待ってではなく、戻る時刻を言う', () => {
+  assert.match(待ち.読み取りの誤りの文('[429 ] quota … PerDayPerProject'), /16〜17時ごろ/);
+  assert.match(待ち.読み取りの誤りの文('[429 ] Too Many Requests'), /しばらく待って/);
+});

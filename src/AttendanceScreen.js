@@ -496,7 +496,9 @@ const AttendanceScreen = () => {
         // 言い方は写真の読み取り（OCRRecordModal）とそろえる
         throw new Error(
           aiResponse.status === 429
-            ? 'AIの利用制限に達しました。しばらく待ってから再度お試しください。'
+            ? 待ち.一日の上限か(errText)
+              ? 待ち.一日の上限の文
+              : 'AIの利用制限に達しました。しばらく待ってから再度お試しください。'
             : 待ち.端末の確かめで断られたか(errText)
               ? 待ち.端末の確かめの文
               : aiResponse.status === 401
