@@ -55,15 +55,17 @@ test('分析と書き出しの期間は、選んでいなければ「今日」�
   await expect(日付('2027/1/1'), '始めと終わりの両方が元日').toHaveCount(2);
 });
 
-test('年度が替わると、履歴・分析・出欠・書き出しは新しい月と年度を出す。自分で選んだ年度は動かない', async ({
+test('年度が替わると、分析・出欠・書き出しは新しい月と年度を出す。履歴は記録が入るまで前の年度を見せ、自分で選んだ年度は動かない', async ({
   page,
 }) => {
   await お試しに入る(page, new Date(2027, 2, 31, 20, 0));
   const タブ = (名) => page.getByRole('tab', { name: 名 }).click();
   const 見える = (字) => page.getByText(字).locator('visible=true').first();
   const 見て回る = async (年, 月, 年度) => {
+    // 4/1 に空の新しい年度を開くと、記録が全部消えたように見えた（2027-01-02 本人「前の年度を開いておく」）
     await タブ('履歴');
-    await expect(見える(new RegExp(`^${年度}年度 \\(`))).toBeVisible();
+    await expect(見える(/^2026年度 \(/)).toBeVisible();
+    await expect(見える(/^矢数: /)).toBeVisible();
     await タブ('分析');
     await page.getByText('月ごと', { exact: true }).first().click();
     await expect(見える(new RegExp(`^${年度}年度 ${月}月$`))).toBeVisible();
@@ -83,22 +85,35 @@ test('年度が替わると、履歴・分析・出欠・書き出しは新し�
     await expect(page.getByText('2027年度のデータ', { exact: true })).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
 
-  // 履歴で前の年度を選ぶと、日が変わってもそのまま。今の年度に戻せば、また動く
+  // 履歴で前の年度を選ぶと、そのあと新しい年度の記録を保存しても、そのまま。いちばん新しい年度に戻せば、また動く
+  const 年度を選ぶ = async (前, 次) => {
+    await 見える(new RegExp(`^${前}年度 \\(`)).click();
+    await page
+      .getByText(new RegExp(`^${次}年度 \\(`))
+      .last()
+      .click();
+  };
+  const 保存する = async (題) => {
+    await タブ('記録');
+    await page.getByText('人', { exact: true }).first().click();
+    await expect(page.locator('[data-testid^="名の欄-射手-"]')).toHaveCount(1);
+    await page.getByLabel('終了・保存').click();
+    await page.getByText('出欠を確定して次へ', { exact: true }).click();
+    await page.getByPlaceholder('大会名・練習名（例: ○○大会）').fill(題);
+    await page.getByText('保存', { exact: true }).last().click();
+    await タブ('履歴');
+  };
   await タブ('履歴');
-  await 見える(/^2027年度 \(/).click();
-  await page
-    .getByText(/^2026年度 \(/)
-    .last()
-    .click();
+  await 年度を選ぶ(2026, 2025);
+  await 保存する('新しい年度の一つ目');
+  await expect(見える(/^2025年度 \(/)).toBeVisible();
+  await 年度を選ぶ(2025, 2027);
+  await expect(見える(/新しい年度の一つ目/)).toBeVisible();
   await 進める(page, new Date(2028, 3, 1, 9, 0));
-  await expect(見える(/^2026年度 \(/)).toBeVisible();
-  await 見える(/^2026年度 \(/).click();
-  await page
-    .getByText(/^2028年度 \(/)
-    .last()
-    .click();
-  await 進める(page, new Date(2029, 3, 2, 9, 0));
-  await expect(見える(/^2029年度 \(/)).toBeVisible();
+  await expect(見える(/^2027年度 \(/), '次の 4/1 も、記録が入るまで前の年度').toBeVisible();
+  await 保存する('次の年度の一つ目');
+  await expect(見える(/^2028年度 \(/), '記録が入ったのに、新しい年度にならない').toBeVisible();
+  await expect(見える(/次の年度の一つ目/)).toBeVisible();
 });
 
 test('月が替わってから保存した記録が、履歴を開くとすぐ見える', async ({ page }) => {

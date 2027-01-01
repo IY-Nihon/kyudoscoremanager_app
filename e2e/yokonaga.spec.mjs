@@ -51,6 +51,8 @@ test('縦向きの分析は今までどおり、題が残り順位は 1 列', as
 });
 
 test('横向きの分析：ふりかえりが開いて閉じられる', async ({ page }) => {
+  // ふりかえりの入口は 12 月と 1/15 までしか出ない（12/17 本人）
+  await page.clock.setFixedTime(new Date(2026, 11, 17, 12));
   await 分析を開く(page, { width: 844, height: 390 });
   await page.getByTestId('振返を開く').click();
   await expect(page.getByText(/年のふりかえり/).nth(1)).toBeVisible({ timeout: 15_000 });
@@ -120,7 +122,10 @@ test('履歴の横並び：途中交代で計の欄が広がっても、入る�
   await 開く(page, { width: 1000, height: 763 }, '設定', '管理者モード');
   await お試しで管理者モードにする(page);
   await page.getByRole('tab', { name: '履歴' }).click();
-  await page.getByText('13人').first().click();
+  // 射数の少ない記録を開く（12 射より多いと、途中交代が無くても画面に入りきらない）。お試しの記録は今日から作るので、
+  // 人数で探すと日によって違う記録に当たる（1/2 に 20 射の記録に替わって落ちた）
+  await page.getByTestId('月すべて').click();
+  await page.getByText('矢数: 8本', { exact: true }).first().click();
   await page.getByRole('button', { name: '記録の道具' }).click();
   await page.getByRole('button', { name: '記録画面で編集' }).click();
   await page.locator('[data-testid^="名の欄-射手-"]').first().click();
@@ -165,7 +170,11 @@ for (const 大きさ of [
     page,
   }) => {
     await 開く(page, 大きさ, '履歴', '過去の記録表');
-    await page.getByText('34人').first().click();
+    await page.getByTestId('月すべて').click();
+    await page
+      .getByText(/^3\d人$/)
+      .first()
+      .click();
     const 題 = page.getByTestId('記録詳細の題');
     await expect(題).toContainText(/^\d{4}\/\d{2}\/\d{2}/);
     // 表の上の端（計の見出し）が、題のすぐ下から始まる

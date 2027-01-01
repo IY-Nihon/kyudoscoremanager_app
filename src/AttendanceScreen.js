@@ -929,10 +929,17 @@ const AttendanceScreen = () => {
                   <Text style={styles.memberSub}>{学.人の説明(部員, 決まり, { 期を使う, 区分たち })}</Text>
                 </View>
                 <View style={styles.statInfo}>
-                  <Text style={styles.rateText}>{部員.rate.toFixed(1)}%</Text>
-                  <Text style={styles.countsText}>
-                    {部員.presentCount}/{部員.practiceDayCount}
-                  </Text>
+                  {部員.practiceDayCount > 0 ? (
+                    <>
+                      <Text style={styles.rateText}>{部員.rate.toFixed(1)}%</Text>
+                      <Text style={styles.countsText}>
+                        {部員.presentCount}/{部員.practiceDayCount}
+                      </Text>
+                    </>
+                  ) : (
+                    // 数える練習日がまだ無い（月の初めなど）。0.0% と出すと、全員が休んだように見えた（2027-01-02 本人）
+                    <Text style={[styles.rateText, styles.率が無い]}>—</Text>
+                  )}
                 </View>
                 <Icons.Ionicons
                   name="chevron-forward"
@@ -1010,7 +1017,9 @@ const AttendanceScreen = () => {
               </View>
               <View style={styles.modalStatRow}>
                 <View style={styles.modalStatItem}>
-                  <Text style={styles.modalStatVal}>{`${窓の人.rate.toFixed(1)}%`}</Text>
+                  <Text style={[styles.modalStatVal, 窓の人.practiceDayCount > 0 ? null : styles.率が無い]}>
+                    {窓の人.practiceDayCount > 0 ? `${窓の人.rate.toFixed(1)}%` : '—'}
+                  </Text>
                   <Text style={styles.modalStatLab}>出席率</Text>
                 </View>
                 <View style={styles.modalStatItem}>
@@ -1174,7 +1183,14 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: 色.白 },
   tabText: { fontSize: 13, color: 色.灰 },
   tabTextActive: { color: 色.青, fontWeight: 'bold' },
-  rangeSelector: { flexDirection: 'row', backgroundColor: 色.白, padding: 10, gap: 10 },
+  // 左右は、上の「出席統計・練習日設定」（header の 20）とそろえる
+  rangeSelector: {
+    flexDirection: 'row',
+    backgroundColor: 色.白,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    gap: 10,
+  },
   // 小さいボタンの押せる範囲（12/4 QA）。見た目の地は中の View（rangeBtn）に置き、押す部品だけ広げて同じだけ負の余白で戻す
   //（並びも見た目もそのまま。RN-web は hitSlop が効かない）。
   // 月間・年度・すべて：高さ 30 → 42px（帯の余白 10px の中）
@@ -1229,7 +1245,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   横の切り替え: { flex: 1.15 },
-  横の範囲: { flex: 1, backgroundColor: 色.地, borderRadius: 8, padding: 2, gap: 0 },
+  横の範囲: {
+    flex: 1,
+    backgroundColor: 色.地,
+    borderRadius: 8,
+    paddingVertical: 2,
+    paddingHorizontal: 2,
+    gap: 0,
+  },
   横の範囲の札: { paddingVertical: 8, borderRadius: 6, backgroundColor: 'transparent' },
   横の月: { width: 184, paddingVertical: 0, justifyContent: 'space-between', paddingHorizontal: 10 },
   横の月の字: { fontSize: 15, marginHorizontal: 0 },
@@ -1261,6 +1284,7 @@ const styles = StyleSheet.create({
   memberSub: { fontSize: 11, color: 色.灰 },
   statInfo: { alignItems: 'flex-end', flexShrink: 0 },
   rateText: { fontSize: 16, fontWeight: 'bold', color: 色.青 },
+  率が無い: { color: 色.灰 },
   countsText: { fontSize: 12, color: 色.灰 },
   scroll: { flex: 1 },
   aiSection: { backgroundColor: 色.白, margin: 15, padding: 15, borderRadius: 10 },

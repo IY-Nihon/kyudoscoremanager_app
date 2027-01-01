@@ -136,7 +136,6 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
                     aria-label="大会名・練習名"
                     style={styles.input}
                     placeholder="大会名・練習名（例: ○○大会）"
-                    placeholderTextColor={色.灰_薄い}
                     value={題}
                     onChangeText={題を置く}
                     returnKeyType="next"
@@ -147,7 +146,6 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
                     aria-label="練習メモ"
                     style={styles.input}
                     placeholder="練習メモ（例: 合宿1日目）"
-                    placeholderTextColor={色.灰_薄い}
                     value={覚え書き}
                     onChangeText={覚え書きを置く}
                     returnKeyType="done"
@@ -158,7 +156,6 @@ const SaveSessionModal = ({ visible, onClose, onSave }) => {
                     aria-label="タグ"
                     style={styles.input}
                     placeholder="タグ（例: 審査前 雨天）"
-                    placeholderTextColor={色.灰_薄い}
                     value={タグの文}
                     onChangeText={(文) => {
                       const タグたち = 欄のタグ(文);

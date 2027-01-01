@@ -35,6 +35,8 @@ const React = require('react');
 const theme = require('./theme');
 
 const 暗い字 = { color: 色.白 };
+// 見本の字（placeholder）の色。欄ごとに指定しない：薄い灰（灰_薄い）を指定していた 13 か所は、暗い画面で打った字と
+// 見分けが付かず、明るい画面では薄すぎた（2027-01-02）
 const 書き入れの薄字 = 色.灰;
 
 const { 押す所の足し物, 押せる字の足し物 } = require('./yomiage');

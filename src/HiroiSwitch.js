@@ -9,15 +9,17 @@
  *
  * 余白の受け手は Switch の「後ろ」に敷いた押す面。Switch そのものを押したときは Switch が切り替え、押した合図は
  * 押す面へは届かない（兄弟なので）。二重に切り替わらない。押す面は読み上げ・Tab の対象にしない（Switch が受け持つ）。
- * props は Switch にそのまま渡す
+ * props は Switch にそのまま渡す。オンのつまみは白（指定しないと、RN-web の既定の青緑になり、オフの白とそろわない。
+ * 2027-01-02 本人）
  */
 const { View, Pressable, Switch, StyleSheet } = require('./rn');
+const { 色 } = require('./iro.js');
 
 const 既定の広さ = 12;
 
 function HiroiSwitch(props) {
   const { 広さ = 既定の広さ, value, onValueChange, disabled } = props;
-  const スイッチに渡す = Object.assign({}, props);
+  const スイッチに渡す = Object.assign({ activeThumbColor: 色.白 }, props);
   delete スイッチに渡す.広さ;
   const 押せる = !disabled && typeof onValueChange === 'function';
   return (

@@ -30,7 +30,8 @@ const お試しで出欠を開く = async (page, { 管理者 }) => {
   await お試しに入る(page, '高校');
   if (管理者) await お試しで管理者モードにする(page);
   await page.getByRole('tab', { name: '出欠' }).click();
-  await page.getByText('年度', { exact: true }).click();
+  // 「年度」だと、4 月の初めは練習日がまだ無く、分数が出ない
+  await page.getByText('すべて', { exact: true }).click();
   const 分数 = page.getByText(/^\d+\/\d+$/).first();
   await expect(分数).not.toHaveText(/\/0$/, { timeout: 60_000 }); // 練習日が届くまで（本物の雲のとき）
   await 分数.click();

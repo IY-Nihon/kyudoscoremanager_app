@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs';
 import { expect } from '@playwright/test';
+import { ずらす長さ, 今をずらす } from './hizuke.mjs';
 
 /** いまのお知らせの版。本体から読むので、版が上がっても検査を直さずに済む */
 export const お知らせの版 = (fs
@@ -35,6 +36,7 @@ const 案内を見た印 = '2026-08-13-01';
  * page.goto の前に呼ぶ。
  */
 export async function 案内を止める(page) {
+  if (ずらす長さ) await page.addInitScript(今をずらす, ずらす長さ);
   await page.addInitScript(
     ({ 版, 印 }) => {
       // あえて案内を出す検査（案内をあえて出す）のときは、止め直さない。

@@ -83,19 +83,33 @@ function use見ている年月(控え = null) {
 }
 
 /**
- * 見ている年度。今年度を選んだら「選んでいない」に戻す
- * @param {number|null} [控え] 前に選んでいた年度（選んでいなければ null）
+ * 選んでいないときに見せる年度。ふつうは今年度。今年度の物がまだ無ければ、物のあるいちばん新しい年度にする（2027-01-02 本人。
+ * 履歴が 4/1 に「記録がありません」だけになり、全部消えたように見えた）。先の日付の物しか無ければ今年度のまま
+ * @param {number[]} 在る年度 物のある年度
+ * @param {number} 今年度
  */
-function use見ている年度(控え = null) {
+function 初めに見る年度(在る年度, 今年度) {
+  if (在る年度.includes(今年度)) return 今年度;
+  const 前の = 在る年度.filter((年度) => 年度 < 今年度);
+  return 前の.length ? Math.max(...前の) : 今年度;
+}
+
+/**
+ * 見ている年度。初めに見る年度（ふつうは今年度）を選んだら「選んでいない」に戻す
+ * @param {number|null} [控え] 前に選んでいた年度（選んでいなければ null）
+ * @param {number[]|null} [在る年度] 物のある年度。渡すと、今年度の物がまだ無い間は前の年度を見せる
+ */
+function use見ている年度(控え = null, 在る年度 = null) {
   const [選んだ, 選ぶ] = React.useState(控え);
   use今日();
   const 今年度 = 学.年度(new Date());
-  const 年度 = 選んだ === null ? 今年度 : 選んだ;
+  const 初め = 在る年度 ? 初めに見る年度(在る年度, 今年度) : 今年度;
+  const 年度 = 選んだ === null ? 初め : 選んだ;
   return {
     年度,
-    置く: (/** @type {number} */ 値) => 選ぶ(値 === 今年度 ? null : 値),
+    置く: (/** @type {number} */ 値) => 選ぶ(値 === 初め ? null : 値),
     控える値: 選んだ,
   };
 }
 
-module.exports = { 期間の端, use期間の端, use見ている年月, use見ている年度 };
+module.exports = { 期間の端, 初めに見る年度, use期間の端, use見ている年月, use見ている年度 };

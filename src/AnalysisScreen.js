@@ -918,7 +918,6 @@ const AnalysisScreen = ({ navigation }) => {
                   onChangeText={(文) => setCustomShotsInput(数字だけ(文))}
                   placeholder="例: 20"
                   keyboardType="numeric"
-                  placeholderTextColor={色.灰_薄い}
                 />
                 <Text style={styles.customShotsUnit}>射以上</Text>
                 <TouchableOpacity

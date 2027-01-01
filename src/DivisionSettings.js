@@ -160,7 +160,6 @@ function 並べる一覧({
           aria-label={`足す${何}の名前`}
           style={[styles.入力, { flex: 1 }]}
           placeholder={項目たち.length ? 例 : 初めの例}
-          placeholderTextColor={色.灰_薄い}
           value={足す名前}
           onChangeText={(文) => {
             足す名前を置く(文);

@@ -308,7 +308,8 @@ test('横向きのスマホの出欠：一覧が 4 人以上見え、暦とフ�
   // お試しの帯は、ふだんの画面には無い。その分の高さを除いて見る
   await page.addStyleTag({ content: '[data-testid="お試しの帯"]{display:none!important}' });
   await page.getByRole('tab', { name: '出欠' }).click();
-  const 率 = page.getByText(/^\d+\.\d%$/);
+  // 月の初めで、数える練習日がまだ無ければ「—」になる（2027-01-02 本人）
+  const 率 = page.getByText(/^(\d+\.\d%|—)$/);
   // ちょうど 1 にすると、GitHub の iPhone（Linux の WebKit）で端数の丸め（0.9997）だけで落ちる（12/30）
   for (const 番 of [0, 1, 2, 3]) await expect(率.nth(番)).toBeInViewport({ ratio: 0.99 });
   await page.getByText('練習日設定', { exact: true }).click();

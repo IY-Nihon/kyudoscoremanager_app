@@ -1,7 +1,7 @@
 'use strict';
 
 const 学 = require('./gakunen');
-const { use見ている年度 } = require('./kikanNoHashi');
+const { use見ている年度, 初めに見る年度 } = require('./kikanNoHashi');
 const 検索 = require('./kensaku');
 
 const { 色: 基本色 } = require('./iro.js');
@@ -199,25 +199,10 @@ const HistoryScreen = () => {
   const [検索の文, 検索の文を置く] = React.useState(() =>
     控えの値(控え, '検索の文', '', (/** @type {any} */ 値) => typeof 値 === 'string')
   );
-  // 選んでいない間は、今年度と、その年度のいちばん新しい月を見る（'' は選んでいない）
+  // 選んでいない間は、今年度（記録がまだ無ければ前の年度）の、いちばん新しい月を見る（'' は選んでいない）
   const [選んだ月, 月を選ぶ] = React.useState(() =>
     控えの値(控え, '選んだ月', '', (/** @type {any} */ 値) => typeof 値 === 'string')
   );
-  const {
-    年度: 見ている年度,
-    置く: 見ている年度を置く,
-    控える値: 選んだ年度,
-  } = use見ている年度(
-    控えの値(
-      控え,
-      '選んだ年度',
-      null,
-      (/** @type {any} */ 値) => typeof 値 === 'number' && Number.isFinite(値)
-    )
-  );
-  React.useEffect(() => {
-    控えを書く('履歴', { 検索の文, 選んだ月, 選んだ年度 });
-  }, [検索の文, 選んだ月, 選んだ年度]);
   const [年度の窓, 年度の窓を出す] = React.useState(false);
   const [選択中, 選択中を置く] = React.useState(false);
   const [選んだ記録, 選んだ記録を置く] = React.useState(new Set());
@@ -302,6 +287,32 @@ const HistoryScreen = () => {
     }
     return 一覧;
   }, [sessions, 自分の分だけ, myMemberId, 自分の名前]);
+  /** 記録のある年度（新しい順）。今年度の記録がまだ無ければ、今年度は入らない */
+  const 記録の年度 = React.useMemo(() => {
+    const 集めた = new Set();
+    mySessions.forEach((記録) => {
+      const 日時 = typeof 記録.date === 'number' ? 記録.date : Number(記録.date);
+      if (!isNaN(日時)) 集めた.add(学.年度(new Date(日時)));
+    });
+    return Array.from(集めた).sort((甲, 乙) => 乙 - 甲);
+  }, [mySessions, 年度の始まりの月]);
+  const {
+    年度: 見ている年度,
+    置く: 見ている年度を置く,
+    控える値: 選んだ年度,
+  } = use見ている年度(
+    控えの値(
+      控え,
+      '選んだ年度',
+      null,
+      (/** @type {any} */ 値) => typeof 値 === 'number' && Number.isFinite(値)
+    ),
+    記録の年度
+  );
+  React.useEffect(() => {
+    控えを書く('履歴', { 検索の文, 選んだ月, 選んだ年度 });
+  }, [検索の文, 選んだ月, 選んだ年度]);
+  const 年度の一覧 = 記録の年度.length ? 記録の年度 : [見ている年度];
   const ゴミ箱の選択を切り替える = (id) => {
     const 次 = new Set(ゴミ箱で選んだ);
     if (次.has(id)) 次.delete(id);
@@ -323,16 +334,6 @@ const HistoryScreen = () => {
     setHistoryViewMode('detail');
     ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Light);
   };
-  const 今の年度 = 学.年度(new Date());
-  const 年度の一覧 = React.useMemo(() => {
-    const 集めた = new Set([今の年度]);
-    mySessions.forEach((記録) => {
-      const 日時 = typeof 記録.date === 'number' ? 記録.date : Number(記録.date);
-      if (isNaN(日時)) return;
-      集めた.add(学.年度(new Date(日時)));
-    });
-    return Array.from(集めた).sort((甲, 乙) => 乙 - 甲);
-  }, [mySessions, 年度の始まりの月, 今の年度]);
   const タグの一覧 = React.useMemo(() => {
     const 集めた = new Set();
     mySessions.forEach((記録) => {
@@ -368,8 +369,10 @@ const HistoryScreen = () => {
     return `${年度}年度 (${年月(始め)} - ${年月(終わり)})`;
   };
   React.useEffect(() => {
-    if (!年度の一覧.includes(見ている年度)) 見ている年度を置く(年度の一覧[0]);
-  }, [年度の一覧, 見ている年度]);
+    // 選んだ年度の記録が無くなった（消した・年度の始まりを変えた）。初めに見る年度へ戻す
+    if (記録の年度.length && !記録の年度.includes(見ている年度))
+      見ている年度を置く(初めに見る年度(記録の年度, 学.年度(new Date())));
+  }, [記録の年度, 見ている年度]);
   // 選んでいない・選んだ月が無くなったときは、いちばん新しい月。「すべて」の札は月が 2 つ以上のときだけ出すので、
   // 1 つしかない年度ではその月に合わせる（「すべて」のままだと、どの札も選ばれていない見た目になった。11/19 の見直し）
   const いちばん新しい月 = 月の一覧[月の一覧.length - 1] || '';

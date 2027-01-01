@@ -285,6 +285,8 @@ const styles = StyleSheet.create({
   tagChipText: { fontSize: 12, fontWeight: '600', color: 色.灰 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
   modalContent: { backgroundColor: 色.白, borderRadius: 24, padding: 24 },
+  // パソコンで画面いっぱいに広がり、グラフが真ん中に小さく出ていた（2027-01-02 本人）
+  窓の幅: { width: '100%', maxWidth: 720, alignSelf: 'center' },
   modalTitle: { fontSize: 20, fontWeight: 'bold', color: 色.文字, marginBottom: 4, textAlign: 'center' },
   modalDesc: { fontSize: 14, color: 色.灰, marginBottom: 20, textAlign: 'center' },
   closeBtn: {

@@ -546,7 +546,6 @@ const MemberScreen = () => {
                 if (名前の誤り) 名前の誤りを置く(null);
               }}
               placeholder="例: 山田 太郎"
-              placeholderTextColor={色.灰_薄い}
             />
             {名前の誤り ? (
               <Text
@@ -638,7 +637,6 @@ const MemberScreen = () => {
                   onChangeText={(文) => 入会年の下書きを置く(数字だけ(文, 4))}
                   placeholder={`例: ${new Date().getFullYear()}`}
                   keyboardType="number-pad"
-                  placeholderTextColor={色.灰_薄い}
                 />
               </>
             ) : (
@@ -754,7 +752,6 @@ const MemberScreen = () => {
                   onChangeText={(文) => 期の下書きを置く(数字だけ(文, 4))}
                   placeholder="例: 70"
                   keyboardType="number-pad"
-                  placeholderTextColor={色.灰_薄い}
                 />
               </>
             ) : null}

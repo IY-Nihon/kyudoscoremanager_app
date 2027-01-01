@@ -16,6 +16,7 @@ const 集 = require('./statsRules');
 const ひ = require('./comparePresets');
 const { 出す } = require('./AppDialog');
 const { 押しやすく } = require('./oshiyasuku');
+const { use横長 } = require('./yokonaga');
 const Icons = require('./ionicons-only');
 const Svgの部品 = require('react-native-svg');
 const Svg = require('react-native-svg').default ?? require('react-native-svg');
@@ -63,6 +64,7 @@ const 部員の詳細の窓 = ({
   期間の成績,
   点の期間で絞る,
 }) => {
+  const 横長 = use横長();
   const [isSelectingCompareTarget, setIsSelectingCompareTarget] = React.useState(false);
   // ひな型に付ける名前。窓を閉じたら捨てる（書きかけを持ち越さない）
   const [ひな型の名前, ひな型の名前を置く] = React.useState('');
@@ -363,7 +365,8 @@ const 部員の詳細の窓 = ({
           onPress={閉じる}
         />
         <View // 背景の板より上に置く。置かないと、板が中身の押すを横取りする
-          style={[styles.modalContent, { maxHeight: '85%', zIndex: 1 }]}
+          // 幅の上限は広い画面だけ。横向きのスマホは、比べる表が少しでも多く見えるよう今までどおり
+          style={[styles.modalContent, { maxHeight: '85%', zIndex: 1 }, 横長 ? null : styles.窓の幅]}
         >
           {詳細の部員 && (
             <ScrollView showsVerticalScrollIndicator={false}>
@@ -563,7 +566,6 @@ const 部員の詳細の窓 = ({
                               backgroundColor: 基本色.白,
                             }}
                             placeholder="この組み合わせに名前を付けて残す"
-                            placeholderTextColor={基本色.灰_薄い}
                             value={ひな型の名前}
                             onChangeText={(字) => {
                               ひな型の名前を置く(字);

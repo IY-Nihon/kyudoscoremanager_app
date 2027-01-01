@@ -436,7 +436,6 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                     placeholder="キーワードで絞り込み"
                     value={言葉の絞り}
                     onChangeText={言葉の絞りを置く}
-                    placeholderTextColor={色.区切り}
                   />
                   <候補の並び
                     候補={titleSuggestions}
@@ -455,7 +454,6 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
                       placeholder="未入力ですべて対象"
                       value={部員名の絞り === 'all' ? '' : 部員名の絞り}
                       onChangeText={(文) => 部員名の絞りを置く(文 || 'all')}
-                      placeholderTextColor={色.区切り}
                     />
                     <候補の並び
                       候補={memberSuggestions}

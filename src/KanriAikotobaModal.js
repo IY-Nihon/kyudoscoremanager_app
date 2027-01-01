@@ -29,7 +29,6 @@ function 入れ物({ ラベル, 値, 置く, 隠す = true, 初めに = false, �
       aria-label={ラベル}
       accessibilityLabel={ラベル}
       placeholder={ラベル}
-      placeholderTextColor={色.灰_薄い}
       style={形.入れ物}
       隠す={隠す}
       value={値}

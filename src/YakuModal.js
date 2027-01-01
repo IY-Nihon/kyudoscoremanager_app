@@ -161,7 +161,6 @@ function YakuModal({ 見える, 閉じる }) {
             aria-label="役の名前"
             accessibilityLabel="役の名前"
             placeholder="例：出欠の係"
-            placeholderTextColor={色.灰_薄い}
             style={形.入れ物}
             value={直す役.名}
             onChangeText={(字) => 直す役を置く((前) => ({ ...前, 名: 字 }))}
