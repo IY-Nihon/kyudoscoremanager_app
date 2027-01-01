@@ -117,6 +117,9 @@ test('保存していない○×があるタブは、もう片方でログアウ
   await 乙.getByTestId('入り直しの入力').fill(検証のパスワード());
   await 乙.getByText('ログインし直す', { exact: true }).click();
   await expect(乙.getByTestId('入り直しの窓')).toHaveCount(0, { timeout: 30_000 });
+  // 前は、前の証のまま雲に届いた見張りや読みが断られると、パスワードは通ったのにすぐまた窓が出た（2027-01-02）
+  await 乙.waitForTimeout(4_000);
+  await expect(乙.getByTestId('入り直しの窓'), '入り直したのに、また窓が出た').toHaveCount(0);
   await expect(名の欄(乙)).toHaveCount(1);
   await expect(ます).toContainText('○');
 });
