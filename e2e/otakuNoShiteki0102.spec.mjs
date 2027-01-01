@@ -11,7 +11,12 @@ import { お試しに入る, お試しで管理者モードにする } from './h
 test.use({ storageState: { cookies: [], origins: [] }, actionTimeout: 15_000 });
 
 const 店 = (page, 名) =>
-  page.evaluate((名) => JSON.parse(globalThis.__弓道の控え?.() || '{}')?.state?.[名], 名);
+  page.evaluate(
+    (名) =>
+      JSON.parse((globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}')
+        ?.state?.[名],
+    名
+  );
 
 test('設定：期と団体名は、打ち終えてから 1 回だけ書く。空なら元のまま', async ({ page }) => {
   await お試しに入る(page, '大学');

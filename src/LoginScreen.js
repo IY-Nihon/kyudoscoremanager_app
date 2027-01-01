@@ -1424,6 +1424,12 @@ const LoginScreen = () => {
                   </Text>
                 </View>
               )}
+              {/* ID は団体の担当者が持っている（2027-01-02 本人） */}
+              {画面の種類 === 'login_member' && (
+                <Text style={[styles.Googleの添え, { textAlign: 'center', fontSize: 12, marginTop: 14 }]}>
+                  {'IDが分からないときは、\n団体の担当者に聞いてください'}
+                </Text>
+              )}
               {画面の種類 === 'login_group' && (
                 <View style={styles.helpLinks}>
                   <Pressable onPress={() => 忘れた窓を置く('email')} style={styles.助けの押す範囲}>

@@ -108,6 +108,10 @@ const AttendanceScreen = () => {
     選んだ人を置く(部員);
   };
   const [aiPreviewItems, setAiPreviewItems] = React.useState(null);
+  // 読み取った日のうち、保存しないと決めた行の番（2027-01-02 本人）
+  const [外した番, 外した番を置く] = React.useState([]);
+  React.useEffect(() => 外した番を置く([]), [aiPreviewItems]);
+  const 残す日 = (aiPreviewItems || []).filter((_, 番) => !外した番.includes(番));
   // 予定表の読み取り（2026-12-05 本人「記録表と全部そろえる」）。前は画面全体の幕で塞ぎ、秒もやめる手も無かった。
   // 画面の中の枠で、待った秒・説明・「キャンセル」を出す。ほかのタブに移っても読み続け（タブは閉じても残る）、
   // 移っている間に終わったら、どの画面にいても下の帯で知らせる（店の 予定表の帯。src/MainNavigator.js が描く）
@@ -560,11 +564,12 @@ const AttendanceScreen = () => {
       }
     }
   };
+  const 外した日の字 = { color: 色.灰, textDecorationLine: 'line-through' };
   const saveAiDates = async () => {
-    if (!aiPreviewItems || !activeGroupId) return;
+    if (!残す日.length || !activeGroupId) return;
     setLoadingMsg('予定を保存中...');
     try {
-      const 保存した日 = aiPreviewItems.map((item) => item.date);
+      const 保存した日 = 残す日.map((item) => item.date);
       // まとめて書く。1 日ずつ返事を待つと遅く、電波が切れると残りの日を書かないまま幕が閉じなかった（12/31）
       const 書き込み = Promise.all(
         保存した日.map((日) =>
@@ -756,26 +761,48 @@ const AttendanceScreen = () => {
         >
           <Text style={[styles.aiTitle, { color: 色.藍, marginBottom: 10 }]}>解析結果プレビュー</Text>
           {aiPreviewItems.map((item, idx) => (
-            <View
+            <TouchableOpacity
               key={idx}
+              testID={`予定の日-${idx}`}
+              role="checkbox"
+              aria-checked={!外した番.includes(idx)}
+              aria-label={`${item.date} ${item.reason || '練習日'}`}
+              onPress={() =>
+                外した番を置く((前) => (前.includes(idx) ? 前.filter((番) => 番 !== idx) : [...前, idx]))
+              }
               style={{
                 flexDirection: 'row',
-                justifyContent: 'space-between',
-                paddingVertical: 5,
+                alignItems: 'center',
+                gap: 10,
+                paddingVertical: 8,
                 borderBottomWidth: 0.5,
                 borderBottomColor: 色.罫,
               }}
             >
-              <Text style={{ fontSize: 13 }}>{item.date}</Text>
-              <Text style={{ fontSize: 13, color: 色.墨_66 }}>{item.reason || '練習日'}</Text>
-            </View>
+              <Icons.Ionicons
+                name={外した番.includes(idx) ? 'square-outline' : 'checkbox'}
+                size={20}
+                color={色.藍}
+              />
+              <Text style={[{ fontSize: 13, flex: 1 }, 外した番.includes(idx) && 外した日の字]}>
+                {item.date}
+              </Text>
+              <Text style={[{ fontSize: 13, color: 色.墨_66 }, 外した番.includes(idx) && 外した日の字]}>
+                {item.reason || '練習日'}
+              </Text>
+            </TouchableOpacity>
           ))}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 15 }}>
             <TouchableOpacity
-              style={[styles.aiActionBtn, { flex: 1, backgroundColor: 色.藍 }]}
+              style={[
+                styles.aiActionBtn,
+                { flex: 1, backgroundColor: 色.藍 },
+                !残す日.length && { opacity: 0.5 },
+              ]}
+              disabled={!残す日.length}
               onPress={saveAiDates}
             >
-              <Text style={styles.aiActionBtnText}>これらを保存する</Text>
+              <Text style={styles.aiActionBtnText}>{残す日.length}日を保存する</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.aiActionBtn, { flex: 1, backgroundColor: 色.灰 }]}

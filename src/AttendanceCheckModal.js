@@ -36,6 +36,9 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   } = useストアの一部(['members', 'archers', 'divisions', 'useTerm']);
   const 決まり = use団体の決まり();
   const [attendance, setAttendance] = React.useState({});
+  // 開いたときの印。どちらの段に並べるかはこれで決める。いまの印で決めると、「欠席」を押したとたんに行が下の段へ移り、
+  // 続けて別の人を押し間違えた（2027-01-02 本人。案の絵を見て決めた）
+  const [初めの印, 初めの印を置く] = React.useState({});
   // 組み直すのは開いたときだけ。前は名簿や盤面が動くたび（ライブで相手が ○× を入れるたび）に組み直し、
   // 窓で直した出欠の印が戻った（A36）。開いたときの名簿と盤面は、ここで読む
   const いまの名簿と盤面 = React.useRef({ members, archers });
@@ -43,7 +46,9 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   React.useEffect(() => {
     if (visible) {
       const { members, archers } = いまの名簿と盤面.current;
-      setAttendance(最終確認の初めの印(members, archers));
+      const 印 = 最終確認の初めの印(members, archers);
+      初めの印を置く(印);
+      setAttendance(印);
     }
   }, [visible]);
   const updateStatus = (memberId, status) => {
@@ -71,9 +76,9 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   };
   // 並べるのは印のある人（現役と、立っていた人）だけ
   const attendingMembers = members
-    .filter((部員) => attendance[部員.id] && attendance[部員.id] !== 'absent')
+    .filter((部員) => 初めの印[部員.id] && 初めの印[部員.id] !== 'absent')
     .sort(sortMembers);
-  const absentMembers = members.filter((部員) => attendance[部員.id] === 'absent').sort(sortMembers);
+  const absentMembers = members.filter((部員) => 初めの印[部員.id] === 'absent').sort(sortMembers);
   const renderMemberItem = (部員) => (
     <View key={部員.id} style={styles.memberRow}>
       <View style={styles.memberNameContainer}>

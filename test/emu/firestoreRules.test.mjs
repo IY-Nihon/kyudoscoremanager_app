@@ -1283,11 +1283,14 @@ test('不具合の便り（11/21・S9）：アプリのいちばん長い便り�
   assert.equal(アプリの便り.trail.length, 30);
 
   let 番 = 0;
-  const 送る = (中身, uid = `anon-r${++番}`) =>
-    一括で書く({ uid }, [
-      { 道: `errorReports/r${++番}`, 中身 },
-      { 道: `rate_limits/${uid}`, 中身: {}, 時刻の欄: 'reportAt' },
+  const 送る = (中身, uid = `anon-r${++番}`, 余分 = 0) => {
+    const id = `r${++番}`;
+    return 一括で書く({ uid }, [
+      { 道: `errorReports/${id}`, 中身 },
+      ...Array.from({ length: 余分 }, (_, i) => ({ 道: `errorReports/${id}x${i}`, 中身 })),
+      { 道: `rate_limits/${uid}`, 中身: { reportId: id }, 時刻の欄: 'reportAt' },
     ]);
+  };
   const 返り = await 送る(アプリの便り);
   assert.ok(返り.通った, `アプリの便りが断られた：${JSON.stringify(返り.中身).slice(0, 300)}`);
 
@@ -1311,6 +1314,10 @@ test('不具合の便り（11/21・S9）：アプリのいちばん長い便り�
   // 同じ人が 10 秒以内に 2 通目
   assert.ok((await 送る(アプリの便り, 'anon-twice')).通った);
   assert.equal((await 送る(アプリの便り, 'anon-twice')).通った, false, '10 秒以内の 2 通目が通った');
+  // まとめて書いても 1 通だけ（前は 1 回に 499 通まで通った。2027-01-02）
+  assert.equal((await 送る(アプリの便り, 'anon-matome', 1)).通った, false, 'まとめ書きの 2 通目が通った');
+  assert.equal((await 送る(アプリの便り, 'anon-matome', 50)).通った, false, 'まとめ書きの 51 通が通った');
+  assert.ok((await 送る(アプリの便り, 'anon-matome')).通った);
 });
 
 test('お問い合わせ（11/28 本人）：版と端末を付けても付けなくても送れる。長すぎる・文字でないものは断る', async () => {

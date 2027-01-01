@@ -33,6 +33,8 @@ const 中継 = require('./geminiChukei');
 // 運営が写真の読み取りを止めているときの案内
 const 運営の印 = require('./shirase');
 const { 止めの札 } = require('./ShiraseObi');
+// 確認の画面から、元の写真を大きく見る窓（2027-01-02 本人）
+const { 写真の窓 } = require('./ShashinNoMado');
 const { generateUUID } = require('./uuid');
 const { formatMemberName } = require('./formatMemberName');
 const { getShadowStyle } = require('./shadowStyle');
@@ -1854,9 +1856,33 @@ const OCRRecordModal = ({
     );
   };
 
+  // 消した行（新しいものが後ろ）。「元に戻す」で 1 行ずつ元の場所へ戻す（2027-01-02 本人）
+  const [消した行, 消した行を置く] = useState([]);
+  React.useEffect(() => {
+    if (step !== 'preview') 消した行を置く([]);
+  }, [step]);
   const removeRecordRow = (rowIdx) => {
+    消した行を置く((前) => [...前, { 行: recordRows[rowIdx], 番: rowIdx }]);
     setRecordRows((prev) => prev.filter((_, 番) => 番 !== rowIdx));
   };
+  const 行を戻す = () => {
+    const 戻す = 消した行[消した行.length - 1];
+    if (!戻す) return;
+    消した行を置く((前) => 前.slice(0, -1));
+    setRecordRows((prev) => [...prev.slice(0, 戻す.番), 戻す.行, ...prev.slice(戻す.番)]);
+  };
+  const [写真の窓を見せる, 写真の窓を出す] = useState(false);
+  const 写真を見るボタン = images.length ? (
+    <TouchableOpacity
+      testID="ocr-shashin"
+      accessibilityRole="button"
+      onPress={() => 写真の窓を出す(true)}
+      style={styles.写真を見る}
+    >
+      <Ionicons name="image-outline" size={16} color={色.青} />
+      <Text style={styles.写真を見るの字}>写真を見る</Text>
+    </TouchableOpacity>
+  ) : null;
 
   /** 記録モードで氏名セルにメンバー／ゲストを割り当てる */
   const assignRecordRow = (rowIdx, candidateOrNull) => {
@@ -2512,6 +2538,7 @@ const OCRRecordModal = ({
                   内容を確認してください。氏名を押すと変更、○×のマスを押すと「○ → × →
                   未記録」の順で切り替わります。
                 </Text>
+                {写真を見るボタン}
                 {/* 検査が「端末で読めたか」を見るための印。画面には出ない */}
                 <View
                   testID={読み取り元 === '端末' ? 'ocr-yomitori-tanmatsu' : 'ocr-yomitori-ai'}
@@ -2578,6 +2605,16 @@ const OCRRecordModal = ({
                 {載らない行.map((rIdx) => 記録の行を描く(rIdx, ''))}
               </ScrollView>
 
+              {消した行.length ? (
+                <View style={styles.戻す帯} testID="ocr-modosu" role="status">
+                  <Text style={styles.戻す帯の字} numberOfLines={1}>
+                    {`${seatLabel(消した行[消した行.length - 1].行)} の行を削除しました`}
+                  </Text>
+                  <TouchableOpacity accessibilityRole="button" onPress={行を戻す} hitSlop={8}>
+                    <Text style={styles.戻す帯のボタン}>元に戻す</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
               <確かめの下の段 撮り直す={撮り直す} 反映する={handleApply} />
             </>
           )}
@@ -2586,6 +2623,7 @@ const OCRRecordModal = ({
             <>
               <ScrollView style={styles.body} contentContainerStyle={{ padding: 16 }} scrollEnabled={!掴んだ}>
                 <Text style={styles.hint}>内容を確認してください。色の付いた名前を押して編集できます。</Text>
+                {写真を見るボタン}
                 {お試しの見本の断り}
                 <名前の色の凡例
                   迷った名前あり={tachiList.some((立) =>
@@ -2718,6 +2756,7 @@ const OCRRecordModal = ({
           足す={選んだ席 && 選んだ席.二か所 ? () => 動かすを選んだ(true) : null}
         />
       )}
+      <写真の窓 見える={写真の窓を見せる} 写真たち={images} 閉じる={() => 写真の窓を出す(false)} />
     </Modal>
   );
 };

@@ -304,7 +304,7 @@ test.describe('予定表もほかのタブに移っても読み続ける', () =>
     await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeVisible({ timeout: 30_000 });
     // 電波を戻さずに終わるので、雲へは届かない
     await context.setOffline(true);
-    await page.getByText('これらを保存する', { exact: true }).click();
+    await page.getByText('2日を保存する', { exact: true }).click();
     await expect(page.getByText('電波が届いていないようです。', { exact: false })).toBeVisible({
       timeout: 20_000,
     });

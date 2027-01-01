@@ -66,16 +66,17 @@ const ArcherActionModal = ({
   onAddSeparator,
   onAddTotal,
   existingArchers,
-  // 途中交代を取り消す道を出すか。履歴の編集から開いたときは出さない
-  //（あちらの射手は記録中の盤面ではないので、消すと別の記録を触ってしまう）
+  // 途中交代を取り消す道を出すか
   交代を消せる = false,
+  // 交代を書く先。履歴は見ている記録に書く（渡さなければ記録中の盤面。2027-01-02 本人）
+  交代を書く: 渡された書き方,
 }) => {
   const {
     members,
     alumni: alumniState,
     archers,
     setArcherMember,
-    setSubstitution: 交代を書く,
+    setSubstitution: 盤面に交代を書く,
     addArcher,
     addSeparator,
     addTotalCalculator,
@@ -116,14 +117,15 @@ const ArcherActionModal = ({
   // これまで解除する口がどこにも無く、履歴にも積んでいないので取り消しでも
   // 戻らなかった（間違えるとリセットするしかなかった）
   const いまの交代 = React.useMemo(() => {
-    const 射手 = (archers || []).find((一人) => 一人 && 一人.id === archerId);
+    const 射手 = (existingArchers || archers || []).find((一人) => 一人 && 一人.id === archerId);
     const 表 = (射手 && 射手.substitutions) || {};
     return Object.keys(表)
       .map(Number)
       .filter((数) => !isNaN(数))
       .sort((甲, 乙) => 甲 - 乙)
       .map((位置) => ({ 位置, 名: 表[位置] }));
-  }, [archers, archerId]);
+  }, [existingArchers, archers, archerId]);
+  const 交代を書く = 渡された書き方 || 盤面に交代を書く;
   const 今の射手たち = existingArchers || archers;
   const 選んである = (部員) => 今の射手たち.some((一人) => 一人.memberId === 部員.id);
   // 男女の絞り込み。'全員' | '男子' | '女子'

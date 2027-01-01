@@ -84,8 +84,9 @@ const 係 = 決まり.送り係をつくる({
     const 人 = 器.auth && 器.auth.currentUser;
     if (!人) throw new Error('ログインしていない');
     const 一括 = Firestore.writeBatch(器.db);
+    const 置く所 = Firestore.doc(Firestore.collection(器.db, 'errorReports'));
     一括.set(
-      Firestore.doc(Firestore.collection(器.db, 'errorReports')),
+      置く所,
       Object.assign(決まり.送る形(便), {
         createdAt: new Date(),
         expireAt: new Date(Date.now() + 便りを置く日数 * 86400000),
@@ -93,7 +94,8 @@ const 係 = 決まり.送り係をつくる({
     );
     一括.set(
       Firestore.doc(器.db, 'rate_limits', 人.uid),
-      { reportAt: Firestore.serverTimestamp() },
+      // 便りの番号も書く。決まりは、番号の合う 1 件だけを通す（まとめ書きで数の制限を抜けられないように。2027-01-02）
+      { reportAt: Firestore.serverTimestamp(), reportId: 置く所.id },
       { merge: true }
     );
     await 決まり.間に合わなければ諦める(一括.commit(), 送るのを待つ時間);

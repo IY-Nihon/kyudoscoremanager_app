@@ -1849,6 +1849,8 @@ const HistoryScreen = () => {
         onSave={(変更) => updateSession(見ている記録?.id, 変更, 'オフラインのため保存できません')}
       />
       <ArcherActionModal
+        交代を消せる
+        交代を書く={交代を書く}
         visible={人の窓}
         archerId={選んだ射手ID || ''}
         archerOrigIdx={選んだ射手の順}
