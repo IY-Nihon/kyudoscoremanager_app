@@ -181,7 +181,7 @@ test('AI は質問例だけ、架空の部の記録から答えと図を返す�
   await page.getByTestId('お試しの質問例を開く').click();
   await page.locator('[aria-label^="使い方の質問例："]').filter({ hasText: '横向き' }).click();
   await page.getByTestId('AIに送る').click();
-  await expect(page.getByText(/「横へ」を押すと/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/「横に並べる」を選ぶと/)).toBeVisible({ timeout: 20_000 });
   // 自由な質問は断る
   await page.getByLabel('AIへの質問').fill('明日の天気は？');
   await page.getByTestId('AIに送る').click();

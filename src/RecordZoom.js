@@ -13,7 +13,16 @@ const Icons = require('./ionicons-only');
  * 記録画面の「表示の拡大率」の窓（2026-10-05 に RecordScreen.js から切り出した。動きは変えていない）。
  * バーを触った位置を倍率に直す（1% きざみ）か、一覧から選ぶ。幅は 拡大の下〜拡大の上（記録画面が決める）
  */
-const 拡大率の窓 = ({ setViewScale, 倍率, 拡大選択中, 拡大を選ぶ, 拡大の下, 拡大の上 }) => {
+const 拡大率の窓 = ({
+  setViewScale,
+  倍率,
+  拡大選択中,
+  拡大を選ぶ,
+  拡大の下,
+  拡大の上,
+  横に並べる,
+  並べ方を変える,
+}) => {
   // 拡大率のバーの幅。指の位置を倍率に直すのに使う
   const [溝の幅, 溝の幅を置く] = React.useState(0);
   // バーのどこを触ったかを倍率に直す。1%きざみで止める
@@ -31,7 +40,7 @@ const 拡大率の窓 = ({ setViewScale, 倍率, 拡大選択中, 拡大を選�
   return (
     <>
       <Modal
-        aria-label="表示の大きさ"
+        aria-label="表示"
         visible={拡大選択中}
         transparent
         animationType="fade"
@@ -72,9 +81,41 @@ const 拡大率の窓 = ({ setViewScale, 倍率, 拡大選択中, 拡大を選�
               overflow: 'hidden',
             }}
           >
+            {/* 記録表の並べ方。前は下の段の「横へ」。狭い画面で「人・間隔・計・画像」がつぶれるので、ここへ移した（2027-01-02） */}
+            <View style={styles.並べ方の行}>
+              {[
+                [false, '縦に並べる', 'phone-portrait-outline', '並べ方-縦'],
+                [true, '横に並べる', 'phone-landscape-outline', '並べ方-横'],
+              ].map(([横, 名, 絵, 印]) => (
+                <Pressable
+                  key={印}
+                  testID={印}
+                  accessibilityRole="button"
+                  aria-pressed={!!横に並べる === 横}
+                  onPress={() => 並べ方を変える(横)}
+                  style={({ hovered }) => [
+                    styles.並べ方の札,
+                    hovered && IS_WEB && { backgroundColor: 色.地 },
+                    !!横に並べる === 横 && { backgroundColor: 色.青の地_4, borderColor: 色.青 },
+                  ]}
+                >
+                  <Icons.Ionicons name={絵} size={18} color={!!横に並べる === 横 ? 色.青 : 色.灰} />
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      color: !!横に並べる === 横 ? 色.青 : 色.灰,
+                      fontWeight: !!横に並べる === 横 ? 'bold' : 'normal',
+                    }}
+                  >
+                    {名}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
             <View
               style={{
-                padding: 16,
+                paddingTop: 12,
+                paddingBottom: 12,
                 borderBottomWidth: StyleSheet.hairlineWidth,
                 borderBottomColor: 色.区切り,
                 alignItems: 'center',

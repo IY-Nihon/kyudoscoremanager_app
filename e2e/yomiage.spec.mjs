@@ -74,7 +74,7 @@ test('どの画面・窓でも、押す所に役割と名前があり、画面�
   await page.waitForTimeout(500);
   expect(await 足りない所(page), '記録').toEqual(良い);
   await page.getByText('表示', { exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '表示の大きさ' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '表示', exact: true })).toBeVisible();
   expect(await 足りない所(page), '表示の大きさ').toEqual(良い);
   // 開いた直後は、窓がまだ Esc を受けていないことがある
   await expect(async () => {

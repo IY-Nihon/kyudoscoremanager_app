@@ -15,6 +15,7 @@ import {
   入り口が決まるまで待つ,
   こうなるまで待つ,
   横並びになるまで待つ,
+  記録表を並べる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -96,7 +97,7 @@ test('並べ方：縦では射数が下に伸び、横では右に伸びる', as
   expect(Math.abs(縦.一.x - 縦.二.x), '縦なのに1射目と2射目で横がずれている').toBeLessThan(2);
   expect(Math.abs(縦.一.y - 縦.二.y), '縦なのに1射目と2射目が同じ高さにある').toBeGreaterThan(10);
 
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   const 横 = await 二つの位置(page);
@@ -113,7 +114,7 @@ test('並べ方：横にすると、名前が○×より左に出る', async ({ 
   const 縦の一 = (await 二つの位置(page)).一;
   expect(縦の名.y, '縦なのに名前が表の下に無い').toBeGreaterThan(縦の一.y);
 
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   const 横の名 = await page.getByText('選択', { exact: true }).first().boundingBox();
@@ -123,7 +124,7 @@ test('並べ方：横にすると、名前が○×より左に出る', async ({ 
 
 test('並べ方：横のままでも○×を入れられ、同じ射目に入る', async ({ page }) => {
   await 入る(page);
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   const { 射手 } = await 二つの位置(page);
@@ -150,7 +151,7 @@ test('並べ方：横のままでも○×を入れられ、同じ射目に入る
 
 test('並べ方：横のとき、立の切れ目は右の線になる', async ({ page }) => {
   await 入る(page);
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   const 線 = await page.evaluate(() => {
@@ -165,7 +166,7 @@ test('並べ方：横のとき、立の切れ目は右の線になる', async ({
 
 test('並べ方：選んだ並べ方は、読み込み直しても残る', async ({ page }) => {
   await 入る(page);
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   await page.reload();
@@ -181,7 +182,7 @@ test('並べ方：横でも誤タップ防止の鍵は効く（入れて3秒で�
   // 自動ロックは既定でオフになった（2026-09-13）。鍵を見るこの検査はオンにして入る
   await 自動ロックを入れる(page);
   await 入る(page);
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   const { 射手 } = await 二つの位置(page);
@@ -214,7 +215,7 @@ test('並べ方：横でも誤タップ防止の鍵は効く（入れて3秒で�
 
 test('並べ方：横のとき、個人の計は一番右に出る', async ({ page }) => {
   await 入る(page);
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   // 1射目に○を入れて、右端の数が動くことで「そこが計」だと確かめる
@@ -245,7 +246,7 @@ test('並べ方：横のままでも案内は最後まで進み、名前の位�
   // （iPhone では時間切れになっていた）
   test.setTimeout(420_000);
   await 入る(page);
-  await page.getByTestId('並べ方').click();
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
 
   await 案内をあえて出す(page);
@@ -342,9 +343,7 @@ test('下の帯：狭い画面でも、どのボタンも隣に覆われない',
         押せる: !!(上 && (el === 上 || el.contains(上))),
       });
     };
-    ['取り消し', 'やり直し', '並べ方'].forEach((名) =>
-      見る(名, document.querySelector(`[data-testid="${名}"]`))
-    );
+    ['取り消し', 'やり直し'].forEach((名) => 見る(名, document.querySelector(`[data-testid="${名}"]`)));
     ['人', '間隔', '計', '画像'].forEach((名) => {
       const 札 = [...document.querySelectorAll('div')].filter(
         (e) => (e.textContent || '').trim() === 名 && e.children.length === 0
@@ -359,8 +358,11 @@ test('下の帯：狭い画面でも、どのボタンも隣に覆われない',
     expect(b.押せる, `${b.名}（幅${b.幅}）が隣のボタンに覆われている`).toBe(true);
   }
 
-  // 覆われていないだけでなく、本当に効くこと
-  await page.getByTestId('並べ方').click();
+  // 幅 320 でも指で押せる太さ（前は 28px。2027-01-02 本人「案B」）
+  for (const b of 調べ.slice(2)) expect(b.幅, `${b.名} が細すぎる`).toBeGreaterThanOrEqual(36);
+
+  // 「表示」の窓の並べ方も、狭い画面で効くこと
+  await 記録表を並べる(page);
   await 横並びになるまで待つ(page);
   const 横か = await page.evaluate(
     () =>
@@ -378,7 +380,7 @@ test('帯：上下の操作帯を畳めて、畳んでも画面は移れる', as
   const 見える = (文) =>
     page.evaluate((x) => {
       const e = [...document.querySelectorAll('div')].find(
-        (q) => q.children.length === 0 && (q.textContent || '').trim() === x
+        (q) => !q.querySelector('div') && (q.textContent || '').trim() === x
       );
       return !!e && e.getBoundingClientRect().height > 0;
     }, 文);
@@ -446,7 +448,7 @@ test('帯：取っ手を横へ引くと左上へ動き、押すと畳めるま�
   const 見える = (文) =>
     page.evaluate((x) => {
       const e = [...document.querySelectorAll('div')].find(
-        (q) => q.children.length === 0 && (q.textContent || '').trim() === x
+        (q) => !q.querySelector('div') && (q.textContent || '').trim() === x
       );
       return !!e && e.getBoundingClientRect().height > 0;
     }, 文);
@@ -498,7 +500,7 @@ test('帯：畳んだまま案内を始めても、案内の指す先は出て�
   const 見える = (文) =>
     page.evaluate((x) => {
       const e = [...document.querySelectorAll('div')].find(
-        (q) => q.children.length === 0 && (q.textContent || '').trim() === x
+        (q) => !q.querySelector('div') && (q.textContent || '').trim() === x
       );
       return !!e && e.getBoundingClientRect().height > 0;
     }, 文);

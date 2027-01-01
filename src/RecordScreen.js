@@ -12,6 +12,7 @@ const {
   AppState,
   Animated,
   PanResponder,
+  useWindowDimensions,
 } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 const { use横流し } = require('./yokoNagashi');
@@ -248,6 +249,8 @@ const RecordScreen = () => {
   const [減らす先の射数, 減らす先の射数を置く] = React.useState(8);
   const [射数の入力窓, 射数の入力窓を出す] = React.useState(false);
   const [射数の下書き, 射数の下書きを置く] = React.useState('');
+  // スマホの縦ほどの幅。下の段の「人・間隔・計・画像」に幅を渡す（2027-01-02 本人「案B」）
+  const 細い = useWindowDimensions().width < 600;
   const [ライブの選び窓, ライブの選び窓を出す] = React.useState(false);
   const [ライブの種類, ライブの種類を置く] = React.useState(null);
   const [ライブ名の下書き, ライブ名の下書きを置く] = React.useState('');
@@ -1460,6 +1463,15 @@ const RecordScreen = () => {
         拡大を選ぶ={拡大を選ぶ}
         拡大の下={拡大の下}
         拡大の上={拡大の上}
+        横に並べる={横に並べる}
+        並べ方を変える={(次) => {
+          if (次 !== 横に並べる) {
+            if (set横に並べる) set横に並べる(次);
+            知らせる(次 ? '横に並べました' : '縦に並べました');
+            ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Light);
+          }
+          拡大を選ぶ(false);
+        }}
       />
       <射数の一覧の窓
         shotsPerRound={shotsPerRound}
@@ -1855,35 +1867,8 @@ const RecordScreen = () => {
             >
               <Icons.Ionicons name="arrow-redo" size={24} color={基本色.灰} />
             </Pressable>
-            {/* 記録表の並べ方を変える。絵だけでは向きが読み取りにくいので、 */
-            /* 押したあとに何になったかを短く知らせる */}
-            <Pressable
-              style={({ hovered }) => [
-                styles.historyBtn,
-                // 取り消し・やり直しと同じ幅にそろえる。絵が小さいぶん
-                // 放っておくと28pxになり、この並びで一番押しにくいボタンになる
-                { alignItems: 'center', minWidth: 32 },
-                hovered && IS_WEB && { backgroundColor: 基本色.地 },
-              ]}
-              onPress={() => {
-                const 次 = !横に並べる;
-                if (set横に並べる) set横に並べる(次);
-                知らせる(次 ? '横に並べました' : '縦に並べました');
-                ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Light);
-              }}
-              testID="並べ方"
-            >
-              <Icons.Ionicons
-                name={横に並べる ? 'phone-portrait-outline' : 'phone-landscape-outline'}
-                size={20}
-                color={基本色.灰}
-              />
-              <Text style={{ fontSize: 9, color: 基本色.灰, marginTop: 1 }}>
-                {横に並べる ? '縦へ' : '横へ'}
-              </Text>
-            </Pressable>
           </View>
-          <View style={[styles.addBtns, 見るだけ中 && { opacity: 0.4 }]}>
+          <View style={[styles.addBtns, 細い && styles.addBtns細い, 見るだけ中 && { opacity: 0.4 }]}>
             <Pressable
               ref={案内の人ボタン}
               style={({ hovered }) => [
@@ -1984,6 +1969,7 @@ const RecordScreen = () => {
             ref={案内の保存ボタン}
             style={({ hovered }) => [
               styles.saveBtn,
+              細い && styles.saveBtn細い,
               履歴の編集 && { backgroundColor: 基本色.橙_文字 },
               (見るだけ中 || よその団体) && { opacity: 0.4 },
               hovered && IS_WEB && { opacity: 0.9, transform: [{ scale: 1.02 }] },
@@ -2031,7 +2017,22 @@ const RecordScreen = () => {
               }
             }}
           >
-            <Text style={styles.saveBtnText}>{履歴の編集 ? '保存して戻る' : '終了・保存'}</Text>
+            {/* 細い画面では 2 段にして、左の 4 つに幅を渡す（「・」は行の終わりに残るので隠す。読み上げの名前はそのまま） */}
+            {細い ? (
+              <Text
+                style={[styles.saveBtnText, { width: 履歴の編集 ? 50 : 30, fontSize: 履歴の編集 ? 12 : 14 }]}
+              >
+                {履歴の編集 ? (
+                  '保存して戻る'
+                ) : (
+                  <>
+                    終了<Text style={{ display: 'none' }}>・</Text>保存
+                  </>
+                )}
+              </Text>
+            ) : (
+              <Text style={styles.saveBtnText}>{履歴の編集 ? '保存して戻る' : '終了・保存'}</Text>
+            )}
           </Pressable>
         </View>
       )}

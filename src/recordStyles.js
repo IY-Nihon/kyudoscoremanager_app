@@ -98,6 +98,18 @@ const styles = StyleSheet.create({
   zoomValue: { flexDirection: 'row', alignItems: 'center', gap: 1 },
   zoomText: { fontSize: 12, color: 色.青, fontWeight: 'bold' },
   // 拡大率のバー。溝そのものは細いので、当たり判定だけ広く取る
+  並べ方の行: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 12 },
+  並べ方の札: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 色.区切り,
+  },
   バーの行: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -202,6 +214,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
     overflow: 'hidden',
   },
+  // スマホの縦。左右の組とくっつかないよう、間を空ける
+  addBtns細い: { marginHorizontal: 6 },
   addBtn: {
     flex: 1,
     // 狭い画面では縮ませる。minWidth を置くと入り切らないぶんが枠の外へ
@@ -214,7 +228,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  addLabel: { fontSize: 10, marginTop: 4, fontWeight: 'bold' },
+  addLabel: { fontSize: 11, marginTop: 4, fontWeight: 'bold' },
   historyBtns: { flexDirection: 'row', gap: 2 },
   historyBtn: { padding: 4 },
   saveBtn: {
@@ -227,6 +241,16 @@ const styles = StyleSheet.create({
     minWidth: 64,
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  // となりの 4 つと同じ高さ
+  saveBtn細い: {
+    width: 58,
+    minWidth: 0,
+    height: 56,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    alignItems: 'center',
+    borderRadius: 10,
   },
   saveBtnText: { color: 色.白, fontSize: 13, fontWeight: 'bold', textAlign: 'center' },
   // 区切りに付けるチーム名の入力欄

@@ -29,6 +29,8 @@ import {
   こうなるまで待つ,
   団体で入る,
   確かに打つ,
+  記録表を並べる,
+  横並びになるまで待つ,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -259,12 +261,8 @@ test('立ち順：横に並べたときは「上へ／下へ」になる', async
   await 入る(page);
   await 射手を立てる(page, 3);
 
-  await page.getByTestId('並べ方').click();
-  await こうなるまで待つ(
-    () => page.getByText('縦へ', { exact: true }).count(),
-    (n) => n > 0,
-    20000
-  );
+  await 記録表を並べる(page);
+  await 横並びになるまで待つ(page);
 
   /** 名前の欄を、画面の上から下の順で返す（横のときの並び） */
   const 縦の並び = () =>
@@ -316,12 +314,8 @@ test('立ち順：横に並べても、長押しから指で動かせる', async
   await 入る(page);
   await 射手を立てる(page, 3);
 
-  await page.getByTestId('並べ方').click();
-  await こうなるまで待つ(
-    () => page.getByText('縦へ', { exact: true }).count(),
-    (n) => n > 0,
-    20000
-  );
+  await 記録表を並べる(page);
+  await 横並びになるまで待つ(page);
 
   const 欄 = page.locator('[data-testid^="名の欄-射手-"]');
   await こうなるまで待つ(
@@ -430,12 +424,8 @@ test('チーム：縦でも横でも、同じ数の射手に色が付き、区�
   expect(縦.帯あり, '縦でチームの色が2人に付かない').toBe(2);
   expect(縦.区切りの字, '縦で区切りにチーム名が出ない').toBe('A大学');
 
-  await page.getByTestId('並べ方').click();
-  await こうなるまで待つ(
-    () => page.getByText('縦へ', { exact: true }).count(),
-    (n) => n > 0,
-    20000
-  );
+  await 記録表を並べる(page);
+  await 横並びになるまで待つ(page);
   await こうなるまで待つ(
     () => page.locator('[data-testid^="名の欄-射手-"]').count(),
     (n) => n === 4,
@@ -455,12 +445,8 @@ test('立ち順：表の外で指を離しても、掴みが残らない', async
   await 入る(page);
   await 射手を立てる(page, 3);
 
-  await page.getByTestId('並べ方').click();
-  await こうなるまで待つ(
-    () => page.getByText('縦へ', { exact: true }).count(),
-    (n) => n > 0,
-    20000
-  );
+  await 記録表を並べる(page);
+  await 横並びになるまで待つ(page);
 
   const 欄 = page.locator('[data-testid^="名の欄-射手-"]');
   await こうなるまで待つ(

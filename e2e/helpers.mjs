@@ -318,6 +318,12 @@ export async function 同意の窓なら同意する(page, 待つ = 8_000) {
   await expect(窓).toBeHidden({ timeout: 10_000 });
 }
 
+/** 記録画面の上の「表示」の窓で、記録表を横（または縦）に並べる */
+export async function 記録表を並べる(page, 向き = '横') {
+  await page.getByText('表示', { exact: true }).locator('visible=true').first().click();
+  await page.getByTestId(`並べ方-${向き}`).click();
+}
+
 /**
  * 並べ方が横（射数が右に伸びる）になるまで待つ。
  *
