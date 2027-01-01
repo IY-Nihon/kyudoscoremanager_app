@@ -351,7 +351,9 @@ export default function App() {
       if (activeRole === 'group') {
         if (!auth) return;
         // ほかの端末でリンクを押したかもしれないので、確認が済んでいなければ読み直してから見る（電波が無ければ前のまま）
+        const 人 = auth.currentUser;
         const { 様子, 確かめた } = await 確.持ち主の確認の様子(auth);
+        useScoreStore.getState().遅れて戻った証を外す(人);
         if (外した) return;
         if (様子 === '入り直し') {
           // ログインが外れている（ほかの端末でパスワードを直したなど）。確認の画面ではなく入り直しの窓を出す。

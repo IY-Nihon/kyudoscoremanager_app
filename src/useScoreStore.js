@@ -486,6 +486,18 @@ const useScoreStore = zustand.create()(
           今.setAuth(null, null, null, null);
           return true;
         },
+        /**
+         * このタブで証を取り直しているあいだに、ほかのタブでログアウトした。Firebase は取り直した証を端末に書くので、
+         * ログアウトで消した証が戻る（画面はログイン画面なのに、端末には証が残る）。その証を外す（2027-01-01）。
+         * 取り直す前の人 … 取り直しを始めたときの auth.currentUser。入り直していれば別の人になるので、触らない
+         */
+        遅れて戻った証を外す: async (取り直す前の人) => {
+          const { auth } = Firebaseの器;
+          const 出たあとか = !状態().activeGroupId || 状態().ほかのタブで出た;
+          if (!取り直す前の人 || !auth || auth.currentUser !== 取り直す前の人) return;
+          if (!出たあとか || !ほかのタブ.出たままか()) return;
+          await FirebaseAuth.signOut(auth).catch(() => {});
+        },
         setAuth: (団体ID, 役割, 部員ID, メール = null, 公開の団体ID = null, 団体名 = null, 部員名 = null) => {
           if (状態().出ている途中) 書く({ 出ている途中: false });
           if (状態().ほかのタブで出た) 書く({ ほかのタブで出た: false });

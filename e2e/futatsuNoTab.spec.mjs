@@ -121,35 +121,69 @@ test('保存していない○×があるタブは、もう片方でログアウ
   await expect(ます).toContainText('○');
 });
 
-// 開いた直後は、登録メールアドレスの確認を雲に聞いている（App.js）。その答えがもう片方のログアウトのあとに届くと、
-// 前は出したばかりの入り直しの窓を下ろし、ログアウトしたはずの団体のまま使えていた（2027-01-01）
-test('もう片方のログアウトで出た入り直しの窓は、開いた直後の確認の答えが遅れて届いても消えない', async ({
-  page: 甲,
-  context,
-}) => {
-  test.setTimeout(120_000);
-  await 開く(甲);
-  const 乙 = await context.newPage();
-  await 開く(乙);
-  await 乙.locator('[aria-label="人（射手を追加）"]').first().click();
-  await 乙.locator('[data-testid^="ます-"]').first().click();
-  await 乙.evaluate(() => globalThis.__弓道の控えを書く());
-  // 確認は、証を取り直して見る（src/mailKakunin.js）。その答えを止めておく
+// 開いた直後は、登録メールアドレスの確認を雲に聞いている（App.js。証を取り直して見る）。その答えがもう片方のログアウトの
+// あとに届くと、前は出したばかりの入り直しの窓を下ろし、ログアウトしたはずの団体のまま使えていた。Firebase は取り直した
+// 証を端末に書くので、ログアウトで消した証も戻っていた（2027-01-01）
+
+/** 端末に残っている Firebase のログインの数（indexedDB） */
+const 端末の証 = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((解く, 断る) => {
+        const 開く = indexedDB.open('firebaseLocalStorageDb');
+        開く.onerror = () => 断る(開く.error);
+        開く.onsuccess = () => {
+          const 鍵 = 開く.result
+            .transaction('firebaseLocalStorage')
+            .objectStore('firebaseLocalStorage')
+            .getAllKeys();
+          鍵.onerror = () => 断る(鍵.error);
+          鍵.onsuccess = () => {
+            開く.result.close();
+            解く(鍵.result.filter((一つ) => String(一つ).startsWith('firebase:authUser')).length);
+          };
+        };
+      })
+  );
+/** 開き直して、証の取り直しの答えを止めておく。返す手を呼ぶと届く */
+async function 確認の答えを止めて開き直す(page) {
   let [数, 放す] = [0, () => {}];
   const 放した = new Promise((済み) => (放す = 済み));
-  await 乙.route(/securetoken\.googleapis\.com/, async (道) => {
+  await page.route(/securetoken\.googleapis\.com/, async (道) => {
     数 += 1;
     const 答え = await 道.fetch();
     await 放した;
     await 道.fulfill({ response: 答え });
   });
-  await 乙.reload();
-  await 画面が出るまで待つ(乙);
+  await page.reload();
+  await 画面が出るまで待つ(page);
   await expect.poll(() => 数, { timeout: 30_000, message: '確認の問い合わせが出ない' }).toBeGreaterThan(0);
-  await expect(名の欄(乙)).toHaveCount(1);
-  await ログアウトする(甲);
-  await expect(乙.getByTestId('入り直しの窓'), '入り直しの窓が出ない').toBeVisible({ timeout: 20_000 });
-  放す();
-  await 乙.waitForTimeout(4_000);
-  await expect(乙.getByTestId('入り直しの窓'), '入り直しの窓が消えた').toBeVisible();
-});
+  return 放す;
+}
+
+for (const 付けている of [true, false])
+  test(`開いた直後の確認の答えが、もう片方のログアウトのあとに届いても、ログアウトしたまま（保存していない○×が${付けている ? 'ある' : 'ない'}タブ）`, async ({
+    page: 甲,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    await 開く(甲);
+    const 乙 = await context.newPage();
+    await 開く(乙);
+    if (付けている) {
+      await 乙.locator('[aria-label="人（射手を追加）"]').first().click();
+      await 乙.locator('[data-testid^="ます-"]').first().click();
+      await 乙.evaluate(() => globalThis.__弓道の控えを書く());
+    }
+    const 放す = await 確認の答えを止めて開き直す(乙);
+    await expect(名の欄(乙)).toHaveCount(付けている ? 1 : 0);
+    expect(await 端末の証(乙), '前提：入っている').toBe(1);
+    await ログアウトする(甲);
+    const 出るもの = 付けている ? 乙.getByTestId('入り直しの窓') : ログイン画面(乙);
+    await expect(出るもの).toBeVisible({ timeout: 20_000 });
+    await expect(ログイン画面(甲)).toBeVisible({ timeout: 30_000 });
+    放す();
+    await 乙.waitForTimeout(4_000);
+    await expect(出るもの, 'ログアウトの前に戻った').toBeVisible();
+    expect(await 端末の証(乙), 'ログアウトで消した証が、端末に戻った').toBe(0);
+  });
