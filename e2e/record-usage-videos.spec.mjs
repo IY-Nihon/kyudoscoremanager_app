@@ -288,7 +288,7 @@ const 台本 = {
     // 本番の組み方：右から 人・人・計・人・人・計・総計。どの射手も1立目（1〜4射目）を全部埋める（○以外は×）
     用意: async (t) => {
       // 列が7本になり画面に収まらない（右の射手が隠れた）ので、表示を 75% にしておく
-      await t.page.getByText(/^100%/).locator('visible=true').first().click();
+      await t.字('表示').click();
       await t.待つ(500);
       await t.字('75%').click();
       await t.待つ(500);
