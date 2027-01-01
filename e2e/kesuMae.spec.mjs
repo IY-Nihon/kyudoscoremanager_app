@@ -239,6 +239,7 @@ test('メンバーを 1 人ずつ足すとき、同じ名前の人がいれば�
 });
 
 test('AI の会話の消去は、確かめてから。まだ何も話していなければ聞かない', async ({ page }) => {
+  test.setTimeout(150_000);
   await タブ(page, '設定');
   await page.getByRole('button', { name: 'AIアシスタントを開く' }).click();
   const 窓 = page.getByRole('dialog', { name: 'AIアシスタント' });
@@ -250,8 +251,8 @@ test('AI の会話の消去は、確かめてから。まだ何も話してい�
   await expect(窓.getByPlaceholder('メッセージを入力...')).toHaveValue('');
   const 送った文 = 窓.getByText('射法八節とは', { exact: true });
   await expect(送った文).toBeVisible();
-  // 答えを待っている間は押せない
-  await expect(消す).toBeEnabled({ timeout: 40_000 });
+  // 答えを待っている間は押せない。AI が混んでいると、中継は 60 秒で「混み合っています」を返す
+  await expect(消す).toBeEnabled({ timeout: 80_000 });
   await 消す.click();
   await 確かめの窓(page).getByText('キャンセル', { exact: true }).click();
   await expect(送った文).toBeVisible();

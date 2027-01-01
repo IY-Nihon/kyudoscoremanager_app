@@ -380,3 +380,23 @@ const 二台で = (名, 手, { 圏外も = true, ...置き方 } = {}) =>
     await 落ち着く(団体, [甲, 乙], '無い');
   }
 );
+
+二台で(
+  '「完全に削除」の窓を開いているあいだに、ほかの端末が戻した記録は消えない',
+  async ({ 団体, 甲, 乙 }) => {
+    await 記録へ(乙);
+    await 消す(乙);
+    await expect.poll(() => 手元(甲), { timeout: 40_000 }).toBe('ゴミ箱');
+    await ゴミ箱の記録へ(甲);
+    await 甲.getByRole('button', { name: 'この記録を完全に削除する' }).click();
+    await expect(甲.getByText('完全に削除', { exact: true }).first()).toBeVisible();
+    await 戻す(乙);
+    await expect.poll(() => 手元(甲), { timeout: 40_000 }).toBe('履歴');
+    await 甲.getByText('削除', { exact: true }).last().click();
+    await expect
+      .soft(甲.getByText('この記録は、ほかの端末で先に戻されたか、削除されています', { exact: true }))
+      .toBeVisible();
+    await 落ち着く(団体, [甲, 乙], '履歴', ['|||', '|||']);
+  },
+  { 圏外も: false }
+);

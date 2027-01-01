@@ -32,6 +32,22 @@ function サーバーを作る() {
   };
 }
 
+/** 便りの中身を見比べる文字（id・中身・送り待ちか・控えからか） */
+const 便りの印 = (答え) => {
+  const 一つ = (d) => [
+    d.id,
+    d.exists ? d.exists() : true,
+    d.data(),
+    d.metadata && d.metadata.hasPendingWrites,
+  ];
+  const 文書たち = [];
+  if (typeof 答え.forEach === 'function') 答え.forEach((d) => 文書たち.push(一つ(d)));
+  else 文書たち.push(一つ(答え));
+  return JSON.stringify([文書たち, 答え.metadata], (鍵, 値) =>
+    値 && typeof 値.toMillis === 'function' ? { __時: 値.toMillis() } : 値
+  );
+};
+
 const 解く = (値, 時刻) => {
   if (Array.isArray(値)) return 値.map((v) => 解く(v, 時刻));
   if (値 instanceof Date) return new 偽の日時(値.getTime());
@@ -281,7 +297,13 @@ function 端末を作る(サーバー, 乱) {
           () => {
             v.待ち = false;
             if (!v.生きて) return;
-            受ける(対象.id != null ? 一枚(対象) : 一覧(対象));
+            // 本物と同じく、答えが前の便りと変わらなければ便りを出さない（最初の 1 回は必ず出す）。前は、雲のどこかが
+            // 変わるたびに全部の見張りが動いたので、次の便りが来ないと治らない食い違いが隠れていた（2027-01-01）
+            const 答え = 対象.id != null ? 一枚(対象) : 一覧(対象);
+            const 印 = 便りの印(答え);
+            if (印 === v.前の印) return;
+            v.前の印 = 印;
+            受ける(答え);
           },
           1 + Math.floor(乱() * 20)
         );

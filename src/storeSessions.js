@@ -39,7 +39,7 @@ const {
   一手の控え,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
-const { 直しを今の記録に重ねる, toMillis } = require('./syncRules');
+const { 直しを今の記録に重ねる, toMillis, まだゴミ箱に在る } = require('./syncRules');
 const { 出欠の控え } = require('./kawattaKoumoku');
 const { 移しを送る, 捨てた形, 戻した形, 雲から完全に消す } = require('./storeUtsushi');
 
@@ -299,7 +299,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
   emptyTrash: async () => {
     const { trash, activeGroupId: 団体 } = 状態();
     if (!trash || trash.length === 0) return;
-    const 消すID = trash.map((記録) => 記録.id);
+    const 消すID = まだゴミ箱に在る(trash, 状態().sessions).map((記録) => 記録.id);
     // 通信できるかで送信を止めない。止めると手元からだけ消えて、クラウドの
     // ゴミ箱は残り、次の全件取得で消したはずのものが戻ってきてしまう。
     // 通信できないときは Firestore の待ち行列に入り、つながった時点で送られる。
@@ -315,7 +315,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       permanentlyDeleted: 控え,
       完全に消した物を捨てた時刻: 捨てた時刻に足す(前.完全に消した物を捨てた時刻, trash),
     }));
-    if (!団体) return;
+    if (!団体 || !消すID.length) return;
     try {
       // 完了は待たない（通信できないと終わらない）
       雲から完全に消す(団体, 消すID, trash)
@@ -334,8 +334,8 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       const { trash: ごみ箱, activeGroupId: 団体 } = 状態();
       console.log('[Store] Deleting trash items:', 消すID);
       const 残り = (ごみ箱 || []).filter((記録) => 記録 && !消すID.includes(記録.id));
+      const 消すもの = まだゴミ箱に在る(ごみ箱, 状態().sessions, 消すID).map((記録) => 記録.id);
       // emptyTrash と同じく、完全に消したことを控えておく
-      const 消すもの = 消すID.filter(Boolean);
       const 控え = Object.assign({}, 状態().permanentlyDeleted);
       消すもの.forEach((id) => {
         控え[id] = Date.now();

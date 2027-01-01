@@ -4,12 +4,22 @@ const { 色 } = require('./iro.js');
 const { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, Alert, Pressable } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
+const { まだゴミ箱に在る } = require('./syncRules');
 const { 押しやすく } = require('./oshiyasuku');
 const Icons = require('./ionicons-only');
 const ExpoHaptics = require('expo-haptics');
 
 /** 戻した・完全に消したあとの短い知らせ（帯。前は何も出なかった。2027-01-01 本人） */
-const 知らせる = (件数, したこと) => Alert.alert('', `${件数}件の記録を${したこと}`);
+const 知らせる = (件数, したこと) =>
+  Alert.alert(
+    '',
+    件数 ? `${件数}件の記録を${したこと}` : 'この記録は、ほかの端末で先に戻されたか、削除されています'
+  );
+/** ids（省くと全部）のうち、いまゴミ箱に在る数。選んでから押すまでのあいだに、ほかの端末が戻す・消すことがある */
+const ゴミ箱に在る数 = (ids) => {
+  const { trash, sessions } = useScoreStore.getState();
+  return まだゴミ箱に在る(trash, sessions, ids).length;
+};
 
 /**
  * 履歴画面の「ゴミ箱」の窓（2026-10-05 に HistoryScreen.js から切り出した。動きは変えていない）。
@@ -86,8 +96,10 @@ const ゴミ箱の中身の窓 = ({
                     // まとめて戻す。1件ずつ待つと、通信できないときに
                     // 1件目の送信が終わらず、残りが戻らないまま画面も
                     // 反応しなくなる。
-                    useScoreStore.getState().restoreTrashItems(Array.from(ゴミ箱で選んだ));
-                    知らせる(ゴミ箱で選んだ.size, '戻しました');
+                    const 戻すID = Array.from(ゴミ箱で選んだ);
+                    const 戻る数 = ゴミ箱に在る数(戻すID);
+                    useScoreStore.getState().restoreTrashItems(戻すID);
+                    知らせる(戻る数, '戻しました');
                     ゴミ箱で選んだを置く(new Set());
                     ゴミ箱を編集中を置く(false);
                   }}
@@ -109,11 +121,12 @@ const ゴミ箱の中身の窓 = ({
                     if (ゴミ箱で選んだ.size === 0) return;
                     const 消す = () => {
                       const 消すID = Array.from(ゴミ箱で選んだ);
+                      const 消える数 = ゴミ箱に在る数(消すID);
                       useScoreStore.getState().deleteTrashItems(消すID);
                       ゴミ箱で選んだを置く(new Set());
                       ゴミ箱を編集中を置く(false);
-                      if (trash.length - 消すID.length <= 0) ゴミ箱の窓を出す(false);
-                      知らせる(消すID.length, '完全に削除しました');
+                      if (trash.length - 消える数 <= 0) ゴミ箱の窓を出す(false);
+                      知らせる(消える数, '完全に削除しました');
                     };
                     Alert.alert('完全に削除', '選択したゴミ箱の記録を完全に削除します。よろしいですか？', [
                       { text: 'キャンセル', style: 'cancel' },
@@ -147,9 +160,10 @@ const ゴミ箱の中身の窓 = ({
                             text: '空にする',
                             style: 'destructive',
                             onPress: () => {
+                              const 消える数 = ゴミ箱に在る数();
                               emptyTrash();
                               ゴミ箱の窓を出す(false);
-                              知らせる(trash.length, '完全に削除しました');
+                              知らせる(消える数, '完全に削除しました');
                             },
                           },
                         ]
@@ -280,4 +294,4 @@ const ゴミ箱の中身の窓 = ({
   );
 };
 
-module.exports = { ゴミ箱の中身の窓, 知らせる };
+module.exports = { ゴミ箱の中身の窓, 知らせる, ゴミ箱に在る数 };

@@ -489,3 +489,70 @@ for (const id of ['近い', '古い'])
   どこにも無い(台, '近い');
   assert.ok(!台.店(1).入り直しが要る, '入り直しの窓が出る');
 });
+
+// 30 日より前の記録は見張りの窓に入らないので、戻ったことは次の同期（5 分ごと）まで分からなかった（2027-01-01）
+for (const id of ['近い', '古い'])
+  二台で(`ほかの端末がゴミ箱から戻した記録は、開いている端末の履歴にもすぐ戻る（${id}記録）`, async (台) => {
+    台.店(0).deleteSession(id);
+    await 進める(5000);
+    assert.ok(!台.記録(1, id) && 台.店(1).trash.some((記録) => 記録.id === id), '前提：ゴミ箱に移った');
+    台.店(0).restoreSession(id);
+    await 進める(6000);
+    assert.ok(台.記録(1, id), '履歴にもゴミ箱にも無い');
+    assert.ok(!台.店(1).trash.some((記録) => 記録.id === id));
+  });
+
+二台で('ゴミ箱を空にしたときは、開いている端末に記録が戻らない', async (台) => {
+  台.店(0).deleteMultipleSessions(['古い', '近い']);
+  await 進める(5000);
+  台.店(0).emptyTrash();
+  await 進める(20000);
+  for (const id of ['古い', '近い']) どこにも無い(台, id);
+});
+
+// 確かめの窓を開いているあいだに、ほかの端末がその記録を戻した（2027-01-01。2 台の画面をでたらめに押す検査で見つけた）
+for (const id of ['近い', '古い'])
+  二台で(
+    `「完全に削除」の窓を開いているあいだに、ほかの端末が戻した記録は消えない（${id}記録）`,
+    async (台) => {
+      台.店(1).deleteSession(id);
+      await 進める(5000);
+      assert.ok(
+        台.店(0).trash.some((記録) => 記録.id === id),
+        '前提：端末 0 のゴミ箱に在る'
+      );
+      台.店(1).restoreSession(id);
+      await 進める(5000);
+      台.店(0).deleteTrashItems([id]); // 開いたままだった窓で押す
+      await 進める(20000);
+      for (const 番 of [0, 1]) assert.ok(台.記録(番, id), '端末' + 番);
+      assert.deepStrictEqual(台.店(0).permanentlyDeleted, {});
+      // 7 日ごとの全件のそろえ直しでも、雲から消さない
+      台.店(0).fetchAndOverwriteFromCloud();
+      await 進める(5000);
+      assert.ok(台.雲('sessions').has(id), '雲から消えた');
+      for (const 番 of [0, 1]) assert.ok(台.記録(番, id), '端末' + 番);
+    }
+  );
+
+// 戻した記録は「履歴に戻った」と「ゴミ箱から消えた」の便りが別々に届く。その間は、手元のゴミ箱にも履歴にも在る
+for (const 押す物 of ['完全に削除', '空にする'])
+  二台で(`戻した便りが半分だけ届いた所で「${押す物}」を押しても、戻した記録は消えない`, async (台) => {
+    台.店(1).deleteMultipleSessions(['古い', '近い']);
+    await 進める(5000);
+    const 前のゴミ箱 = 台.店(0).trash;
+    台.店(1).restoreSession('古い');
+    await 進める(5000);
+    台.store(0).setState({ trash: 前のゴミ箱 }); // ゴミ箱の便りだけ、まだ届いていない形
+    if (押す物 === '空にする') 台.店(0).emptyTrash();
+    else {
+      台.店(0).deleteTrashItems(['古い']);
+      台.店(1).deleteTrashItems(['近い']);
+    }
+    // 押した直後に見る。偽の雲は変わっていない問いにも便りを出し直すので、あとで見ると治っている（本物は出さない）
+    assert.ok(!台.店(0).permanentlyDeleted['古い'], '戻した記録を「完全に消した」と控えた');
+    await 進める(20000); // ゴミ箱の見張りだけが、もう一度動く
+    for (const 番 of [0, 1]) assert.ok(台.記録(番, '古い'), '端末' + 番);
+    assert.ok(!台.店(0).permanentlyDeleted['古い']);
+    どこにも無い(台, '近い');
+  });
