@@ -284,7 +284,7 @@ test.describe('予定表もほかのタブに移っても読み続ける', () =>
     await page.getByTestId('読み取りの届いた帯-見る').click();
     await expect(page).toHaveURL(/\/attendance/);
     await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeVisible();
-    await expect(page.getByText('2026-12-20', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^(2026年)?12月20日（日）$/)).toBeVisible();
     await expect(page.getByTestId('読み取りの届いた帯')).toHaveCount(0);
     expect(中継.呼ばれた()).toBe(1);
   });
@@ -381,6 +381,6 @@ test.describe('予定表もほかのタブに移っても読み続ける', () =>
       ratio: 1,
       timeout: 30_000,
     });
-    await expect(page.getByText('2026-12-20', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(/^(2026年)?12月20日（日）$/)).toBeInViewport({ ratio: 1 });
   });
 });

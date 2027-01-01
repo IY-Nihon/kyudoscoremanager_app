@@ -143,6 +143,20 @@ test('出欠の最終確認：欠席を押しても、行は動かない', async
   expect((await 欠席.boundingBox()).y).toBe(所.y);
 });
 
+test('出欠の最終確認：幅 320 でも名前が 1 行で読め、ボタンは下の段に並ぶ', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await お試しに入る(page, '大学');
+  await 紙の記録を読む(page);
+  await page.getByText('記録表に反映する', { exact: true }).click();
+  await page.getByText('終了・保存', { exact: true }).click();
+  const 窓 = page.getByRole('dialog', { name: '出欠の最終確認' });
+  const 名 = await 窓.getByText('佐々木 健太', { exact: true }).boundingBox();
+  expect(名.height, '名前が折れた').toBeLessThan(30);
+  const 欠席 = await 窓.getByText('欠席', { exact: true }).first().boundingBox();
+  expect(欠席.y).toBeGreaterThan(名.y + 名.height);
+  expect(欠席.x + 欠席.width).toBeLessThanOrEqual(320);
+});
+
 test('予定表の読み取り：外した日は保存されない。全部外すと保存できない', async ({ page }) => {
   await お試しに入る(page, '大学');
   await お試しで管理者モードにする(page);
@@ -153,6 +167,8 @@ test('予定表の読み取り：外した日は保存されない。全部外�
   await (await 選ぶ).setFiles('docs/ocr-samples/hitotsu.png');
   await expect(page.getByText('解析結果プレビュー', { exact: true })).toBeVisible({ timeout: 30_000 });
   const 行 = page.getByTestId(/^予定の日-/);
+  await expect(行.first()).toContainText(/\d月\d+日（[日月火水木金土]）/);
+  await expect(行.first(), '見ている年と同じなのに年が出た').not.toContainText('年');
   const 数 = await 行.count();
   await expect(page.getByText(`${数}日を保存する`, { exact: true })).toBeVisible();
   for (let i = 0; i < 数; i++) await 行.nth(i).click();

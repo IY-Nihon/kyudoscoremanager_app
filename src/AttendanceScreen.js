@@ -766,7 +766,7 @@ const AttendanceScreen = () => {
               testID={`予定の日-${idx}`}
               role="checkbox"
               aria-checked={!外した番.includes(idx)}
-              aria-label={`${item.date} ${item.reason || '練習日'}`}
+              aria-label={`${予.日付と曜日(item.date, selectedYear)} ${item.reason || '練習日'}`}
               onPress={() =>
                 外した番を置く((前) => (前.includes(idx) ? 前.filter((番) => 番 !== idx) : [...前, idx]))
               }
@@ -785,7 +785,7 @@ const AttendanceScreen = () => {
                 color={色.藍}
               />
               <Text style={[{ fontSize: 13, flex: 1 }, 外した番.includes(idx) && 外した日の字]}>
-                {item.date}
+                {予.日付と曜日(item.date, selectedYear)}
               </Text>
               <Text style={[{ fontSize: 13, color: 色.墨_66 }, 外した番.includes(idx) && 外した日の字]}>
                 {item.reason || '練習日'}

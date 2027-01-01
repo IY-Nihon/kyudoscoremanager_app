@@ -27,7 +27,10 @@ const StatusButton = ({ status, current, label, color, onPress }) => {
 const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
   // 低い画面（横向き）では、題と縦に並ぶ 2 つのボタンで場所が無くなり、参加者が 1 人も見えなかった。
   // 余白を詰めて、ボタンを横に並べる（12/29）
-  const 低い = useWindowDimensions().height < 480;
+  const { width: 画面の幅, height: 画面の高さ } = useWindowDimensions();
+  const 低い = 画面の高さ < 480;
+  // 幅 320 ほどの端末では、ボタンと並べると名前が 3 行に折れた。名前の下の段に移す（2027-01-02 本人）
+  const 狭い = 画面の幅 < 360;
   const {
     members,
     archers,
@@ -80,8 +83,8 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
     .sort(sortMembers);
   const absentMembers = members.filter((部員) => 初めの印[部員.id] === 'absent').sort(sortMembers);
   const renderMemberItem = (部員) => (
-    <View key={部員.id} style={styles.memberRow}>
-      <View style={styles.memberNameContainer}>
+    <View key={部員.id} style={[styles.memberRow, 狭い && styles.狭い行]}>
+      <View style={[styles.memberNameContainer, 狭い && styles.狭い名前]}>
         <View style={styles.nameRow}>
           <Text
             aria-hidden
@@ -97,7 +100,7 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
         {/* 出欠・メンバーの一覧と同じ行。前は、期を使わない団体にも期を、学年の無い会にも「男子」を出していた（12/31） */}
         <Text style={styles.memberSub}>{学.人の説明(部員, 決まり, { 期を使う, 区分たち })}</Text>
       </View>
-      <View style={styles.statusGroup}>
+      <View style={[styles.statusGroup, 狭い && styles.狭いボタンの段]}>
         <StatusButton
           onPress={(印) => updateStatus(部員.id, 印)}
           status="present"
@@ -208,6 +211,9 @@ const styles = StyleSheet.create({
     borderBottomColor: 色.地_濃い,
   },
   memberNameContainer: { flex: 1, marginRight: 10 },
+  狭い行: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
+  狭い名前: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginRight: 0 },
+  狭いボタンの段: { justifyContent: 'flex-end' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
   genderDot: { fontSize: 10 },
   memberName: { fontSize: 16, color: 色.黒, fontWeight: 'bold' },
