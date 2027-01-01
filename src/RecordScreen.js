@@ -1408,7 +1408,10 @@ const RecordScreen = () => {
                   color={shotsPerRound <= 4 ? 基本色.灰_薄い : 基本色.青}
                 />
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => 射数の窓を出す(true)} style={styles.shotsToggle}>
+              <TouchableOpacity
+                onPress={() => (見るだけ中 ? 閲覧中に押された() : 射数の窓を出す(true))}
+                style={styles.shotsToggle}
+              >
                 <Text style={styles.shotsText}>{shotsPerRound}射</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -2013,7 +2016,11 @@ const RecordScreen = () => {
                 ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Warning);
                 return;
               }
-              if (archers.length === 0) return;
+              if (archers.length === 0) {
+                // 何も出ないと、押しても反応しないように見える
+                知らせる('まだ射手がいません。「人」で追加してください');
+                return;
+              }
               // 設定で出欠確認を切っていれば、窓を飛ばして保存へ進む。
               // 出欠は空のまま保存する。記録に出ている人は出欠画面で
               // そのまま出席として数えられる（遅刻・早退の区別は付かない）

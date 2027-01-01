@@ -653,6 +653,13 @@ const useScoreStore = zustand.create()(
                 団体のライブを切る: false,
                 団体のお知らせ: null,
                 ライブの続き: null,
+                // 前の団体のタグの選びも捨てる（ログアウトの側と同じ。残すと、次の団体の記録に前の団体のタグが付く）
+                analysisSelectedTags: [],
+                historySelectedTags: [],
+                historyTagLogic: 'AND',
+                currentSessionTags: [],
+                いつも付けるタグ: [],
+                いつものタグを入れた: false,
               });
             }
             if (人が変わる) {

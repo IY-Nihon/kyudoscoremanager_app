@@ -223,3 +223,39 @@ test('履歴：途中交代を、見ている記録から取り消せる', async
     .not.toContain('交代太郎');
   expect(JSON.stringify(await 店(page, 'archers')), '記録中の盤面が変わった').toBe(盤面);
 });
+
+// ここから Stitch の 233・234 と、質問例のゲストの名前（2027-01-02）
+test('履歴：選んだあとで検索を変えても、消す前に件数と「一覧に出ていない」分が分かる。端の記録では前後のボタンが押せない', async ({
+  page,
+}) => {
+  await お試しに入る(page, '大学');
+  await お試しで管理者モードにする(page);
+  await page.getByRole('tab', { name: '履歴' }).click();
+  await 月すべてを押す(page);
+  const 行 = page.getByText(/^矢数: /).locator('visible=true');
+  await 行.first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
+  // 一覧のいちばん上＝いちばん新しい記録。次は無く、前はある
+  await expect(page.getByLabel('次の記録', { exact: true })).toBeDisabled();
+  await expect(page.getByLabel('前の記録', { exact: true })).toBeEnabled();
+  await page.getByLabel('前の記録', { exact: true }).click();
+  await expect(page.getByLabel('次の記録', { exact: true })).toBeEnabled();
+  await page.goBack();
+  await page.getByText('編集', { exact: true }).locator('visible=true').first().click();
+  await 行.nth(0).click();
+  await 行.nth(1).click();
+  await expect(page.getByText('2件を削除', { exact: true })).toBeVisible();
+  await page.getByPlaceholder(/検索/).locator('visible=true').first().fill('どこにも無い言葉');
+  await page.getByText('2件を削除', { exact: true }).click();
+  await expect(page.getByText(/選択した2件をゴミ箱に移動しますか？/)).toContainText(
+    'いまの一覧に出ていない2件を含みます'
+  );
+  await page.getByText('キャンセル', { exact: true }).locator('visible=true').first().click();
+});
+
+test('記録：射手がいないまま「終了・保存」を押すと、訳が出る', async ({ page }) => {
+  await お試しに入る(page, '大学');
+  await expect(page.getByText('記録を始めましょう', { exact: true })).toBeVisible();
+  await page.getByLabel('終了・保存', { exact: true }).click();
+  await expect(page.getByText('まだ射手がいません。「人」で追加してください', { exact: true })).toBeVisible();
+});

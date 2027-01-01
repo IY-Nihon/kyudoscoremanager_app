@@ -89,6 +89,10 @@ test('団体を離れると、期・進級した年・順位の基準も初め�
     lastPromotionYear: 2025,
     analysisRankingSettings: { 'すべて': { type: 'count', value: 20 } },
     tagTemplates: ['#前の団体のタグ'],
+    currentSessionTags: ['#前の団体のタグ'],
+    いつも付けるタグ: ['#前の団体のタグ'],
+    historySelectedTags: ['#前の団体のタグ'],
+    analysisSelectedTags: ['#前の団体のタグ'],
   };
   // ログアウトして入り直す道と、ログアウトせずに別の団体へ替わる道
   for (const 出る of [true, false]) {
@@ -107,6 +111,13 @@ test('団体を離れると、期・進級した年・順位の基準も初め�
       !s.tagTemplates.includes('#前の団体のタグ') && s.tagTemplates.length === 5,
       `タグ（出る ${出る}）`
     );
+    for (const 項目 of [
+      'currentSessionTags',
+      'いつも付けるタグ',
+      'historySelectedTags',
+      'analysisSelectedTags',
+    ])
+      assert.deepEqual(s[項目], [], `${項目}（出る ${出る}）`);
   }
 });
 

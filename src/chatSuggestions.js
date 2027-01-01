@@ -11,6 +11,8 @@
  */
 'use strict';
 
+const 学 = require('./gakunen');
+
 /**
  * 質問例を作る。
  *
@@ -32,17 +34,22 @@ function 質問例(材料) {
   const 出欠あり = 記録たち.some(
     (記録) => 記録 && 記録.attendance && Object.keys(記録.attendance).length > 0
   );
-  // 名前を出す例は、いちばん最近の記録に出ている人から採る。
-  // 部員一覧の先頭だと、辞めた人や名簿の並び順が出てしまう
+  // 名前を出す例は、いちばん最近の記録で引いた現役のメンバーから採る。
+  // 部員一覧の先頭だと、辞めた人や名簿の並び順が出てしまう。記録の先頭の人をそのまま使うと、ゲストや相手校の人の名前が出た
+  //（道具はメンバーの成績しか答えられない。2027-01-02 本人）。名前は名簿の今のもの
+  const 現役 = 人たち.filter((人) => 学.現役か(人));
+  const 新しい順 = [...記録たち].filter(Boolean).sort((甲, 乙) => (乙.date || 0) - (甲.date || 0));
+  const メンバーを探す = (射手) =>
+    !射手 || 射手.isGuest || 射手.isSeparator || 射手.isTotalCalculator
+      ? null
+      : 現役.find((人) => (射手.memberId ? 人.id === 射手.memberId : 人.name === 射手.name));
   const 最近の人 = (() => {
-    const 新しい順 = [...記録たち].sort((甲, 乙) => (乙.date || 0) - (甲.date || 0));
-    for (const 記録 of 新しい順) {
-      const 出ている = (Array.isArray(記録.archers) ? 記録.archers : []).find(
-        (射手) => 射手 && 射手.name && !射手.isSeparator && !射手.isTotalCalculator
-      );
-      if (出ている) return 出ている.name;
-    }
-    return 人たち.length ? 人たち[0].name : null;
+    for (const 記録 of 新しい順)
+      for (const 射手 of Array.isArray(記録.archers) ? 記録.archers : []) {
+        const 人 = メンバーを探す(射手);
+        if (人 && (射手.marks || []).some(Boolean)) return 人.name;
+      }
+    return null;
   })();
 
   const 例 = [];

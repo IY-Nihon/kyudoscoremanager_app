@@ -508,6 +508,10 @@ const HistoryScreen = () => {
         else if (向き === 'next' && 位置 > 0) setSelectedHistorySessionId(絞った記録[位置 - 1].id);
       }
     };
+    // 一覧の端では、その向きのボタンを薄くして押せなくする（前は押しても何も起きなかった）
+    const いまの位置 = 絞った記録.findIndex((記録1件) => 記録1件.id === 見ている記録.id);
+    const 前が無い = いまの位置 === -1 || いまの位置 >= 絞った記録.length - 1;
+    const 次が無い = いまの位置 <= 0;
     const 詳細の道具 = (
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {/* 縦横の切り替え。見るだけの人にも要るので、 */
@@ -621,9 +625,11 @@ const HistoryScreen = () => {
               <Pressable
                 aria-label="前の記録"
                 onPress={() => 前後へ('prev')}
+                disabled={前が無い}
                 style={({ hovered }) => [
                   { padding: 4, borderRadius: 20 },
-                  hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
+                  前が無い && { opacity: 0.3 },
+                  hovered && !前が無い && { backgroundColor: 'rgba(0,122,255,0.05)' },
                 ]}
               >
                 <Icons.Ionicons name="chevron-back" size={24} color={基本色.青} />
@@ -631,9 +637,11 @@ const HistoryScreen = () => {
               <Pressable
                 aria-label="次の記録"
                 onPress={() => 前後へ('next')}
+                disabled={次が無い}
                 style={({ hovered }) => [
                   { padding: 4, borderRadius: 20 },
-                  hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
+                  次が無い && { opacity: 0.3 },
+                  hovered && !次が無い && { backgroundColor: 'rgba(0,122,255,0.05)' },
                 ]}
               >
                 <Icons.Ionicons name="chevron-forward" size={24} color={基本色.青} />
@@ -1158,6 +1166,8 @@ const HistoryScreen = () => {
     選択中を置く(!選択中);
     選んだ記録を置く(new Set());
   };
+  // 選んだあとで月や検索を変えると、選んだ記録が一覧から消えたまま残る。まとめて移すまえに件数で知らせる
+  const 一覧に無い選択 = [...選んだ記録].filter((id) => !絞った記録.some((記録) => 記録.id === id)).length;
   const 選んだ記録を消す = () => {
     if (選んだ記録.size !== 0) 削除の確認を出す(true);
   };
@@ -1721,7 +1731,13 @@ const HistoryScreen = () => {
         <View style={styles.confirmOverlay}>
           <View style={styles.confirmModal}>
             <Text style={styles.confirmTitle}>{消す記録ID ? '記録を削除' : '選択した記録を削除'}</Text>
-            <Text style={styles.confirmMessage}>選択した記録をゴミ箱に移動しますか？</Text>
+            <Text style={styles.confirmMessage}>
+              {消す記録ID
+                ? 'この記録をゴミ箱に移動しますか？'
+                : `選択した${選んだ記録.size}件をゴミ箱に移動しますか？${
+                    一覧に無い選択 ? `\n（いまの一覧に出ていない${一覧に無い選択}件を含みます）` : ''
+                  }`}
+            </Text>
             <View style={styles.modalButtonsRow}>
               <TouchableOpacity
                 style={[styles.modalBtn, { backgroundColor: 基本色.地, flex: 1, marginRight: 5 }]}
