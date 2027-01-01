@@ -322,6 +322,8 @@ export async function 同意の窓なら同意する(page, 待つ = 8_000) {
 export async function 記録表を並べる(page, 向き = '横') {
   await page.getByText('表示', { exact: true }).locator('visible=true').first().click();
   await page.getByTestId(`並べ方-${向き}`).click();
+  // 閉じる途中の幕が残るうちに長押しすると、表でなく幕を掴む
+  await expect(page.getByTestId(`並べ方-${向き}`)).toHaveCount(0, { timeout: 10_000 });
 }
 
 /**
