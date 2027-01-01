@@ -122,6 +122,19 @@ function タグを整える(中身) {
   return { タグ, 変わった: タグ.length !== 元.length || タグ.some((一つ, 番) => 一つ !== 元[番]) };
 }
 
+/** 見張りや id で取った雲の記録の文書を、手元の形に。雲のタグを直すのは syncSessions の側だけ（ここは手元で整える） */
+function 手元の形に(文書) {
+  const 中身 = 記録の日時を数に(文書.data());
+  const { タグ: cleanedTags } = タグを整える(中身);
+  return Object.assign({}, 中身, {
+    id: 文書.id,
+    tags: cleanedTags,
+    // tags と同じように、ここで形を整えてから渡す
+    archers: 記録の射手を整える(中身),
+    syncStatus: 文書.metadata && 文書.metadata.hasPendingWrites ? '未同期' : '同期済み',
+  });
+}
+
 /**
  * 完全に消したと控えている記録のうち、ほかの端末が戻した（捨てたあとに雲で書かれた）ものを控えから外す。
  * 控えを見て隠す・消し直す前に呼ぶ（2026-12-31）
@@ -1167,20 +1180,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
     /** 届いた記録を手元に合流させる。返りに無い記録には触らない */
     const 受け取る = (返り) => {
       const 雲の記録 = [];
-      返り.forEach((文書) => {
-        const 中身 = 記録の日時を数に(文書.data());
-        // 雲のタグを直すのは syncSessions の側だけ（ここは手元で整えて受け取る）
-        const { タグ: cleanedTags } = タグを整える(中身);
-        雲の記録.push(
-          Object.assign({}, 中身, {
-            id: 文書.id,
-            tags: cleanedTags,
-            // tags と同じように、ここで形を整えてから渡す
-            archers: 記録の射手を整える(中身),
-            syncStatus: 文書.metadata && 文書.metadata.hasPendingWrites ? '未同期' : '同期済み',
-          })
-        );
-      });
+      返り.forEach((文書) => 雲の記録.push(手元の形に(文書)));
       const 手元の記録 = 状態().sessions;
       const 雲にあるID = new Set(雲の記録.map((記録1件) => 記録1件.id));
       // この端末でゴミ箱へ移して、まだ雲に届いていない記録は戻さない（2026-11-28。ゴミ箱へ移した直後に、雲の削除が
@@ -1434,7 +1434,35 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
     // 見張りのたびにゴミ箱から消えた。A6）。全部そろえるのは 7 日ごとの全件の取り直し
     const 見張る上限 = 200;
     const 問い = Firestore.query(ごみ箱の置き場, Firestore.limit(見張る上限));
-    const 止める = Firestore.onSnapshot(
+    // ゴミ箱から消えたのに、履歴にも無い記録。ほかの端末が戻したのに、便りの後先で履歴から外してしまったのかも
+    // しれない（捨ててすぐ戻した、など）。少し待ってから雲に id で聞き、在れば履歴に足す。完全に消されたなら雲にも無い
+    //（2027-01-01。前は次の同期まで、どちらにも出なかった）
+    let 止めた = false;
+    let 聞く予約 = null;
+    const 行方の分からない記録 = new Set();
+    const どこにも無いか = (id) => {
+      const { sessions, trash, permanentlyDeleted } = 状態();
+      const 在る = (一覧) => (一覧 || []).some((記録) => 記録 && 記録.id === id);
+      return !在る(sessions) && !在る(trash) && !(permanentlyDeleted || {})[id];
+    };
+    const 行方を聞く = async () => {
+      const ids = [...行方の分からない記録].filter(どこにも無いか);
+      行方の分からない記録.clear();
+      const 続けるか = () => !止めた && 状態().activeGroupId === 団体;
+      if (!続けるか() || !ids.length) return;
+      const 返り = await idで記録を取る(
+        Firestore.collection(Firebaseの器.db, `groups/${団体}/sessions`),
+        ids
+      );
+      if (!続けるか() || !返り.雲から) return;
+      const 足す = 返り.文書たち.filter((文書) => どこにも無いか(文書.id)).map(手元の形に);
+      if (!足す.length) return;
+      console.log(`[Store] ゴミ箱から戻っていた記録 ${足す.length} 件を履歴に足します`);
+      書く((前) => ({
+        sessions: [...(前.sessions || []), ...足す].sort((甲, 乙) => (乙.date || 0) - (甲.date || 0)),
+      }));
+    };
+    const 見張りを止める = Firestore.onSnapshot(
       問い,
       (返り) => {
         const 雲のごみ箱 = [];
@@ -1523,6 +1551,18 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           return;
         }
         書く({ trash: 出すゴミ箱, sessions: 残す記録 });
+        // 端末の控えから答えたとき・上限に届いたときは、ゴミ箱を全部見ていないので決めない
+        if (!途中まで && 雲から読んだか(返り))
+          for (const id of 手元のゴミ箱.keys())
+            if (!クラウドのid.has(id) && どこにも無いか(id)) 行方の分からない記録.add(id);
+        if (行方の分からない記録.size) {
+          clearTimeout(聞く予約);
+          聞く予約 = setTimeout(() => {
+            行方を聞く().catch((誤り) =>
+              console.warn('[Store] ゴミ箱から消えた記録を確かめられませんでした:', 誤り && 誤り.message)
+            );
+          }, 雲に聞くまでの間);
+        }
         console.log(
           `[Store] Real-time trash update received: ${雲のごみ箱.length} items (purged from sessions)`
         );
@@ -1531,7 +1571,13 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         console.error('[Store] Real-time trash listener error:', 誤り);
       }
     );
-    書く({ trashUnsubscribe: 止める });
+    書く({
+      trashUnsubscribe: () => {
+        止めた = true;
+        clearTimeout(聞く予約);
+        見張りを止める();
+      },
+    });
   },
   stopListeningToTrash: () => {
     const { trashUnsubscribe } = 状態();

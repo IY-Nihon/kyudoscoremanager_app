@@ -603,3 +603,28 @@ for (const 押す物 of ['完全に削除', '空にする'])
     ['古い', '近い']
   );
 });
+二台で('捨ててすぐ戻した記録も、ゴミ箱の便りが遅れて届いたあと、少し待てば履歴に出る', async (台) => {
+  台.便りを遅らせる(0, 'trash', 450);
+  台.店(1).deleteSession('古い');
+  await 進める(120);
+  台.店(1).restoreSession('古い');
+  await 進める(10000);
+  for (const 番 of [0, 1]) assert.ok(台.記録(番, '古い'), '端末' + 番);
+  assert.deepStrictEqual(台.店(0).trash, []);
+});
+// 印は、履歴の便りが来れば消える。便りが来る前に直すと、直しが次の同期（5 分ごと）まで送られなかった
+二台で('戻すのと完全に消すのが重なって入れ直した記録も、そのあとの直しがすぐ雲に届く', async (台) => {
+  台.店(1).deleteSession('近い');
+  await 進める(5000);
+  台.便りを遅らせる(1, 'sessions', 450);
+  台.店(0).deleteTrashItems(['近い']);
+  台.店(1).restoreSession('近い');
+  for (let i = 0; i < 40 && 台.記録(1, '近い').syncStatus === '未同期'; i++) await 進める(10);
+  const 戻した = 台.記録(1, '近い');
+  assert.ok(戻した.syncStatus === '同期済み' && 台.雲('sessions').has('近い'), '前提：入れ直した');
+  for (const 印 of ['pendingRestore', 'pendingDelete', '雲に在った']) assert.ok(!戻した[印], 印);
+  台.店(1).updateSession('近い', { title: '直した題' });
+  await 進める(3000);
+  assert.strictEqual(台.雲('sessions').get('近い').title, '直した題');
+  assert.strictEqual(台.記録(1, '近い').syncStatus, '同期済み');
+});

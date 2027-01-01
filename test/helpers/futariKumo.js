@@ -15,6 +15,7 @@ const 誤り = (code, 文) => Object.assign(new Error(文 || code), { code });
 function サーバーを作る() {
   const 保管庫 = new Map();
   const 端末たち = new Set();
+  let 最後の時刻 = 0;
   const 表 = (道) => {
     if (!保管庫.has(道)) 保管庫.set(道, new Map());
     return 保管庫.get(道);
@@ -26,7 +27,9 @@ function サーバーを作る() {
     届く(操作) {
       for (const o of 操作)
         if (o.種類 === 'update' && !表(o.道).has(o.id)) throw 誤り('not-found', 'No document to update');
-      当てる(表, 操作, () => new 偽の日時(Date.now()));
+      // 書き込みの時刻は必ず進む（同じ文書への 2 つの書き込みが同じ時刻になることは、本物では無い）
+      最後の時刻 = Math.max(Date.now(), 最後の時刻 + 1);
+      当てる(表, 操作, () => new 偽の日時(最後の時刻));
       for (const 端末 of 端末たち) 端末.知らせる();
     },
   };

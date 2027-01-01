@@ -82,19 +82,18 @@ const 移す前の写しか = (置き場, 文書) => {
   return 時刻 !== undefined && toMillis(文書.lastModified) <= 時刻;
 };
 
+/** 端末の中だけの印を外した中身 */
+const 印を外す = (記録) => {
+  const { pendingDelete: _1, pendingRestore: _2, 送れない: _3, 雲に在った: _4, ...残り } = 記録;
+  return 残り;
+};
+
 /**
  * 移した先に書く形。捨てた日時は、押してすぐ送るならサーバーの時刻、圏外などで遅れて送るなら押したときの時刻
  * @param {number} [捨てた時刻] 手元で捨てた時刻
  */
 function 移した先の形(先, 中身, 捨てた時刻) {
-  const {
-    pendingDelete: _1,
-    pendingRestore: _2,
-    送れない: _3,
-    deletedAt: _4,
-    雲に在った: _5,
-    ...残り
-  } = 中身;
+  const { deletedAt: _捨てた日時, ...残り } = 印を外す(中身);
   const 今 = Firestore.serverTimestamp();
   return Object.assign(
     残り,
@@ -131,7 +130,7 @@ async function まとめて移す(状態, 団体, ids, 直しを重ねるか) {
         const 重ねるか = !!雲の && !!控え && 直しを重ねるか;
         const 中身 = 重ねるか
           ? 直しを重ねた中身(記録, 控え, 雲の)
-          : 雲の || 雲へ書く記録(JSON.parse(JSON.stringify(記録))); // 雲にまだ無い（圏外で付けて、送る前に消した・戻した）
+          : 雲の || 印を外す(雲へ書く記録(JSON.parse(JSON.stringify(記録)))); // 雲にまだ無い（圏外で付けて、送る前に消した・戻した）
         const 元の時刻 = 元の.exists() ? toMillis(元の.data().lastModified) : null;
         // 雲に在ったのに、どちらの置き場にも無い。ほかの端末が完全に消したので、ゴミ箱に入れ直さない。戻すほうは、
         // 戻した人の手元の中身で入れ直す（前と同じ）
@@ -167,7 +166,8 @@ function 移したものを手元に入れる(書く, 状態, 団体, 移した)
         if (一件.消えていた) return null;
         const { [印]: _外す, 雲に在った: _在った, ...残り } = 一つ;
         if (控え && 先 === 'sessions') return 残り;
-        const 雲の = 記録の日時を数に(一件.中身);
+        // 手元の中身で入れ直したときに印まで戻すと、送れたあとも「戻し待ち」のままで、次の直しが同期まで送られない
+        const 雲の = 印を外す(記録の日時を数に(一件.中身));
         const { lastModified, deletedAt } = 一つ;
         return Object.assign(残り, 雲の, {
           id: 一つ.id,
