@@ -101,6 +101,8 @@ test('保存していない○×があるタブは、ログアウトさせずに
   assert.equal(乙.店().ほかのタブのログアウトに合わせる(), false);
   assert.equal(乙.店().activeGroupId, 団体);
   assert.equal(乙.店().入り直しが要る, true);
+  // 遅れて届いた「登録メールアドレスの確認」の答えで、この窓を下ろさないための印（App.js）
+  assert.equal(乙.店().ほかのタブで出た, true);
   assert.deepEqual(乙.店().archers, 盤面);
   // 乙が控えを書いても、甲が残した記録は消えない（前はここで消えた）
   乙.直す({ viewScale: 0.5 });
@@ -114,6 +116,7 @@ test('保存していない○×があるタブは、ログアウトさせずに
   乙.店().setAuth(団体, 'group', null, null, 団体);
   assert.deepEqual(id(乙.店().sessions), ['乙', '甲']);
   assert.deepEqual(乙.店().archers, 盤面);
+  assert.equal(乙.店().ほかのタブで出た, false);
   乙.店().stopPeriodicSync();
 });
 
