@@ -439,9 +439,12 @@ async function 雲で戻す(団体, id) {
         await 手();
       })
     );
+    // 出なくなった記録は、次の同期（5 分ごと）まで戻らない。Windows の WebKit は便りが 30 秒ほど遅れることがある
+    const 全部 = () => Promise.all([甲, 乙].map((page) => Promise.all(idたち.map((id) => 手元(page, id)))));
+    const 望み = [甲, 乙].map(() => idたち.map(() => '履歴'));
+    await expect.poll(全部, { timeout: 60_000 }).toEqual(望み);
     await 甲.waitForTimeout(6_000);
-    for (const [名, page] of Object.entries({ 甲, 乙 }))
-      expect(await Promise.all(idたち.map((id) => 手元(page, id))), 名).toEqual(idたち.map(() => '履歴'));
+    expect(await 全部(), 'いったん出たあとに消えた').toEqual(望み);
   },
   { 圏外も: false }
 );

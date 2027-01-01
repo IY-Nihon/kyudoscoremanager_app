@@ -570,6 +570,31 @@ for (const 押す物 of ['完全に削除', '空にする'])
   for (const id of ['近い', '古い']) for (const 番 of [0, 1]) assert.ok(台.記録(番, id), `端末${番} ${id}`);
   assert.deepStrictEqual(台.店(0).trash, []);
 });
+二台で(
+  '3 つ続けて戻した記録は、ゴミ箱の便りが何通遅れて届いても、いったん出た履歴から消えない',
+  async (台) => {
+    const { lastModified: _時刻, ...中身 } = 台.記録(1, '古い');
+    const api = 台.口(1);
+    const 三つ目 = api.doc({}, `groups/100001/sessions/三つ目`);
+    api.setDoc(三つ目, { ...中身, id: '三つ目', title: '三つ目', lastModified: api.serverTimestamp() });
+    await 進める(5000);
+    const idたち = ['近い', '三つ目', '古い'];
+    台.店(1).deleteMultipleSessions(idたち);
+    await 進める(5000);
+    台.便りを遅らせる(0, 'trash', 450);
+    const 出た = new Set();
+    for (let 回 = 0; 回 < 60; 回++) {
+      if (回 < 6 && 回 % 2 === 0) 台.店(1).restoreSession(idたち[回 / 2]);
+      await 進める(50);
+      for (const id of idたち) {
+        if (台.記録(0, id)) 出た.add(id);
+        else assert.ok(!出た.has(id), `${id} が、いったん出たあとに消えた（${回 * 50} ミリ秒）`);
+      }
+    }
+    assert.strictEqual(出た.size, 3);
+    assert.deepStrictEqual(台.店(0).trash, []);
+  }
+);
 二台で('続けて直して消した記録は、履歴の便りが遅れて届いても、履歴に戻らない', async (台) => {
   押す(台, 1, '古い', 0, '○');
   await 進める(5000);
