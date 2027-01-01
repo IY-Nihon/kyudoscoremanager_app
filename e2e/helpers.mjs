@@ -189,6 +189,25 @@ export async function 確かに打つ(欄, 文字, 回数 = 5) {
  * ログインが通らなかったときの誤りに、画面に出ている知らせ（窓・帯）の文を足して投げ直す。
  * 「ログインが通らない」だけでは、回数の上限なのか、雲が返事をしないのか、あとから分からなかった（2026-12-31、GitHub の全件で）
  */
+/** 出た知らせ（窓・帯）の文を貯める仕掛け。帯は数秒で消えるので、落ちてから見ても残っていない（2027-01-02） */
+const 知らせを貯める = () => {
+  if (globalThis.__出た知らせ) return;
+  const 貯め = (globalThis.__出た知らせ = []);
+  const 見る = () => {
+    for (const e of document.querySelectorAll('[data-testid="アプリの窓"],[data-testid="アプリの帯"]')) {
+      const 字 = (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (字 && 貯め.at(-1) !== 字) 貯め.push(字);
+    }
+  };
+  new MutationObserver(見る).observe(document, { childList: true, subtree: true, characterData: true });
+  見る();
+};
+/** ページを開く前に呼ぶと、開いたあとの知らせを全部貯める。開いたあとなら、そこから貯める */
+export async function 知らせを見張る(page) {
+  await page.addInitScript(知らせを貯める);
+  await page.evaluate(知らせを貯める).catch(() => {});
+}
+
 export async function 画面の知らせを足して投げる(page, 誤り) {
   const 文 = [];
   for (const 印 of ['アプリの窓', 'アプリの帯'])
@@ -198,7 +217,15 @@ export async function 画面の知らせを足して投げる(page, 誤り) {
         .allInnerTexts()
         .catch(() => []))
     );
-  誤り.message += `\n画面の知らせ: ${文.join(' / ') || '無し'}`;
+  const 様子 = await page
+    .evaluate(() => ({
+      前に出た: globalThis.__出た知らせ || [],
+      // 打った字が欠けていないか（中身は出さない）・押したボタンが回ったままか
+      欄の字数: [...document.querySelectorAll('input')].map((e) => e.value.length),
+      回っている: document.querySelectorAll('[role=progressbar]').length,
+    }))
+    .catch(() => null);
+  誤り.message += `\n画面の知らせ: ${文.join(' / ') || '無し'}\n画面の様子: ${JSON.stringify(様子)}`;
   throw 誤り;
 }
 
@@ -211,6 +238,7 @@ export async function 画面の知らせを足して投げる(page, 誤り) {
 export async function 団体で入る(page, 団体, 合言葉) {
   const 番号欄 = page.getByPlaceholder(/123456/);
   if (!(await 番号欄.isVisible().catch(() => false))) return;
+  await 知らせを見張る(page);
   await 確かに打つ(番号欄, 団体);
   const 合言葉欄 = page.locator('input[type="password"]').first();
   await 確かに打つ(合言葉欄, 合言葉);

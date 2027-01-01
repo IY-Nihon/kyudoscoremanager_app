@@ -147,3 +147,43 @@ test('窓を閉じた直後にほかのタブを押しても、住所がずれ�
     expect(await page.evaluate(() => globalThis.__同じ頁), 'アプリの外へ出た・読み直された').toBe(true);
   }
 });
+
+// 2027-01-02：記録詳細や設定の中の画面を開いたままほかのタブへ移ると、下に元のタブの履歴が 1 つ余り、次に記録を押すと
+// 画面は記録なのに住所が /history のまま残った（読み込み直すと履歴が開く。戻るも 1 回余計に要る）
+for (const [名, タブ名, 道] of [
+  ['履歴の記録詳細', '履歴', 'history'],
+  ['設定の中の画面', '設定', 'settings'],
+])
+  test(`${名}を開いたままほかのタブへ移っても、住所と戻る先がずれない`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await 始める(page);
+    const タブ = async (名前) => {
+      await page.getByRole('tab', { name: 名前 }).first().click();
+      await page.waitForTimeout(700);
+    };
+    const 中を開く = async () => {
+      await タブ(タブ名);
+      if (道 === 'history') {
+        if (await page.getByText('記録詳細', { exact: true }).isVisible()) return;
+        await page
+          .getByText(/\[.+\]/)
+          .first()
+          .click({ timeout: 15_000 });
+        await expect(page.getByText('記録詳細', { exact: true })).toBeVisible({ timeout: 15_000 });
+      } else
+        await page
+          .getByText(/定型文・いつも付けるタグ/)
+          .first()
+          .click();
+      await page.waitForTimeout(600);
+    };
+    await 中を開く();
+    await タブ('分析');
+    expect(住所(page)).toContain('analysis');
+    await タブ('記録');
+    expect(住所(page), '画面は記録なのに、住所が元のタブのまま').toContain('record');
+    await 中を開く();
+    await タブ('分析');
+    await 戻る(page);
+    expect(住所(page), '分析から戻る 1 回で、はじめのタブに着かない').toContain('record');
+  });

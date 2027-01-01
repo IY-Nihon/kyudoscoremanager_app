@@ -74,6 +74,29 @@ function 積む(窓) {
  */
 let いまの窓 = undefined;
 const 印を読む = (状態) => (状態 && typeof 状態 === 'object' ? 状態.__窓 : undefined);
+/** いまいる履歴の、react-navigation の控えの番号。窓の履歴は、下の画面の番号を写してある */
+let いまの番号 = undefined;
+const 番号を読む = (状態) => (状態 && typeof 状態 === 'object' ? 状態.id : undefined);
+
+/** 住所のうち、画面の場所の部分（? と # より前） */
+const 道だけ = (道) => String(道).split(/[?#]/)[0];
+const 今の道 = () => (window.location ? 道だけ(window.location.pathname) : undefined);
+
+let 積み直しの予約 = null;
+/**
+ * 画面の中の切り替え（記録詳細・設定の中の画面）は、ほかのタブへ移っても開いたまま残る。履歴はタブの移動で外れて
+ * いるので、元のタブへ帰ってきたら積み直して、また戻るで閉じられるようにする
+ */
+function 中の画面の積み直しを予約する() {
+  if (積み直しの予約) return;
+  積み直しの予約 = setTimeout(() => {
+    積み直しの予約 = null;
+    const 上 = 開いている窓[開いている窓.length - 1];
+    if (!上 || !上.画面の中 || いまの窓 !== undefined || 上.道 !== 今の道()) return;
+    if (待っているgo.size > 0 || 自分で戻した > 0) 中の画面の積み直しを予約する();
+    else 積む(上);
+  }, 50);
+}
 
 /** 戻る以外で閉じて、まだ履歴に残っている窓の印 */
 const 閉じた印 = new Set();
@@ -136,12 +159,29 @@ function 見張る() {
   if (見張っている || !使える) return;
   見張っている = true;
   いまの窓 = 印を読む(window.history.state);
+  いまの番号 = 番号を読む(window.history.state);
   for (const 名 of ['pushState', 'replaceState']) {
     const 元 = window.history[名].bind(window.history);
     window.history[名] = (状態, ...残り) => {
+      const 上書き = 名 === 'replaceState' && いまの窓 !== undefined && 印を読む(状態) === undefined;
+      const 移る = 上書き && !!残り[1] && 道だけ(残り[1]) !== 今の道();
+      const 積んだ数 = 今の深さ();
+      // 同じ住所のままの書き替えなら、窓の履歴のまま。印を残す（消えると、閉じたときに片付けられず 1 つ余る）
+      if (上書き && !移る) 状態 = Object.assign({}, 状態, { __窓: いまの窓 });
       const 返り = 元(状態, ...残り);
       いまの窓 = 印を読む(状態);
+      いまの番号 = 番号を読む(状態);
       if (自分で戻した > 0) 途中の書き.push([名, 状態, ...残り]);
+      else if (移る && 積んだ数 > 0) {
+        // 記録詳細や設定の中の画面を開いたまま、ほかのタブへ移った。react-navigation は窓の履歴を知らず、それを移り先に
+        // 替えるので、下に元のタブの履歴が余る。次に記録へ移ると、画面は記録なのに住所が元のタブのまま残った（2027-01-02）。
+        // 窓の履歴のぶんを自分で戻ってから、同じ書き替えをやり直す
+        消している印 = undefined;
+        自分で戻した++;
+        途中の書き.push([名, 状態, ...残り]);
+        元のgo(-積んだ数);
+      }
+      if (いまの窓 === undefined) 中の画面の積み直しを予約する();
       return 返り;
     };
   }
@@ -169,7 +209,9 @@ function 見張る() {
     'popstate',
     (出来事) => {
       const 前の窓 = いまの窓;
+      const 前の番号 = いまの番号;
       いまの窓 = 印を読む(window.history.state);
+      いまの番号 = 番号を読む(window.history.state);
       if (自分で戻した > 0) {
         自分で戻した--;
         // 自分で積んだ履歴を自分で消しただけ。react-navigation には渡さない。渡すと、戻った先の履歴の控えで
@@ -192,7 +234,11 @@ function 見張る() {
       if (!上) return;
       // 上の窓の履歴から離れたときだけ閉じる。窓の履歴にいなかったなら、画面の移動（react-navigation）
       if (前の窓 !== 上.印 || いまの窓 === 上.印) return;
-      // 戻るで、上の窓の履歴が外れた。その窓だけ閉じる
+      // 戻るで、上の窓の履歴が外れた。その窓だけ閉じる。
+      // 画面の場所は変わっていないので、react-navigation には渡さない。渡すと、あちらが履歴を自分の控えだけに書き替えて、
+      // 下の窓の印が消える。次の戻るで下の窓が閉じず、その次で窓が開いたままタブが替わった（2027-01-02）
+      if (前の番号 === いまの番号 && 出来事 && typeof 出来事.stopImmediatePropagation === 'function')
+        出来事.stopImmediatePropagation();
       開いている窓.pop();
       上.戻るで外れた = true;
       try {
@@ -238,7 +284,14 @@ function 戻るで閉じる(開いている, 閉じる, 画面の中 = false) {
   React.useEffect(() => {
     if (!使える || !開いている || !手がある) return undefined;
     見張る();
-    const 窓 = { 印: 次の印++, 閉じる: 閉じる手, 片付いた: false, 戻るで外れた: false };
+    const 窓 = {
+      印: 次の印++,
+      閉じる: 閉じる手,
+      片付いた: false,
+      戻るで外れた: false,
+      画面の中,
+      道: 今の道(),
+    };
     開いている窓.push(窓);
     積む(窓);
     return () => {

@@ -25,8 +25,9 @@ function ブラウザを作る(遅れ, 行き先は頼んだとき = false) {
       const 先 = (行き先は頼んだとき ? 頼んだ所 : いま) + 数;
       if (先 < 0 || 先 >= 並び.length || 数 === 0) return;
       いま = 先;
-      const 出来事 = { state: 並び[いま].状態, stopImmediatePropagation() {} };
-      for (const 聞く of 聞き手) 聞く(出来事);
+      let 止めた = false;
+      const 出来事 = { state: 並び[いま].状態, stopImmediatePropagation: () => (止めた = true) };
+      for (const 聞く of 聞き手) if (!止めた) 聞く(出来事);
     });
   };
   return {
@@ -38,12 +39,19 @@ function ブラウザを作る(遅れ, 行き先は頼んだとき = false) {
         並び.splice(いま + 1, Infinity, { 名: 道 || 並び[いま].名, 状態 });
         いま++;
       },
-      replaceState(状態) {
+      replaceState(状態, _題, 道) {
         並び[いま].状態 = 状態;
+        if (道) 並び[いま].名 = 道;
       },
       go: (数) => 動く(数),
       back: () => 動く(-1),
     },
+    location: {
+      get pathname() {
+        return 並び[いま].名;
+      },
+    },
+    並びを見る: () => 並び.slice(0, いま + 1).map((x) => x.名 + (x.状態.__窓 ? '＋窓' : '')),
     addEventListener: (名, 聞く) => 名 === 'popstate' && 聞き手.push(聞く),
     見る: () => ({ 所: 並び[いま].名, 窓の履歴: !!並び[いま].状態.__窓 }),
   };
@@ -71,10 +79,10 @@ function 用意(遅れ = 20, 行き先は頼んだとき = false) {
   else delete require.cache[部品];
   global.window = 前のwindow;
   /** 窓を開く。返り値を呼ぶと閉じる（×や保存など、戻る以外で） */
-  const 開く = (閉じる = () => {}) => {
+  const 開く = (閉じる = () => {}, 画面の中 = false) => {
     global.window = window;
     const から = 後始末.length;
-    戻るで閉じる(true, 閉じる);
+    戻るで閉じる(true, 閉じる, 画面の中);
     const 自分の = 後始末.slice(から);
     return () => 自分の.forEach((する) => する && する());
   };
@@ -231,11 +239,77 @@ test('窓が自分の履歴を消している最中に次の窓を開いても�
   閉じる();
   await 休む(65);
   let 閉じた = 0;
-  開く(() => 閉じた++);
+  const 次を閉じる = 開く(() => (閉じた++, 次を閉じる()));
   await 休む(300);
   assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: true });
   window.history.back();
   await 休む(150);
   assert.equal(閉じた, 1);
   assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false });
+});
+
+// 2027-01-02：重なった窓の上だけを戻るで閉じると、react-navigation がその出来事を受けて履歴を書き替え（自分の id だけにする）、
+// 下の窓の印が消えた。次の戻るで下の窓が閉じず、その次で窓が開いたままタブが替わった（履歴の記録詳細 → 記録の道具 → 戻る 2 回）
+test('重なった窓は、戻る 1 回ごとに上から 1 つずつ閉じる（react-navigation が履歴を書き替えても）', async (t) => {
+  const { window, 開く, 片付ける } = 用意(5);
+  t.after(片付ける);
+  let 渡った = 0;
+  window.addEventListener('popstate', (出来事) => {
+    渡った++;
+    window.history.replaceState({ id: 出来事.state.id }, '');
+  });
+  const 閉じた = [];
+  let 下を閉じる, 上を閉じる;
+  下を閉じる = 開く(() => (閉じた.push('下'), 下を閉じる()));
+  上を閉じる = 開く(() => (閉じた.push('上'), 上を閉じる()));
+  window.history.back();
+  await 休む(150);
+  assert.deepEqual(閉じた, ['上']);
+  window.history.back();
+  await 休む(150);
+  assert.deepEqual(閉じた, ['上', '下']);
+  assert.deepEqual(window.見る(), { 所: '設定', 窓の履歴: false });
+  assert.equal(渡った, 0, '窓を閉じただけで、画面の場所は変わっていない');
+  // 窓が無くなったあとの戻るは、今までどおり react-navigation が受ける
+  window.history.back();
+  await 休む(150);
+  assert.equal(渡った, 1);
+  assert.equal(window.見る().所, '記録');
+});
+
+// 2027-01-02：記録詳細（履歴）や設定の中の画面を開いたままほかのタブへ移ると、移動の履歴が窓の履歴を上書きし、
+// 下に元のタブの履歴が余った。そのあと記録へ移ると、画面は記録なのに住所が /history のまま残った
+test('中の画面を開いたままタブを移っても、履歴は余らない', async (t) => {
+  const { window, 開く, 片付ける } = 用意(5);
+  t.after(片付ける);
+  開く(() => {}, true);
+  window.history.replaceState({ id: '分析' }, '', '分析');
+  await 休む(100);
+  assert.deepEqual(window.並びを見る(), ['前の頁', '記録', '分析']);
+});
+
+test('中の画面を開いたまま移ったタブから元のタブへ帰ると、戻るでまたその画面を閉じる', async (t) => {
+  const { window, 開く, 片付ける } = 用意(5);
+  t.after(片付ける);
+  let 閉じた = 0;
+  const 閉じる = 開く(() => (閉じた++, 閉じる()), true);
+  window.history.replaceState({ id: '分析' }, '', '分析');
+  await 休む(100);
+  window.history.replaceState({ id: '設定2' }, '', '設定');
+  await 休む(100);
+  assert.deepEqual(window.並びを見る(), ['前の頁', '記録', '設定', '設定＋窓']);
+  window.history.back();
+  await 休む(100);
+  assert.equal(閉じた, 1);
+  assert.deepEqual(window.並びを見る(), ['前の頁', '記録', '設定']);
+});
+
+test('同じ住所のまま履歴が書き替わっても、窓の印は残る', async (t) => {
+  const { window, 開く, 片付ける } = 用意(5);
+  t.after(片付ける);
+  const 閉じる = 開く();
+  window.history.replaceState({ id: '設定' }, '', '設定');
+  閉じる();
+  await 休む(150);
+  assert.deepEqual(window.並びを見る(), ['前の頁', '記録', '設定']);
 });

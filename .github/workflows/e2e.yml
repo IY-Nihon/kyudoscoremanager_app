@@ -136,7 +136,11 @@ jobs:
           '
       # 下ごしらえ（団体ごとのログイン）は台ごとに 1 回。分ける対象には入れない
       - name: 下ごしらえ
-        run: npx playwright test --project=下ごしらえ
+        # 落ちてやり直しで通ったものも、検査用ブラウザの故障かどうかの印を付けて書き出す（2027-01-02）
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/e2e-kowareta.mjs --project=下ごしらえ 2>&1 | grep -av 'pw:browser'
       - name: 検査（${{ matrix.shard }}/20）
         env:
           STG_OWNER_TOKEN: ${{ steps.auth.outputs.access_token }}

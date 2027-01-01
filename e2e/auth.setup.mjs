@@ -18,7 +18,7 @@ import { test as setup, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
-import { 同意の窓なら同意する } from './helpers.mjs';
+import { 同意の窓なら同意する, 知らせを見張る, 画面の知らせを足して投げる } from './helpers.mjs';
 
 const 合言葉 = 検証のパスワード();
 // 検査が使う団体。増やしたらここにも足す
@@ -64,6 +64,7 @@ setup('団体100002に個人で入っておく', async ({ page }) => {
 for (const 団体 of 団体たち) {
   setup(`団体${団体}に入っておく`, async ({ page }) => {
     setup.setTimeout(120_000);
+    await 知らせを見張る(page);
     await page.goto('/');
     const 番号欄 = page.getByPlaceholder(/123456/);
     await 番号欄.waitFor({ state: 'visible', timeout: 60_000 });
@@ -86,7 +87,8 @@ for (const 団体 of 団体たち) {
           }),
         { timeout: 90_000, message: `団体${団体}のログインが通らない` }
       )
-      .not.toBeNull();
+      .not.toBeNull()
+      .catch((誤り) => 画面の知らせを足して投げる(page, 誤り));
 
     // 認証の控えが書き終わるまで待つ。ここで急ぐと、控えが半端なまま残る
     await expect

@@ -318,3 +318,21 @@ test('メンバーの検索：卒業した人だけが当たったら、欄を�
   await page.getByRole('button', { name: '絞り込みを解除' }).click();
   await expect(名).toHaveCount(0);
 });
+
+// 2027-01-02：記録の道具を端末の戻るで閉じると、下の記録詳細の印まで消え、もう一度戻っても何も起きなかった（その次でタブが替わった）
+test('記録詳細で記録の道具を開いて、戻るを 2 回：窓、記録詳細の順に 1 つずつ閉じる', async ({ page }) => {
+  await 記録の詳細を開く(page);
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: '記録の道具' }).click();
+  const 道具 = page.getByRole('button', { name: '記録の情報を変える' });
+  await expect(道具).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.history.back());
+  await expect(道具).toBeHidden();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.history.back());
+  await expect(page.getByText('記録詳細', { exact: true }), '2 回目の戻るで記録詳細が閉じない').toBeHidden();
+  await expect(page.getByText('過去の記録表', { exact: true })).toBeVisible();
+  expect(new URL(page.url()).pathname).toContain('history');
+});
