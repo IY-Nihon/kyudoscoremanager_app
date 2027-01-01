@@ -448,3 +448,25 @@ async function 雲で戻す(団体, id) {
   },
   { 圏外も: false }
 );
+
+// 端末が圏外と気づかないほどの弱い電波。つながり直したときの同期は走らないので、前は次の同期（5 分ごと）まで
+// 送られなかった（src/storeOkurinaoshi.js）
+二台で(
+  '電波が弱くて送れなかった ○× も、電波が戻れば 5 分待たずに雲に届く',
+  async ({ 団体, 甲 }) => {
+    await 記録へ(甲);
+    const 送れなかった = 甲.waitForEvent('console', {
+      predicate: (文) => 文.text().includes('Update Session Sync Error'),
+      timeout: 90_000,
+    });
+    const 止める = (道) => 道.abort('connectionfailed');
+    await 甲.route(/firestore\.googleapis\.com|127\.0\.0\.1:8080/, 止める);
+    await マス(甲, 1, 1).click();
+    await 送れなかった;
+    expect(await 雲の印(団体), '前提：まだ届いていない').toEqual(['|||', '|||']);
+    await 甲.unroute(/firestore\.googleapis\.com|127\.0\.0\.1:8080/, 止める);
+    await expect.poll(() => 雲の印(団体), { timeout: 75_000 }).toEqual(['○|||', '|||']);
+    await expect.poll(() => 手元(甲), { timeout: 10_000 }).toBe('履歴');
+  },
+  { 圏外も: false }
+);

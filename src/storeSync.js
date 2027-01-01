@@ -39,6 +39,7 @@ const {
 const 役の決まり = require('./yaku');
 const 自分の記録 = require('./jibunKiroku');
 const { 移しを送る, 移す前の写しか } = require('./storeUtsushi');
+const { 送り直しを頼む } = require('./storeOkurinaoshi');
 const {
   完全に消したと知らせる,
   完全に消された記録を外す,
@@ -521,7 +522,8 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
                   ),
                 }));
               }
-              // ほかの誤り（電波・混み合い）は、控えと未同期の印を残し、次の同期でまた試す
+              // ほかの誤り（電波・混み合い）は、控えと未同期の印を残し、間を空けてまた試す
+              else 送り直しを頼む(状態, 誤り);
             });
         }
         const 丸ごとの版 = 送った版の表(丸ごと送る.map(({ 記録 }) => 記録));
@@ -610,6 +612,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         console.log(`[syncSessions] Syncing ${移し待ちのid.length} pending moves...`);
         移しを送る(書く, 状態, 状態().activeGroupId, 移し待ちのid).catch((誤り) => {
           console.error('[syncSessions] 削除・復元の送り直しに失敗:', 誤り);
+          送り直しを頼む(状態, 誤り);
         });
       }
       // 完全に消したものは、クラウドにまだ残っていても画面に出さない。

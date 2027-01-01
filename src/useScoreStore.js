@@ -40,6 +40,7 @@ const { 部員の操作 } = require('./storeMembers');
 const { 役の操作 } = require('./storeYaku');
 const 学 = require('./gakunen');
 const 並 = require('./narabiNoOkuri');
+const { 送り直しを頼む } = require('./storeOkurinaoshi');
 const 未送信 = require('./unsentStash');
 // 目印（タグ）の候補の初めの値。# 付きで持つ（normalizeTag の形）。出たときもここへ戻す
 const 既定のタグ = Object.freeze(['#立', '#練習試合', '#大会', '#自主練習', '#合宿']);
@@ -1245,7 +1246,8 @@ const useScoreStore = zustand.create()(
                 const 断られた = /permission-denied|invalid-argument/.test(String((誤り && 誤り.code) || ''));
                 // ログインが外れているだけなら残し、入り直したら送る
                 const 外れている = Firebaseの器.auth && !Firebaseの器.auth.currentUser;
-                if (!断られた || 外れている || 状態().activeGroupId !== 団体) return;
+                if (!断られた || 外れている || 状態().activeGroupId !== 団体)
+                  return void 送り直しを頼む(状態, 誤り);
                 不具合を控える('学年の設定', 誤り);
                 出 = null;
               }

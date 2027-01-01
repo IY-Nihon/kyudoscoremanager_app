@@ -668,3 +668,46 @@ for (const 押す物 of ['完全に削除', '空にする'])
     assert.ok(!台.店(番).trash.some((記録) => 記録.id === '古い'), 'ゴミ箱に残った 端末' + 番);
   }
 });
+
+// 電波が弱くて送れなかった直し・捨てた・戻したは、次の同期（5 分ごと）を待たずに送り直す（src/storeOkurinaoshi.js）
+二台で('気づかない短い電波の切れのあいだに直した・消した記録も、戻ってすぐ雲に届く', async (台) => {
+  台.眠る(1); // 雲とのやり取りだけが止まり、アプリは気づかない
+  押す(台, 1, '古い', 2, '○');
+  台.店(1).deleteSession('近い');
+  await 進める(5000);
+  assert.ok(
+    台.雲('sessions').has('近い') && 台.記録(1, '古い').syncStatus === '未同期',
+    '前提：まだ届いていない'
+  );
+  台.起きる(1);
+  await 進める(30000);
+  assert.strictEqual(台.雲('sessions').get('古い').archers[0].marks[2], '○');
+  assert.strictEqual(台.記録(1, '古い').syncStatus, '同期済み');
+  assert.ok(台.雲('trash').has('近い') && !台.雲('sessions').has('近い'));
+  台.眠る(1);
+  台.店(1).restoreSession('近い');
+  await 進める(5000);
+  台.起きる(1);
+  await 進める(30000);
+  assert.ok(台.雲('sessions').has('近い') && !台.雲('trash').has('近い'));
+});
+二台で('電波が長く弱いときは、送り直す間を空けていき、戻ったら届く', async (台) => {
+  台.眠る(1);
+  押す(台, 1, '古い', 2, '○');
+  await 進める(100000);
+  台.起きる(1);
+  await 進める(90000);
+  assert.strictEqual(台.雲('sessions').get('古い').archers[0].marks[2], '○');
+});
+二台で('気づかない短い電波の切れのあいだに足した区分も、戻ってすぐ雲に届く', async (台) => {
+  台.眠る(1);
+  台.店(1).区分を足す('遠的');
+  await 進める(5000);
+  台.起きる(1);
+  await 進める(30000);
+  assert.deepStrictEqual(
+    (台.雲('config').get('app_settings').divisions || []).map((区分) => 区分.name),
+    ['遠的']
+  );
+  assert.deepStrictEqual(台.店(1).並びの送り待ち, []);
+});

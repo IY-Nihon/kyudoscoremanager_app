@@ -42,6 +42,7 @@ const 役の決まり = require('./yaku');
 const { 直しを今の記録に重ねる, toMillis, まだゴミ箱に在る } = require('./syncRules');
 const { 出欠の控え } = require('./kawattaKoumoku');
 const { 移しを送る, 捨てた形, 戻した形, 雲から完全に消す } = require('./storeUtsushi');
+const { 送り直しを頼む } = require('./storeOkurinaoshi');
 
 // 中身だけを写す（undefined の項目は落ちる。Firestore は undefined を受け付けない）
 const 深く写す = (値) => JSON.parse(JSON.stringify(値));
@@ -64,7 +65,10 @@ const 雲へ送る記録 = (記録) =>
 
 /** 記録をゴミ箱へ移す・戻す。完了は待たない。圏外なら印が残り、つながったときの同期が送る（src/storeUtsushi.js） */
 const 移しを送っておく = (書く, 状態, ids, 名) => {
-  移しを送る(書く, 状態, 状態().activeGroupId, ids).catch((誤り) => console.error(`${名} Error:`, 誤り));
+  移しを送る(書く, 状態, 状態().activeGroupId, ids).catch((誤り) => {
+    console.error(`${名} Error:`, 誤り);
+    送り直しを頼む(状態, 誤り);
+  });
 };
 
 /** 完全に消す記録の、捨てた時刻の表（前の表に足す。店の 完全に消した物を捨てた時刻） */
@@ -500,6 +504,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         else 届いた記録を同期済みに(書く, [送った.記録]);
       }).catch((誤り) => {
         console.error('Update Session Sync Error:', 誤り);
+        送り直しを頼む(状態, 誤り);
       });
     }, 800);
     書く((前) => ({
