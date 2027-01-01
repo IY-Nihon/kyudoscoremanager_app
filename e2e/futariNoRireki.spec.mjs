@@ -16,10 +16,14 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
   団体で入る,
+  個人で入る,
   管理者の窓で入る,
 } from './helpers.mjs';
+import kojinId from '../src/kojinId.js';
 import { 検証のパスワード, toFields, fromFields } from '../scripts/fb-rest.mjs';
 import { 検査の団体を作る, 文書の根, 管理, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
+
+const { 個人IDを作る } = kojinId;
 
 test.skip(!管理で書ける, 管理が要る訳);
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -264,6 +268,55 @@ async function 落ち着く(団体, 端末たち, 置き場, 印) {
   expect(await 今(), 'いったん落ち着いたあとに変わった').toEqual(望み);
 }
 
+/** 3 台目が完全に消した形で、雲の記録を消す */
+const 雲から消す = async (団体) =>
+  expect((await fetch(記録の場所(団体), { method: 'DELETE', headers: 管理 })).ok, '雲から消せない').toBe(
+    true
+  );
+/** まだ送れていない、直した項目の控えがある記録の id */
+const 直しの控え = (page) =>
+  page.evaluate(() => {
+    const 控え = JSON.parse(
+      (globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}'
+    );
+    return Object.keys(控え.state?.直した項目の控え || {});
+  });
+const 書く = async (道, 中身) =>
+  expect(
+    (
+      await fetch(`${文書の根}/${道}`, {
+        method: 'PATCH',
+        headers: 管理,
+        body: JSON.stringify({ fields: toFields(中身) }),
+      })
+    ).ok,
+    `${道.split('/')[2]} を書けない`
+  ).toBe(true);
+/** 名簿に部員を 1 人足して、個人ログインの個人ID を返す */
+async function 係の部員を足す(団体) {
+  const 個人ID = 個人IDを作る();
+  await 書く(`groups/${団体}/members/kakari-1`, {
+    id: 'kakari-1',
+    name: '検査 係',
+    gender: '男子',
+    grade: 1,
+    equipments: [],
+    syncStatus: '同期済み',
+    lastModified: new Date(),
+  });
+  await 書く(`groups/${団体}/member_lookup/${個人ID}`, {
+    memberId: 'kakari-1',
+    形: 2,
+    updatedAt: new Date(),
+  });
+  return 個人ID;
+}
+const 役を置く = (団体, 部品) =>
+  書く(`groups/${団体}/config/roles`, {
+    役: { kakari: { 名: '係', 部品, 作った: 1 } },
+    割り当て: { 'kakari-1': 'kakari' },
+  });
+
 /** 2 台を開いて流す検査。甲だけ圏外にできる */
 const 二台で = (名, 手, { 圏外も = true, ...置き方 } = {}) =>
   test(名, async ({ page: 甲, context: 甲の場, browser, browserName }, 情報) => {
@@ -470,3 +523,55 @@ async function 雲で戻す(団体, id) {
   },
   { 圏外も: false }
 );
+
+// 直した ○× は 0.8 秒あとに送る。その前に、ほかの端末が完全に消していた（消すほうが勝つ）。前は、直した端末が
+// 次の同期で丸ごと送り、消した記録が雲にも戻っていた
+二台で(
+  '直した直後に、ほかの端末が完全に消した記録は、雲にも端末にも残らない',
+  async ({ 団体, 甲, 乙 }) => {
+    await 記録へ(甲);
+    await expect.poll(() => 手元(乙), { timeout: 40_000 }).toBe('履歴');
+    await マス(甲, 1, 1).click();
+    await 雲から消す(団体);
+    await 落ち着く(団体, [甲, 乙], '無い');
+    expect(await 直しの控え(甲), '直した項目の控えが残っている').toEqual([]);
+  },
+  { 圏外も: false }
+);
+
+// 圏外で消した・戻したあと、送る前に役から「消す」が外れた（src/storeTorikeshi.js）。前は、その端末だけ「未同期」で残った
+for (const [名, 置き場, 手, 途中] of [
+  ['消した', 'sessions', async (page) => (await 記録へ(page), 消す(page)), 'ゴミ箱・未同期'],
+  ['戻した', 'trash', 戻す, '履歴・未同期'],
+])
+  test(`圏外で${名}記録は、そのあいだに役から「消す」が外れたら、雲に在る所へ戻る`, async ({
+    page: 甲,
+    context: 甲の場,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'webkit', 'オフラインは WebKit でだけ作れる（e2e/offlineEdit.spec.mjs）');
+    test.setTimeout(240_000);
+    const 団体 = await 検査の団体を作る('futari');
+    await 記録を置く(団体, { 置き場 });
+    const 個人ID = await 係の部員を足す(団体);
+    await 役を置く(団体, ['全員を見る', '付ける', '消す']);
+    await 案内を止める(甲);
+    await 甲.goto('/');
+    await 画面が出るまで待つ(甲);
+    await 入り口が決まるまで待つ(甲);
+    expect(await 個人で入る(甲, 団体, 個人ID), '個人で入れない').toBeNull();
+    const 元の所 = 置き場 === 'trash' ? 'ゴミ箱' : '履歴';
+    await expect.poll(() => 手元(甲), { timeout: 60_000 }).toBe(元の所);
+    await 甲.getByRole('tab', { name: '履歴' }).click();
+    if (置き場 === 'sessions') await 甲.getByText(`[${題}]`, { exact: false }).first().waitFor();
+    await 圏外にする(甲の場, 甲);
+    await 手(甲);
+    expect(await 手元(甲)).toBe(途中);
+    await 役を置く(団体, ['全員を見る', '付ける']);
+    await 甲の場.setOffline(false);
+    await 落ち着く(団体, [甲], 元の所, ['|||', '|||']);
+    await 一覧へ(甲);
+    const 一覧の行 = 甲.getByText(`[${題}]`, { exact: false }).filter({ visible: true });
+    if (元の所 === '履歴') await expect(一覧の行.first()).toBeVisible();
+    else await expect(一覧の行).toHaveCount(0);
+  });

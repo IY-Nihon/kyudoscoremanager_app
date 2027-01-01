@@ -42,6 +42,7 @@ function 端末の店を用意する(口, ライブ) {
   try {
     const 出 = ストアを用意する(口, ライブ);
     for (const [場所, 部品] of Object.entries(require.cache)) if (偽物か(場所)) 開いている表.set(場所, 部品);
+    出.部品 = 開いている表;
     return 出;
   } finally {
     開いている表 = null;
@@ -138,6 +139,7 @@ async function 二台(種 = 1) {
       口,
       書き切る: globalThis.__弓道の控えを書く,
       store: 出.store,
+      部品: 出.部品,
       保存領域: 出.保存領域,
       開いている: true,
     };
@@ -166,6 +168,8 @@ async function 二台(種 = 1) {
     開く,
     閉じる,
     開いているか: (番) => 機[番].開いている,
+    /** その端末が読み込んだ src の部品（差し替えるとき。端末ごとに別の物） */
+    部品: (番, 名) => 機[番].部品.get(SRC + 名).exports,
     店: (番) => 機[番].store.getState(),
     store: (番) => 機[番].store,
     口: (番) => 機[番].口.api,
