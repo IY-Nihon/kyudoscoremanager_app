@@ -1167,9 +1167,11 @@ const HistoryScreen = () => {
     選んだ記録を置く(new Set());
   };
   // 選んだあとで月や検索を変えると、選んだ記録が一覧から消えたまま残る。まとめて移すまえに件数で知らせる
-  const 一覧に無い選択 = [...選んだ記録].filter((id) => !絞った記録.some((記録) => 記録.id === id)).length;
+  //（選んでいる間にほかの端末が消した記録は数えない）
+  const 消せる選択 = (sessions || []).filter((記録) => 記録 && 選んだ記録.has(記録.id));
+  const 一覧に無い選択 = 消せる選択.filter((記録) => !絞った記録.includes(記録)).length;
   const 選んだ記録を消す = () => {
-    if (選んだ記録.size !== 0) 削除の確認を出す(true);
+    if (消せる選択.length) 削除の確認を出す(true);
   };
   const 印を切り替える = (射手ID, 番) => {
     if (!見ている記録 || !表を直せる) return;
@@ -1415,10 +1417,10 @@ const HistoryScreen = () => {
               {操作たち}
             </View>
           </View>
-          {選択中 && 選んだ記録.size > 0 && (
+          {選択中 && 消せる選択.length > 0 && (
             <TouchableOpacity style={styles.batchDeleteBar} onPress={選んだ記録を消す}>
               <Icons.Ionicons name="trash" size={18} color={基本色.白} />
-              <Text style={styles.batchDeleteText}>{選んだ記録.size}件を削除</Text>
+              <Text style={styles.batchDeleteText}>{消せる選択.length}件を削除</Text>
             </TouchableOpacity>
           )}
           {/* 検索・タグ・年度・月は一覧の頭に入れて、記録と一緒に流す。外に置いていたころは、横向きの */
@@ -1734,7 +1736,7 @@ const HistoryScreen = () => {
             <Text style={styles.confirmMessage}>
               {消す記録ID
                 ? 'この記録をゴミ箱に移動しますか？'
-                : `選択した${選んだ記録.size}件をゴミ箱に移動しますか？${
+                : `選択した${消せる選択.length}件をゴミ箱に移動しますか？${
                     一覧に無い選択 ? `\n（いまの一覧に出ていない${一覧に無い選択}件を含みます）` : ''
                   }`}
             </Text>

@@ -148,21 +148,29 @@ const MemberScreen = () => {
   // 個人ログインでは自分だけを出す。他人は開けない作りなので、並べても
   // 押せない行が続くだけだった。人数の多い団体ほど自分を探しにくい。
   // 弓具を登録しに来る人にとって、この画面に用があるのは自分の行だけ
-  const 見せる名簿 = !管理できる
-    ? (members || []).filter((部員1人) => 部員1人 && 部員1人.id === myMemberId)
-    : members || [];
-  const filteredMembers = 見せる名簿.filter((部員) => 部員 && 部員.name && 検索に当たる(部員.name, 検索の文));
-  const activeMembers = filteredMembers.filter((部員) => 学.現役か(部員)).sort(学.名簿の順に比べる);
+  const 見せる名簿 = React.useMemo(
+    () =>
+      !管理できる ? (members || []).filter((部員1人) => 部員1人 && 部員1人.id === myMemberId) : members || [],
+    [管理できる, members, myMemberId]
+  );
+  // 並べ替えは名簿か決まりが変わったときだけ。検索や窓の欄に 1 字打つたびに全員を並べ直していた（2027-01-02 本人「直して」）
+  const 並べた名簿 = React.useMemo(() => {
+    const 居る = 見せる名簿.filter((部員) => 部員 && 部員.name);
+    return {
+      現役: 居る.filter((部員) => 学.現役か(部員)).sort(学.名簿の順に比べる),
+      卒業: 居る
+        .filter((部員) => 学.卒業生か(部員))
+        .sort((甲, 乙) => (乙.termKi || 0) - (甲.termKi || 0) || 学.性別と名前で比べる(甲, 乙)),
+      退部: 居る
+        .filter((部員) => 学.退部した人か(部員))
+        .sort((甲, 乙) => (甲.name || '').localeCompare(乙.name || '', 'ja')),
+    };
+  }, [見せる名簿, 決まり]);
+  const 当たる人 = (人たち) => 人たち.filter((部員) => 検索に当たる(部員.name, 検索の文));
+  const activeMembers = 当たる人(並べた名簿.現役);
   const 卒業だけ当たる = !!検索の文.trim() && activeMembers.length === 0;
   const 卒業を開く = 卒業だけ当たる ? 閉じた検索 !== 検索の文 : isAlumniExpanded;
-  const graduateMembers = filteredMembers
-    .filter((部員) => 学.卒業生か(部員))
-    .sort((甲, 乙) => {
-      const kiA = 甲.termKi || 0;
-      const kiB = 乙.termKi || 0;
-      if (kiB !== kiA) return kiB - kiA;
-      return 学.性別と名前で比べる(甲, 乙);
-    });
+  const graduateMembers = 当たる人(並べた名簿.卒業);
   // 卒業生は期ごと（期を使わない団体は卒業した年度ごと）にまとめる
   const 卒業の組の名 = (部員) =>
     期を使う && 部員.termKi ? `${部員.termKi}期` : 部員.leftYear ? `${部員.leftYear}年度` : '不明';
@@ -172,61 +180,19 @@ const MemberScreen = () => {
     groups[名].push(member);
     return groups;
   }, {});
-  const 退部した人たち = filteredMembers
-    .filter((部員) => 学.退部した人か(部員))
-    .sort((甲, 乙) => (甲.name || '').localeCompare(乙.name || '', 'ja'));
-  const renderMemberCard = (部員, _番, _全部, 形) => {
-    const 最新の弓具 =
-      部員.equipments && 部員.equipments.length > 0
-        ? [...部員.equipments].sort((甲, 乙) => 乙.date - 甲.date)[0]
-        : null;
-    return (
-      <Pressable
-        key={typeof 部員.id === 'string' ? 部員.id : `member-${部員.name}`}
-        style={({ hovered }) => [
-          styles.memberCard,
-          形,
-          hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
-          IS_WEB && { cursor: 'pointer' },
-        ]}
-        // 個人ログインの一覧は自分だけ（見せる名簿）なので、誰の行でも開いてよい
-        onPress={() => 編集を開く(部員)}
-      >
-        <View style={styles.memberInfoMain}>
-          <View style={styles.nameRow}>
-            <Text
-              aria-hidden
-              style={[
-                styles.genderDot,
-                {
-                  color: 部員.gender === '男子' ? 色.青 : 部員.gender === '女子' ? 色.桃 : 色.灰,
-                },
-              ]}
-            >
-              ●
-            </Text>
-            <Text style={styles.memberName} numberOfLines={1}>
-              {部員.name}
-            </Text>
-          </View>
-          <Text style={styles.memberSub}>{学.人の説明(部員, 決まり, { 期を使う, 区分たち })}</Text>
-        </View>
-        <View style={styles.memberEqInfo}>
-          {最新の弓具?.weight ? (
-            <View style={styles.listWeightBadge}>
-              <Text style={styles.listWeightText}>
-                {最新の弓具.weight}
-                <Text style={{ fontSize: 10 }}>kg</Text>
-              </Text>
-            </View>
-          ) : (
-            <Text style={styles.noEqText}>弓具未登録</Text>
-          )}
-          <Icons.Ionicons name="chevron-forward" size={16} color={色.灰_薄い} />
-        </View>
-      </Pressable>
-    );
-  };
+  const 退部した人たち = 当たる人(並べた名簿.退部);
+  const 編集を開く口 = React.useRef(null);
+  const 札を押した = React.useCallback((部員) => 編集を開く口.current(部員), []);
+  const renderMemberCard = (部員, _番, _全部, 形) => (
+    <部員の札
+      key={typeof 部員.id === 'string' ? 部員.id : `member-${部員.name}`}
+      部員={部員}
+      説明={学.人の説明(部員, 決まり, { 期を使う, 区分たち })}
+      形={形}
+      // 個人ログインの一覧は自分だけ（見せる名簿）なので、誰の行でも開いてよい
+      押した={札を押した}
+    />
+  );
   // 個人ログインでは、自分の編集をはじめから開いておく。
   // 一覧に自分1人しか出ないので、そこを押させる一手間に意味がない。
   // 名簿は雲から遅れて届くので、届いたところで一度だけ開く
@@ -258,6 +224,7 @@ const MemberScreen = () => {
     } else 期の下書きを置く(部員.termKi?.toString() || '');
     編集の窓を出す(true);
   };
+  編集を開く口.current = 編集を開く;
   /** 新しい人を 1 人足す窓を開く */
   const 新規登録を開く = () => {
     編集中の部員を置く(null);
@@ -1169,6 +1136,60 @@ const MemberScreen = () => {
     </SafeAreaView>
   );
 };
+/**
+ * 一覧の 1 人ぶん。中身が変わった人だけ描き直す（memo）。前は検索や編集の窓に 1 字打つたびに、開いている卒業生の欄まで
+ * 全員を描き直し、卒業生 400 人で固まった（2027-01-02）
+ */
+const 部員の札 = React.memo(({ 部員, 説明, 形, 押した }) => {
+  const 最新の弓具 =
+    部員.equipments && 部員.equipments.length > 0
+      ? [...部員.equipments].sort((甲, 乙) => 乙.date - 甲.date)[0]
+      : null;
+  return (
+    <Pressable
+      style={({ hovered }) => [
+        styles.memberCard,
+        形,
+        hovered && { backgroundColor: 'rgba(0,122,255,0.05)' },
+        IS_WEB && { cursor: 'pointer' },
+      ]}
+      onPress={() => 押した(部員)}
+    >
+      <View style={styles.memberInfoMain}>
+        <View style={styles.nameRow}>
+          <Text
+            aria-hidden
+            style={[
+              styles.genderDot,
+              {
+                color: 部員.gender === '男子' ? 色.青 : 部員.gender === '女子' ? 色.桃 : 色.灰,
+              },
+            ]}
+          >
+            ●
+          </Text>
+          <Text style={styles.memberName} numberOfLines={1}>
+            {部員.name}
+          </Text>
+        </View>
+        <Text style={styles.memberSub}>{説明}</Text>
+      </View>
+      <View style={styles.memberEqInfo}>
+        {最新の弓具?.weight ? (
+          <View style={styles.listWeightBadge}>
+            <Text style={styles.listWeightText}>
+              {最新の弓具.weight}
+              <Text style={{ fontSize: 10 }}>kg</Text>
+            </Text>
+          </View>
+        ) : (
+          <Text style={styles.noEqText}>弓具未登録</Text>
+        )}
+        <Icons.Ionicons name="chevron-forward" size={16} color={色.灰_薄い} />
+      </View>
+    </Pressable>
+  );
+});
 /** 横向きの一覧を 2 列にする。見出し（区分ごと）は 1 段まるごと使い、その下からまた 2 人ずつ */
 function 二人ずつ(一覧) {
   const 段たち = [];

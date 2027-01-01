@@ -529,6 +529,9 @@ const RecordScreen = () => {
   // 開いてすぐは画面の準備やログインの復元があるので、少し置いてから（出すかは店が決める）
   const 役割 = useScoreStore((状態) => 状態.activeRole);
   const 札を止める = React.useRef(false);
+  // 見るだけの人は盤面を戻せない（店が黙って止める）。押せる見た目にしない（2027-01-02）
+  const 戻してよい = 戻せる && !見るだけ中;
+  const 進めてよい = 進める && !見るだけ中;
   札を止める.current = 案内中 || 見るだけ中;
   React.useEffect(() => {
     if (役割 !== 'group') return undefined;
@@ -1819,13 +1822,13 @@ const RecordScreen = () => {
             <Pressable
               style={({ hovered }) => [
                 styles.historyBtn,
-                { opacity: 戻せる ? 1 : 0.3 },
-                hovered && 戻せる && IS_WEB && { backgroundColor: 基本色.地 },
+                { opacity: 戻してよい ? 1 : 0.3 },
+                hovered && 戻してよい && IS_WEB && { backgroundColor: 基本色.地 },
               ]}
               onPress={() => {
                 // ライブ中は共有の知らせ（「取り消しされました。」）が
                 // 押した本人にも出る。ここでも出すと二つ重なる
-                if (戻せる) {
+                if (戻してよい) {
                   undo();
                   if (!ライブの知らせに任せる) {
                     知らせる('元に戻しました');
@@ -1833,7 +1836,7 @@ const RecordScreen = () => {
                   ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Light);
                 }
               }}
-              disabled={!戻せる}
+              disabled={!戻してよい}
               // 自動での確かめ用。絵だけのボタンは外から指せない
               testID="取り消し"
               accessible
@@ -1846,11 +1849,11 @@ const RecordScreen = () => {
             <Pressable
               style={({ hovered }) => [
                 styles.historyBtn,
-                { opacity: 進める ? 1 : 0.3 },
-                hovered && 進める && IS_WEB && { backgroundColor: 基本色.地 },
+                { opacity: 進めてよい ? 1 : 0.3 },
+                hovered && 進めてよい && IS_WEB && { backgroundColor: 基本色.地 },
               ]}
               onPress={() => {
-                if (進める) {
+                if (進めてよい) {
                   redo();
                   if (!ライブの知らせに任せる) {
                     知らせる('やり直しました');
@@ -1858,7 +1861,7 @@ const RecordScreen = () => {
                   ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Light);
                 }
               }}
-              disabled={!進める}
+              disabled={!進めてよい}
               testID="やり直し"
               accessible
               accessibilityRole="button"

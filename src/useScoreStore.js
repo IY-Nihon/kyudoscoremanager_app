@@ -103,6 +103,50 @@ Object.defineProperty(exports, 'ライブ名に使えない字', {
 /** 管理者モードを印の期限で切る時計（setAdminMode） */
 let 管理者の時計 = null;
 
+/*
+ * 団体を離れる（ログアウト）ときと、別の団体・別の人に替わるときに捨てるもの。2 か所に書き写していて、替わる側だけ
+ * タグの選びが抜けていた（2027-01-02）。**団体ごとの値を足したら、ここに足す**。
+ * 替わるときだけ残すもの（記録中の盤面・AI の会話）は setAuth の中に書く
+ */
+/** 雲から届いた団体の中身と、その送り残し */
+const 団体の中身の初めの値 = () => ({
+  sessions: [],
+  members: [],
+  alumni: [],
+  trash: [],
+  雲の境目: null,
+  全部そろえた時刻: 0,
+  端末から外した記録: [],
+  名前の送り残し: [],
+  直した項目の控え: {},
+  直したメンバーの項目: {},
+  練習日の控え: null,
+  メールの確認: null,
+  個人IDの表: {},
+  役の設定: null,
+  // 雲に候補が無い団体へ移ると、前の団体のタグが残った（12/30）
+  tagTemplates: 既定のタグ,
+  ...学年まわりの初めの値,
+});
+/** ライブの合言葉と、運営からの止め・お知らせ。出た人の端末に団体の秘密を残す理由が無い */
+const 団体のライブの初めの値 = () => ({
+  ライブの合言葉: null,
+  ライブの作り直し待ち: false,
+  ライブの合言葉の様子: null,
+  団体のライブ停止: false,
+  団体のライブを切る: false,
+  団体のお知らせ: null,
+});
+/** 画面で選んでいるタグ（前の団体のタグの名前が入っている） */
+const タグの選びの初めの値 = () => ({
+  analysisSelectedTags: [],
+  historySelectedTags: [],
+  historyTagLogic: 'AND',
+  currentSessionTags: [],
+  いつも付けるタグ: [],
+  いつものタグを入れた: false,
+});
+
 const useScoreStore = zustand.create()(
   middleware.persist(
     (そのまま書く, 状態) => {
@@ -442,6 +486,10 @@ const useScoreStore = zustand.create()(
         出る支度をする: (ログアウト = false) => {
           if (ログアウト) ほかのタブ.出たと知らせる(状態());
           書く({ 出ている途中: true, 入り直しが要る: false, 再ログインの案内: null });
+          状態().雲の見張りを止める();
+        },
+        /** 雲の見張りと定時の同期を全部止める（ログアウトの支度と、ログアウトそのものの両方から。1 つ止め損ねても残りは止める） */
+        雲の見張りを止める: () => {
           for (const 止める of [
             'stopPeriodicSync',
             'stopListeningToSessions',
@@ -552,14 +600,7 @@ const useScoreStore = zustand.create()(
             行動の控えを捨てる();
             場.合言葉の取り寄せ = null;
             書く({
-              // ライブの合言葉も捨てる。団体を見て弾いてはいるが、
-              // 出た人の端末に団体の秘密を残す理由が無い
-              ライブの合言葉: null,
-              ライブの作り直し待ち: false,
-              ライブの合言葉の様子: null,
-              団体のライブ停止: false,
-              団体のライブを切る: false,
-              団体のお知らせ: null,
+              ...団体のライブの初めの値(),
               // 抜けたライブの続きも捨てる（共有の枝の名前は団体の秘密と同じ）
               ライブの続きたち: {},
               activeGroupId: null,
@@ -569,46 +610,18 @@ const useScoreStore = zustand.create()(
               myMemberId: null,
               myMemberName: null,
               activeUserEmail: null,
-              sessions: [],
-              members: [],
-              alumni: [],
-              trash: [],
+              ...団体の中身の初めの値(),
               archers: [],
-              雲の境目: null,
-              全部そろえた時刻: 0,
-              端末から外した記録: [],
-              名前の送り残し: [],
-              直した項目の控え: {},
-              直したメンバーの項目: {},
-              練習日の控え: null,
-              メールの確認: null,
-              個人IDの表: {},
               自分の個人ID: null,
               // 履歴の記録を直している途中の控えも、団体を離れるときに捨てる
               履歴の編集: null,
-              analysisSelectedTags: [],
-              historySelectedTags: [],
-              historyTagLogic: 'AND',
               // 盤面を片付けるので、保存の窓で選んだ目印も（残すと、次の団体の記録に付く。2026-12-30）
-              currentSessionTags: [],
-              tagTemplates: 既定のタグ,
-              いつも付けるタグ: [],
-              いつものタグを入れた: false,
+              ...タグの選びの初めの値(),
               isAdminMode: false,
               isAdminModePending: false,
               管理者の期限: null,
-              役の設定: null,
-              ...学年まわりの初めの値,
             });
-            状態().stopPeriodicSync();
-            状態().stopListeningToSessions();
-            状態().stopListeningToMembers();
-            状態().stopListeningToAlumni();
-            状態().stopListeningToTrash();
-            if (状態().configUnsubscribe) {
-              状態().configUnsubscribe();
-              書く({ configUnsubscribe: null });
-            }
+            状態().雲の見張りを止める();
             // 出たことは待たずに書く（ほかのタブが同じ控えを続けて書くため）
             控えの書き出し.今すぐ();
           } else {
@@ -620,6 +633,8 @@ const useScoreStore = zustand.create()(
               役割 !== 前.activeRole ||
               (前.myMemberId || null) !== (部員ID || null);
             if (人が変わる && 前.activeGroupId) {
+              // 前の団体の記録を直している途中なら、取りやめて元の盤面に戻す（書き戻す先がもう無い）
+              if (前.履歴の編集) 状態().履歴の編集を終える(false);
               // ログアウトせずに別の団体・別の人で入る（2026-12-03 本人）。今の画面には無い道だが（招待リンクは
               // ログアウトを促し、入り直しの窓は同じ人だけ）、入れ替わっても記録を失わず混ぜない：
               // 送れていない記録は前の人の控えへ（ログアウトと同じ）、ライブからは抜けて控えの鍵ごとに覚え
@@ -646,43 +661,17 @@ const useScoreStore = zustand.create()(
               }
               場.合言葉の取り寄せ = null;
               書く({
-                ライブの合言葉: null,
-                ライブの作り直し待ち: false,
-                ライブの合言葉の様子: null,
-                団体のライブ停止: false,
-                団体のライブを切る: false,
-                団体のお知らせ: null,
+                ...団体のライブの初めの値(),
                 ライブの続き: null,
-                // 前の団体のタグの選びも捨てる（ログアウトの側と同じ。残すと、次の団体の記録に前の団体のタグが付く）
-                analysisSelectedTags: [],
-                historySelectedTags: [],
-                historyTagLogic: 'AND',
-                currentSessionTags: [],
-                いつも付けるタグ: [],
-                いつものタグを入れた: false,
+                // 残すと、次の団体の記録に前の団体のタグが付く
+                ...タグの選びの初めの値(),
               });
             }
             if (人が変わる) {
               // 別の団体・別の人で入るときは、前の控えと境目を持ち越さない（同じ団体でも、役が変わると
               // 見てよい記録が変わる。全員を見る役の無い人に、団体のアカウントで読んだ記録を残さない）
               書く({
-                sessions: [],
-                members: [],
-                alumni: [],
-                trash: [],
-                雲の境目: null,
-                全部そろえた時刻: 0,
-                端末から外した記録: [],
-                名前の送り残し: [],
-                直した項目の控え: {},
-                直したメンバーの項目: {},
-                練習日の控え: null,
-                メールの確認: null,
-                個人IDの表: {},
-                役の設定: null,
-                // 雲に候補が無い団体へ移ると、前の団体のタグが残った（ログアウトの側は前から戻している。12/31）
-                tagTemplates: 既定のタグ,
-                ...学年まわりの初めの値,
+                ...団体の中身の初めの値(),
               });
             }
             書く({

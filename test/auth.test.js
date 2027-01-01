@@ -121,6 +121,41 @@ test('団体を離れると、期・進級した年・順位の基準も初め�
   }
 });
 
+test('団体を替えたとき、前の団体の記録を直している途中なら取りやめて、元の盤面に戻す（2027-01-02）', async () => {
+  const { store } = await 用意();
+  store.getState().setAuth(団体, 'group', null, 'a@example.com');
+  await 待つ(30);
+  const 元の盤面 = [{ id: 'a1', name: '記録中', marks: ['○', '', '', ''] }];
+  store.setState({
+    archers: [{ id: 'r1', name: '前の団体の人', marks: ['○'] }],
+    履歴の編集: { id: 'ses-1', 控え: { archers: 元の盤面 } },
+  });
+  store.getState().setAuth('999999', 'group', null, 'b@example.com');
+  await 待つ(30);
+  const s = store.getState();
+  assert.equal(s.履歴の編集, null);
+  assert.deepEqual(s.archers, 元の盤面);
+});
+
+test('ログアウト：見張りの 1 つが止め損ねても、残りの見張りは止まり、ログアウトも終わる（2027-01-02）', async () => {
+  const { store } = await 用意();
+  store.getState().setAuth(団体, 'group', null, 'a@example.com');
+  await 待つ(30);
+  let 止めた = 0;
+  store.setState({
+    stopListeningToMembers: () => {
+      throw new Error('止められない');
+    },
+    configUnsubscribe: () => {
+      止めた++;
+    },
+  });
+  store.getState().setAuth(null);
+  assert.equal(止めた, 1);
+  assert.equal(store.getState().configUnsubscribe, null);
+  assert.equal(store.getState().activeGroupId, null);
+});
+
 const 読む口 = 'getDocs';
 /** 雲の読みを 1 つ止めておき、止まっている間に 間に を走らせてから進める */
 async function 読んでいる間に(雲, 名, 走らせる, 間に, 当たり = () => true) {
