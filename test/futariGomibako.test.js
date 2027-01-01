@@ -653,3 +653,18 @@ for (const 押す物 of ['完全に削除', '空にする'])
   assert.strictEqual(台.雲('sessions').get('近い').title, '直した題');
   assert.strictEqual(台.記録(1, '近い').syncStatus, '同期済み');
 });
+二台で('ゴミ箱が 200 件を超える団体でも、ほかの端末が戻した記録は履歴に出る', async (台) => {
+  台.店(1).deleteSession('古い');
+  await 進める(5000);
+  const api = 台.口(1);
+  const 捨てた = 台.雲('trash').get('古い');
+  for (let 番 = 0; 番 < 205; 番++)
+    api.setDoc(api.doc({}, `groups/100001/trash/詰め物${番}`), { ...捨てた, id: `詰め物${番}` });
+  await 進める(20000);
+  台.店(1).restoreSession('古い');
+  await 進める(10000);
+  for (const 番 of [0, 1]) {
+    assert.ok(台.記録(番, '古い'), '履歴に無い 端末' + 番);
+    assert.ok(!台.店(番).trash.some((記録) => 記録.id === '古い'), 'ゴミ箱に残った 端末' + 番);
+  }
+});
