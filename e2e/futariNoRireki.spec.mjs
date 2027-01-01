@@ -26,14 +26,15 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const 合言葉 = 検証のパスワード();
 const 題 = '二台で直す記録';
-const 記録の場所 = (団体, 置き場 = 'sessions') => `${文書の根}/groups/${団体}/${置き場}/futari-no-rireki`;
+const 記録の場所 = (団体, 置き場 = 'sessions', id = 'futari-no-rireki') =>
+  `${文書の根}/groups/${団体}/${置き場}/${id}`;
 const 雲の記録 = async (団体, 置き場) => {
   const 返り = await fetch(記録の場所(団体, 置き場), { headers: 管理 });
   return 返り.ok ? fromFields((await 返り.json()).fields || {}) : null;
 };
 const 雲の印 = async (団体) => ((await 雲の記録(団体))?.archers || []).map((射手) => 射手.marks.join('|'));
 
-async function 記録を置く(団体, { 日 = new Date(), 置き場 = 'sessions' } = {}) {
+async function 記録を置く(団体, { 日 = new Date(), 置き場 = 'sessions', id = 'futari-no-rireki' } = {}) {
   const 射手 = (番) => ({
     id: `futari-${番}`,
     name: `二台${番}`,
@@ -44,7 +45,7 @@ async function 記録を置く(団体, { 日 = new Date(), 置き場 = 'sessions
     lastModified: new Date(),
   });
   const 中身 = {
-    id: 'futari-no-rireki',
+    id,
     title: 題,
     note: '',
     date: 日,
@@ -57,7 +58,7 @@ async function 記録を置く(団体, { 日 = new Date(), 置き場 = 'sessions
     lastModified: new Date(),
     ...(置き場 === 'trash' ? { deletedAt: new Date() } : {}),
   };
-  const 返り = await fetch(記録の場所(団体, 置き場), {
+  const 返り = await fetch(記録の場所(団体, 置き場, id), {
     method: 'PATCH',
     headers: 管理,
     body: JSON.stringify({ fields: toFields(中身) }),
@@ -397,6 +398,50 @@ const 二台で = (名, 手, { 圏外も = true, ...置き方 } = {}) =>
       .soft(甲.getByText('この記録は、ほかの端末で先に戻されたか、削除されています', { exact: true }))
       .toBeVisible();
     await 落ち着く(団体, [甲, 乙], '履歴', ['|||', '|||']);
+  },
+  { 圏外も: false }
+);
+
+/** 3 台目がゴミ箱から戻した形で、雲の記録を履歴へ移す（アプリと同じく 1 回でまとめて書く） */
+async function 雲で戻す(団体, id) {
+  const 名 = (置き場) => 記録の場所(団体, 置き場, id).replace(/^.*?\/v1\//, '');
+  const 元 = await (await fetch(記録の場所(団体, 'trash', id), { headers: 管理 })).json();
+  const { deletedAt: _捨てた, ...残り } = 元.fields;
+  return () =>
+    fetch(`${文書の根}:commit`, {
+      method: 'POST',
+      headers: 管理,
+      body: JSON.stringify({
+        writes: [
+          {
+            update: { name: 名('sessions'), fields: 残り },
+            updateTransforms: [{ fieldPath: 'lastModified', setToServerValue: 'REQUEST_TIME' }],
+          },
+          { delete: 名('trash') },
+        ],
+      }),
+    }).then((返り) => expect(返り.ok, '雲で戻せない').toBe(true));
+}
+
+// 「履歴」と「ゴミ箱」の便りは離れて届く。その間に次の記録を戻すと、あとの記録がどちらにも出なくなっていた
+二台で(
+  '続けて戻した記録は、開いているほかの端末の履歴に全部出る',
+  async ({ 団体, 甲, 乙 }) => {
+    const idたち = ['tsuzukete-1', 'tsuzukete-2', 'tsuzukete-3', 'tsuzukete-4'];
+    const 日 = new Date(Date.now() - 40 * 24 * 3600 * 1000);
+    for (const id of idたち) await 記録を置く(団体, { 日, 置き場: 'trash', id });
+    for (const page of [甲, 乙])
+      for (const id of idたち) await expect.poll(() => 手元(page, id), { timeout: 30_000 }).toBe('ゴミ箱');
+    const 戻す手 = await Promise.all(idたち.map((id) => 雲で戻す(団体, id)));
+    await Promise.all(
+      戻す手.map(async (手, 番) => {
+        await 甲.waitForTimeout(番 * 120);
+        await 手();
+      })
+    );
+    await 甲.waitForTimeout(6_000);
+    for (const [名, page] of Object.entries({ 甲, 乙 }))
+      expect(await Promise.all(idたち.map((id) => 手元(page, id))), 名).toEqual(idたち.map(() => '履歴'));
   },
   { 圏外も: false }
 );

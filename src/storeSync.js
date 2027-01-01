@@ -1191,8 +1191,14 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           .filter((記録1件) => 記録1件 && 記録1件.pendingDelete && 記録1件.syncStatus === '未同期')
           .map((記録1件) => 記録1件.id)
       );
+      const ゴミ箱へ移った = 同期規則.もう移ったid(雲の記録, 状態().trash);
       const merged = 雲の記録
-        .filter((記録1件) => !捨てて送り待ち.has(記録1件.id) && !移す前の写しか('sessions', 記録1件))
+        .filter(
+          (記録1件) =>
+            !捨てて送り待ち.has(記録1件.id) &&
+            !ゴミ箱へ移った.has(記録1件.id) &&
+            !移す前の写しか('sessions', 記録1件)
+        )
         .map((cloudSession) => {
           const pendingTimer = 状態()._pendingUpdateTimers[cloudSession.id];
           const localSession = 手元の記録.find((記録1件) => 記録1件 && 記録1件.id === cloudSession.id);
@@ -1458,8 +1464,16 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             .filter((一つ) => 一つ && 一つ.pendingRestore && 一つ.syncStatus === '未同期')
             .map((一つ) => 一つ.id)
         );
+        // 前から手元のゴミ箱に在ったものだけで見る。いま捨てられて届いたものは、履歴から外す（時計の進んだ端末で
+        // 直した直後の記録は、手元の時刻のほうが新しく見える）
+        const 履歴へ戻った = 同期規則.もう移ったid(
+          雲のごみ箱.filter((記録) => 手元のゴミ箱.has(記録.id)),
+          状態().sessions
+        );
         const 写し = 雲のごみ箱
-          .filter((記録) => !戻し待ち.has(記録.id) && !移す前の写しか('trash', 記録))
+          .filter(
+            (記録) => !戻し待ち.has(記録.id) && !履歴へ戻った.has(記録.id) && !移す前の写しか('trash', 記録)
+          )
           .map((記録) => {
             const 手元の = 手元のゴミ箱.get(記録.id);
             const 捨て待ち = 手元の && 手元の.pendingDelete && 手元の.syncStatus === '未同期';
