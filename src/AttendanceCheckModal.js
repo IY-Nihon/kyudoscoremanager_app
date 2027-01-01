@@ -82,6 +82,9 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
     .filter((部員) => 初めの印[部員.id] && 初めの印[部員.id] !== 'absent')
     .sort(sortMembers);
   const absentMembers = members.filter((部員) => 初めの印[部員.id] === 'absent').sort(sortMembers);
+  // 見出しの人数は、いま押してある印で数える（行は動かさない。2027-01-02 本人）
+  const 並べた人 = [...attendingMembers, ...absentMembers];
+  const 来る人数 = 並べた人.filter((部員) => attendance[部員.id] && attendance[部員.id] !== 'absent').length;
   const renderMemberItem = (部員) => (
     <View key={部員.id} style={[styles.memberRow, 狭い && styles.狭い行]}>
       <View style={[styles.memberNameContainer, 狭い && styles.狭い名前]}>
@@ -148,15 +151,19 @@ const AttendanceCheckModal = ({ visible, onClose, onConfirm, onDismiss }) => {
             <Text style={styles.subTitle}>遅刻・早退などの詳細がありませんか？</Text>
           </View>
           <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-            <Text style={styles.sectionTitle}>参加者</Text>
+            <Text style={styles.sectionTitle}>{`参加者 ${来る人数}人`}</Text>
             {attendingMembers.length > 0 ? (
               attendingMembers.map(renderMemberItem)
             ) : (
               <Text style={styles.emptyText}>記録に参加者がありません</Text>
             )}
-            <View style={styles.separator} />
-            <Text style={styles.sectionTitle}>その他のメンバー</Text>
-            {absentMembers.map(renderMemberItem)}
+            {absentMembers.length ? (
+              <>
+                <View style={styles.separator} />
+                <Text style={styles.sectionTitle}>{`その他のメンバー ${並べた人.length - 来る人数}人`}</Text>
+                {absentMembers.map(renderMemberItem)}
+              </>
+            ) : null}
           </ScrollView>
           <View style={[styles.footer, 低い && styles.低い下]}>
             <TouchableOpacity

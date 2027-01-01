@@ -54,7 +54,16 @@ function 数えを送る() {
 function 届いたと伝える(名) {
   try {
     const { 中継のURL, 中継がある } = require('./geminiChukei');
-    if (!中継がある() || !require('./shirase').印が読めているか()) return;
+    if (!中継がある()) return;
+    const 印 = require('./shirase');
+    if (!印.印が読めているか()) {
+      // 開いてすぐ・通信が悪くて、まだ印が読めていない。読めたら伝える（前は黙って捨てていた。2027-01-02）
+      const やめる = 印.購読(() => {
+        やめる();
+        届いたと伝える(名);
+      });
+      return;
+    }
     navigator.sendBeacon(中継のURL + '/kaisu', JSON.stringify({ 数: { [名]: 1 } }));
   } catch {
     /* 伝わらないだけ */

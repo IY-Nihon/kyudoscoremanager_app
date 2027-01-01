@@ -850,6 +850,38 @@ const HistoryScreen = () => {
                                   ? formatMemberName(射手.name, members || [])
                                   : '選択'}
                             </Text>
+                            {/* ゲストと性別の印。記録画面の横並び・履歴の縦並びと同じ（2027-01-02 本人） */}
+                            {射手.isTotalCalculator || !(射手.isGuest || 射手.name) ? null : (
+                              <View
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 3 * viewScale,
+                                  marginTop: 1 * viewScale,
+                                }}
+                              >
+                                {射手.isGuest ? (
+                                  <Text style={{ fontSize: 9 * viewScale, color: 基本色.文字_二 }}>(ゲスト)</Text>
+                                ) : null}
+                                {射手.name ? (
+                                  <View
+                                    style={{
+                                      paddingHorizontal: 4 * viewScale,
+                                      paddingVertical: 1 * viewScale,
+                                      borderRadius: 10 * viewScale,
+                                      backgroundColor:
+                                        射手.isGuest || !['男子', '女子'].includes(射手.gender)
+                                          ? 基本色.灰
+                                          : 射手.gender === '男子'
+                                            ? 基本色.青
+                                            : 基本色.桃,
+                                    }}
+                                  >
+                                    <Icons.Ionicons name="person" size={9 * viewScale} color={基本色.白} />
+                                  </View>
+                                ) : null}
+                              </View>
+                            )}
                           </TouchableOpacity>
                         )}
                       </View>

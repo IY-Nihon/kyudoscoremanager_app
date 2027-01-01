@@ -398,6 +398,8 @@ const AIChatBot = () => {
     set会話の持ち主(保存の鍵);
   }, [入れ替え中, 保存の鍵]);
   const [isLoading, setIsLoading] = useState(false);
+  /** 答えを待つのをやめる手（AbortController） */
+  const やめる手 = useRef(null);
   // 道具を使っている間の字（空なら「考え中...」）
   const [道具の様子, 道具の様子を置く] = useState('');
   const [retryCountdown, setRetryCountdown] = useState(0);
@@ -640,6 +642,12 @@ const AIChatBot = () => {
   const handleSend = async () => {
     if (!inputText.trim() || isLoading) return;
     setIsLoading(true);
+    // 待っているあいだに「やめる」を押されたら止める（2027-01-02 本人）。通信も待ち時間もここで切れる
+    const 止める手 = new AbortController();
+    やめる手.current = 止める手;
+    const やめたなら抜ける = () => {
+      if (止める手.signal.aborted) throw new Error('使う人がやめた');
+    };
     // 運営が止めているあいだは送らず、入力した文も残す（訳は入力欄の上の 止めの札）。
     // 初めの案内の部員登録だけは、断られても送った文から読む道があるので、そのまま進む
     if (!チュートリアル部員登録中 && (await 運営の印.止めを確かめる('チャット'))) {
@@ -732,7 +740,13 @@ const AIChatBot = () => {
         setRetryCountdown((前) => Math.max(0, 前 - 1));
         if (残り <= 0) clearInterval(時計);
       }, 1000);
-      await new Promise((解く) => setTimeout(解く, 秒 * 1000));
+      await new Promise((解く) => {
+        const 待ち = setTimeout(解く, 秒 * 1000);
+        止める手.signal.addEventListener('abort', () => {
+          clearTimeout(待ち);
+          解く(undefined);
+        });
+      });
       clearInterval(時計);
       setRetryCountdown(0);
     };
@@ -742,6 +756,8 @@ const AIChatBot = () => {
       この答えの図 = [];
       図の出どころ = [];
       try {
+        // 下の catch の中で待ち直しているあいだに「やめる」を押されたときも、ここで抜ける
+        やめたなら抜ける();
         // 部員一覧のみ渡す（トークン節約）。詳細成績はgetDetailedMemberStatsで取得
         // 名前（学年・区分）。学年の無い団体では学年の代わりに「会員」と出る
         const 区分たち = useScoreStore.getState().divisions || [];
@@ -951,6 +967,7 @@ const AIChatBot = () => {
         // 最後に送った中身。答えの文が空だったとき、同じ内容で 1 回だけ送り直すために取っておく
         let 最後に送った中身 = null;
         const 送る = async (中身) => {
+          やめたなら抜ける();
           最後に送った中身 = 中身;
           途中の文 = '';
           呼ばれた道具 = [];
@@ -963,11 +980,13 @@ const AIChatBot = () => {
           const 送った時刻 = Date.now();
           // 混んでいて断られた（503 など）ときは、この往復だけ少し待って 1 回送り直す（D6。前は 10 秒待って、
           // 道具の往復ごと最初からやり直していた）。中継はもう 2・4・8 秒待って模型を替えているので、待つのは短く
+          const 流す = () => model.generateContentStream({ contents: 会話 }, { signal: 止める手.signal });
           const 流しを始める = async () => {
             const 始めた = Date.now();
             try {
-              return await model.generateContentStream({ contents: 会話 });
+              return await 流す();
             } catch (誤り) {
+              やめたなら抜ける();
               const 番号 = 誤りの状態番号(誤り);
               const 一時 =
                 番号 === 503 ||
@@ -981,7 +1000,8 @@ const AIChatBot = () => {
               }
               送り直し.混雑++;
               await 数えながら待つ(3);
-              return await model.generateContentStream({ contents: 会話 });
+              やめたなら抜ける();
+              return await 流す();
             }
           };
           try {
@@ -992,7 +1012,8 @@ const AIChatBot = () => {
             返り.response.catch(() => {});
             await 流しながら出す(返り, 模型の部品);
           } catch (誤り) {
-            if (!流れが切れたか(誤り)) throw 誤り;
+            // やめたときも「切れた」誤りが来る。送り直さない
+            if (止める手.signal.aborted || !流れが切れたか(誤り)) throw 誤り;
             // 流し読みが途中で切れたら、もう 1 回だけ流し読みで送り直す。途中まで出した文は消して出し直す。
             // 前は流さずに（generateContent で）送り直していたが、流さない道は答え全部ができるまで
             // 1 字も届かず、中継も写真用の並び（1 つ 45 秒まで待つ）を通る。2026-10-20・21 に本番で
@@ -1004,7 +1025,7 @@ const AIChatBot = () => {
             模型の部品.length = 0;
             途中の文 = '';
             送り直し.流れが切れた++;
-            返り = await model.generateContentStream({ contents: 会話 });
+            返り = await 流す();
             返り.response.catch(() => {});
             await 流しながら出す(返り, 模型の部品);
           }
@@ -1017,6 +1038,7 @@ const AIChatBot = () => {
         // 流れてきたかけらを積み、文字があれば途中の札に出す
         const 流しながら出す = async (返り, 模型の部品) => {
           for await (const かけら of 返り.stream) {
+            やめたなら抜ける();
             const 部品 =
               (かけら.candidates &&
                 かけら.candidates[0] &&
@@ -1063,6 +1085,7 @@ const AIChatBot = () => {
           // 待っているカードを閉じるか（書き方の直し、または同じ人をまた頼んだとき）。別の人の頼みなら前のカードは残す
           let 前のカードを閉じる = false;
           for (const 来た of calls) {
+            やめたなら抜ける();
             // 来た のほうは会話の控え（模型へ返す）なので、書き換えない
             const call = { ...来た, args: 引数をそろえる(tools, 来た.name, 来た.args) };
             // 引数の中身には部員の氏名が入る。共用端末で読まれるので、
@@ -1132,7 +1155,8 @@ const AIChatBot = () => {
                     .filter(Boolean)
                 );
               // 名前を挙げた人のほかは現役だけで組む（名簿には卒業・退部した人も残っている。A10）
-              const 結果 = 組を作る(人を絞る(members, 絞り), タグで絞った記録(call.args.tags).記録たち, {
+              const タグ絞り = タグで絞った記録(call.args.tags);
+              const 結果 = 組を作る(人を絞る(members, 絞り), タグ絞り.記録たち, {
                 現役だけ: true,
                 区分たち: useScoreStore.getState().divisions || [],
                 期間: 期間にする(call.args.dateFrom, call.args.dateTo),
@@ -1154,7 +1178,10 @@ const AIChatBot = () => {
                   response: {
                     ...結果,
                     ...(絞り.性別 || 絞り.学年 ? { 絞り込み: 絞り } : {}),
+                    // ほかの道具と同じく、どのタグで見込んだかを返す（前は黙っていた）
+                    ...(タグ絞り.表示 ? { タグでの絞り込み: タグ絞り.表示 } : {}),
                     message:
+                      タグ絞り.添え書き +
                       '組分けは計算済みです。組の順番・顔ぶれ・数字をそのまま伝え、自分で組み替えたり計算し直したりしないでください。' +
                       `組の数は 組の人数の内訳（${結果.組の人数の内訳}）のとおりに伝えてください（「3人ずつ5組」のように内訳と違う言い方をしない）。` +
                       (絞り.性別 || 絞り.学年
@@ -1905,6 +1932,7 @@ const AIChatBot = () => {
             return;
           }
 
+          やめたなら抜ける();
           // 窓を閉じる道具だけだった：模型の答えは見えないので、返す往復をせずに終える（D4）
           if (閉じる答え.length && 閉じる答え.length === functionResponses.length) {
             const 文 = 閉じる答え.join('\n');
@@ -2028,6 +2056,7 @@ const AIChatBot = () => {
           responseText = '（回答を生成できませんでした。もう一度お試しください）';
         }
 
+        やめたなら抜ける();
         // 途中に出していた札は捨て、確定した1件だけを残す。
         // 残したままだと、同じ答えが2つ並ぶ
         setMessages([
@@ -2047,6 +2076,13 @@ const AIChatBot = () => {
         });
         break; // 成功
       } catch (error) {
+        // 「やめる」を押した：聞いたことごと取り消し、打った文を欄に戻す。誤りではないので便りは送らない
+        if (止める手.signal.aborted) {
+          setMessages(newMessages.slice(0, -1));
+          文を欄に戻す();
+          改善のために({ 結果: '使う人がやめた' });
+          break;
+        }
         // 初めの案内の部員登録で AI に届かなかったときだけ、送った文から読んで確認のカードを出す。
         // AI が文で答えたとき（学年や性別を聞き返したなど）は、その答えを優先する
         if (チュートリアル部員登録中) {
@@ -2469,15 +2505,26 @@ const AIChatBot = () => {
                   maxLength={500}
                 />
               </View>
-              <TouchableOpacity
-                style={[styles.sendBtn, (!inputText.trim() || isLoading) && { opacity: 0.5 }]}
-                testID="AIに送る"
-                accessibilityLabel="送信"
-                onPress={handleSend}
-                disabled={!inputText.trim() || isLoading}
-              >
-                <Ionicons name="send" size={20} color={色.白} />
-              </TouchableOpacity>
+              {isLoading ? (
+                <TouchableOpacity
+                  style={styles.sendBtn}
+                  testID="AIをやめる"
+                  accessibilityLabel="やめる"
+                  onPress={() => やめる手.current?.abort()}
+                >
+                  <Text style={{ color: 色.白, fontSize: 11, fontWeight: 'bold' }}>やめる</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.sendBtn, !inputText.trim() && { opacity: 0.5 }]}
+                  testID="AIに送る"
+                  accessibilityLabel="送信"
+                  onPress={handleSend}
+                  disabled={!inputText.trim()}
+                >
+                  <Ionicons name="send" size={20} color={色.白} />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </KeyboardAvoidingView>

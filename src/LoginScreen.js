@@ -1361,7 +1361,9 @@ const LoginScreen = () => {
                                 // 雲の返事が戻らない・通信の誤りのときだけ、上限つきで読み直す（招待の窓と同じ）
                                 const 帳面 = await 何度か送る(() => Firestore.getDoc(帳面の場所));
                                 if (!帳面.exists()) {
-                                  throw new Error('団体IDまたは個人IDが正しくありません');
+                                  throw new Error(
+                                    '団体IDまたは個人IDが正しくありません。分からないときは、団体の担当者に聞いてください'
+                                  );
                                 }
                                 const { id: 団体の鍵 } = 帳面.data();
                                 // 匿名で入り、個人IDで逆引きして所属の証を書く（招待リンクと同じ道。

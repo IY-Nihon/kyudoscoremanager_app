@@ -25,6 +25,8 @@ const 読み直す間隔 = 5 * 60 * 1000;
 /** ライブのあいだ・ライブの入口を開いたとき */
 const ライブ中の間隔 = 3 * 60 * 1000;
 const 入口の間隔 = 60 * 1000;
+/** 読めなかったときに、初めに空ける間 */
+const やり直しの間 = 30 * 1000;
 const 待つ長さ = 5000;
 /** 帯の出入りは、指がこれだけ止まってから（次の帯） */
 const 指が止まる長さ = 5000;
@@ -220,15 +222,30 @@ async function 断りの案内(何, 誤り) {
 /** 開いたとき・戻ったとき・開いているあいだ 10 分ごとに読む。返す手でやめる */
 function 見張りを始める() {
   const 紙 = typeof document === 'undefined' ? null : document;
-  const 読み直す = () => {
-    if (!(紙 && 紙.hidden) && Date.now() - 読めた時刻 >= 読み直す間隔) 読む();
+  // 読めなかったら、次の 10 分を待たずに読み直す（30 秒・1 分・2 分…と間を空ける。2027-01-02）
+  let やり直し = null;
+  let 続けて失敗 = 0;
+  const 読み直す = async () => {
+    if ((紙 && 紙.hidden) || Date.now() - 読めた時刻 < 読み直す間隔) return;
+    clearTimeout(やり直し);
+    if (await 読む()) {
+      続けて失敗 = 0;
+      return;
+    }
+    if (終えた) return;
+    clearTimeout(やり直し);
+    やり直し = setTimeout(読み直す, Math.min(読む間隔, やり直しの間 * 2 ** 続けて失敗++));
+    if (typeof やり直し.unref === 'function') やり直し.unref();
   };
+  let 終えた = false;
   読み直す();
   const 時計 = setInterval(読み直す, 読む間隔);
   // node（検査）では、走り続ける時計があるとまとめて終われない
   if (typeof 時計.unref === 'function') 時計.unref();
   if (紙) 紙.addEventListener('visibilitychange', 読み直す);
   return () => {
+    終えた = true;
+    clearTimeout(やり直し);
     clearInterval(時計);
     if (紙) 紙.removeEventListener('visibilitychange', 読み直す);
   };

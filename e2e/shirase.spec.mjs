@@ -608,3 +608,53 @@ test('画面ごとの回数：タブを回って裏に回ると、団体と回�
   await page.waitForTimeout(1000);
   expect((await 届いた()).length).toBe(1);
 });
+
+test('AI チャットの「やめる」：答えを待つあいだも、混んでいて待ち直すあいだも止められ、打った文が欄に戻る', async ({
+  page,
+}, 情報) => {
+  await 印を決める(page);
+  let 頼んだ = 0;
+  let 混んでいる = false;
+  await page.route('**/v1beta/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.continue();
+    頼んだ++;
+    // 混んでいないときは、答えを返さないままにする
+    if (混んでいる)
+      return route.fulfill({
+        status: 429,
+        headers: 見出し,
+        json: { error: { code: 429, message: '混んでいます', status: 'RESOURCE_EXHAUSTED' } },
+      });
+  });
+  const 便り = [];
+  page.on('request', (頼み) => {
+    if (頼み.postData()?.includes('errorReports')) 便り.push(頼み.url());
+  });
+  await 新しい団体で入る(page);
+  await page.getByText('履歴', { exact: true }).first().click();
+  await page.getByTestId('AIを開く').click();
+  const 欄 = page.getByLabel('AIへの質問');
+  const やめる = page.getByTestId('AIをやめる');
+  for (const 混む of [false, true]) {
+    混んでいる = 混む;
+    const 前 = 頼んだ;
+    await 確かに打つ(欄, '今月の調子は？');
+    await page.getByTestId('AIに送る').click();
+    await expect(やめる).toBeVisible();
+    await expect.poll(() => 頼んだ, { timeout: 15_000 }).toBeGreaterThan(前);
+    if (混む) await expect(page.getByText(/秒後にもう一度送ります/)).toBeVisible({ timeout: 15_000 });
+    await 撮る(page, `AIをやめる-${混む ? '混み' : '待ち'}`, 情報);
+    const 数 = 頼んだ;
+    await やめる.click();
+    await expect(page.getByTestId('AIに送る')).toBeVisible({ timeout: 3000 });
+    await expect(欄).toHaveValue('今月の調子は？');
+    await expect(page.getByText('考え中', { exact: false })).toHaveCount(0);
+    // 聞いたことは会話に残らない（欄の中の 1 つだけ）・送り直さない
+    await expect(page.getByText('今月の調子は？', { exact: true }).locator('visible=true')).toHaveCount(
+      await 欄.evaluate((e) => (e.textContent ? 1 : 0))
+    );
+    await page.waitForTimeout(1500);
+    expect(頼んだ, 'やめたのに送り直した').toBe(数);
+  }
+  expect(便り, 'やめただけなのに、不具合として知らせた').toEqual([]);
+});

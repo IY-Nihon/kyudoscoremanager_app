@@ -3,6 +3,7 @@
 const { 色 } = require('./iro.js');
 const React = require('react');
 const {
+  ActivityIndicator,
   Alert,
   View,
   Text,
@@ -28,6 +29,16 @@ const 止めの難点 = 'いまは参加できません。';
  * ライブをリンクで配る窓（主催者が開く）。合言葉と有効期限を選び、編集用と閲覧用の 2 本のリンクを作る。
  * リンクで来た人を迎えるのは下の 来客の窓
  */
+/** もう共有しているかを調べるのを待つ長さ（ミリ秒） */
+const 調べる長さ = 4000;
+/** 店の ライブを共有する の返りを、窓に出す形にする */
+const 配るもの = (荷) => ({
+  編集: 共.リンクを作る(配り元(), 荷.編集の荷),
+  閲覧: 共.リンクを作る(配り元(), 荷.閲覧の荷),
+  合言葉が要るか: 荷.合言葉が要るか,
+  期限: 荷.期限 || null,
+  すでに配られていた: !!荷.すでに配られていた,
+});
 const LiveShareModal = ({ visible, onClose }) => {
   const [合言葉, 合言葉を置く] = React.useState('');
   const [合言葉を使うか, 使うかを置く] = React.useState(true);
@@ -42,6 +53,30 @@ const LiveShareModal = ({ visible, onClose }) => {
   // 配ったあとに期限を延ばせる人か（団体アカウントと個人ログイン。B3 2026-11-26。src/liveEnchou.js）
   const 延ばせる = useScoreStore((状態) => 延.延ばせる人か(状態));
   // 窓を開け直したら最初から。前のライブのリンクが残っていると配り間違える
+  // もう共有しているライブなら、合言葉と期限の欄（入れても使われない）を出さず、同じリンクを出す（2027-01-02 本人）
+  const [調べ中, 調べ中を置く] = React.useState(true);
+  React.useEffect(() => {
+    if (!visible) return undefined;
+    let 閉じた = false;
+    const 終える = (荷) => {
+      if (閉じた) return;
+      閉じた = true;
+      clearTimeout(時計);
+      if (荷) 出来上がりを置く(配るもの(荷));
+      調べ中を置く(false);
+    };
+    // 電波が弱くて返らないときは、前と同じく作る欄を出す（押せば、そのときに確かめる）
+    const 時計 = setTimeout(() => 終える(null), 調べる長さ);
+    useScoreStore
+      .getState()
+      .ライブを共有する('', undefined, { 在るものだけ: true })
+      .then(終える, () => 終える(null));
+    return () => {
+      閉じた = true;
+      clearTimeout(時計);
+      調べ中を置く(true);
+    };
+  }, [visible]);
   React.useEffect(() => {
     if (visible) {
       出来上がりを置く(null);
@@ -71,13 +106,7 @@ const LiveShareModal = ({ visible, onClose }) => {
         難点を置く('共有できませんでした。通信を確認してもう一度お試しください。');
         return;
       }
-      出来上がりを置く({
-        編集: 共.リンクを作る(配り元(), 荷.編集の荷),
-        閲覧: 共.リンクを作る(配り元(), 荷.閲覧の荷),
-        合言葉が要るか: 荷.合言葉が要るか,
-        期限: 荷.期限 || null,
-        すでに配られていた: !!荷.すでに配られていた,
-      });
+      出来上がりを置く(配るもの(荷));
     } finally {
       走っている.current = false;
       作業中を置く(false);
@@ -105,7 +134,9 @@ const LiveShareModal = ({ visible, onClose }) => {
               ? 出来たところ(出来上がり, 写して知らせる, 延ばせる, (新しい期限) =>
                   出来上がりを置く((前) => (前 ? { ...前, 期限: 新しい期限 } : 前))
                 )
-              : 作るところ()}
+              : 調べ中
+                ? 調べているところ()
+                : 作るところ()}
           </ScrollView>
           {知らせ ? <Text style={styles.知らせ}>{知らせ}</Text> : null}
           <TouchableOpacity style={styles.閉じる} onPress={onClose}>
@@ -115,6 +146,13 @@ const LiveShareModal = ({ visible, onClose }) => {
       </View>
     </Modal>
   );
+  function 調べているところ() {
+    return (
+      <View role="status" style={{ paddingVertical: 24, alignItems: 'center' }}>
+        <ActivityIndicator color={色.青} />
+      </View>
+    );
+  }
   function 作るところ() {
     return (
       <View>

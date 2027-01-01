@@ -125,5 +125,12 @@ test('配ったライブの期限が近づくと下に帯が出て、延ばす�
   expect(await ライブを読む(`live_limits/${見の枝}`)).toBe(延びた);
   expect(await ライブを読む(`live_sessions/${団の枝}/${ライブ名}/state/期限`)).toBe(延びた);
   expect((await ライブを読む(`live_sessions/${団の枝}/${ライブ名}/state`)).共有の枝).toBe(共の枝);
+
+  // もう一度「共有」を開くと、合言葉と期限の欄を出さずに、同じリンクが出る（2027-01-02 本人）
+  await page.getByText(/ライブ中/).click();
+  await expect(page.getByText('編集用', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/このライブはすでに共有されています/)).toBeVisible();
+  await expect(page.getByText('リンクを作る', { exact: true })).toHaveCount(0);
+  await 撮る(page.getByRole('dialog', { name: 'ライブをリンクで共有' }), '3-開き直し', 情報);
   await 場.close();
 });

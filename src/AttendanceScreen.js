@@ -1051,7 +1051,8 @@ const AttendanceScreen = () => {
                 </View>
                 <View style={styles.modalStatItem}>
                   <Text style={[styles.modalStatVal, { color: 色.緑_濃い }]}>{窓の人.presentCount}</Text>
-                  <Text style={styles.modalStatLab}>出席</Text>
+                  {/* 遅刻・早退も入った数。「出席」では、足すと練習日の数を超えて二重に見えた（2027-01-02 本人） */}
+                  <Text style={styles.modalStatLab}>来た日</Text>
                 </View>
                 <View style={styles.modalStatItem}>
                   <Text style={[styles.modalStatVal, { color: 色.橙_文字 }]}>{窓の人.lateCount}</Text>

@@ -425,3 +425,30 @@ test('帯の出入り：使い方の案内のあいだは出さない。閉じ�
   assert.equal(次の帯({ ...もと, 出ている: 新, 閉じた: ['a'], 触れていない時間: 0 }), null);
   assert.equal(次の帯({ ...もと, 閉じた: ['z'] }), 新);
 });
+
+test('読めなかったら、10 分を待たずに 30 秒・1 分と間を空けて読み直し、読めたら止める', async (t) => {
+  let 読める = false;
+  const { 印, 読んだ } = 場を作る(t, () => (読める ? 印の体() : new Response('', { status: 503 })));
+  const 済むまで = async () => {
+    for (let 回 = 0; 回 < 20; 回++) await Promise.resolve();
+    await new Promise((解く) => setImmediate(解く));
+  };
+  const やめる = 印.見張りを始める();
+  await 済むまで();
+  assert.equal(読んだ.length, 1);
+  t.mock.timers.tick(30 * 1000);
+  await 済むまで();
+  assert.equal(読んだ.length, 2, '30 秒で読み直す');
+  t.mock.timers.tick(30 * 1000);
+  await 済むまで();
+  assert.equal(読んだ.length, 2, '次は 1 分空ける');
+  読める = true;
+  t.mock.timers.tick(30 * 1000);
+  await 済むまで();
+  assert.equal(読んだ.length, 3);
+  assert.equal(印.印が読めているか(), true);
+  t.mock.timers.tick(4 * 60 * 1000);
+  await 済むまで();
+  assert.equal(読んだ.length, 3, '読めたら、もう読み直さない');
+  やめる();
+});

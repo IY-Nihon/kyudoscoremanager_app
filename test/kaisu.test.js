@@ -246,3 +246,19 @@ test('ポリシー：数える項目・預ける先・消すまでの日数・�
   assert.match(条(18), /^7\. 第4条8の情報は、取得の日から31日を経過した後に消去します。$/m);
   assert.match(字.split('## 制定及び改定の履歴')[1], /第4条に、画面の種類ごとの表示の回数/);
 });
+
+test('まだ印が読めていないときに届いたものは、読めたら 1 回だけ伝える', (t) => {
+  let 知らせる = null;
+  let 外した = 0;
+  t.mock.method(require('../src/shirase'), '購読', (f) => {
+    知らせる = f;
+    return () => 外した++;
+  });
+  const { 回, 送った } = 場を作る(t, { 印: false });
+  回.届いたと伝える('お問い合わせ');
+  assert.deepEqual(送った, []);
+  t.mock.method(require('../src/shirase'), '印が読めているか', () => true);
+  知らせる();
+  assert.deepEqual(送った, [['https://chukei.example/kaisu', { 数: { お問い合わせ: 1 } }]]);
+  assert.equal(外した, 1);
+});

@@ -134,12 +134,19 @@ test('出欠の最終確認：欠席を押しても、行は動かない', async
   await page.getByText('終了・保存', { exact: true }).click();
   const 窓 = page.getByRole('dialog', { name: '出欠の最終確認' });
   await expect(窓).toBeVisible();
-  const 前 = await 窓.innerText();
+  // 見出しの人数だけは、押した印に合わせて変わる
+  const 人数 = async () =>
+    Number(/参加者 (\d+)人/.exec((await 窓.getByText(/^参加者 \d+人$/).textContent()) || '')?.[1]);
+  const 行だけ = async () => (await 窓.innerText()).replace(/(参加者|その他のメンバー) \d+人/g, '$1');
+  const 前 = await 行だけ();
+  const 前の人数 = await 人数();
+  expect(前の人数).toBeGreaterThan(0);
   const 欠席 = 窓.getByText('欠席', { exact: true }).first();
   const 所 = await 欠席.boundingBox();
   await 欠席.click();
   await page.waitForTimeout(300);
-  expect(await 窓.innerText(), '行の並びが変わった').toBe(前);
+  expect(await 行だけ(), '行の並びが変わった').toBe(前);
+  expect(await 人数(), '欠席にしたのに参加者の人数が変わらない').toBe(前の人数 - 1);
   expect((await 欠席.boundingBox()).y).toBe(所.y);
 });
 
@@ -258,4 +265,48 @@ test('記録：射手がいないまま「終了・保存」を押すと、訳�
   await expect(page.getByText('記録を始めましょう', { exact: true })).toBeVisible();
   await page.getByLabel('終了・保存', { exact: true }).click();
   await expect(page.getByText('まだ射手がいません。「人」で追加してください', { exact: true })).toBeVisible();
+});
+
+test('履歴の横並びにも、ゲストと性別の印が出る（縦並び・記録画面と同じ）', async ({ page }) => {
+  await お試しに入る(page, '大学');
+  // 名簿の部員とゲストを 1 人ずつ立てて保存した記録を、店に置く
+  await page.evaluate(() => {
+    for (let i = 0; i < 9999; i++) {
+      let m;
+      try {
+        m = globalThis.__r(i);
+      } catch {
+        break;
+      }
+      const 店 = m && m.useScoreStore;
+      if (!店 || !店.getState) continue;
+      const 元 = 店.getState().sessions;
+      const 人 = 店.getState().members.find((部員) => 部員.gender === '女子' && !部員.status?.match?.(/卒|退/));
+      const 射 = (足す) => ({ marks: Array(8).fill('○'), isSeparator: false, ...足す });
+      店.setState({
+        sessions: [
+          {
+            id: 'yoko-guest',
+            title: '横並びのゲスト',
+            date: Date.now(),
+            shotsPerRound: 8,
+            archers: [
+              射({ id: 'g', name: '見学 花子', isGuest: true, memberId: null }),
+              射({ id: 'm', name: 人.name, memberId: 人.id, gender: '女子' }),
+            ],
+            includeInStats: true,
+          },
+          ...元,
+        ],
+      });
+      break;
+    }
+  });
+  await page.getByRole('tab', { name: '履歴' }).click();
+  await page.getByText('横並びのゲスト', { exact: false }).locator('visible=true').first().click();
+  await expect(page.getByText('記録詳細', { exact: true })).toBeVisible();
+  await page.getByLabel('横に並べる').click();
+  await expect(page.getByLabel('縦に並べる')).toBeVisible();
+  await expect(page.getByText('(ゲスト)', { exact: true }).locator('visible=true')).toHaveCount(1);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/yoko-guest.png` });
 });

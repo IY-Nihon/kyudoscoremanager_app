@@ -1763,10 +1763,10 @@ const RecordScreen = () => {
                               {!射手.isTotalCalculator && 射手.name !== '' ? (
                                 <View
                                   style={{
-                                    marginTop: 2,
-                                    paddingHorizontal: 4,
-                                    paddingVertical: 2,
-                                    borderRadius: 10,
+                                    marginTop: 2 * 倍率,
+                                    paddingHorizontal: 4 * 倍率,
+                                    paddingVertical: 2 * 倍率,
+                                    borderRadius: 10 * 倍率,
                                     backgroundColor:
                                       射手.isGuest ||
                                       !射手.gender ||
