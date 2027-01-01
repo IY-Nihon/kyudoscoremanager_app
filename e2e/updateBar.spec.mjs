@@ -206,9 +206,16 @@ async function 離れる(page) {
   });
 }
 async function 戻る(page) {
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
-    document.dispatchEvent(new Event('visibilitychange'));
+  // 裏に回すとアプリが自分で読み込み直す。その最中に触ると「文脈が消えた」で落ちるので、読み込みが済んでから触り直す
+  const 表にする = () =>
+    page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  await 表にする().catch(async (誤り) => {
+    if (!/context was destroyed|navigation/i.test(String(誤り))) throw 誤り;
+    await page.waitForLoadState('load');
+    await 表にする();
   });
   await page.waitForTimeout(1500);
 }

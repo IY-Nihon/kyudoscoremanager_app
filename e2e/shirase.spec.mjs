@@ -449,6 +449,8 @@ test('全部の団体の、続いているライブも終わらせて止めた�
   test.setTimeout(300_000);
   const { 主, 部員, ます } = await 二台で続ける(browser, 情報);
   部員.場.印 = { 止め: { ライブ: { まで: null, 切る: true } } }; // もう 1 台は、まだ知らないまま
+  // 参加の窓を閉じた直後は、窓のぶんの履歴を片付けている。その最中に読み込み直すと、ブラウザが取り消す
+  await 窓の履歴が消えるまで待つ(部員.page);
   await 部員.page.reload();
   const 閉じる = await Promise.all([主, 部員].map(({ page }) => 残して抜けたのを見る(page, ます)));
   for (const f of 閉じる) await f();
