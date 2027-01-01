@@ -113,3 +113,20 @@ test('端末がいっぱいで書けないとき、前に壊れた控えの写�
   assert.equal(JSON.parse(保存領域.get('archery-score-storage')).state.shotsPerRound, 16);
   assert.ok(!保存領域.has(写し));
 });
+
+test('控えを戻す途中で投げたら、上書きする前に写しを残してから起動を続ける。管理者モードは切る（2027-01-02）', async () => {
+  const { store, 保存領域 } = ストアを用意する();
+  const { 控えを今すぐ書く } = require(店の場所);
+  保存領域.set('archery-score-storage', '{"state":{"sessions":"送れていない記録"}}');
+  store.setState({ isHydrated: false, isAdminMode: true });
+  store.persist.getOptions().onRehydrateStorage()(undefined, new Error('戻せない'));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(store.getState().isHydrated, true, '起動の画面のまま止まる');
+  assert.equal(store.getState().isAdminMode, false);
+  await 控えを今すぐ書く();
+  assert.match(
+    保存領域.get('archery-score-storage.壊れた控え'),
+    /送れていない記録/,
+    '控えを残さずに上書きした'
+  );
+});

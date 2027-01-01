@@ -199,6 +199,18 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__弓道の控え = () => (控えの書き出し.待ち ? JSON.stringify(控えの書き出し.待ち.値) : null);
   globalThis.__弓道の控えを書く = () => 控えの書き出し.今すぐ();
 }
+/**
+ * 端末の控えを別の名前で残す。戻せなかった控えは、このあとの書き出しで上書きされて消えるので、その前に呼ぶ
+ * （まだ雲に送れていない記録が入っていることがある）。置き場が足りず残せなくても、起動は続ける
+ */
+async function 控えの写しを残す(名) {
+  try {
+    const 文 = await 端末の置き場.getItem(名);
+    if (文) await 端末の置き場.setItem(名 + 壊れた控えの印, 文);
+  } catch (誤り) {
+    console.error('[Store] 戻せなかった控えの写しを残せませんでした', 誤り);
+  }
+}
 /** persist に渡す置き場。JSON にするのは書くときだけ（控えの書き出し） */
 const 控えの置き場 = {
   getItem: async (名) => {
@@ -233,7 +245,7 @@ const 控えの置き場 = {
       const 大きさ = Math.round(文.length / 1024);
       console.error('[Store] 端末の控えが壊れていました（' + 大きさ + 'KB）。控えなしで起動します', 誤り);
       不具合を控える('端末の控えが壊れていた', 大きさ + 'KB');
-      await 端末の置き場.setItem(名 + 壊れた控えの印, 文);
+      await 控えの写しを残す(名);
       return null;
     }
   },
@@ -2006,6 +2018,7 @@ module.exports = {
   控えの名,
   ほかのタブ,
   控えの置き場,
+  控えの写しを残す,
   行動を控える,
   ライブの枝,
   団体の枝,

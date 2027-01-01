@@ -56,7 +56,7 @@ function お試しの入口() {
       >
         <Text style={styles.入口の字}>登録せずに試す</Text>
       </Pressable>
-      <Text style={styles.入口の説明}>架空の部で、記録・分析・出欠などの機能を触れます</Text>
+      <Text style={styles.入口の説明}>{'架空の部で、\n記録・分析・出欠などの機能を触れます'}</Text>
       <Modal
         aria-label="どんな部で試しますか"
         visible={開いている}
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   },
   入口のボタン_かざす: { backgroundColor: 'rgba(184,150,90,0.12)' },
   入口の字: { color: 色.金_明るい, fontSize: 17, fontWeight: 'bold' },
-  入口の説明: { color: '#A09880', fontSize: 12.5, marginTop: 8 },
+  入口の説明: { color: '#A09880', fontSize: 12.5, marginTop: 8, textAlign: 'center' },
   幕: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   選ぶ窓: {
     backgroundColor: '#FFFFFF',

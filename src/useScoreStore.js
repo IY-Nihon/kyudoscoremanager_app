@@ -13,6 +13,7 @@ const {
   控えの名,
   ほかのタブ,
   控えの置き場,
+  控えの写しを残す,
   よそのライブにいるか,
   ライブの枝,
   行動の控えを捨てる,
@@ -1897,8 +1898,11 @@ const useScoreStore = zustand.create()(
             console.error(`[Store] Hydration error (after ${かかった時間}ms):`, 誤り);
             // 控えを戻す途中で投げると、起動の画面のまま止まり、便りも届かなかった。知らせて先へ進む（2027-01-02）
             不具合を控える('端末の控えを戻せない', String((誤り && 誤り.message) || 誤り));
-            const 今 = useScoreStore.getState();
-            if (今 && 今.isHydrated === false) useScoreStore.setState({ isHydrated: true });
+            // 進むと次の書き出しで控えが上書きされるので、先に写しを残す。期限の時計を付けられていない管理者モードは切る
+            控えの写しを残す('archery-score-storage').then(() => {
+              if (useScoreStore.getState().isHydrated === false)
+                useScoreStore.setState({ isHydrated: true, isAdminMode: false, 管理者の期限: null });
+            });
           } else if (戻した状態) {
             console.log(`[Store] Hydration finished successfully (Duration: ${かかった時間}ms)`);
             const updates = { isHydrated: true };

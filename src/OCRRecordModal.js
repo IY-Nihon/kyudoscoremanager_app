@@ -1858,8 +1858,11 @@ const OCRRecordModal = ({
 
   // 消した行（新しいものが後ろ）。「元に戻す」で 1 行ずつ元の場所へ戻す（2027-01-02 本人）
   const [消した行, 消した行を置く] = useState([]);
+  const [写真の窓を見せる, 写真の窓を出す] = useState(false);
   React.useEffect(() => {
-    if (step !== 'preview') 消した行を置く([]);
+    if (step === 'preview') return;
+    消した行を置く([]);
+    写真の窓を出す(false);
   }, [step]);
   const removeRecordRow = (rowIdx) => {
     消した行を置く((前) => [...前, { 行: recordRows[rowIdx], 番: rowIdx }]);
@@ -1871,7 +1874,6 @@ const OCRRecordModal = ({
     消した行を置く((前) => 前.slice(0, -1));
     setRecordRows((prev) => [...prev.slice(0, 戻す.番), 戻す.行, ...prev.slice(戻す.番)]);
   };
-  const [写真の窓を見せる, 写真の窓を出す] = useState(false);
   const 写真を見るボタン = images.length ? (
     <TouchableOpacity
       testID="ocr-shashin"

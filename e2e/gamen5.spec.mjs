@@ -77,22 +77,51 @@ test('読み取りの確認：消した行を元の場所へ戻せる。元の�
   await page.getByLabel('拡大', { exact: true }).click();
   await expect.poll(幅).toBeGreaterThan(初め * 1.4);
   const 枠 = page.getByTestId('元の写真の枠');
-  expect(await 枠.evaluate((e) => e.scrollWidth > e.clientWidth), '広げた写真を流せない').toBe(true);
-  // 2 本の指で広げる
-  await 枠.evaluate((e) => {
+  expect(
+    await 枠.evaluate((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight),
+    '広げた写真を流せない'
+  ).toBe(true);
+  await page.getByLabel('縮小', { exact: true }).click();
+  // 1 コマのあいだに何度も広げても、指のあいだにある所は動かない（前は、当てる前の古い位置から数えてずれた）
+  const ずれ = await 枠.evaluate(async (e) => {
+    const 絵 = e.querySelector('img').parentElement;
+    const 所 = e.getBoundingClientRect();
+    const x = 所.left + 所.width * 0.7;
+    const y = 所.top + 所.height / 2;
+    const どこ = () => {
+      const 箱 = 絵.getBoundingClientRect();
+      return [(x - 箱.left) / 箱.width, (y - 箱.top) / 箱.height];
+    };
+    const 待つ = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const 送る = (種, 間) => {
       const 出来事 = new Event(種, { bubbles: true, cancelable: true });
-      出来事.touches = [
-        { clientX: 150 - 間, clientY: 300 },
-        { clientX: 150 + 間, clientY: 300 },
-      ];
-      Object.defineProperty(出来事, 'touches', { value: 出来事.touches });
+      const 指 = [x - 間, x + 間].map((横) => ({ clientX: 横, clientY: y }));
+      Object.defineProperty(出来事, 'touches', { value: 指 });
       e.dispatchEvent(出来事);
     };
-    送る('touchstart', 40);
-    送る('touchmove', 60);
+    送る('touchstart', 20);
+    送る('touchmove', 60); // 3 倍（縦も枠より大きくなる）
+    await 待つ();
+    const 前 = どこ();
+    for (const 間 of [66, 72, 80, 90]) 送る('touchmove', 間);
+    await 待つ();
+    const 後 = どこ();
+    return Math.max(Math.abs(前[0] - 後[0]), Math.abs(前[1] - 後[1]));
   });
-  await expect.poll(幅).toBeGreaterThan(初め * 2.1);
+  expect(ずれ, '広げると、見ている所がずれる').toBeLessThan(0.01);
+  await page.getByLabel('縮小', { exact: true }).click({ clickCount: 1 });
+  await page.getByLabel('閉じる', { exact: true }).last().click();
+  // 横向きでも、開いたときは写真の全体が見える
+  const 元の大きさ = page.viewportSize();
+  await page.setViewportSize({ width: 740, height: 340 });
+  await page.getByTestId('ocr-shashin').click();
+  await expect(絵).toBeVisible();
+  await expect
+    .poll(() => 枠.evaluate((e) => e.scrollHeight <= e.clientHeight + 1), {
+      message: '横向きで写真の下が切れる',
+    })
+    .toBe(true);
+  await page.setViewportSize(元の大きさ);
   await page.goBack();
   await expect(page.getByTestId('元の写真の窓')).toHaveCount(0);
   await expect(page.getByText('記録表に反映する', { exact: true }), '読み取りの窓まで閉じた').toBeVisible();
