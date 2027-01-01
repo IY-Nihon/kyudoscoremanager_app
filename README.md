@@ -113,8 +113,9 @@ Gemini の鍵はアプリの束に入れると誰でも取り出せる。Cloudfl
   所属の証を書く（端末は逆引き表を読めず、証も書けない。個人ID の総当たりを止める。2026-11-04）。個人ID は逆引き表にだけ置き、名簿の文書には置かない
 - 団体の外からは読み書きできないよう、Firestore と Realtime Database の決まり（[firestore.rules](firestore.rules)・[database.rules.json](database.rules.json)）で
   団体の本人か所属を証明した部員に限っている。App Check（[src/setupAppCheck.js](src/setupAppCheck.js)）も入れてある（下の「App Check の強制」）
-- 団体の中の「部員は自分の記録だけ」は、決まりではなく端末で絞っている（記録 1 件に団体全員の射手が並ぶ形のため）。
-  決まりで分けるなら、記録に出た部員の一覧を持たせて問い合わせで絞る形に変える必要がある
+- 団体の中の「部員は自分の記録だけ」は、中継（kyudo-chukei の `POST /jibun`）が本人の分だけに絞って返す
+  （記録 1 件に団体全員の射手が並ぶ形なので、決まりだけでは分けられない）。端末は記録の置き場を直接は読まない。
+  「全員を見る」の役のある部員だけが、決まり（[firestore.rules](firestore.rules)）で直接読める
 
 ### ログインが外れても記録は消さない
 
@@ -690,8 +691,8 @@ npm の名前を付けていない、いざというときの道具です。使�
 npm run ops:expiry-rules
 ```
 
-閲覧用は写しなので、そこへ何を書かれても記録には届きません。写しを汚されると
-他の閲覧者の画面が一時的に乱れますが、次の書き込みで直ります。
+閲覧用は写しです。書けるのは記録する側で入った端末だけで（[database.rules.json](database.rules.json) の `live_view`・
+`live_view_editors`）、閲覧リンクで来た人は書けません。
 
 #### リンクで来た人（来客）に出すもの
 

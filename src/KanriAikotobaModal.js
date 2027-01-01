@@ -18,6 +18,7 @@ const { View, Text, Pressable, Modal, StyleSheet, ActivityIndicator } = require(
 const { 流せる窓 } = require('./NagaseruMado');
 const { 色 } = require('./iro');
 const { IS_WEB } = require('./IS_WEB');
+const { 画面に出せる文 } = require('./ayamariNoBun');
 const 合 = require('./kanriAikotoba');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 
@@ -110,7 +111,8 @@ function KanriAikotobaModal({
     }
     let やめた = false;
     段を置く('聞く');
-    合.様子を聞く(団体, 道具).then((答え) => {
+    const 聞いた答え = 合.様子を聞く(団体, 道具).catch(() => ({ 結果: 'だめ', 文: 'いまは確認できません' }));
+    聞いた答え.then((答え) => {
       if (やめた) return;
       // 個人ログインは前の窓（団体のパスワード）も合言葉を作る道も使わない
       if (答え.結果 === '様子') return 段を置く(答え.合言葉あり ? '入る' : 個人 ? 'まだ無い' : '初めて');
@@ -154,7 +156,14 @@ function KanriAikotobaModal({
   const 本人を確かめる = (次の作り方) =>
     走る(async () => {
       if (!字1) return 誤りを置く('ログインのパスワードを入力してください');
-      const 合った = await ログインのパスワードを確かめる(字1).catch(() => false);
+      let 合った;
+      try {
+        合った = await ログインのパスワードを確かめる(字1);
+      } catch (確かめられない) {
+        return 誤りを置く(
+          画面に出せる文(確かめられない, 'いまは確認できません。少し待ってからお試しください')
+        );
+      }
       if (!合った) return 誤りを置く('ログインのパスワードが正しくありません');
       作り方を置く(次の作り方);
       段へ('新しく');

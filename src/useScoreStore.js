@@ -1053,6 +1053,16 @@ const useScoreStore = zustand.create()(
             return true;
           } catch (誤り) {
             console.error('[Store] verifyGroupPassword error:', 誤り);
+            // パスワード違いのほか（電波・続けて間違えた）は、違うと言わずにわけを出す
+            const 符号 = String((誤り && 誤り.code) || '');
+            if (符号.includes('network-request-failed'))
+              throw new Error('確認できませんでした。電波の良い場所でもう一度お試しください', {
+                cause: 誤り,
+              });
+            if (符号.includes('too-many-requests'))
+              throw new Error('続けて間違えたため、少しのあいだ確認できません。時間を置いてお試しください', {
+                cause: 誤り,
+              });
             return false;
           }
         },
@@ -1883,8 +1893,13 @@ const useScoreStore = zustand.create()(
         const 始めた時刻 = Date.now();
         return (戻した状態, 誤り) => {
           const かかった時間 = Date.now() - 始めた時刻;
-          if (誤り) console.error(`[Store] Hydration error (after ${かかった時間}ms):`, 誤り);
-          else if (戻した状態) {
+          if (誤り) {
+            console.error(`[Store] Hydration error (after ${かかった時間}ms):`, 誤り);
+            // 控えを戻す途中で投げると、起動の画面のまま止まり、便りも届かなかった。知らせて先へ進む（2027-01-02）
+            不具合を控える('端末の控えを戻せない', String((誤り && 誤り.message) || 誤り));
+            const 今 = useScoreStore.getState();
+            if (今 && 今.isHydrated === false) useScoreStore.setState({ isHydrated: true });
+          } else if (戻した状態) {
             console.log(`[Store] Hydration finished successfully (Duration: ${かかった時間}ms)`);
             const updates = { isHydrated: true };
             if (戻した状態.sessions) {

@@ -28,10 +28,11 @@ function 誤りの文(誤り, 種類) {
   const 符号 = String((誤り && 誤り.code) || '');
   if (/invalid-action-code|expired-action-code/.test(符号)) {
     const どこから = {
-      verifyEmail: 'もう一度押したリンクなら、確認はもう済んでいます。アプリで「確認した」を押してください。通らないときは「確認メールを送る」から送り直してください。',
+      verifyEmail:
+        'もう一度押したリンクなら、確認はもう済んでいます。アプリで「確認した」を押してください。通らないときは「確認メールを送る」から送り直してください。',
       resetPassword: 'ログインの画面の「パスワードを忘れた」から、もう一度送ってください。',
       verifyAndChangeEmail: 'ログインの画面の「メールアドレスを忘れた」から、もう一度送ってください。',
-      recoverEmail: 'お困りのときは、ホームページのお問い合わせから運営にご連絡ください。',
+      recoverEmail: 'お困りのときは、運営者（kyudoteamscorenote.dev@gmail.com）へご連絡ください。',
     }[種類];
     return `期限が切れたか、もう使われたリンクです。${どこから || ''}`;
   }
@@ -41,6 +42,12 @@ function 誤りの文(誤り, 種類) {
   if (符号.includes('user-not-found')) return 'このアカウントはもうありません。';
   return 'うまくいきませんでした。時間を置いてもう一度お試しください。';
 }
+
+/** リンクが使えない（期限切れ・使用済み・口座が無い・止められている）のか。ほか（電波・混み合い）は、同じリンクでやり直せる */
+const リンクが使えないか = (誤り) =>
+  /invalid-action-code|expired-action-code|user-disabled|user-not-found/.test(
+    String((誤り && 誤り.code) || '')
+  );
 
 const 見出し = {
   verifyEmail: ['メールアドレスを確認しています', 'メールアドレスを確認しました'],
@@ -52,7 +59,7 @@ const 見出し = {
 const MailLinkScreen = ({ リンク, 閉じる }) => {
   const { 種類, 符号 } = リンク;
   const { auth, FirebaseAuth } = require('./db').雲の道具();
-  const [段, 段を置く] = React.useState('読む'); // 読む → 入力（再設定だけ）→ 済み／だめ
+  const [段, 段を置く] = React.useState('読む'); // 読む → 入力（再設定だけ）→ 済み／だめ／つまずいた（やり直せる）
   const [宛先, 宛先を置く] = React.useState('');
   const [前の宛先, 前の宛先を置く] = React.useState('');
   const [難点, 難点を置く] = React.useState('');
@@ -60,12 +67,14 @@ const MailLinkScreen = ({ リンク, 閉じる }) => {
   const [作業中, 作業中を置く] = React.useState(false);
   const [知らせ, 知らせを置く] = React.useState('');
 
+  const [回, 回を置く] = React.useState(0);
+
   React.useEffect(() => {
     let 生きている = true;
     const だめ = (誤り) => {
       if (!生きている) return;
       難点を置く(誤りの文(誤り, 種類));
-      段を置く('だめ');
+      段を置く(リンクが使えないか(誤り) ? 'だめ' : 'つまずいた');
     };
     (async () => {
       try {
@@ -94,7 +103,7 @@ const MailLinkScreen = ({ リンク, 閉じる }) => {
     return () => {
       生きている = false;
     };
-  }, []);
+  }, [回]);
 
   const 変える = async () => {
     if (作業中) return;
@@ -133,7 +142,9 @@ const MailLinkScreen = ({ リンク, 閉じる }) => {
   const 題 =
     段 === 'だめ'
       ? 'このリンクは使えません'
-      : (見出し[種類] || ['', ''])[段 === '済み' ? 1 : 0];
+      : 段 === 'つまずいた'
+        ? '確認できませんでした'
+        : (見出し[種類] || ['', ''])[段 === '済み' ? 1 : 0];
 
   return (
     <ScrollView style={styles.流し} contentContainerStyle={styles.流しの中}>
@@ -167,19 +178,25 @@ const MailLinkScreen = ({ リンク, 閉じる }) => {
           </Text>
         ) : null}
         {段 === '済み' && 種類 === 'resetPassword' ? (
-          <Text style={styles.説明}>団体ID（または登録メールアドレス）と新しいパスワードでログインしてください。</Text>
+          <Text style={styles.説明}>
+            団体ID（または登録メールアドレス）と新しいパスワードでログインしてください。
+          </Text>
         ) : null}
         {段 === '済み' && 種類 === 'verifyAndChangeEmail' ? (
           <Text style={styles.説明}>
             {`登録メールアドレスを ${宛先 || '新しいアドレス'} に変えました。`}
-            {'次から、お知らせやパスワードの決め直しのメールはこのアドレスに届きます。メールアドレスでログインするときも、このアドレスです。団体IDとパスワードは変わりません。'}
+            {
+              '次から、お知らせやパスワードの決め直しのメールはこのアドレスに届きます。メールアドレスでログインするときも、このアドレスです。団体IDとパスワードは変わりません。'
+            }
           </Text>
         ) : null}
         {段 === '済み' && 種類 === 'recoverEmail' ? (
           <>
             <Text style={styles.説明}>
               {`登録メールアドレスを ${宛先 || '前のアドレス'} に戻しました。`}
-              {'自分で変えた覚えがない場合は、パスワードを知られているかもしれません。パスワードも決め直してください。'}
+              {
+                '自分で変えた覚えがない場合は、パスワードを知られているかもしれません。パスワードも決め直してください。'
+              }
             </Text>
           </>
         ) : null}
@@ -194,7 +211,11 @@ const MailLinkScreen = ({ リンク, 閉じる }) => {
             onPress={変える}
             disabled={作業中}
           >
-            {作業中 ? <ActivityIndicator color={色.白} /> : <Text style={styles.ボタンの字}>パスワードを変える</Text>}
+            {作業中 ? (
+              <ActivityIndicator color={色.白} />
+            ) : (
+              <Text style={styles.ボタンの字}>パスワードを変える</Text>
+            )}
           </Pressable>
         ) : null}
         {段 === '済み' && 種類 === 'recoverEmail' && !知らせ ? (
@@ -205,6 +226,20 @@ const MailLinkScreen = ({ リンク, 閉じる }) => {
             disabled={作業中}
           >
             <Text style={styles.ボタンの字}>パスワードの決め直しのメールを送る</Text>
+          </Pressable>
+        ) : null}
+        {/* 電波が切れただけのときに「使えません」と出し、リンクを捨てるボタンしか無かった（2027-01-02） */}
+        {段 === 'つまずいた' ? (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.ボタン}
+            onPress={() => {
+              難点を置く('');
+              段を置く('読む');
+              回を置く((前) => 前 + 1);
+            }}
+          >
+            <Text style={styles.ボタンの字}>もう一度試す</Text>
           </Pressable>
         ) : null}
         {段 === '済み' || 段 === 'だめ' ? (
@@ -245,7 +280,13 @@ const styles = StyleSheet.create({
   知らせ: { fontSize: 14, color: 色.青, lineHeight: 20, marginTop: 8 },
   難点: { fontSize: 14, color: 色.赤, lineHeight: 20, marginTop: 8 },
   注: { fontSize: 12, color: 色.灰, lineHeight: 18, marginTop: 12 },
-  ボタン: { backgroundColor: 色.青, borderRadius: 10, paddingVertical: 13, alignItems: 'center', marginTop: 14 },
+  ボタン: {
+    backgroundColor: 色.青,
+    borderRadius: 10,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginTop: 14,
+  },
   二番目: { backgroundColor: 色.白, borderWidth: 1.5, borderColor: 色.青 },
   作業中: { opacity: 0.5 },
   ボタンの字: { color: 色.白, fontSize: 16, fontWeight: 'bold' },

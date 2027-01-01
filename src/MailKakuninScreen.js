@@ -17,6 +17,8 @@ const { Pressable, ScrollView, Text, View, StyleSheet } = require('./rn');
 const { useScoreStore } = require('./useScoreStore');
 const 確 = require('./mailKakunin');
 
+const 便りに残す = (名, 誤り) =>
+  require('./storeShared').不具合を控える(名, String((誤り && (誤り.code || 誤り.message)) || 誤り));
 const 道具を取る = () => require('./db').雲の道具();
 const 入り直しを下ろす = { 入り直しが要る: false, 入り直しをあとに: false, 再ログインの案内: null };
 
@@ -59,7 +61,9 @@ const MailKakuninScreen = ({ 様子, 閉じる }) => {
           難点を置く('まだ確認が済んでいません。メールのリンクを押してから、もう一度押してください。');
           return;
         }
-        await 確.帳面に確認済みを書く(道具, 状.activeGroupId).catch(() => {});
+        // 書けないと部員が入れないままになる。1 回だけやり直し、だめなら次に開いたとき（App.js）にまた書く
+        const 書く = () => 確.帳面に確認済みを書く(道具, 状.activeGroupId);
+        await 書く().catch(() => 書く().catch((誤り) => 便りに残す('確認済みを書けない', 誤り)));
         // 確認の画面のあいだに決まりに断られて立った「入り直しが要る」も下ろす（ログインは今確かめた）。
         // 残すと、確認を済ませた直後に「ログインの有効期限が切れました」が出た
         useScoreStore.setState({ メールの確認: '済み', ...入り直しを下ろす });

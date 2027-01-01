@@ -91,6 +91,23 @@ function URLから招待を取る(URL文字列) {
   return null;
 }
 
+/** 招待リンクのつもりで開かれたか（中身が途中で切れていて読めないときに、知らせを出すため） */
+function 招待のつもりか(URL文字列) {
+  const 文 = String(URL文字列 || '');
+  const 場所 = 文.indexOf('#');
+  if (場所 < 0) return false;
+  return 文
+    .slice(場所 + 1)
+    .split('&')
+    .some((組) => {
+      try {
+        return decodeURIComponent(組.split('=')[0]) === '招待';
+      } catch {
+        return false;
+      }
+    });
+}
+
 /** 逆引き表の文書が招待のものか（個人ID の文書と見分ける） */
 const 招待の文書か = (中身) => !!(中身 && 中身.招待 === true);
 
@@ -260,6 +277,7 @@ module.exports = {
   合言葉を作る,
   招待リンクを作る,
   URLから招待を取る,
+  招待のつもりか,
   招待の文書か,
   招待の期限,
   招待の期限の日数,

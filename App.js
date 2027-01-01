@@ -28,7 +28,7 @@ import { 見張りを始める, 溜まりを流す, 行動を残す } from './sr
 import { 来客の窓 } from './src/LiveShareModal';
 import { 招待の窓 } from './src/InviteModal';
 import { 入り直しの窓 } from './src/ReloginModal';
-import { URLから招待を取る } from './src/memberInvite';
+import { URLから招待を取る, 招待のつもりか } from './src/memberInvite';
 import { UpdateBar } from './src/UpdateBar';
 import { お知らせの帯 } from './src/ShiraseObi';
 import { URLから荷を取る } from './src/liveShare';
@@ -164,6 +164,14 @@ export default function App() {
         // 読めなければ、招待リンクでは来ていない扱いにする
       }
       if (控え && 控え.団体 && 控え.合言葉) 招待を置く(控え);
+      else if (招待のつもりか(String(window.location.href || ''))) {
+        // 途中で切れたリンク。黙ってふつうの画面を出していた（2027-01-02）。住所に残すと、読み込み直すたびに出る
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        require('./src/rn').Alert.alert(
+          '招待リンクを読めませんでした',
+          'リンクが途中で切れているようです。団体の担当者に、もう一度リンクを送ってもらってください。'
+        );
+      }
     } catch (e) {
       console.warn('[App] 招待リンクを読めませんでした', e);
     }

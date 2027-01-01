@@ -37,6 +37,7 @@ const Icons = require('./ionicons-only');
 const ReactNativeSafeAreaContext = require('react-native-safe-area-context');
 // 書き出しの窓（期間・形・絞り込み・CSV と Excel）は別のファイル（2026-10-05）
 const { データの書き出し窓 } = require('./SettingsExport');
+const { 打ち終えて書く欄 } = require('./UchioeteKakuRan');
 // お問い合わせの窓も別のファイル（2026-10-05）
 const { 問い合わせの窓 } = require('./SettingsInquiry');
 // 紹介への掲載（札で一度聞いた団体にだけ出す。2026-10-09）
@@ -74,6 +75,7 @@ const SettingsScreen = ({ navigation } = {}) => {
     lastSyncTime,
     isNetworkOnline = true,
     activeGroupId,
+    publicGroupId,
     activeGroupName,
     updateGroupName,
     activeRole,
@@ -118,6 +120,7 @@ const SettingsScreen = ({ navigation } = {}) => {
     'lastSyncTime',
     'isNetworkOnline',
     'activeGroupId',
+    'publicGroupId',
     'activeGroupName',
     'updateGroupName',
     'activeRole',
@@ -411,7 +414,7 @@ const SettingsScreen = ({ navigation } = {}) => {
                     <Text style={styles.itemText}>団体ID / 団体名</Text>
                   </View>
                   <Text style={[styles.timestamp, styles.timestampStack]}>
-                    {activeGroupId || '---'}
+                    {publicGroupId || activeGroupId || '---'}
                     {' / '}
                     {activeGroupName || '未設定'}
                   </Text>
@@ -892,12 +895,15 @@ const SettingsScreen = ({ navigation } = {}) => {
                         />
                         <Text style={styles.itemText}>団体名</Text>
                       </View>
-                      <TextInput
+                      <打ち終えて書く欄
                         aria-label="団体名"
                         style={styles.filterInput}
                         placeholder="団体名を入力"
-                        value={activeGroupName || ''}
-                        onChangeText={updateGroupName}
+                        値={activeGroupName || ''}
+                        書く={(文) => {
+                          const 名 = 文.trim();
+                          if (名) updateGroupName(名);
+                        }}
                       />
                     </View>
                     <Pressable
@@ -990,19 +996,13 @@ const SettingsScreen = ({ navigation } = {}) => {
                           </View>
                         </View>
                         <View style={styles.stepperContainer}>
-                          <TextInput
+                          <打ち終えて書く欄
                             aria-label="新入生の期"
                             style={[styles.stepperValue, { width: 40, textAlign: 'center', padding: 0 }]}
-                            value={String(currentFreshmanTerm)}
-                            onChangeText={(文) => {
-                              const 数 = parseInt(数字だけ(文));
-                              if (isNaN(数)) {
-                                if (文 === '') {
-                                  updateCurrentFreshmanTerm(0);
-                                }
-                              } else {
-                                updateCurrentFreshmanTerm(数);
-                              }
+                            値={String(currentFreshmanTerm)}
+                            書く={(文) => {
+                              const 数 = parseInt(数字だけ(文), 10);
+                              if (数 >= 1) updateCurrentFreshmanTerm(数);
                             }}
                             keyboardType="number-pad"
                           />

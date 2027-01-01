@@ -139,21 +139,25 @@ const 招待リンクの欄 = ({ 団体, 部員 }) => {
   const [知らせ, 知らせを置く] = React.useState(null);
   // 知らせが作れなかった知らせか（赤い字にする）
   const [難ありか, 難ありかを置く] = React.useState(false);
+  // 今の招待を読めなかったか。「まだ無い」と取り違えて新しく作ると、配ってあるリンクが使えなくなる（2027-01-02）
+  const [読めない, 読めないを置く] = React.useState(false);
+  const [回, 回を置く] = React.useState(0);
   const memberId = 部員 && 部員.id;
   // リンクには人が打つ団体ID（公開の帳面の番号）を載せる
   const 団体ID = useScoreStore((状態) => 状態.publicGroupId) || 団体;
   React.useEffect(() => {
     let 生きている = true;
     招待を置く(undefined);
+    読めないを置く(false);
     知らせを置く(null);
     if (!団体 || !memberId) return undefined;
     招.何度か送る(() => 招.招待を探す(道具を取る(), 団体, memberId))
       .then((x) => 生きている && 招待を置く(x))
-      .catch(() => 生きている && 招待を置く(null));
+      .catch(() => 生きている && 読めないを置く(true));
     return () => {
       生きている = false;
     };
-  }, [団体, memberId]);
+  }, [団体, memberId, 回]);
   if (!団体 || !memberId) return null;
   const 切れている = !!招待 && !(招待.期限 > Date.now());
   const リンク = 招待 && !切れている ? 招.招待リンクを作る(配り元(), 団体ID, 招待.合言葉) : null;
@@ -231,7 +235,16 @@ const 招待リンクの欄 = ({ 団体, 部員 }) => {
         このリンクを本人に送ると、団体IDと個人IDを打たずに、このメンバーとして入れます。作ってから
         {招.招待の期限の日数}日間使えます。本人以外に送らないでください。
       </Text>
-      {招待 === undefined ? (
+      {読めない ? (
+        <>
+          <Text style={[styles.知らせ, styles.難の知らせ]}>
+            今の招待リンクを確認できませんでした。電波のよい所で、もう一度お試しください。
+          </Text>
+          <Pressable style={styles.ボタン} onPress={() => 回を置く((前) => 前 + 1)}>
+            <Text style={styles.ボタンの字}>もう一度確認する</Text>
+          </Pressable>
+        </>
+      ) : 招待 === undefined ? (
         <Text style={styles.欄の説明}>確認しています…</Text>
       ) : リンク ? (
         <>

@@ -2,7 +2,17 @@
 
 const { 色 } = require('./iro.js');
 const React = require('react');
-const { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, Pressable, ScrollView } = require('./rn');
+const {
+  Alert,
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TextInput,
+  TouchableOpacity,
+  Pressable,
+  ScrollView,
+} = require('./rn');
 const { 伏せ字の欄 } = require('./FuseJiNoRan');
 const { useScoreStore } = require('./useScoreStore');
 const 共 = require('./liveShare');
@@ -356,6 +366,16 @@ const 来客の窓 = ({ 荷, onClose }) => {
     (手元の射手 || []).some(
       (射手) => 射手 && !射手.isSeparator && !射手.isTotalCalculator && (射手.marks || []).some(Boolean)
     );
+  // 途中で切れた・字が化けたリンク。黙って閉じず、知らせてリンクの控えも消す（2027-01-02）
+  const 読めない = !!荷 && !中身;
+  React.useEffect(() => {
+    if (!読めない) return;
+    Alert.alert(
+      '共有リンクを読めませんでした',
+      'リンクが途中で切れているようです。共有した人に、もう一度リンクを送ってもらってください。'
+    );
+    onClose();
+  }, [読めない]);
   if (!中身) return null;
   const 入る = async () => {
     if (走っている.current) return;

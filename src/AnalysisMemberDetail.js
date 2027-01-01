@@ -98,6 +98,11 @@ const 部員の詳細の窓 = ({
     () => (詳細の部員 ? 推移を数える(詳細の部員.id) : []),
     [詳細の部員, 推移を数える]
   );
+  // 比べる相手の推移。描くたびに数えると、ひな型の名前を 1 字打つたびに全部の記録を人数分たどる（2027-01-02）
+  const 比較の推移 = React.useMemo(
+    () => compareMembers.map((相手) => ({ id: 相手.id, name: 相手.name, data: 推移を数える(相手.id) })),
+    [compareMembers, 推移を数える]
+  );
   const CompareGraph = ({
     baseData,
     baseName,
@@ -756,11 +761,7 @@ const 部員の詳細の窓 = ({
                   {CompareGraph({
                     baseData: 詳細の推移,
                     baseName: 詳細の部員.name,
-                    compareTargets: compareMembers.map((相手) => ({
-                      id: 相手.id,
-                      name: 相手.name,
-                      data: 推移を数える(相手.id),
-                    })),
+                    compareTargets: 比較の推移,
                     selectedLabel: selectedModalTrendLabel,
                     onSelectLabel: setSelectedModalTrendLabel,
                     拡大: 推移を拡大,
