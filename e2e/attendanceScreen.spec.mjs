@@ -19,8 +19,8 @@ test('出欠画面：出席率の一覧と練習日設定が出る', async ({ pa
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await page.getByText('出欠', { exact: true }).first().click();
-  // 出席率の一覧（○○.○%）が部員の数だけ出る
-  const 率 = page.getByText(/^\d+\.\d%$/);
+  // 出席率の一覧（○○.○%）が部員の数だけ出る。月の初めで、数える練習日がまだ無ければ「—」（2027-01-02 本人）
+  const 率 = page.getByText(/^(\d+\.\d%|—)$/);
   await expect(率.first()).toBeVisible({ timeout: 30_000 });
   expect(await 率.count()).toBeGreaterThan(0);
   // 練習日設定に切り替わる
