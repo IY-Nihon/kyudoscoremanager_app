@@ -415,3 +415,35 @@ test('枝ごと片付いたライブに、圏外だった端末の送りが届�
   assert.equal(参.store.getState().archers.length, 2, '手元の記録表は残す');
   assert.equal(参.store.getState().archers[0].marks[0], '○');
 });
+
+// 圏外の端末が付けているあいだに、ほかの端末が保存したとき（2027-01-02 本人「記録表を残して知らせる」）
+test('保存されて終わったとき：届いていない ○× があれば、記録表を残して抜ける。無ければ、いつもどおり片付ける', async () => {
+  for (const 付ける of [true, false]) {
+    const 主 = 端末(null, [射手()]);
+    await 主.store.getState().startLiveSync(ライブ名);
+    const 参 = 圏外にできる端末(主.ライブ);
+    参.store.getState().joinLiveSync(ライブ名);
+    await 待つ(10);
+    参.圏外にする();
+    if (付ける) 参.store.getState().toggleMark('a1', 1);
+    await 主.store.getState().saveSession('朝', '', true, [], {});
+    参.つなぐ();
+    await 待つ(20);
+    assert.equal(参.store.getState().isLiveActive, false);
+    assert.deepEqual(印たち(参.store), 付ける ? [',○,,'] : []);
+  }
+});
+
+test('戻る：届く前に閉じた ○× があるのに保存されて終わっていたら、記録表を残す', async () => {
+  const { 主, 参 } = await 閉じる前();
+  主.ライブ.状態.オフライン = true;
+  参.store.getState().toggleMark('a1', 0);
+  await 待つ(10);
+  const 開 = 開き直す(主.ライブ, 参.store);
+  主.ライブ.状態.オフライン = false;
+  await 主.store.getState().saveSession('朝', '', true, [], {});
+  await 待つ(20);
+  assert.equal(await 開.store.getState().ライブに戻る(), '終わっていた');
+  assert.deepEqual(印たち(開.store), ['○,,,', ',,,']);
+  assert.equal(開.store.getState().ライブの続き, null);
+});

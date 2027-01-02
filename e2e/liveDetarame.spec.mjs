@@ -106,7 +106,9 @@ for (let 種 = 初め; 種 <= 終わり; 種++)
           見つけた.push(`${番 ? '乙' : '甲'} 例外 ${誤り.stack || 誤り}`);
         });
         頁.on('console', (文) => {
-          if (文.type() === 'error' && /Store|permission|ライブ/i.test(文.text()))
+          // 抜けたあとに回線が切れた手は、送り直さない（storeShared の 切れても送り直す）
+          if (/場所取りに失敗: Error: disconnect/.test(文.text())) return;
+          if (文.type() === 'error' && /\[Store\]|permission|ライブ/i.test(文.text()))
             見つけた.push(`${番 ? '乙' : '甲'} console ${文.text().split('\n')[0].slice(0, 200)}`);
         });
         一台.線 = await 遅い線(頁, 乱);

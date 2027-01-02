@@ -411,6 +411,11 @@ test('ライブ：圏外の端末が人を足しているあいだに保存さ�
   await 甲.waitForTimeout(3000); // 保存した端末の片付け
   線.放す();
   await expect(乙.getByText(/ライブ中/), '終わったライブに残っている').toHaveCount(0, { timeout: 30_000 });
+  // 届かなかった ○× は保存した記録に入っていないので、記録表を残して知らせる
+  await expect(乙.getByText('ほかの端末で保存されました', { exact: true })).toBeVisible();
+  await 乙.getByText('OK', { exact: true }).last().click();
+  await expect(一射目(乙)).toHaveCount(3);
+  await expect(一射目(乙).first()).toHaveText('○');
   await 甲.waitForTimeout(5000);
   await 甲.getByText('ライブ', { exact: true }).first().click();
   await 甲.getByText('ライブ記録に参加', { exact: true }).click();
