@@ -100,7 +100,11 @@ for (let 種 = 初め; 種 <= 終わり; 種++)
         });
         const 頁 = await 場.newPage();
         const 一台 = { 番, 乱, 場, 頁, 手たち: [], 入れた: new Map() };
-        頁.on('pageerror', (誤り) => 見つけた.push(`${番 ? '乙' : '甲'} 例外 ${誤り.stack || 誤り}`));
+        頁.on('pageerror', (誤り) => {
+          // iPhone（WebKit）は、読み込み直しで取り消した通信も誤りとして出す
+          if (/due to access control checks/.test(String(誤り))) return;
+          見つけた.push(`${番 ? '乙' : '甲'} 例外 ${誤り.stack || 誤り}`);
+        });
         頁.on('console', (文) => {
           if (文.type() === 'error' && /Store|permission|ライブ/i.test(文.text()))
             見つけた.push(`${番 ? '乙' : '甲'} console ${文.text().split('\n')[0].slice(0, 200)}`);
