@@ -3,6 +3,7 @@
  * Playwright を流し、終わったら中継の代わりを止める
  */
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 // 途中で落ちたら、わけを書いて立て直す（12/31：黙って消え、中継に聞く検査だけが 18 件続けて落ちた）
 let 中継;
@@ -36,6 +37,42 @@ for (const [道, 頭] of [
   await fetch(`${倉}/${道}`, { headers: 頭, signal: AbortSignal.timeout(30000) })
     .then((r) => r.text())
     .catch((e) => console.log('[emu-run] 温めの問い合わせに返事が無い：', 道, e.name));
+// 中身の控えなし（EMU_KARA=1）のとき：検査の団体を作るときに写す元（e2e/emu-dantai.mjs の 100005）だけを、作り物で置く
+if (process.env.EMU_KARA === '1') {
+  const { 同意の記録 } = createRequire(import.meta.url)('../src/legalDocs.js');
+  const 字 = (stringValue) => ({ stringValue });
+  const 今 = { timestampValue: new Date().toISOString() };
+  const 年度 = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0);
+  const 同意 = Object.entries(同意の記録()).map(([鍵, 値]) => [鍵, typeof 値 === 'string' ? 字(値) : 今]);
+  for (const [道, fields] of [
+    [
+      'group_accounts/100005',
+      { id: 字('100005'), email: 字('hinagata@example.com'), verified: { booleanValue: true } },
+    ],
+    [
+      'group_accounts/100005/private/consent',
+      { name: 字('検査の部'), createdAt: 今, ...Object.fromEntries(同意) },
+    ],
+    ['groups/100005', { groupName: 字('検査の部') }],
+    [
+      'groups/100005/config/app_settings',
+      {
+        autoPromotionEnabled: { booleanValue: false },
+        promotionCheck: { booleanValue: true },
+        useTerm: { booleanValue: false },
+        lastPromotionYear: { integerValue: String(年度) },
+        lastModified: 今,
+      },
+    ],
+  ]) {
+    const 置いた = await fetch(`${倉}/${道}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields }),
+    });
+    if (!置いた.ok) throw new Error(`ひな形の ${道} を置けない（${置いた.status}）`);
+  }
+}
 const 結果 = await new Promise((解く) =>
   spawn('npx', ['playwright', 'test', ...process.argv.slice(2)], {
     stdio: 'inherit',

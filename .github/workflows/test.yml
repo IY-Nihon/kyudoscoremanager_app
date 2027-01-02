@@ -1,10 +1,12 @@
 # 検査の関門（2026-10-05）：push と pull request のたびに、型・lint・単体テストを流す。
 # 落ちたら GitHub に赤い印が付き、壊れた変更にすぐ気づける。配信（Firebase Hosting）は手元から出すので、
-# ここで配信を止めることはしない。E2E（playwright）は時間がかかり、検証環境のログインも要るので、ここでは流さない。
+# ここで配信を止めることはしない。検証環境へつなぐ E2E（e2e.yml）は枠があるので、ここでは流さない。
 #   npm test     … 型（tsc）・未定義の名前（eslint.undef.mjs）・単体テスト（node:test）
 #   npm run lint … src・App.js・e2e・道具（scripts）・検査（test）の lint。警告は通し、エラーだけで落とす（2026-10-24 から警告も 0）
 #   決まり       … firestore.rules・database.rules.json を模擬環境（Firebase の emulator）で確かめる（test/emu。2026-11-04）。
 #                  本物の企画には触らない（demo- の企画は模擬環境だけで動く）
+#   画面         … 団体を自分で作る E2E とお試しの E2E を、中身の空の模擬環境で流す（雲にも中継にもつながない。Secrets も使わない。
+#                  2027-01-02）。控えの団体（e2e/.emu-data）が要る検査は、手元の npm run e2e:emu と e2e.yml で流す
 name: 検査
 on:
   push:
@@ -61,11 +63,82 @@ jobs:
         run: |
           {
             echo EXPO_PUBLIC_FIREBASE_PROJECT_ID=kyudoscoremanager-stg
-            for n in API_KEY AUTH_DOMAIN DATABASE_URL STORAGE_BUCKET MESSAGING_SENDER_ID APP_ID; do
+            for n in API_KEY AUTH_DOMAIN STORAGE_BUCKET MESSAGING_SENDER_ID APP_ID; do
               echo "EXPO_PUBLIC_FIREBASE_$n=tsukurimono"
             done
+            echo EXPO_PUBLIC_FIREBASE_DATABASE_URL=https://kyudoscoremanager-stg-default-rtdb.firebaseio.com
           } > .env.development.local
           node scripts/build-stg.mjs --emu
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-emu
+          path: |
+            dist-emu
+            .env.development.local
+          include-hidden-files: true
+          retention-days: 1
+
+  gamen:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      # 版は package.json の playwright とそろえる（e2e.yml と同じ）
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      EMU_KARA: 1
+      PW_WORKERS: 2
+      # 模擬環境の中で作る団体の試しの合言葉（作り物。どこの口座のものでもない）
+      STG_TEST_PASSWORD: kara-no-kensa-1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npm i -g firebase-tools@15.16.0 --no-audit --no-fund
+      - uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-gamen-15.16.0-${{ runner.os }}
+      - uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        id: jitai
+        with:
+          path: /usr/share/fonts/noto-cjk
+          key: noto-cjk-Sans2.004
+      - name: 日本語の字体
+        if: steps.jitai.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: |
+          mkdir -p /usr/share/fonts/noto-cjk
+          for w in Regular Bold; do
+            curl -fsSL --retry 3 -o /usr/share/fonts/noto-cjk/NotoSansCJKjp-$w.otf \
+              https://github.com/notofonts/noto-cjk/raw/Sans2.004/Sans/OTF/Japanese/NotoSansCJKjp-$w.otf
+          done
+      - run: fc-cache -f
+      # 部員のログインなどは、中継の本物の手を使う（scripts/emu-chukei.mjs）。同じ名前の枝があればそれ、無ければ既定の枝
+      - name: 中継の倉庫
+        env:
+          EDA: ${{ github.head_ref || github.ref_name }}
+        run: |
+          git clone -q --depth 1 --branch "$EDA" https://github.com/IY-Nihon/kyudo-chukei.git ../chukei ||
+            git clone -q --depth 1 https://github.com/IY-Nihon/kyudo-chukei.git ../chukei
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist-emu
+      - name: 検査（${{ matrix.shard }}/3）
+        run: npm run e2e:emu -- $(node scripts/kara-no-kensa.mjs) --project=スマホ --no-deps --shard=${{ matrix.shard }}/3
 
   rules:
     runs-on: ubuntu-latest
