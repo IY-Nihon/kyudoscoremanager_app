@@ -93,7 +93,13 @@ jobs:
           name: dist-stg-e2e
           path: dist-stg-e2e
       # apt は Azure の写しが遅く、10/22 は 2 回とも数台が詰まった。字体は GitHub から直接取る
+      - uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        id: jitai
+        with:
+          path: /usr/share/fonts/noto-cjk
+          key: noto-cjk-Sans2.004
       - name: 日本語の字体
+        if: steps.jitai.outputs.cache-hit != 'true'
         timeout-minutes: 3
         run: |
           mkdir -p /usr/share/fonts/noto-cjk
@@ -101,7 +107,7 @@ jobs:
             curl -fsSL --retry 3 -o /usr/share/fonts/noto-cjk/NotoSansCJKjp-$w.otf \
               https://github.com/notofonts/noto-cjk/raw/Sans2.004/Sans/OTF/Japanese/NotoSansCJKjp-$w.otf
           done
-          fc-cache -f
+      - run: fc-cache -f
       # 検査の一部（scripts/fb-rest.mjs）は .env.development.local から検証環境の接続先を読む
       - name: 検証環境の接続先
         env:

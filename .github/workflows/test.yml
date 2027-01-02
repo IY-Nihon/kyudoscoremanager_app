@@ -35,6 +35,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # 束に入る部品・書き出しに使う部品に、重大な穴が見つかったら止める（直し方は npm audit fix。束が変わるかは書き出して比べる）
+      - name: 部品の重大な穴
+        run: npm audit --omit=dev --audit-level=critical
       - name: 型・未定義の名前・単体テスト
         run: npm test
       - name: lint
@@ -79,5 +82,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # 模擬環境の本体と CLI は控えておく（毎回取りに行くと、向こうが混んだ日に落ちる）。版を上げたら鍵も変わる
+      - uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        with:
+          path: |
+            ~/.cache/firebase/emulators
+            ~/.npm
+          key: firebase-15.16.0-${{ runner.os }}
       - name: 決まり（模擬環境）
         run: npx --yes firebase-tools@15.16.0 emulators:exec --only firestore,database --project demo-kyudo "node --test test/emu/*.test.mjs"
