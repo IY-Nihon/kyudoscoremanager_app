@@ -35,7 +35,7 @@ const 射手 = (o) =>
   );
 
 function 端末(既存のライブ, 射手たち) {
-  const { store, ライブ } = ストアを用意する(undefined, 既存のライブ);
+  const { store, ライブ, 知らせ } = ストアを用意する(undefined, 既存のライブ);
   store.setState({
     activeGroupId: 団体,
     // ライブは合言葉の枝に置く。無いと送信が入口で帰る（storeHarness を参照）
@@ -58,7 +58,7 @@ function 端末(既存のライブ, 射手たち) {
     historyStack: [],
     redoStack: [],
   });
-  return { store, ライブ };
+  return { store, ライブ, 知らせ };
 }
 
 const 手元の射手 = (store, id = 'a1') => store.getState().archers.find((a) => a.id === id);
@@ -91,6 +91,23 @@ test('開始：確かめられなければ開始しない（進行中のライ�
   assert.equal(store.getState().isLiveActive, false, 'ライブを始めていない');
   assert.deepEqual(ライブ.値(道).archers[0].marks, ['○', '', '', ''], '進行中の内容が残っている');
   ライブ.api.get = 元の;
+});
+
+test('主催：見張りが断られたら（期限切れなど）、ライブから離れて知らせ、記録は残す', async () => {
+  const { store, ライブ, 知らせ } = 端末(null, [射手()]);
+  // 同名を確かめたすぐあとに、枝の期限が切れる（見張りは付けたとたんに断られる）
+  const 元の = ライブ.api.get;
+  ライブ.api.get = (参照) => {
+    const 返り = 元の(参照);
+    ライブ.置く(`live_limits/${検査の合言葉}`, 1);
+    return 返り;
+  };
+  await store.getState().startLiveSync(ライブ名);
+  ライブ.api.get = 元の;
+  await 待つ(10);
+  assert.equal(store.getState().isLiveActive, false);
+  assert.equal(store.getState().archers.length, 1, '手元の記録が消えた');
+  assert.match(JSON.stringify(知らせ), /お手元の記録は残っています/);
 });
 
 // ──────────────────────────────────────────────────────────────

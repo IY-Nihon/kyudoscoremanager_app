@@ -323,3 +323,30 @@ test('ライブ中と、別の記録を直している途中は載せ替えな�
   store.getState().履歴の編集を終える(false);
   assert.equal(store.getState().履歴の編集, null);
 });
+
+test('直している途中のリセットは取り消せて、よけてある今の記録のタグも消えない', () => {
+  const store = 端末();
+  store.setState({ currentSessionTags: ['#今の記録'] });
+  store.getState().履歴の記録を記録画面で開く('kiroku-1');
+  store.getState().resetCurrentSession();
+  assert.deepEqual(store.getState().archers, []);
+  assert.deepEqual(store.getState().currentSessionTags, ['#今の記録']);
+  store.getState().undo();
+  assert.deepEqual(
+    store.getState().archers.map((一人) => 一人.name),
+    ['甲', '乙'],
+    '取り消しで戻らない'
+  );
+});
+
+test('空の記録表では書き戻さない（履歴の記録から全員が消える）', () => {
+  const { store, 知らせ } = 端末と知らせ();
+  store.getState().履歴の記録を記録画面で開く('kiroku-1');
+  store.getState().resetCurrentSession();
+  assert.equal(store.getState().履歴の編集を終える(true), false);
+  assert.equal(store.getState().sessions[0].archers.length, 2);
+  assert.ok(store.getState().履歴の編集, '直している途中のまま');
+  assert.match(JSON.stringify(知らせ), /記録表が空です/);
+  store.getState().履歴の編集を終える(false);
+  assert.equal(store.getState().archers[0].name, '記録中の人');
+});

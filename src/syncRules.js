@@ -438,7 +438,12 @@ function cleanUpSessions(sessions) {
     // 雲から日時型のまま入ってきたもの・控えで入れ物になったものも、ここで数に戻す
     const session = 記録の日時を数に(元の記録);
     const 直し = {};
-    if (Array.isArray(session.tags)) 直し.tags = cleanUpTagsArray(session.tags);
+    // タグも、直すところが在るときだけ（いつも作り直すと、変わっていない記録まで別の物になり、控えの大きさの覚え
+    // src/localTrim.js が毎回はずれた。2027-01-02）
+    if (Array.isArray(session.tags)) {
+      const タグ = cleanUpTagsArray(session.tags);
+      if (タグ.length !== session.tags.length || タグ.some((一つ, 番) => 一つ !== session.tags[番])) 直し.tags = タグ;
+    }
     // 端末に控えた記録にも、壊れたものが混ざっている。雲の取り込み口だけを
     // 直しても、次の同期で上書きされるまでの間は落ちたままになる。
     //

@@ -281,6 +281,15 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       );
       return false;
     }
+    // 空の記録表で書き戻すと、履歴の記録から全員が消える（リセットを押したまま保存した。2027-01-02）
+    const 人がいる = (射手たち) => (射手たち || []).some((一人) => 一人 && !一人.isSeparator);
+    if (保存する && !人がいる(店.archers) && 人がいる(編集.開いた射手)) {
+      Alert.alert(
+        '保存できません',
+        '記録表が空です。取り消しで戻すか、変更を破棄してください。記録ごと消すときは、履歴から削除できます。'
+      );
+      return false;
+    }
     if (保存する) {
       const 盤面 = 深く写す(Array.isArray(店.archers) ? 店.archers : []);
       const 今の記録 = (Array.isArray(店.sessions) ? 店.sessions : []).find(

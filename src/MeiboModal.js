@@ -287,7 +287,11 @@ const MeiboModal = () => {
       if (この回 !== 回.current) return;
       if (!返り.ok) {
         const 断り = await 返り.text().catch(() => '');
-        throw new Error(/運営の都合で止めています/.test(断り) ? 止めの印 : String(返り.status));
+        if (/運営の都合で止めています/.test(断り)) throw new Error(止めの印);
+        // 訳の分かる断り（1 日の上限・端末の確かめ）は印を添える。番号だけだと「ログインし直して」「しばらく待って」と
+        // 違う案内になった（2027-01-02。文は src/ocrMatsu.js の 読み取りの誤りの文）
+        const 訳 = (断り.match(/PerDayPerProject|この端末の確かめ/) || [''])[0];
+        throw new Error(`${返り.status} ${訳}`.trim());
       }
       const 答え = 読.答えを取り出す(await 返り.json());
       if (この回 !== 回.current) return;

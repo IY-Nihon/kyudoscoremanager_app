@@ -12,7 +12,7 @@ const { CustomCalendarModal } = require('./CustomCalendarModal');
 
 const 学 = require('./gakunen');
 const { useストアの一部 } = require('./storeSlice');
-const { normalizeTag, タグの見た目 } = require('./syncRules');
+const { normalizeTag, タグの見た目, cleanUpTagsArray } = require('./syncRules');
 const { 半角にする } = require('./totonoeru');
 const { 射数を合わせた列, 射数で消えるか } = require('./retsuNoTe');
 const { 出欠の見た目 } = require('./shukketsuNoMitame');
@@ -127,8 +127,11 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
     return 整えた && !タグたち.map(normalizeTag).includes(整えた) ? [...タグたち, 整えた] : タグたち;
   };
   const タグを足す = (文) => タグたちを置く(足したタグたち(文));
+  // 打った字は、保存の窓と同じく空白・読点で区切る（前は「合宿 雨天」が 1 つのタグになり、絞り込みで当たらなかった。2027-01-02）
+  const 下書きを足したタグたち = () =>
+    cleanUpTagsArray([...タグたち, ...String(タグの下書き || '').split(/[\s,、]+/)]);
   const 下書きのタグを足す = () => {
-    タグを足す(タグの下書き);
+    タグたちを置く(下書きを足したタグたち());
     タグの下書きを置く('');
   };
   /** 出欠をまとめて置く。ids の人を 状態 に（ほかの人はそのまま） */
@@ -146,7 +149,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
     includeInStats: 統計に入れる,
     shotCount: 本数,
     // 打ったまま「追加」を押していないタグも入れる（前は黙って消えた。12/31）
-    tags: 足したタグたち(タグの下書き),
+    tags: 下書きを足したタグたち(),
     ...(isAdminMode ? { attendance: attendanceEdit } : null),
   });
   /** × と戻るで閉じるとき。何か変えていれば、捨ててよいかを聞く（12/31 本人） */

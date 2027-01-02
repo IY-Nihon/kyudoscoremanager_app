@@ -374,7 +374,7 @@ const MemberScreen = () => {
                 });
                 弓具の覚え書きを置く('');
                 弓力の下書きを置く('');
-              }
+              } else Alert.alert('まだ足せません', '弓力か内容を入力してください');
             }}
           >
             <Text style={styles.eqAddBtnText}>履歴を追加</Text>

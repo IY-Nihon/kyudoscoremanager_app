@@ -492,6 +492,7 @@ const OCRRecordModal = ({
   const 選ぶ画面の流し = React.useRef(null);
   // 「撮り直す」を押したあと。次に足した写真で、前の写真を差し替える（前は足していた）
   const 撮り直し中 = React.useRef(false);
+  const [差し替える, 差し替えるを置く] = React.useState(false); // 撮り直し中 と同じ（ボタンの字のため）
   // かかった時間（ミリ秒）。遅いときに、Gemini を待ったのか端末で読むのに掛かったのかを後から分けて見る
   const かかった時間 = React.useRef({ 始め: 0, Gemini: 0, Geminiの回数: 0 });
   // Gemini の答え（生の文）。本番で読み違えた写真を、同じ答えで手元に再現して直すために保存に添える（10/13 のノートで要った）
@@ -597,6 +598,7 @@ const OCRRecordModal = ({
     }
     読みの回.current++;
     撮り直し中.current = false;
+    差し替えるを置く(false);
     if (!反映した) 使わなかった読み取りを残す('閉じた');
     読み取りの記録id.current = null;
     // 写真の画素の控え（1 枚で数十 MB）も手放す。読み続けるときは、端末の読み取りがまだ使うので残す
@@ -620,6 +622,7 @@ const OCRRecordModal = ({
   const 撮り直す = () => {
     使わなかった読み取りを残す('撮り直した');
     撮り直し中.current = true;
+    差し替えるを置く(true);
     setStep('pick');
   };
   // 読み取り中の「やめる」（2026-11-25 本人「足す」）。閉じても読み続ける（11/20）ようにしたので、撮り間違いに気づいても
@@ -648,6 +651,7 @@ const OCRRecordModal = ({
   const 写真を足す = (一枚) => {
     if (撮り直し中.current) {
       撮り直し中.current = false;
+      差し替えるを置く(false);
       setImages([一枚]);
       return;
     }
@@ -876,6 +880,7 @@ const OCRRecordModal = ({
     // 運営が止めているあいだは送らない（訳は、上の 止めの札）
     if (await 運営の印.止めを確かめる('写真')) return;
     撮り直し中.current = false;
+    差し替えるを置く(false);
     // この回の印。閉じたら（読みの回が進んだら）結果は画面に出さず、ログだけ送る
     const この回 = ++読みの回.current;
     const 捨てた = () => 読みの回.current !== この回;
@@ -2414,7 +2419,7 @@ const OCRRecordModal = ({
                 <TouchableOpacity style={[styles.pickBtn, { flex: 1 }]} onPress={pickImage}>
                   <Ionicons name="images-outline" size={22} color={色.青} />
                   <Text style={styles.pickBtnText}>
-                    {images.length === 0 ? '画像を選択' : '写真を追加する'}
+                    {images.length === 0 ? '画像を選択' : 差し替える ? '写真を選び直す' : '写真を追加する'}
                   </Text>
                 </TouchableOpacity>
               </View>

@@ -244,6 +244,16 @@ test('cleanUpTagsArray: 配列でなければそのまま返す', () => {
   assert.equal(cleanUpTagsArray(null), null);
 });
 
+test('cleanUpSessions: 整ったタグの付いた記録は、同じ物のまま返す（控えの大きさの覚えがはずれない）', () => {
+  const 元 = [
+    { id: 'a', date: 1, tags: ['#合宿', '#雨天'], archers: [] },
+    { id: 'b', date: 1, tags: ['合宿', '#合宿'], archers: [] },
+  ];
+  const 後 = cleanUpSessions(元);
+  assert.equal(後[0], 元[0]);
+  assert.deepEqual(後[1].tags, ['#合宿']);
+});
+
 test('cleanUpSessions: 直すところの在る記録だけ入れ替える', () => {
   // 射手の入っていない記録には、空の並びを持たせる。読む側は archers を
   // 配列と思って回すので、無いまま渡すと画面ごと落ちる（2026-09-08 に踏んだ）

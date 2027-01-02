@@ -3,6 +3,7 @@
 const { 色 } = require('./iro.js');
 const React = require('react');
 const {
+  Alert,
   View,
   Text,
   StyleSheet,
@@ -72,6 +73,11 @@ const ManualSubstitutionModal = ({ visible, archerId, onClose, 本数, 交代を
         ? 立の頭の射(選んだ, shotsPerRound)
         : 選んだ - 1;
   const 交代を入れる = (名前, 部員ID) => {
+    // 前は何も起きなかった。低い画面では、選ぶ所が上に流れて見えない（2027-01-02）
+    if (射番 === null) {
+      Alert.alert('交代するところが未選択です', '先に、上で交代するところを選んでください');
+      return;
+    }
     if (射番 !== null && archerId) {
       (交代を書く || setSubstitution)(archerId, 射番, 名前, 部員ID);
       片付けて閉じる();

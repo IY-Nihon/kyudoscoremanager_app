@@ -34,6 +34,7 @@ const {
   載っている印を捨てる,
   写しへも流す,
   共有履歴へ積む,
+  一手の控え,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
 // 操作の固まりは別のファイル（2026-10-05 に分けた）
@@ -1598,6 +1599,19 @@ const useScoreStore = zustand.create()(
         },
         resetCurrentSession: (相手にも知らせる = true) => {
           if (状態().書き換えを止めるか()) return;
+          // 履歴の記録を直しているあいだは、盤面だけを空にする（取り消しで戻せる）。いつもの片付けをすると取り消せなくなり、
+          // よけてある今の記録のタグまで消えた（2027-01-02）
+          if (状態().履歴の編集) {
+            const { archers, shotsPerRound, historyStack } = 状態();
+            if (archers.length)
+              書く({
+                archers: [],
+                historyStack: [...historyStack, 一手の控え(archers, shotsPerRound)],
+                redoStack: [],
+                lastLocalChange: Date.now(),
+              });
+            return;
+          }
           const 今 = Date.now();
           // 片付けるとサーバーの marks_by_id も空になるので、控えも捨てる。
           // 残すと「前と同じだから送らなくてよい」と誤って判断する。片付けた

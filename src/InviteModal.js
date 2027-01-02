@@ -98,7 +98,8 @@ const 招待の窓 = ({ 招待, onClose }) => {
       visible
       transparent
       animationType="fade"
-      onRequestClose={() => onClose(false)}
+      // 入っている途中で閉じると、裏でログインが進んで「入りました」と出た（2027-01-02）
+      onRequestClose={() => !作業中 && onClose(false)}
     >
       <View style={styles.外}>
         <流せる窓 style={styles.箱} testID="招待の窓">
@@ -116,7 +117,11 @@ const 招待の窓 = ({ 招待, onClose }) => {
               <Text style={styles.ボタンの字}>{作業中 ? '入っています…' : '入る'}</Text>
             </Pressable>
           )}
-          <Pressable style={styles.閉じる} onPress={() => onClose(false)}>
+          <Pressable
+            style={[styles.閉じる, 作業中 && styles.押せない]}
+            disabled={作業中}
+            onPress={() => onClose(false)}
+          >
             <Text style={styles.閉じるの字}>{入っている ? '閉じる' : 'キャンセル'}</Text>
           </Pressable>
         </流せる窓>
@@ -255,16 +260,30 @@ const 招待リンクの欄 = ({ 団体, 部員 }) => {
             {期限の字(招待.期限)} まで使えます
           </Text>
           <View style={styles.並び}>
-            <Pressable style={styles.小ボタン} onPress={写す}>
+            <Pressable
+              style={[styles.小ボタン, 作業中 && styles.押せない]}
+              disabled={作業中} // 作り直しているあいだは、じきに使えなくなるリンクを配らない
+              onPress={写す}
+            >
               <Text style={styles.小ボタンの字}>コピー</Text>
             </Pressable>
             {送れるか ? (
-              <Pressable style={styles.小ボタン} onPress={送る}>
+              <Pressable
+                style={[styles.小ボタン, 作業中 && styles.押せない]}
+                disabled={作業中}
+                onPress={送る}
+              >
                 <Text style={styles.小ボタンの字}>送る</Text>
               </Pressable>
             ) : null}
-            <Pressable style={styles.小ボタン} disabled={作業中} onPress={() => 作る(true)}>
-              <Text style={[styles.小ボタンの字, styles.危ない字]}>作り直す</Text>
+            <Pressable
+              style={[styles.小ボタン, 作業中 && styles.押せない]}
+              disabled={作業中}
+              onPress={() => 作る(true)}
+            >
+              <Text style={[styles.小ボタンの字, styles.危ない字]}>
+                {作業中 ? '作り直しています…' : '作り直す'}
+              </Text>
             </Pressable>
           </View>
         </>
@@ -312,6 +331,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   作業中: { backgroundColor: 色.灰 },
+  押せない: { opacity: 0.4 },
   ボタンの字: { color: 色.白, fontSize: 16, fontWeight: 'bold' },
   閉じる: { paddingVertical: 13, alignItems: 'center', marginTop: 6 },
   閉じるの字: { color: 色.青, fontSize: 15 },

@@ -309,8 +309,10 @@ const 部員の詳細の窓 = ({
                 />
               ))
             )}
-            {/* 指で押しやすいよう、見えない広い的を重ねる（本人の線のぶんだけ） */}
-            {(datasetsWithPoints[0] ? datasetsWithPoints[0].points : []).map((点, idx) => (
+            {/* 指で押しやすいよう、見えない広い的を重ねる（期間ごとに 1 つ。本人の点。本人に無い期間は相手の点） */}
+            {allLabels
+              .map((名) => datasetsWithPoints.flatMap((組) => 組.points).find((点) => 点.label === 名))
+              .map((点, idx) => (
               <Svgの部品.Circle
                 key={`hit-${idx}`}
                 cx={点.x}
@@ -319,7 +321,7 @@ const 部員の詳細の窓 = ({
                 fill="transparent"
                 onPress={() => onSelectLabel && onSelectLabel(点.label === selectedLabel ? null : 点.label)}
               />
-            ))}
+              ))}
           </Svg>
         </図の箱>
         {拡大を置く ? (

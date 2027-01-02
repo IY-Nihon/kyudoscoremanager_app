@@ -932,6 +932,7 @@ const AIChatBot = () => {
         // 道具の宣言（src/chatTools.js）
         const tools = 道具の宣言(学.今の決まりを見る().在籍の学年.length);
         // 個人ログインには、全員の成績・出欠・部員の追加の道具は出さない。本人の分だけの道具にする
+        const ある道具 = new Set(tools[0].functionDeclarations.map((一つ) => 一つ.name)); // 絞る前の全部
         if (個人) tools[0].functionDeclarations = 個人用.個人向けの道具(tools[0].functionDeclarations);
         // 部員がいない団体に数える道具を、記録が無い団体に記録・分析の道具を渡さない（2026-11-13。src/chatGate.js）
         tools[0].functionDeclarations = 門.渡す道具(tools[0].functionDeclarations, 団体の中身);
@@ -1139,6 +1140,22 @@ const AIChatBot = () => {
                   response: {
                     success: false,
                     message: '個人で入っているときは使えない操作です。団体の担当者に頼むよう伝えてください。',
+                  },
+                },
+              });
+              continue;
+            }
+
+            // 無い名前の道具（模型の打ち間違い）。返事を返さないと、ほかの道具と一緒に呼ばれたときに返事の数が合わず、
+            // 質問ごと断られる（2027-01-02）
+            if (!ある道具.has(call.name)) {
+              console.warn('[AIChatBot] 無い名前の道具が呼ばれました:', String(call.name).slice(0, 60));
+              functionResponses.push({
+                functionResponse: {
+                  name: call.name,
+                  response: {
+                    success: false,
+                    message: 'その名前の道具はありません。渡してある道具の名前で呼び直してください。',
                   },
                 },
               });
