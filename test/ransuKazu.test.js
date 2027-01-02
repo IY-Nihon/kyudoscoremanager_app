@@ -8,7 +8,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { 成績を数える, 集計に入れるか } = require('../src/statsRules');
-const { 全員の成績 } = require('../src/chatStats');
+const { 全員の成績, 二つの期間で比べる, 射の前後で比べる, 射位ごとの成績 } = require('../src/chatStats');
+const { 弓具の移り変わり } = require('../src/equipmentTrend');
 const { 集計する } = require('../src/chatAggregate');
 const { 組を作る } = require('../src/chatTeams');
 const { 書き出しのシートを作る } = require('../src/kakidashiNoHyou');
@@ -156,4 +157,74 @@ test('分析・AI・組分け・書き出し・ふりかえりの数が、素朴
       `種${種} ふりかえり`
     );
   }
+});
+
+test('AI の「2 つの期間」「射の前後」「射位」と、弓具を変えた前後の数も、素朴に数えた答えと合う（2027-01-02）', () => {
+  // 名前で行を引くので、同姓同名のいない名簿で
+  const 人たち = 全員.map((人, 番) => ({ ...人, name: '名' + 'あいうえおかきく'[番], enrollment: '在籍' }));
+  const 名 = new Map(人たち.map((人) => [人.id, 人.name]));
+  const 日 = (月) => new Date(2026, 月, 1).getTime();
+  let 比べた数 = 0;
+  for (let 種 = 1; 種 <= 60; 種++) {
+    const 記録たち = 記録を作る(種);
+    for (const 記録 of 記録たち)
+      for (const 列 of 記録.archers) if (列.memberId) 列.name = 名.get(列.memberId);
+    const 数 = (人, 選ぶ) => {
+      const { 的中, 射数 } = 素朴に数える(
+        記録たち.map((記録) => ({
+          ...記録,
+          archers: 記録.archers.map((列) => ({
+            ...列,
+            marks: 列.marks.map((印, 射番) => (選ぶ(記録, 射番) ? 印 : null)),
+          })),
+        }))
+      ).人ごと.get(人.id);
+      return [的中, 射数];
+    };
+    const 見る = (行たち, 欄, 選ぶ) => {
+      for (const 行 of 行たち) {
+        const 人 = 人たち.find((一人) => 一人.name === 行.名前);
+        assert.deepEqual([行[欄].的中, 行[欄].射数], 数(人, 選ぶ), `種${種} ${行.名前} ${欄}`);
+        比べた数++;
+      }
+    };
+    const 前 = { 始め: 日(0), 終わり: 日(6) - 1 };
+    const 今 = { 始め: 日(6), 終わり: 日(12) - 1 };
+    const 期間で = 二つの期間で比べる(人たち, 記録たち, { 今の期間: 今, 前の期間: 前, 最小射数: 1 }).一覧;
+    見る(期間で, '前の期間', (記録) => 記録.date < 日(6));
+    見る(期間で, '今の期間', (記録) => 記録.date >= 日(6));
+    const 射で = 射の前後で比べる(人たち, 記録たち, {
+      最小射数: 1,
+      前: { から: 1, まで: 3 },
+      後: { から: 4, まで: 9 },
+    }).一覧;
+    見る(射で, '前の射', (無, 射番) => 射番 < 3);
+    見る(射で, '後の射', (無, 射番) => 射番 >= 3 && 射番 < 9);
+    for (const 行 of 射位ごとの成績(人たち, 記録たち, { 最小射数: 0 }).一覧) {
+      const 人 = 人たち.find((一人) => 一人.name === 行.名前);
+      if (!人) continue;
+      const 足す = (欄) => 行.射位ごと.reduce((和, 位) => 和 + 位[欄], 0);
+      assert.deepEqual(
+        [足す('的中'), 足す('射数')],
+        数(人, () => true),
+        `種${種} ${行.名前} 射位`
+      );
+    }
+    for (const 人 of 人たち) {
+      const 変えた = [2, 5, 9].map((月) => ({ id: 'e' + 月, weight: 12, date: 日(月) + 12 * 3600 * 1000 }));
+      弓具の移り変わり({ ...人, equipments: 変えた }, 記録たち).forEach(({ 成績 }, 番) => {
+        const [始め, 終わり] = [
+          [日(9), Infinity],
+          [日(5), 日(9)],
+          [日(2), 日(5)],
+        ][番];
+        assert.deepEqual(
+          [成績.的中, 成績.射数],
+          数(人, (記録) => 記録.date >= 始め && 記録.date < 終わり),
+          `種${種} ${人.name} 弓具`
+        );
+      });
+    }
+  }
+  assert.ok(比べた数 > 500, `突き合わせた数が少なすぎる：${比べた数}`);
 });
