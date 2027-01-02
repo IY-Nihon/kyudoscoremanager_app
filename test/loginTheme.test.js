@@ -177,7 +177,8 @@ test('分析の比較で使う色が、暗いテーマで消えない', () => {
   const 並び = (分析.match(/const 比較の色たち = \[([^\]]+)\]/) || [])[1];
   assert.ok(並び, '比較の色たち が見つからない');
   const 色たち = [...並び.matchAll(/'(#[0-9a-fA-F]{6})'/g)].map((m) => m[1].toLowerCase());
-  const 本人 = [...分析.matchAll(/色: '(#[0-9a-fA-F]{6})'/g)].map((m) => m[1].toLowerCase());
+  // 「字の色」「見出しの色」は丸ではなく字の色（変換の表が別）なので入れない
+  const 本人 = [...分析.matchAll(/(?<!の)色: '(#[0-9a-fA-F]{6})'/g)].map((m) => m[1].toLowerCase());
   assert.ok(本人.length > 0, '本人の色が見つからない');
 
   const 沈む = [...new Set([...色たち, ...本人])]
