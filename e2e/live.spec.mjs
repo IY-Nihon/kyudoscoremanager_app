@@ -360,10 +360,14 @@ async function ライブに参加する(page, ライブ名, 役 = '記録用') {
   await 参加.click();
   const 印 = page.getByText(ライブ名, { exact: true }).first();
   await expect(印, `参加一覧に ${ライブ名} が出ない`).toBeVisible({ timeout: 40_000 });
-  await 印.click();
-  // ここに名前の欄は無い（開始の窓にしかない）。選べたかどうかの合図が
-  // 画面に出ないので、決定を押して、次の窓が出るかで確かめる
-  await page.getByText('決定', { exact: true }).click();
+  // ほかの検査のライブが増減して一覧が動くと、押した 1 回が空振りすることがある（2027-01-02 の iPhone。「決定」が
+  // 押せないまま 5 分待った）。「決定」が押せるようになる（選べた）まで押し直す
+  const 決定 = page.getByText('決定', { exact: true });
+  await expect(async () => {
+    await 印.click({ timeout: 5_000 });
+    await expect(決定).toBeEnabled({ timeout: 2_000 });
+  }, 'ライブを選べない').toPass({ timeout: 30_000 });
+  await 決定.click();
   const 選ぶ = page.getByText(役, { exact: true });
   await expect(選ぶ, '参加のしかたを選ぶ窓が出ない').toBeVisible({ timeout: 20_000 });
   if (!参加の窓を測った) {
