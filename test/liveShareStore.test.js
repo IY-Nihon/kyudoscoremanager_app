@@ -436,6 +436,43 @@ test('リンクができて移る途中に押し直したマスを、移る前�
   assert.equal(一人目の印(主)[0], '×');
 });
 
+test('始めてすぐリンクを作っても、始めた端末の古い盤面で、ほかの人の新しい印を戻さない（2027-01-02）', async () => {
+  const 器 = 端末(null, []).ライブ;
+  // 始めた端末だけ、移った先の最初の盤面が、放すまで届かない（電波が弱い）
+  const 待ち = [];
+  let 止める = false;
+  const 元の口 = 器.口を作る;
+  器.口を作る = (...引) => {
+    const 口 = 元の口.apply(器, 引);
+    return Object.assign({}, 口, {
+      onValue: (場所, 受ける, ...残り) =>
+        口.onValue(
+          場所,
+          (返り) =>
+            止める && !場所.道.includes(検査の合言葉) ? 待ち.push(() => 受ける(返り)) : 受ける(返り),
+          ...残り
+        ),
+    });
+  };
+  const 主 = 端末(器, [射手({ marks: ['○', '', '', ''] })]);
+  器.口を作る = 元の口;
+  assert.equal(await 主.store.getState().startLiveSync(ライブ名), '開始した');
+  const 部 = 端末(器, []);
+  await 部.store.getState().fetchActiveLiveSessions();
+  部.store.getState().joinLiveSync(ライブ名);
+  await 待つ(20);
+  止める = true;
+  assert.ok(await 部.store.getState().ライブを共有する(合言葉));
+  await 待つ(20);
+  部.store.getState().toggleMark('a1', 0); // ○ → ×
+  部.store.getState().toggleMark('a1', 1);
+  await 待つ(20);
+  止める = false;
+  待ち.pop()(); // 遅れて届く最初の便りは、そのときの最新の盤面
+  await 待つ(30);
+  for (const 台 of [主, 部]) assert.deepEqual(一人目の印(台), ['×', '○', '', '']);
+});
+
 test('配られたのに気づく前に押しても、道しるべを上書きせず、同じリンクを出す', async () => {
   // 主催者が配ると、団体の枝は道しるべになる。部員の台がまだ移っていない（電波が弱いなど）ときに
   // 「配る」を押すと、前は道しるべを盤面として新しい枝へ写し、道しるべを上書きしていた

@@ -177,7 +177,6 @@ for (let 種 = 初め; 種 <= 終わり; 種++)
             // 2027-01-02）。○× が残るかを見る種では、届いてから抜ける
             if (分ける) {
               線.止めた = false;
-              止め = 0;
               await expect.poll(() => 頁.evaluate(未達がある), { timeout: 30_000 }).toBe(false);
               await 頁.waitForTimeout(3000);
             }
