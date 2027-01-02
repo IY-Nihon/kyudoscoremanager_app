@@ -22,7 +22,27 @@ test.describe('個人ログイン', () => {
     await page.goto('/');
     await 画面が出るまで待つ(page);
     await 入り口が決まるまで待つ(page);
-    // 雲の受け取りが落ち着いてから、自分の記録 2 日ぶんと弓具を端末に置く（役は「部員（自分）」にする）
+    // 雲の受け取りが落ち着いてから、自分の記録 2 日ぶんと弓具を端末に置く（役は「部員（自分）」にする）。秒だけで待つと、
+    // 本物の雲では名簿が届く前に置いてしまい、弓具が付かなかった（2027-01-02）
+    await page.waitForFunction(
+      () => {
+        for (let i = 0; i < 9999; i++) {
+          let m;
+          try {
+            m = globalThis.__r(i);
+          } catch {
+            return false;
+          }
+          const 店 = m && m.useScoreStore;
+          if (!店 || !店.getState) continue;
+          const { members, myMemberId } = 店.getState();
+          return (members || []).some((部員) => 部員.id === myMemberId);
+        }
+        return false;
+      },
+      null,
+      { timeout: 30_000, polling: 300 }
+    );
     await page.waitForTimeout(3000);
     await page.evaluate(() => {
       for (let i = 0; i < 9999; i++) {

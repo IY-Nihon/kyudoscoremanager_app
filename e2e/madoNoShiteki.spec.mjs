@@ -65,6 +65,23 @@ test('回している途中で「今日に設定」を押すと、今日のま�
   await expect(始め).toHaveText(`開始: ${今.getFullYear()}/${今.getMonth() + 1}/${今.getDate()}`);
 });
 
+test('回した知らせが「今日に設定」を押したあとに届いても、今日のまま変わらない', async ({ page }) => {
+  // 描くのが遅い端末では、列が動いた知らせ（scroll）が、押したあとに届く。同じ手の中で動かして押し、その順にする
+  //（2027-01-02。GitHub の iPhone で 6 月になった）
+  const 始め = await 暦を開く(page);
+  const 今 = new Date();
+  await ボタン(page, '今日に設定').evaluate((e, 段) => {
+    const 流れ = [...e.ownerDocument.querySelectorAll('[role="dialog"] *')].filter(
+      (x) => x.scrollHeight > x.clientHeight + 100 && /auto|scroll/.test(getComputedStyle(x).overflowY)
+    );
+    流れ[1].scrollTop = 段 * 44;
+    e.click();
+  }, (今.getMonth() + 5) % 12);
+  await page.waitForTimeout(900);
+  await ボタン(page, '完了').click();
+  await expect(始め).toHaveText(`開始: ${今.getFullYear()}/${今.getMonth() + 1}/${今.getDate()}`);
+});
+
 test('ライブに参加する窓：読めなければそう言い、消したライブを選んだままにせず、前の注意を残さない', async ({
   browser,
 }, 情報) => {

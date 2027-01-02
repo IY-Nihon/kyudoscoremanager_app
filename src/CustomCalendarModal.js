@@ -49,7 +49,9 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
   const 行き先 = React.useRef(null);
   const 段へ動かす = (番) => {
     const y = 番 * 一段の高さ;
-    行き先.current = Math.abs(最後の位置.current - y) > 1 ? y : null;
+    // いまの位置は列そのものから読む。動いた知らせ（onScroll）がまだ届いていないと、最後の位置 は古い（2027-01-02）
+    const 今の位置 = 流しのref.current?.getScrollableNode?.()?.scrollTop ?? 最後の位置.current;
+    行き先.current = Math.abs(今の位置 - y) > 1 ? y : null;
     流しのref.current?.scrollTo({ y, animated: true });
   };
   const 触った = () => {
@@ -79,6 +81,9 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
     やめる: () => {
       時計を止める();
       指で動かし中を置く(false);
+      // 選んである段へ戻し始める。動いた知らせが「今日に設定」のあとに届く端末では、下の効果が働かず、回した値で
+      // 選び直していた。今日の段が違えば、効果がそこへ動かし直す（2027-01-02）
+      段へ動かす(選んだ番);
     },
   };
   const 止まった所で決める = (縦の位置) => {
