@@ -6,6 +6,7 @@
  * （2026-10-05 に useScoreStore.js から分けた。店の名指しは 場.店 にした）
  * 店（useScoreStore.js）が ...記録の操作(書く, 状態, そのまま書く) で広げる。
  */
+const { 射数を合わせた列, 交代を書いた列 } = require('./retsuNoTe');
 const {
   Firebaseの器,
   Firestore,
@@ -532,23 +533,9 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       return JSON.stringify([射手.substitutions || {}, 射手.substitutionIds || {}]);
     };
     const 前の交代 = 交代の中身(変える前);
-    // 名前が空なら、その射の交代を外す
-    const 入れる = 名前 !== '';
     const 直した = 変える前.map((射手) => {
       if (!射手 || 射手.id !== 射手ID) return 射手;
-      const 交代 = Object.assign({}, 射手.substitutions || {});
-      const 交代の部員 = Object.assign({}, 射手.substitutionIds || {});
-      if (入れる) 交代[番] = 名前;
-      else delete 交代[番];
-      if (入れる && 部員ID) 交代の部員[番] = 部員ID;
-      else delete 交代の部員[番];
-      return Object.assign(
-        {},
-        射手,
-        { substitutions: 交代, lastModified: Date.now() },
-        // 外すときに部員の控えがもともと無ければ、空の控えを足さない
-        入れる || 射手.substitutionIds ? { substitutionIds: 交代の部員 } : null
-      );
+      return Object.assign(交代を書いた列(射手, 番, 名前, 部員ID), { lastModified: Date.now() });
     });
     // 同じ内容を選び直したときは積まない。押しても何も起きない
     // 一手が挟まり、取り消しが空振りして見える
@@ -576,38 +563,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
     const 射数が変わる = 本数 !== 前の本数;
     const 直した = 変える前.map((射手) => {
       if (!射手 || 射手.isSeparator) return 射手;
-      const 今の印 = Array.isArray(射手.marks) ? 射手.marks : [];
-      const 新しい印 = [...今の印];
-      if (本数 > 今の印.length) {
-        新しい印.push(...Array(本数 - 今の印.length).fill(''));
-      } else {
-        新しい印.splice(本数);
-      }
-      // 減らしたときは、切り捨てた射の途中交代（射番 → 氏名・id）も落とす。残すと、無い射の交代が
-      // 出欠や分析に数えられ、射数を戻したときに覚えのない交代が出てくる
-      const 範囲の交代 = (表) => {
-        if (!表 || typeof 表 !== 'object') return null;
-        const 残す = {};
-        let 落とした = false;
-        for (const 番 of Object.keys(表)) {
-          if (Number(番) < 本数) 残す[番] = 表[番];
-          else 落とした = true;
-        }
-        return 落とした ? 残す : null;
-      };
-      const 交代 = 範囲の交代(射手.substitutions);
-      const 交代のid = 範囲の交代(射手.substitutionIds);
-      return Object.assign(
-        {},
-        射手,
-        { marks: 新しい印, lastModified: Date.now() },
-        // 減らしたときは、切り捨てた射の矢所も落とす（残すと分析に混ざる）
-        Array.isArray(射手.arrowLocations) && 射手.arrowLocations.length > 本数
-          ? { arrowLocations: 射手.arrowLocations.slice(0, 本数) }
-          : null,
-        交代 ? { substitutions: 交代 } : null,
-        交代のid ? { substitutionIds: 交代のid } : null
-      );
+      return Object.assign(射数を合わせた列(射手, 本数), { lastModified: Date.now() });
     });
     書く(
       Object.assign(

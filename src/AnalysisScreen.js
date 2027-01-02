@@ -13,6 +13,8 @@ const 案内 = require('./TutorialGuide');
 const { 自分の記録か } = require('./syncRules');
 // 「その射は誰のものか」の決まりは1か所に寄せてある（src/statsRules.js）
 const 集 = require('./statsRules');
+const 絞り = require('./kirokuNoShibori');
+const { 点の期間で絞る } = 絞り;
 const { useScoreStore } = require('./useScoreStore');
 const 役の決まり = require('./yaku');
 const 学 = require('./gakunen');
@@ -162,51 +164,9 @@ const AnalysisScreen = ({ navigation }) => {
       navigation.navigate('履歴');
     }
   };
-  /**
-   * 推移のグラフで押した点（ラベル）の期間に入る記録かどうか。
-   *
-   * ラベルの形から日／月／年度を見分ける。推移がラベルを作るときと
-   * 同じ組み立てにしてあるので、片方だけ変えると噛み合わなくなる。
-   */
-  const 点の期間の記録か = (記録, ラベル) => {
-    if (!ラベル) return true;
-    if (!記録) return false;
-    const 日付 = new Date(記録.date);
-    let 札;
-    if (ラベル.endsWith('年度')) {
-      札 = `${学.年度(日付)}年度`;
-    } else if (ラベル.includes('/') && ラベル.split('/').length === 2) {
-      札 = `${日付.getFullYear()}/${日付.getMonth() + 1}`;
-    } else {
-      札 = `${日付.getFullYear()}/${日付.getMonth() + 1}/${日付.getDate()}`;
-    }
-    return 札 === ラベル;
-  };
-  /** 点を押していればその期間だけ、押していなければ全部 */
-  const 点の期間で絞る = (記録たち, ラベル) =>
-    ラベル ? (記録たち || []).filter((記録1件) => 点の期間の記録か(記録1件, ラベル)) : 記録たち || [];
-  // その人の矢所（○×の付いた射だけ）。数えるのは ID だけ（名前で拾うと、1 つの射が 2 人に入る）
-  const gatherAllArrowLocations = (memberId, selectedLabel) => {
-    const locations = [];
-    絞った記録.forEach((session) => {
-      if (!session || !session.archers) return;
-      if (!点の期間の記録か(session, selectedLabel)) return;
-      session.archers.forEach((archer) => {
-        const archerLocations = archer.arrowLocations || [];
-        archerLocations.forEach((loc, idx) => {
-          if (!loc) return;
-          if (集.その人の射か(archer, idx, memberId)) {
-            const mark = archer.marks ? archer.marks[idx] : undefined;
-            // 的中/外れのマークが登録されている射のみを対象とする
-            if (mark === '○' || mark === '×') {
-              locations.push(Object.assign({}, loc, { mark, shotIndex: idx }));
-            }
-          }
-        });
-      });
-    });
-    return locations;
-  };
+  // その人の矢所（○×の付いた射だけ）。点を押していれば、その期間だけ
+  const gatherAllArrowLocations = (memberId, selectedLabel) =>
+    絞り.その人の矢所(点の期間で絞る(絞った記録, selectedLabel), memberId);
   // 読み込み直したときは、選んでいた絞り込みと見ていた年月・位置を戻す（src/yominaoshiHikae.js。2026-11-22 本人）
   const 控え = React.useMemo(() => 控えを読む('分析') || {}, []);
   const 字か = (/** @type {any} */ 値) => typeof 値 === 'string';
@@ -343,38 +303,21 @@ const AnalysisScreen = ({ navigation }) => {
       sessions.filter((記録) => {
         if (!記録) return false;
         if (!集.集計に入れるか(記録)) return false; // 未設定の古い記録は含める（Excel の書き出しと揃える）
-        const 今 = Date.now();
-        const 日付 = 記録.date;
-        if (期間の種類 === '直近30日') return 今 - 日付 <= 2592e6;
-        if (期間の種類 === '月ごと') {
-          const 日 = new Date(日付);
-          return 日.getFullYear() === 見ている年 && 日.getMonth() + 1 === 見ている月;
-        }
-        if (期間の種類 === '年度') {
-          return 学.年度(new Date(日付)) === 見ている年度;
-        }
-        if (期間の種類 === '期間指定') {
-          const 日 = new Date(日付);
-          日.setHours(0, 0, 0, 0);
-          const 始め = new Date(期間の始め);
-          始め.setHours(0, 0, 0, 0);
-          const 終わり = new Date(期間の終わり);
-          終わり.setHours(23, 59, 59, 999);
-          return 日 >= 始め && 日 <= 終わり;
-        }
-        return true;
+        return 絞り.分析の期間に入るか(記録, {
+          種類: 期間の種類,
+          年: 見ている年,
+          月: 見ている月,
+          年度: 見ている年度,
+          始め: 期間の始め,
+          終わり: 期間の終わり,
+        });
       }),
     [sessions, 期間の種類, 見ている年, 見ている月, 見ている年度, 期間の始め, 期間の終わり]
   );
-  const 絞った記録 = React.useMemo(() => {
-    if (analysisSelectedTags.length === 0) return 期間の記録;
-    return 期間の記録.filter((記録) => {
-      const タグたち = 記録.tags || [];
-      return analysisTagLogic === 'AND'
-        ? analysisSelectedTags.every((タグ) => タグたち.includes(タグ))
-        : analysisSelectedTags.some((タグ) => タグたち.includes(タグ));
-    });
-  }, [期間の記録, analysisSelectedTags, analysisTagLogic]);
+  const 絞った記録 = React.useMemo(
+    () => 絞り.タグで絞る(期間の記録, analysisSelectedTags, analysisTagLogic),
+    [期間の記録, analysisSelectedTags, analysisTagLogic]
+  );
   // 今見ている期間の記録（個人ログインなら自分の分がある記録）に付いているタグ。無いタグは後ろに灰色の点線で出す
   const 期間のタグ = React.useMemo(
     () =>
@@ -413,7 +356,7 @@ const AnalysisScreen = ({ navigation }) => {
           // 名前の検索はここでは絞らない（順位と射数の下限は検索の前の全員で決める）
           return true;
         })
-        .sort((甲, 乙) => (Math.abs(乙.rate - 甲.rate) > 0.01 ? 乙.rate - 甲.rate : 乙.shots - 甲.shots)),
+        .sort(絞り.順位の順),
     [
       members,
       alumni,
@@ -431,84 +374,15 @@ const AnalysisScreen = ({ navigation }) => {
   const 名前で残す = (部員) => 検索に当たる(部員.name, 名前の検索);
   const rankingConfig = analysisRankingSettings[期間の種類] || { type: 'ratio', value: 0 };
   const 割合 = rankingConfig.type === 'ratio' ? rankingConfig.value : 0;
-  const 最多の射数 = Math.max(...順位の元.map((人) => 人.shots), 0);
-  const 射数の下限 = rankingConfig.type === 'count' ? rankingConfig.value : Math.floor(最多の射数 * 割合);
-  const 順位に入る = 順位の元.filter((人) => 人.shots >= 射数の下限);
-  const 順位に入らない = 順位の元.filter((人) => 人.shots < 射数の下限).filter(名前で残す);
+  const 分けた = 絞り.順位に分ける(順位の元, rankingConfig);
+  const { 最多: 最多の射数, 下限: 射数の下限 } = 分けた;
+  const 順位に入らない = 分けた.入らない.filter(名前で残す);
   // 自分だけの画面の成績。ランキングの射数の下限では絞らない（12/19：下限を「20 射以上」のように射数で決めた部で、
   // 一射・一手しか引いていない人は下限に届かず、自分の成績の欄がまるごと出なかった）
   const 自分の行 = 自分の分だけ ? 順位の元[0] || null : null;
-  const 順位つき = ((一覧) => {
-    let 順位 = 1;
-    return 一覧.map((部員, 番) => {
-      if (番 > 0) {
-        const 前の人 = 一覧[番 - 1];
-        if (!(Math.abs(部員.rate - 前の人.rate) < 0.01 && 部員.shots === 前の人.shots)) {
-          順位 = 番 + 1;
-        }
-      }
-      return Object.assign({}, 部員, { displayRank: 順位 });
-    });
-  })(順位に入る).filter(名前で残す);
+  const 順位つき = 分けた.順位つき.filter(名前で残す);
   const 推移を数える = React.useCallback(
-    (部員id) => {
-      if (!部員id) return [];
-      const 期間ごと = {};
-      絞った記録.forEach((記録) => {
-        const 日付 = new Date(記録.date);
-        let 札 = '';
-        if (推移の刻み === 'day') {
-          札 = `${日付.getFullYear()}/${日付.getMonth() + 1}/${日付.getDate()}`;
-        } else if (推移の刻み === 'month') {
-          札 = `${日付.getFullYear()}/${日付.getMonth() + 1}`;
-        } else {
-          札 = `${学.年度(日付)}年度`;
-        }
-        if (!期間ごと[札]) {
-          // 結果分布はここでは数えない。点を押したときは 期間の成績 が
-          // 成績を数える で出すので、同じものを2通りに数えると食い違う元になる
-          期間ごと[札] = { hits: 0, shots: 0, date: 記録.date, details: [] };
-        }
-        let sessionHits = 0;
-        let sessionShots = 0;
-        // 射手の入っていない記録でも落ちないようにする。上の
-        // gatherAllArrowLocations は同じ守りをしているのに、ここだけ抜けていた
-        (Array.isArray(記録.archers) ? 記録.archers : []).forEach((射手) => {
-          if (!射手 || !射手.marks) return;
-          let 中り = 0;
-          let 射数 = 0;
-          射手.marks.forEach((oVal, lVal) => {
-            if (oVal !== '○' && oVal !== '\xd7') return;
-            // 氏名では拾わない。ID一致「または」氏名一致だったため、
-            // 1つの射が2人に数えられることがあった
-            if (集.その人の射か(射手, lVal, 部員id)) {
-              期間ごと[札].shots++;
-              射数++;
-              if (oVal === '○') {
-                期間ごと[札].hits++;
-                中り++;
-              }
-            }
-          });
-          sessionHits += 中り;
-          sessionShots += 射数;
-        });
-        if (sessionShots > 0) {
-          期間ごと[札].details.push({
-            sessionId: 記録.id,
-            date: 日付.toLocaleDateString('ja-JP'),
-            title: 記録.title || '無題の練習',
-            stats: `${sessionHits}/${sessionShots} (${((sessionHits / sessionShots) * 100).toFixed(0)}%)`,
-          });
-        }
-      });
-      return Object.entries(期間ごと)
-        .map(([札, 中身]) =>
-          Object.assign({ label: 札 }, 中身, { rate: 中身.shots > 0 ? (中身.hits / 中身.shots) * 100 : 0 })
-        )
-        .filter((点) => 点.shots > 0)
-        .sort((甲, 乙) => 甲.date - 乙.date);
-    },
+    (部員id) => 絞り.推移を数える(絞った記録, 部員id, 推移の刻み),
     [絞った記録, 推移の刻み]
   );
   /**

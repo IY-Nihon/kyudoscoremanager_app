@@ -42,6 +42,8 @@
     "src/liveShare.js",
     "src/livePresence.js",
     "src/localTrim.js",
+    "src/retsuNoTe.js",
+    "src/kirokuNoShibori.js",
     "src/backgroundSaver.js",
     "src/a11yLabels.js",
     "src/equipmentTrend.js",

@@ -2,7 +2,8 @@
 
 const 学 = require('./gakunen');
 const { use見ている年度, 初めに見る年度 } = require('./kikanNoHashi');
-const 検索 = require('./kensaku');
+const 絞り = require('./kirokuNoShibori');
+const 列 = require('./retsuNoTe');
 
 const { 色: 基本色 } = require('./iro.js');
 const タグの並べ方 = require('./tagNarabi');
@@ -19,7 +20,7 @@ const { 控えを読む, 控えを書く, 控えの値, use位置の控え } = r
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
 const { useストアの一部 } = require('./storeSlice');
 const { newArcher, newSeparator, newTotalCalculator } = require('./archerFactory');
-const { 隣の鍵, 受け持つ人の鍵, 移った人の鍵をそろえる } = require('./tachiNoKagi');
+const { 隣の鍵, 受け持つ人の鍵, 移った人の鍵をそろえる, 立の鍵を掛け替える } = require('./tachiNoKagi');
 const { ArcherColumnView } = require('./ArcherColumnView');
 const { LabelColumn } = require('./LabelColumn');
 const 組 = require('./teamGrouping');
@@ -81,7 +82,7 @@ const 整えた射手 = (/** @type {any} */ 射手, /** @type {number} */ 本数
   return 形;
 };
 /** 月の札の「すべて」（年度を一続きで見る）のときの 見ている月 の値 */
-const 月すべて = 'すべて';
+const { 月すべて } = 絞り;
 
 const HistoryScreen = () => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
@@ -352,16 +353,10 @@ const HistoryScreen = () => {
     const 残す = historySelectedTags.filter((タグ) => 有るタグ.has(タグ));
     if (残す.length !== historySelectedTags.length) useScoreStore.getState().setHistorySelectedTags(残す);
   }, [mySessions, historySelectedTags]);
-  const 月の一覧 = React.useMemo(() => {
-    const 集めた = new Set();
-    mySessions.forEach((記録) => {
-      const 日付 = new Date(記録.date);
-      const 年 = 日付.getFullYear();
-      const 月 = 日付.getMonth() + 1;
-      if (学.年度(日付) === 見ている年度) 集めた.add(`${年}/${String(月).padStart(2, '0')}`);
-    });
-    return Array.from(集めた).sort((甲, 乙) => 甲.localeCompare(乙));
-  }, [mySessions, 見ている年度, 年度の始まりの月]);
+  const 月の一覧 = React.useMemo(
+    () => 絞り.記録のある月(mySessions, 見ている年度),
+    [mySessions, 見ている年度, 年度の始まりの月]
+  );
   /** 「2026年度 (2026/04 - 2027/03)」。4 月始まりと決め打ちにすると、ほかの月の団体で区切りと札がずれる */
   const 年度の札 = (年度) => {
     const { 始め, 終わり } = 学.年度の範囲(年度);
@@ -406,46 +401,14 @@ const HistoryScreen = () => {
     }
   }, [historyViewMode, 見ている記録, focusedMemberId]);
   // 年度・月・検索で絞った記録（タグでは絞らない）。タグの札の並べ方（今見ている範囲に有るか）にも使う
-  const 範囲の記録 = React.useMemo(() => {
-    let 元 = mySessions || [];
-    return 元
-      .filter((記録) => {
-        if (!記録) return false;
-        const 日時 = typeof 記録.date === 'number' ? 記録.date : Number(記録.date);
-        if (isNaN(日時)) return false;
-        const 日付 = new Date(日時);
-        const 年 = 日付.getFullYear();
-        const 月 = 日付.getMonth() + 1;
-        const 年度 = 学.年度(日付);
-        const 検索中 = 検索の文.trim().length > 0;
-        if (!検索中) {
-          if (年度 !== 見ている年度) return false;
-          // 「すべて」は年度を一続きで見る（2026-11-13 本人）
-          if (見ている月 !== 月すべて && `${年}/${String(月).padStart(2, '0')}` !== 見ている月) return false;
-        }
-        if (検索中) {
-          const 当たる = (中身) => 検索.検索に当たる(中身, 検索の文);
-          const 射手たち = 記録.archers || [];
-          // 列の名前（区切りのチーム名も）と、途中交代で入った人の名前を見る。交代の人を見ないと、その人の名前で
-          // 探しても記録が出なかった
-          const 名前に有る = (
-            Array.isArray(射手たち) ? 射手たち : typeof 射手たち === 'object' ? Object.values(射手たち) : []
-          ).some((射手) => [射手?.name, ...Object.values((射手 && 射手.substitutions) || {})].some(当たる));
-          if (!(名前に有る || [記録.title, 記録.note, ...検索.日付の言い方(日時)].some(当たる))) return false;
-        }
-        return true;
-      })
-      .sort((甲, 乙) => 乙.date - 甲.date);
-  }, [mySessions, 検索の文, 見ている月, 見ている年度]);
-  const 絞った記録 = React.useMemo(() => {
-    if (historySelectedTags.length === 0) return 範囲の記録;
-    return 範囲の記録.filter((記録) => {
-      const タグたち = 記録.tags || [];
-      return historyTagLogic === 'AND'
-        ? historySelectedTags.every((タグ) => タグたち.includes(タグ))
-        : historySelectedTags.some((タグ) => タグたち.includes(タグ));
-    });
-  }, [範囲の記録, historySelectedTags, historyTagLogic]);
+  const 範囲の記録 = React.useMemo(
+    () => 絞り.履歴の範囲(mySessions, { 年度: 見ている年度, 月: 見ている月, 検索の文 }),
+    [mySessions, 検索の文, 見ている月, 見ている年度, 年度の始まりの月]
+  );
+  const 絞った記録 = React.useMemo(
+    () => 絞り.タグで絞る(範囲の記録, historySelectedTags, historyTagLogic),
+    [範囲の記録, historySelectedTags, historyTagLogic]
+  );
   // 今見ている範囲の記録に付いているタグ。無いタグは後ろに灰色で出す（押せる。2026-11-13 本人：月を変えても
   // 選んだタグは外さず、その月に無いだけと分かるように）
   // 並べ方と見た目は分析・書き出しと同じ（src/tagNarabi.js）
@@ -1207,110 +1170,32 @@ const HistoryScreen = () => {
   const 選んだ記録を消す = () => {
     if (消せる選択.length) 削除の確認を出す(true);
   };
+  /** 見ている記録の、その id の列だけを 手 で直して保存する */
+  const 列を直す = (射手ID, 手) => {
+    if (見ている記録)
+      updateSession(見ている記録.id, { archers: 列.その列だけ(見ている記録.archers, 射手ID, 手) });
+  };
   const 印を切り替える = (射手ID, 番) => {
-    if (!見ている記録 || !表を直せる) return;
-    const 直した = 見ている記録.archers.map((射手) => {
-      if (射手.id === 射手ID) {
-        const 印 = [...射手.marks];
-        const 前の印 = 印[番];
-        印[番] = 前の印 === '' ? '○' : 前の印 === '○' ? '\xd7' : '';
-        return Object.assign({}, 射手, { marks: 印 });
-      }
-      return 射手;
-    });
-    updateSession(見ている記録.id, { archers: 直した });
+    if (表を直せる) 列を直す(射手ID, (射手) => 列.印を進めた列(射手, 番));
   };
   const 鍵を切り替える = (射手ID, 塊) => {
     if (!見ている記録 || !表を直せる) return;
     const 元 = 見ている記録.archers || [];
     const 押した列 = 元.findIndex((射手) => 射手.id === 射手ID);
     if (押した列 === -1) return;
-    const その射手 = 元[押した列];
-    const 掛ける = !その射手.lockedBlocks?.[塊];
-    let 塊の頭 = 押した列;
-    for (; 塊の頭 > 0 && 元[塊の頭 - 1] && !元[塊の頭 - 1].isSeparator && !元[塊の頭 - 1].isTotalCalculator;)
-      塊の頭--;
-    const 直した = 元.map((射手, 番) => {
-      if (番 >= 塊の頭 && 番 <= 押した列) {
-        const 鍵の表 = Object.assign({}, 射手.lockedBlocks || {});
-        鍵の表[塊] = 掛ける;
-        return Object.assign({}, 射手, { lockedBlocks: 鍵の表 });
-      }
-      return 射手;
+    updateSession(見ている記録.id, {
+      archers: 立の鍵を掛け替える(元, 押した列, 塊, !元[押した列].lockedBlocks?.[塊]),
     });
-    updateSession(見ている記録.id, { archers: 直した });
   };
   今の手.current = { 印を切り替える, 鍵を切り替える };
-  const 部員を当てる = (射手ID, 部員) => {
-    if (!見ている記録) return;
-    const 直した = 見ている記録.archers.map((射手) =>
-      射手.id === 射手ID
-        ? Object.assign({}, 射手, {
-            name: 部員.name,
-            memberId: 部員.id,
-            gender: 部員.gender,
-            grade: 部員.grade,
-            // 弓力も当てた人のものにする（記録画面の selectMemberForArcher と同じ）。
-            // 前の人の弓力が残ると、弓力ごとの成績に別の人の弓が混ざる
-            bowWeight: 部員.bowWeight || '',
-            isGuest: false,
-          })
-        : 射手
-    );
-    updateSession(見ている記録.id, { archers: 直した });
-  };
+  const 部員を当てる = (射手ID, 部員) => 列を直す(射手ID, (射手) => 列.部員を当てた列(射手, 部員));
   // 途中交代を、いま見ている記録に書く。記録画面の setSubstitution は盤面（記録画面）を
   // 書き換えるので、履歴から使うと見ている記録には残らず、記録画面のほうが変わっていた
   const 交代を書く = (射手ID, 番, 名前, 部員ID) => {
-    if (!見ている記録 || !直せる) return;
-    const 直した = 見ている記録.archers.map((射手) => {
-      if (!射手 || 射手.id !== 射手ID) return 射手;
-      const 交代 = Object.assign({}, 射手.substitutions || {});
-      const 交代の部員 = Object.assign({}, 射手.substitutionIds || {});
-      if (名前 !== '') {
-        交代[番] = 名前;
-        if (部員ID) 交代の部員[番] = 部員ID;
-        else delete 交代の部員[番];
-      } else {
-        delete 交代[番];
-        delete 交代の部員[番];
-      }
-      return Object.assign({}, 射手, { substitutions: 交代, substitutionIds: 交代の部員 });
-    });
-    updateSession(見ている記録.id, { archers: 直した });
+    if (直せる) 列を直す(射手ID, (射手) => 列.交代を書いた列(射手, 番, 名前, 部員ID));
   };
-  const 客の名を付ける = (射手ID, 名前) => {
-    if (!見ている記録) return;
-    const 直した = 見ている記録.archers.map((射手) =>
-      射手.id === 射手ID
-        ? Object.assign({}, 射手, {
-            name: 名前,
-            isGuest: true,
-            gender: '未設定',
-            grade: 0,
-            memberId: undefined,
-            bowWeight: '',
-          })
-        : 射手
-    );
-    updateSession(見ている記録.id, { archers: 直した });
-  };
-  const 名前を外す = (射手ID) => {
-    if (!見ている記録) return;
-    const 直した = 見ている記録.archers.map((射手) =>
-      射手.id === 射手ID
-        ? Object.assign({}, 射手, {
-            name: '',
-            memberId: undefined,
-            bowWeight: '',
-            isGuest: false,
-            gender: '未設定',
-            grade: 0,
-          })
-        : 射手
-    );
-    updateSession(見ている記録.id, { archers: 直した });
-  };
+  const 客の名を付ける = (射手ID, 名前) => 列を直す(射手ID, (射手) => 列.名前だけの列(射手, 名前));
+  const 名前を外す = (射手ID) => 列を直す(射手ID, (射手) => 列.名前だけの列(射手, ''));
   // 保存した記録の射手は、消すと○×ごと無くなり、元に戻せない。確かめてから（12/31 本人）。間隔・計・○×の無い列は、そのまま消す
   const 射手を消す = (射手ID) => {
     if (!見ている記録) return;

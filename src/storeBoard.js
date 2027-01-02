@@ -18,7 +18,8 @@ const {
   盤面を射数にそろえる,
 } = require('./storeShared');
 const 役の決まり = require('./yaku');
-const { 隣の鍵, 受け持つ人の鍵, 移った人の鍵をそろえる } = require('./tachiNoKagi');
+const { 隣の鍵, 受け持つ人の鍵, 移った人の鍵をそろえる, 立の鍵を掛け替える } = require('./tachiNoKagi');
+const { 今の弓力 } = require('./retsuNoTe');
 
 /** 位置に差し込んだ新しい一覧を返す。位置が数でなければ末尾に足す（範囲の外は端に寄せる） */
 function 差し込む(一覧, 位置, 列) {
@@ -27,25 +28,6 @@ function 差し込む(一覧, 位置, 列) {
   else 出.push(列);
   return 出;
 }
-
-/**
- * 押した射手の立の、塊番目の鍵を 掛ける にした一覧を返す。
- * 掛け替えるのは、押した射手から左へ、区切りか計の列の手前まで
- */
-function 立の鍵を掛け替える(一覧, 押した列, 塊, 掛ける) {
-  let 頭 = 押した列;
-  while (頭 > 0 && 一覧[頭 - 1] && !一覧[頭 - 1].isSeparator && !一覧[頭 - 1].isTotalCalculator) 頭--;
-  const 今 = Date.now();
-  return 一覧.map((射手, 番) =>
-    射手 && 番 >= 頭 && 番 <= 押した列
-      ? Object.assign({}, 射手, {
-          lockedBlocks: Object.assign({}, 射手.lockedBlocks || {}, { [塊]: 掛ける }),
-          lastModified: 今,
-        })
-      : 射手
-  );
-}
-
 const 盤面の操作 = (書く, 状態, そのまま書く) => {
   /** いまの盤面（配列でなければ空） */
   const 今の盤面 = () => (Array.isArray(状態().archers) ? 状態().archers : []);
@@ -467,7 +449,7 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
       const 押した列 = 元.findIndex((射手) => 射手 && 射手.id === 射手ID);
       if (押した列 === -1) return;
       if (元[押した列].lockedBlocks?.[塊]) return;
-      積まずに書く(立の鍵を掛け替える(元, 押した列, 塊, true));
+      積まずに書く(立の鍵を掛け替える(元, 押した列, 塊, true, Date.now()));
     },
     // 鍵を押して掛ける／外す（押した射手の今の鍵の逆にする）。取り消しで戻せる
     toggleLock: (射手ID, 塊) => {
@@ -477,16 +459,13 @@ const 盤面の操作 = (書く, 状態, そのまま書く) => {
       const 押した列 = 元.findIndex((射手) => 射手 && 射手.id === 射手ID);
       if (押した列 === -1) return;
       const 掛ける = !元[押した列].lockedBlocks?.[塊];
-      一手として書く(元, 立の鍵を掛け替える(元, 押した列, 塊, 掛ける));
+      一手として書く(元, 立の鍵を掛け替える(元, 押した列, 塊, 掛ける, Date.now()));
     },
     setArcherMember: (射手ID, 部員) => {
       if (状態().書き換えを止めるか()) return;
       const 元 = 今の盤面();
-      // 弓力は、その人の弓具の履歴で、弓力の入ったいちばん新しいもの。無ければ付けない
-      //（前は、列に前からいた人の弓力がそのまま残った。12/31）
-      const 弓力 = [...(部員?.equipments || [])]
-        .sort((甲, 乙) => 乙.date - 甲.date)
-        .find((弓具) => 弓具 && 弓具.weight)?.weight;
+      // 人を外したら弓力も外す（前は、列に前からいた人の弓力がそのまま残った。12/31）
+      const 弓力 = 今の弓力(部員);
       const 直した = その射手を直す(元, 射手ID, (射手) =>
         Object.assign({}, 射手, {
           name: 部員 ? 部員.name : '',

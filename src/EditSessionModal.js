@@ -14,6 +14,7 @@ const 学 = require('./gakunen');
 const { useストアの一部 } = require('./storeSlice');
 const { normalizeTag, タグの見た目 } = require('./syncRules');
 const { 半角にする } = require('./totonoeru');
+const { 射数を合わせた列, 射数で消えるか } = require('./retsuNoTe');
 const { 出欠の見た目 } = require('./shukketsuNoMitame');
 /**
  * 記録に出ている部員の id。部員は memberId で引き、無ければ名前で引く。途中交代で入った人
@@ -171,40 +172,9 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
     // 射数を変えたときだけ射手の印を作り直す。開いたときの射数と比べる（射数の入っていない記録は 8 として開くので、記録の
     // 射数と比べると、触っていないのに 8 射に切り詰めて送った）
     if (session && 本数 !== 開いたときの値.current.shotCount) {
-      変更.archers = session.archers.map((射手) => {
-        if (射手.isSeparator || 射手.isTotalCalculator) return 射手;
-        const 印 = [...(射手.marks || [])];
-        if (本数 > 印.length) {
-          印.push(...Array(本数 - 印.length).fill(''));
-        } else {
-          印.splice(本数);
-        }
-        // 減らしたときは、切り捨てた射の途中交代（射番 → 氏名・id）も落とす（記録画面の射数の変更と同じ。A40）。
-        // 残すと、無い射の交代が出欠や分析に数えられた
-        const 範囲の交代 = (表) => {
-          if (!表 || typeof 表 !== 'object') return null;
-          const 残す = {};
-          let 落とした = false;
-          for (const 番 of Object.keys(表)) {
-            if (Number(番) < 本数) 残す[番] = 表[番];
-            else 落とした = true;
-          }
-          return 落とした ? 残す : null;
-        };
-        const 交代 = 範囲の交代(射手.substitutions);
-        const 交代のid = 範囲の交代(射手.substitutionIds);
-        return Object.assign(
-          {},
-          射手,
-          { marks: 印 },
-          // 減らしたときは、切り捨てた射の矢所も落とす（記録画面の射数の変更と同じ）
-          Array.isArray(射手.arrowLocations) && 射手.arrowLocations.length > 本数
-            ? { arrowLocations: 射手.arrowLocations.slice(0, 本数) }
-            : null,
-          交代 ? { substitutions: 交代 } : null,
-          交代のid ? { substitutionIds: 交代のid } : null
-        );
-      });
+      変更.archers = (session.archers || []).map((射手) =>
+        !射手 || 射手.isSeparator || 射手.isTotalCalculator ? 射手 : 射数を合わせた列(射手, 本数)
+      );
     }
     // 保存を止められたら（オフラインで雲にある記録を直そうとした。12/12）、窓は閉じずに直した中身を残す
     // 変えていない項目は送らない（開いたときの値と同じもの。src/kawattaKoumoku.js）
@@ -224,10 +194,7 @@ const EditSessionModal = ({ visible, session, onClose, onSave }) => {
   // 入っている○×より短いことがある（記録の射数と比べていたので、確かめが出なかった。12/31）
   const 射数で消える = () =>
     本数 !== 開いたときの値.current.shotCount &&
-    (本数 < 開いたときの値.current.shotCount ||
-      ((session && session.archers) || []).some((射手) =>
-        ((射手 && 射手.marks) || []).slice(本数).some(Boolean)
-      ));
+    (本数 < 開いたときの値.current.shotCount || 射数で消えるか(session && session.archers, 本数));
   /** 出席管理の見出しの横の、まとめて置くボタン */
   const まとめのボタン = (字, 字の色, 地, 押した) => (
     <TouchableOpacity
