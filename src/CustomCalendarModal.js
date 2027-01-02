@@ -44,6 +44,17 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
   const 止まりの札 = React.useRef(null);
   const 落ち着く札 = React.useRef(null);
   const 最後の位置 = React.useRef(0);
+  // 選んだ値の段まで自分で動かしている間の、行き先。動いている途中の段は、使う人が選んだものではない（「今日に設定」や
+  // 段を押したすぐあとに「完了」を押すと、通り過ぎる途中の日付が入ってしまう。2027-01-02）。指・車で触ったら無しにする
+  const 行き先 = React.useRef(null);
+  const 段へ動かす = (番) => {
+    const y = 番 * 一段の高さ;
+    行き先.current = Math.abs(最後の位置.current - y) > 1 ? y : null;
+    流しのref.current?.scrollTo({ y, animated: true });
+  };
+  const 触った = () => {
+    行き先.current = null;
+  };
   const [指で動かし中, 指で動かし中を置く] = React.useState(false);
   const 時計を止める = () => {
     if (止まりの札.current) clearTimeout(止まりの札.current);
@@ -58,12 +69,13 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
   }, [data, value]);
   React.useEffect(() => {
     if (!指で動かし中) {
-      流しのref.current?.scrollTo({ y: 選んだ番 * 一段の高さ, animated: true });
+      段へ動かす(選んだ番);
     }
   }, [選んだ番, 指で動かし中]);
   const 位置の番 = (縦の位置) => Math.max(0, Math.min(Math.round(縦の位置 / 一段の高さ), data.length - 1));
   手.current = {
-    途中の値: () => (止まりの札.current ? data[位置の番(最後の位置.current)] : null),
+    途中の値: () =>
+      止まりの札.current && 行き先.current === null ? data[位置の番(最後の位置.current)] : null,
     やめる: () => {
       時計を止める();
       指で動かし中を置く(false);
@@ -71,7 +83,7 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
   };
   const 止まった所で決める = (縦の位置) => {
     const 番 = 位置の番(縦の位置);
-    流しのref.current?.scrollTo({ y: 番 * 一段の高さ, animated: true });
+    段へ動かす(番);
     const 値 = data[番];
     if (値 !== value) onValueChange(値);
     if (落ち着く札.current) clearTimeout(落ち着く札.current);
@@ -96,9 +108,15 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
             if (止まりの札.current) clearTimeout(止まりの札.current);
             止まりの札.current = setTimeout(() => {
               止まりの札.current = null;
-              止まった所で決める(縦の位置);
+              const 先 = 行き先.current;
+              行き先.current = null;
+              // 自分で動かしている途中で描くのが引っかかっただけなら、選び直さない（上の効果が、選んだ値の段へ動かし直す）
+              if (先 !== null && Math.abs(先 - 縦の位置) > 1) 指で動かし中を置く(false);
+              else 止まった所で決める(縦の位置);
             }, 100);
           }}
+          onTouchStart={触った}
+          onWheel={触った}
           onScrollBeginDrag={() => 指で動かし中を置く(true)}
           onMomentumScrollBegin={() => 指で動かし中を置く(true)}
           contentContainerStyle={{ paddingVertical: 一段の高さ * 上下の段 }}
@@ -113,7 +131,7 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
                 時計を止める();
                 指で動かし中を置く(false);
                 onValueChange(項目);
-                流しのref.current?.scrollTo({ y: 番 * 一段の高さ, animated: true });
+                段へ動かす(番);
               }}
             >
               <Text style={[styles.wheelItemText, 項目 === value ? styles.wheelItemTextSelected : null]}>
@@ -184,9 +202,7 @@ const CustomCalendarModal = ({ visible, onClose, selectedDate, onSelectDate, tit
               手={手たち.年}
               data={年の一覧}
               value={DateFns.getYear(選んでいる日)}
-              onValueChange={(年) =>
-                選んでいる日を置く((前) => 途中も入れる(前, { 年 }))
-              }
+              onValueChange={(年) => 選んでいる日を置く((前) => 途中も入れる(前, { 年 }))}
               flex={1.5}
             />
             <回す選択
@@ -194,9 +210,7 @@ const CustomCalendarModal = ({ visible, onClose, selectedDate, onSelectDate, tit
               手={手たち.月}
               data={月の一覧}
               value={DateFns.getMonth(選んでいる日) + 1}
-              onValueChange={(月) =>
-                選んでいる日を置く((前) => 途中も入れる(前, { 月 }))
-              }
+              onValueChange={(月) => 選んでいる日を置く((前) => 途中も入れる(前, { 月 }))}
               flex={1}
             />
             <回す選択
@@ -208,11 +222,14 @@ const CustomCalendarModal = ({ visible, onClose, selectedDate, onSelectDate, tit
               flex={1}
             />
           </View>
-          <TouchableOpacity style={styles.todayBtn} onPress={() => {
+          <TouchableOpacity
+            style={styles.todayBtn}
+            onPress={() => {
               // 回している途中の列が、あとから今日の日付を書き換えないように
               for (const 手 of Object.values(手たち)) 手.current?.やめる();
               選んでいる日を置く(new Date());
-            }}>
+            }}
+          >
             <Text style={styles.todayBtnText}>今日に設定</Text>
           </TouchableOpacity>
         </View>

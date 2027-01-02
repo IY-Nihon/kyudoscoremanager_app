@@ -2,6 +2,7 @@
  * 窓の細かい不具合（2027-01-02。よそからの指摘を確かめて、本物だったもの）。
  *   ・日付を回してすぐ「完了」を押すと、見えている日付ではなく前の日付が入っていた
  *   ・「今日に設定」のあとから、回していた途中の値が日付を書き換えていた
+ *   ・矢所の図：ほかの的で付けた分があるのに「矢所記録なし」と出て、消えたように見えた
  *   ・ライブに参加する窓：前の注意が残る・読めなくても「更新しました」・消したライブを選んだまま「決定」を押せる
  */
 import { test, expect } from '@playwright/test';
@@ -13,8 +14,8 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
 } from './helpers.mjs';
-import { 検査の団体を作る, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
-import { 検証のパスワード } from '../scripts/fb-rest.mjs';
+import { 検査の団体を作る, 管理で書ける, 管理が要る訳, 文書の根, 管理 } from './emu-dantai.mjs';
+import { 検証のパスワード, toFields } from '../scripts/fb-rest.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -112,4 +113,82 @@ test('ライブに参加する窓：読めなければそう言い、消した�
   await expect(決定).toHaveAttribute('aria-disabled', 'true');
   await 場.close();
   await 主.場.close();
+});
+
+for (const 待ち of [0, 60, 150, 300])
+  test(`「今日に設定」の ${待ち} ミリ秒あとに「完了」を押しても、通り過ぎる途中の日付にならない`, async ({ page }) => {
+    const 始め = await 暦を開く(page);
+    const 今 = new Date();
+    // 今日から遠い日にしておく
+    await 回す(page, 1, (今.getMonth() + 8) % 12);
+    await 回す(page, 2, 25);
+    await page.waitForTimeout(900);
+    const 今日に = ボタン(page, '今日に設定');
+    const 完了 = await ボタン(page, '完了').elementHandle();
+    await 今日に.evaluate(
+      (e, [完了, 待ち]) =>
+        new Promise((済) => {
+          e.click();
+          setTimeout(() => (完了.click(), 済()), 待ち);
+        }),
+      [完了, 待ち]
+    );
+    await expect(始め).toHaveText(`開始: ${今.getFullYear()}/${今.getMonth() + 1}/${今.getDate()}`);
+  });
+
+test('矢所の図：ほかの的で付けた分があれば、その本数を書く', async ({ page }) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(180_000);
+  const 団体 = await 検査の団体を作る('yadokoro');
+  const 今 = new Date();
+  const 置く = async (道, 中身) =>
+    expect(
+      (
+        await fetch(`${文書の根}/groups/${団体}/${道}`, {
+          method: 'PATCH',
+          headers: 管理,
+          body: JSON.stringify({ fields: toFields({ ...中身, lastModified: 今 }) }),
+        })
+      ).ok
+    ).toBe(true);
+  await 置く('members/yado-1', { id: 'yado-1', name: '矢所太郎', gender: '男子', grade: 1, isActive: true });
+  const 矢 = { x: 0.1, y: 0.1, targetType: 'kasumi36' };
+  await 置く('sessions/yado-kiroku', {
+    id: 'yado-kiroku',
+    title: '矢所の記録',
+    note: '',
+    date: 今,
+    shotCount: 4,
+    archers: [
+      {
+        id: 'yado-a',
+        memberId: 'yado-1',
+        name: '矢所太郎',
+        gender: '男子',
+        grade: 1,
+        marks: ['○', '○', '○', '×'],
+        arrowLocations: [矢, 矢, 矢, null],
+        lastModified: 今,
+      },
+    ],
+    archerNames: ['矢所太郎'],
+    tags: [],
+    includeInStats: true,
+    syncStatus: '同期済み',
+  });
+  await 案内を止める(page);
+  await page.goto('/');
+  await 画面が出るまで待つ(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 検証のパスワード());
+  await page.getByRole('tab', { name: '分析' }).click();
+  await page.getByText('矢所太郎', { exact: true }).first().click({ timeout: 30_000 });
+  const 窓 = page.getByRole('dialog', { name: /の分析詳細$/ });
+  await 窓.getByText(/^霞的/).first().click();
+  await expect(窓.getByText(/の記録はありません|矢所記録なし/)).toHaveCount(0);
+  await 窓.getByText(/^星的.*八寸|^八寸/).first().click();
+  const 文 = 窓.getByText(/この的の記録はありません/);
+  await expect(文).toBeVisible();
+  await expect(文).toContainText('霞的(尺二寸)に 3 本');
+  await page.screenshot({ path: 'test-results/yadokoro.png' });
 });

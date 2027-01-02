@@ -20,16 +20,10 @@ import {
 import { Ionicons } from './ionicons-only';
 import { 的の読み, 矢所を言葉に } from './yomiage';
 import { 読み上げの知らせ } from './YomiageBuhin';
-import { 見える所 } from './ArrowLocationView';
+import { 見える所, 的の種類たち } from './ArrowLocationView';
 
 import { useストアの一部 } from './storeSlice';
 
-// 的の種類と、選ぶボタンの名前
-const 的の種類たち = [
-  ['kasumi36', '霞的(尺二寸)'],
-  ['hoshi36', '星的(尺二寸)'],
-  ['hoshi24', '星的(八寸)'],
-];
 // 霞的の輪の直径（外の黒の内側に、白と黒を交互に重ねる）
 const 霞的の輪 = [200, 160, 120, 80, 40];
 /** いまの画面の巻いた量（ページの座標と、窓の中の座標を行き来するのに使う） */

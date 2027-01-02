@@ -44,7 +44,7 @@ const { alignItems: _中身の並べ方, ...流す窓の形 } = StyleSheet.flatt
 /**
  * 設定画面の「お問い合わせ」の窓（2026-10-05 に SettingsScreen.js から切り出した）。
  * メールアドレス（任意）・内容・写真（縮めて文字に直す）を Firestore の inquiries に書く。
- * 書きかけの文と写真は窓の中で持つ。外を押して閉じたときは残り、キャンセルと送ったあとは空にする
+ * 書きかけの文と写真は窓の中で持つ。キャンセルでも外を押しても残り、送ったあとだけ空にする（2027-01-02 本人「消さずに残す」）
  */
 const 問い合わせの窓 = ({ 見える, 閉じる }) => {
   const { activeGroupId, activeGroupName, activeRole, myMemberId, myMemberName } = useストアの一部([
@@ -66,6 +66,11 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
   const 縮めている = React.useRef(false);
   // 付ける写真の並びは横に流す。パソコンの車の動きは横に読み替える（src/yokoNagashi.js）
   const 写真の横流し = use横流し();
+  // 書きかけは残して閉じる。欄の下の注意だけ消す
+  const 残して閉じる = () => {
+    閉じる();
+    欄の誤りを置く({});
+  };
   const 空にして閉じる = () => {
     閉じる();
     setInquiryEmail('');
@@ -75,6 +80,8 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
   };
   const pickInquiryImage = async () => {
     if (縮めている.current) return;
+    // この回が縮め始めたか。受け取らなかった回が、縮めている途中の回の印を下ろさないように
+    let 始めた = false;
     try {
       if (inquiryImages.length >= 写真の枚数の上限) {
         Alert.alert('エラー', '画像は最大3枚まで添付できます。');
@@ -93,6 +100,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
       // 写真を選ぶ窓を 2 つ開いていたとき、後のほうは受け取らない
       if (縮めている.current) return;
       縮めている.current = true;
+      始めた = true;
       const asset = res.assets[0];
       // 上限の字数に収まるまで、幅と画質を下げて縮め直す（5 回まで）
       let quality = 0.5;
@@ -126,12 +134,17 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
       // 前は何も出ず、選んだのに付いていないことに気づけなかった
       Alert.alert('画像を付けられませんでした', '別の画像を選んでください。');
     } finally {
-      縮めている.current = false;
+      if (始めた) 縮めている.current = false;
     }
   };
   const 送る = async () => {
     // 続けて押されても 1 通だけ（inquirySending はボタンに効くまで 1 回描き直しが要る）
     if (送っている.current) return;
+    // 選んだ写真を縮めている途中で送ると、その写真が付かず、次の下書きに紛れ込む（2027-01-02）
+    if (縮めている.current) {
+      Alert.alert('写真を付けている途中です', '写真が出てから、もう一度「送信」を押してください。');
+      return;
+    }
     // 返事を届けるアドレス。全角の＠や見えない空白は直し、小文字にそろえる（src/totonoeru.js）
     const メール = メールを整える(inquiryEmail);
     // メールアドレスは任意。書いていないことより、
@@ -370,7 +383,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
                   hovered && { backgroundColor: 色.地_濃い },
                   IS_WEB && { cursor: 'pointer' },
                 ]}
-                onPress={空にして閉じる}
+                onPress={残して閉じる}
                 disabled={inquirySending}
               >
                 <Text style={[styles.modalBtnText, { color: 色.青 }]}>キャンセル</Text>

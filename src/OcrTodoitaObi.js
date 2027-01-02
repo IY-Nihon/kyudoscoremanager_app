@@ -5,7 +5,7 @@
  * 写真の読み取りの窓を、答えが届く前に閉じても読み続ける（2026-11-20 本人「閉じても読み続ける」）。
  * 閉じたあとに届いたら、この帯で知らせる。［見る］で窓を開くと、届いた結果（確かめの画面）が出る。
  * 読めなかったときも知らせる（［見る］で、同じ写真と訳の出た窓が開く。そのまま読み直せる）。
- * × で帯を消し、預けた結果も捨てる。帯は知らせの帯（1.5 秒で消える・指を通す）とは別で、押せる。
+ * × は帯を隠すだけで、結果は残る（窓をもう一度開けば出る。2027-01-02 本人。前は黙って捨てていた）。帯は知らせの帯（1.5 秒で消える・指を通す）とは別で、押せる。
  * 帯（トースト）は Modal に入れない（RN-web の Modal が焦点を取り戻す。覚え書きのとおり）
  */
 'use strict';
@@ -17,9 +17,9 @@ const Icons = require('./ionicons-only');
 const { 届いた帯の文 } = require('./ocrMatsu');
 
 /**
- * @param {{ 届いた: null | { 成功: boolean, モード: string }, 見る: () => void, 捨てる: () => void }} props
+ * @param {{ 届いた: null | { 成功: boolean, モード: string }, 見る: () => void, 隠す: () => void }} props
  */
-function 読み取りの届いた帯({ 届いた, 見る, 捨てる }) {
+function 読み取りの届いた帯({ 届いた, 見る, 隠す }) {
   if (!届いた) return null;
   const 文 = 届いた帯の文(届いた);
   return (
@@ -64,10 +64,10 @@ function 読み取りの届いた帯({ 届いた, 見る, 捨てる }) {
         </Pressable>
         <Pressable
           testID="読み取りの届いた帯-閉じる"
-          onPress={捨てる}
+          onPress={隠す}
           accessibilityRole="button"
-          accessibilityLabel="閉じる（読み取りの結果を捨てる）"
-          aria-label="閉じる（読み取りの結果を捨てる）"
+          accessibilityLabel="知らせを閉じる（読み取りの結果は残る）"
+          aria-label="知らせを閉じる（読み取りの結果は残る）"
           style={押しやすく}
         >
           <Icons.Ionicons name="close" size={22} color={色.灰} />

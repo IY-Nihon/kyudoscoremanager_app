@@ -445,11 +445,32 @@ test('片付け：ライブを消すと、外に置いた共有履歴も消え�
   await 待つ(20);
   assert.notEqual(主.ライブ.値(`live_history/${検査の合言葉}/${ライブ名}/0`), null, '前提：履歴がある');
 
-  assert.equal(await 主.store.getState().deleteLiveSession(ライブ名), true);
+  assert.equal(await 主.store.getState().deleteLiveSession(ライブ名), '消した');
   await 待つ(20);
 
   assert.equal(主.ライブ.値(`live_sessions/${検査の合言葉}/${ライブ名}`), null, 'ライブが消える');
   assert.equal(主.ライブ.値(`live_history/${検査の合言葉}/${ライブ名}`), null, '履歴も消える');
+});
+
+test('片付け：断られたら「消せない」、圏外で返事が無ければ「届いていない」。どちらも消えたとは言わない', async () => {
+  // 断りを黙って捨てていて、消えていないのに一覧から外れていた（2027-01-02）
+  const 主 = 端末(null, [射手()]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  await 待つ(20);
+  主.store.setState({ liveSessionsList: [ライブ名] });
+  主.ライブ.状態.失敗させる = true;
+  assert.equal(await 主.store.getState().deleteLiveSession(ライブ名), '消せない');
+  assert.deepEqual(主.store.getState().liveSessionsList, [ライブ名], '一覧に残る');
+
+  主.ライブ.状態.失敗させる = false;
+  主.ライブ.状態.オフライン = true;
+  主.store.setState({ isNetworkOnline: false });
+  assert.equal(await 主.store.getState().deleteLiveSession(ライブ名), '届いていない');
+
+  主.ライブ.状態.オフライン = false;
+  主.store.setState({ isNetworkOnline: true });
+  assert.equal(await 主.store.getState().deleteLiveSession(ライブ名), '消した');
+  assert.deepEqual(主.store.getState().liveSessionsList, []);
 });
 
 test('一覧：最終更新から14日を過ぎたライブは出さず、消す', async () => {

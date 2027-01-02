@@ -223,7 +223,7 @@ test.describe('閉じても読み続ける', () => {
     await expect(page.getByTestId('読み取りの届いた帯')).toHaveCount(0);
   });
 
-  test('帯の × で、届いた結果を捨てる（次に開くと新しい読み取りの画面）', async ({ page }) => {
+  test('帯の × は帯を消すだけで、次に開くと届いた結果が出る（2027-01-02 本人）', async ({ page }) => {
     test.setTimeout(180_000);
     const 中継 = await 中継を止めておく(page);
     await 読み始める(page);
@@ -233,9 +233,8 @@ test.describe('閉じても読み続ける', () => {
     await page.getByTestId('読み取りの届いた帯-閉じる').click();
     await expect(page.getByTestId('読み取りの届いた帯')).toHaveCount(0);
     await page.getByText('画像', { exact: true }).first().click();
-    await expect(page.getByText('画像を選択', { exact: true })).toBeVisible();
-    await expect(page.getByText('記録表に反映する', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('1枚目', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('記録表に反映する', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('読み取りの届いた帯')).toHaveCount(0);
   });
 
   test('待つ間にほかのタブへ移っても読み続け、記録のタブに戻ると帯が出る', async ({ page }) => {

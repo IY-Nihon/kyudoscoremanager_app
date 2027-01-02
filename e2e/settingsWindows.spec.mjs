@@ -10,7 +10,7 @@
  *  ・「すべてのデータ」で .xlsx が実際に落ちる。中身（ZIP の中のシート）に見出しと記録の行がある
  *  ・期間を選ぶ暦の窓は 1 枚だけ出る（前は同じ条件で 2 枚重なって出ていた）
  *
- * お問い合わせ：空のまま送ると止まる。キャンセルで閉じると下書きが消える（送信まではしない）
+ * お問い合わせ：空のまま送ると止まる。キャンセルで閉じても下書きは残る（2027-01-02 本人。送信まではしない）
  *
  * ■ 団体には書き込まない
  * 書き出しは読むだけ。お問い合わせは送らない。検証環境の団体 100007 の記録（ses-100007-*）を使う。
@@ -125,7 +125,7 @@ test('書き出し：絞り込みを開いたまま閉じても、次に開く�
   await expect(page.getByText('出力形式', { exact: true })).toHaveCount(0);
 });
 
-test('お問い合わせ：空のまま送ると止まり、キャンセルで閉じると下書きが消える（送信はしない）', async ({
+test('お問い合わせ：空のまま送ると止まり、キャンセルで閉じても下書きは残る（送信はしない）', async ({
   page,
 }) => {
   await 案内を止める(page);
@@ -154,7 +154,7 @@ test('お問い合わせ：空のまま送ると止まり、キャンセルで�
   await page.getByText('キャンセル', { exact: true }).click();
   await expect(本文).toHaveCount(0, { timeout: 10_000 });
   await page.getByText('お問い合わせ', { exact: true }).first().click();
-  await expect(page.getByLabel('お問い合わせ内容', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('お問い合わせ内容', { exact: true })).toHaveValue('検査の下書き');
 });
 
 test('お問い合わせ：電波が無くても「送信中」のまま閉じ込めない。電波が戻ると送られると伝えて閉じる', async ({

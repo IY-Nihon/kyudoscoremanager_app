@@ -9,6 +9,25 @@ import { View, Text, StyleSheet } from './rn';
 
 import { useストアの一部 } from './storeSlice';
 
+/** 的の種類と、その名前 */
+export const 的の種類たち = [
+  ['kasumi36', '霞的(尺二寸)'],
+  ['hoshi36', '星的(尺二寸)'],
+  ['hoshi24', '星的(八寸)'],
+];
+
+/** ほかの種類の的で付けた矢所の本数。[名前, 本数] の並び（無い種類は出さない） */
+export const ほかの的の本数 = (矢所たち, いまの的) =>
+  的の種類たち
+    .filter(([種類]) => 種類 !== いまの的)
+    .map(([種類, 名]) => [
+      名,
+      (矢所たち || []).filter(
+        (矢) => 矢 && Number.isFinite(矢.x) && Number.isFinite(矢.y) && (矢.targetType || 'kasumi36') === 種類
+      ).length,
+    ])
+    .filter(([, 本数]) => 本数 > 0);
+
 /** 欄の外に置かれた矢（2026-12-31 より前）も、端に寄せて見えるようにする。点の半分の大きさだけ内側に収める */
 export const 見える所 = (位置, 大きさ, 点の半分) => Math.max(点の半分, Math.min(大きさ - 点の半分, 位置));
 
@@ -91,11 +110,20 @@ export const ArrowLocationView = ({ arrowLocations = [], size = 200, targetType,
   // 矢所があるか確認（フィルタリング後のデータで判定）
   const hasLocations = filteredLocations.some((loc) => loc !== null && loc !== undefined);
   if (!hasLocations) {
+    // ほかの的で付けた分があるのに「記録なし」とだけ言うと、消えたように見える（2027-01-02 本人）
+    const ほか = ほかの的の本数(arrowLocations, arrowTargetType);
     return (
       <View style={[styles.container, { width: size, height: size }]}>
         {renderTarget()}
         <View style={styles.noDataOverlay}>
-          <Text style={styles.noDataText}>矢所記録なし</Text>
+          <Text style={styles.noDataText}>
+            {ほか.length
+              ? (size < 160 // 比べる小さい図には、名前まで入らない
+                  ? ['ほかの的に', `${ほか.reduce((和, [, 本数]) => 和 + 本数, 0)} 本`]
+                  : ['この的の記録はありません', ...ほか.map(([名, 本数]) => `${名}に ${本数} 本`)]
+                ).join('\n')
+              : '矢所記録なし'}
+          </Text>
         </View>
       </View>
     );
@@ -227,5 +255,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: 色.灰,
     fontWeight: 'bold',
+    textAlign: 'center',
+    lineHeight: 18,
   },
 });

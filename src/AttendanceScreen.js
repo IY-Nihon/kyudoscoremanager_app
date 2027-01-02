@@ -137,7 +137,7 @@ const AttendanceScreen = () => {
     );
     return () => clearInterval(時計);
   }, [予定表を読んでいる]);
-  // 帯の × か、出しておく長さが過ぎたら、読めた日の一覧を捨てる（記録表の読み取りと同じ 15 分）
+  // 帯を出しておく長さが過ぎたら、読めた日の一覧を捨てる（記録表の読み取りと同じ 15 分）
   const 捨てた合図 = React.useRef(予定表を捨てる合図);
   React.useEffect(() => {
     if (予定表を捨てる合図 === 捨てた合図.current) return;

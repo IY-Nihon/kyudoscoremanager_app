@@ -260,7 +260,7 @@ const RecordScreen = () => {
   const [tempAttendance, setTempAttendance] = React.useState(null);
   const [showOCRModal, setShowOCRModal] = React.useState(false);
   // 読んでいる途中で閉じた写真の読み取りが、閉じたあとに届いた（{ 成功, モード }）。帯で知らせ、[見る] で窓を開く。
-  // 帯の × か、出しておく長さが過ぎたら、預けた結果を捨てる合図を窓へ送る（2026-11-20 本人「閉じても読み続ける」）。
+  // 出しておく長さが過ぎたら、預けた結果を捨てる合図を窓へ送る（2026-11-20 本人「閉じても読み続ける」。× は帯を隠すだけ）。
   // 帯はどの画面にいても出す（店に置き、src/MainNavigator.js が描く。11/28 本人）。［見る］は記録画面へ移って合図で窓を開く
   const 読み取りの帯 = useScoreStore((状態) => 状態.読み取りの帯);
   const 読み取りを捨てる合図 = useScoreStore((状態) => 状態.読み取りを捨てる合図);

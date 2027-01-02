@@ -63,17 +63,23 @@ const 見 = require('./aikotobaMinaoshi');
 
 // ライブ 1 つを、団体の枝・共有の枝・閲覧の写し・期限まで消す。
 // 古いライブの片付けと、参加一覧から手で消すときの両方で使う
+/** @returns {Promise<boolean>} ライブの本体を消せたか（ほかの枝は、置いた人でなければ決まりが断るので数えない） */
 async function ライブを枝ごと消す(枝, 名, 印) {
-  const 落とす = (道) => RTDB.remove(RTDB.ref(Firebaseの器.rtdb, 道)).catch(() => {});
+  const 落とす = (道) =>
+    RTDB.remove(RTDB.ref(Firebaseの器.rtdb, 道)).then(
+      () => true,
+      () => false
+    );
   // 閲覧用の写しを先に消す。主催者以外が消すときも、書き手の印を置いてから消せる（印の決まりは本体の 閲覧の枝 を
   // 見るので本体より先。2026-12-03 本人「自分を登録 → 写しを消す → 本体を消す」）。見ている人の画面は写しが消えて閉じる
   if (印 && 秘.枝として使えるか(印.閲覧の枝)) await 写しを消す(印.共有の枝, 印.閲覧の枝, 名);
-  await Promise.all([
+  const [本体を消せた] = await Promise.all([
     落とす(`live_sessions/${枝}/${名}`),
     落とす(共有履歴の場所(枝, 名)),
     落とす(在席の場所(枝, 名)),
   ]);
-  if (!印) return;
+  // 本体が残っているうちは、共有の枝を片付けない（中身の無いライブが一覧に残る）
+  if (!印 || !本体を消せた) return 本体を消せた;
   const 編 = 印.共有の枝;
   const 閲 = 印.閲覧の枝;
   if (秘.枝として使えるか(編))
@@ -100,6 +106,7 @@ async function ライブを枝ごと消す(枝, 名, 印) {
     秘.枝として使えるか(編) ? 落とす(期限の持ち主の場所(編)) : null,
     秘.枝として使えるか(閲) ? 落とす(期限の持ち主の場所(閲)) : null,
   ]);
+  return true;
 }
 
 const ライブの操作 = (書く, 状態, そのまま書く) => {
@@ -1243,24 +1250,31 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
         if (止める) 止める();
       };
     },
-    /** ライブを消す。消せたら true */
+    /** ライブを消す。@returns {Promise<'消した'|'届いていない'|'消せない'>} 届いていない … 電波が戻ると消える */
     deleteLiveSession: async (名前) => {
       // 記録を付けられない役・見るだけで入っている人は消せない（一覧にも削除のボタンを出さない。2026-12-03 本人）
       if (!Firebaseの器.rtdb || 役の決まり.役で付けられないか(状態()) || 状態().写しを見ているか)
-        return false;
+        return '消せない';
       try {
         // 一覧から消すのは団体のライブ。共有の枝ではなく団体の枝を見る
         const 枝 = 団体の枝();
-        if (!枝) return false;
+        if (!枝) return '消せない';
         // 共有していたライブは、共有の枝と閲覧の写しも消す。
         // 道しるべだけ消すと、誰も辿り着けないまま的中・氏名・立ち順が残り続けた
         const 印 = (状態().共有のライブたち || {})[名前];
-        await ライブを枝ごと消す(枝, 名前, 印);
+        // 電波が無いと、失敗にならず返事が来ない（src/denpaMachi.js）
+        let 消せた = false;
+        const 消す = ライブを枝ごと消す(枝, 名前, 印).then((済んだ) => {
+          消せた = 済んだ;
+        });
+        if (!(await require('./denpaMachi').届くまで待つ(消す, !!状態().isNetworkOnline)))
+          return '届いていない';
+        if (!消せた) return '消せない';
         書く({ liveSessionsList: 状態().liveSessionsList.filter((名) => 名 !== 名前) });
-        return true;
+        return '消した';
       } catch (誤り) {
         console.error('Delete live session error:', 誤り);
-        return false;
+        return '消せない';
       }
     },
   };
