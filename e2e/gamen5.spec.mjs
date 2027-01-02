@@ -6,7 +6,7 @@
  * お試しモードで見る。雲には書かない
  */
 import { test, expect } from '@playwright/test';
-import { お試しに入る, お試しで管理者モードにする } from './helpers.mjs';
+import { お試しに入る, お試しで管理者モードにする, 月すべてを押す } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] }, actionTimeout: 15_000 });
 test.setTimeout(120_000);
@@ -18,23 +18,6 @@ const 店 = (page, 名) =>
         ?.state?.[名],
     名
   );
-
-const 月すべてを押す = async (page) => {
-  await expect(
-    page
-      .getByText(/^矢数: /)
-      .locator('visible=true')
-      .first()
-  ).toBeVisible({ timeout: 20_000 });
-  const 札 = page.getByTestId('月すべて');
-  if (!(await 札.count())) {
-    const 年度 = page.getByText(/^\d{4}年度 \(/);
-    await 年度.first().click();
-    await expect(page.getByText('年度を選択', { exact: true })).toBeVisible();
-    await 年度.last().click();
-  }
-  await 札.click();
-};
 
 /** 紙の記録を読み（お試しの見本の答え）、確かめの画面まで */
 async function 紙の記録を読む(page) {

@@ -24,9 +24,9 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
   団体で入る,
-  管理者の窓で入る,
   残った端末を閉じる,
   低い画面でも収まるか,
+  団体で管理者モードにする,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -61,24 +61,6 @@ async function 所有者の鍵() {
   return j.access_token || null;
 }
 
-/** 設定の画面で管理者モードを入れる（団体パスワードで認証。historyEditInRecord と同じ） */
-async function 管理者モードにする(page) {
-  await page.getByText('設定', { exact: true }).first().click();
-  await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.evaluate(() => {
-    const 行 = [...document.querySelectorAll('div')].find(
-      (e) => (e.textContent || '').trim() === '管理者モード'
-    );
-    let 親 = 行;
-    for (let i = 0; i < 6 && 親; i++) {
-      const 切替 = 親.querySelector('input[type="checkbox"], [role="switch"]');
-      if (切替) return void 切替.click();
-      親 = 親.parentElement;
-    }
-  });
-  await 管理者の窓で入る(page, 合言葉);
-}
-
 test('持ち主が作った招待リンクを別の端末で開くと、そのメンバーとして入れる', async ({
   page,
   browser,
@@ -91,7 +73,7 @@ test('持ち主が作った招待リンクを別の端末で開くと、その�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
   await page.getByText('メンバー', { exact: true }).first().click();
   await page.getByText(招待する人, { exact: true }).first().click();
   const 欄 = page.getByTestId('招待リンクの欄');
@@ -210,7 +192,7 @@ test('招待リンク：電波が無いと、作っている途中のまま止�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
   await page.getByText('メンバー', { exact: true }).first().click();
   await page.getByText('部員1', { exact: true }).first().click();
   const 欄 = page.getByTestId('招待リンクの欄');

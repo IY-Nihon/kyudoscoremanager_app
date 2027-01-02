@@ -20,6 +20,7 @@ import {
   個人で入る,
   管理者の窓で入る,
   残った端末を閉じる,
+  個人で入ってみる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る, 名簿で引く, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
@@ -31,19 +32,6 @@ test.skip(!管理で書ける, 管理が要る訳);
 const 読む = async (団体) => (await fetch(`${文書の根}/groups/${団体}`, { headers: 管理 })).json();
 const ライブの合言葉 = async (団体) => (await 読む(団体)).fields?.liveSecret?.stringValue || null;
 const タブ = (page, 名) => page.getByRole('tab', { name: 名 }).first();
-
-/** 新しい端末で個人ID のログインを試す。断られたら窓の文を、入れたら null を返す */
-async function 個人で入ってみる(browser, 団体, 個人ID) {
-  const 場 = await browser.newContext();
-  try {
-    const page = await 場.newPage();
-    await 案内を止める(page);
-    await page.goto('/');
-    return await 個人で入る(page, 団体, 個人ID);
-  } finally {
-    await 場.close();
-  }
-}
 
 /** 新しい端末で、断られる個人ID で入ってみる。断りの文は短いので帯（アプリの帯）に出る */
 async function 断られる(browser, 団体, 個人ID) {

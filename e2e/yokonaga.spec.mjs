@@ -3,7 +3,7 @@
  * お試しの部で見る（雲へ通信しない）
  */
 import { test, expect } from '@playwright/test';
-import { お試しに入る, お試しで管理者モードにする } from './helpers.mjs';
+import { お試しに入る, お試しで管理者モードにする, 月すべてを押す } from './helpers.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -14,22 +14,6 @@ const 開く = async (page, 大きさ, タブ, 題) => {
   await expect(page.getByText(題, { exact: true })).toBeVisible({ timeout: 20_000 });
 };
 /** 履歴で、年度の記録を全部出す。月が 1 つしか無い年度（5 月の初めなど）には「すべて」の札が無いので、前の年度へ移ってから押す */
-const 月すべてを押す = async (page) => {
-  await expect(
-    page
-      .getByText(/^矢数: /)
-      .locator('visible=true')
-      .first()
-  ).toBeVisible({ timeout: 20_000 });
-  const 札 = page.getByTestId('月すべて');
-  if (!(await 札.count())) {
-    const 年度 = page.getByText(/^\d{4}年度 \(/);
-    await 年度.first().click();
-    await expect(page.getByText('年度を選択', { exact: true })).toBeVisible();
-    await 年度.last().click();
-  }
-  await 札.click();
-};
 const 分析を開く = (page, 大きさ) => 開く(page, 大きさ, '分析', '的中分析');
 /** 1 位と 2 位の人の札の場所（順位の丸の字から探す） */
 const 札の場所 = (page) =>

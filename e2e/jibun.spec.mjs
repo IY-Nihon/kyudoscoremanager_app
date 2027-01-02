@@ -13,7 +13,7 @@
  *   → 自分で記録を付けて保存すると、アプリが印を書く（ほかの部員の端末に届く合図）
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 出欠の確認を切る } from './helpers.mjs';
 import { 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
 
 const 団体 = '100002';
@@ -53,22 +53,6 @@ const 控え = (page) =>
         .state || {}
   );
 const 字の並び = (並び) => ({ arrayValue: { values: 並び.map((字) => ({ stringValue: 字 })) } });
-
-/** 出欠の確認を飛ばして、保存の窓へ直に進む（offlineSave.spec と同じ） */
-async function 出欠の確認を切る(page) {
-  await page.addInitScript(() => {
-    const 鍵 = 'archery-score-storage';
-    let 中;
-    try {
-      中 = JSON.parse(localStorage.getItem(鍵) || '{}') || {};
-    } catch {
-      中 = {};
-    }
-    中.state = Object.assign({}, 中.state || {}, { 保存時に出欠を確認する: false });
-    if (中.version == null) 中.version = 0;
-    localStorage.setItem(鍵, JSON.stringify(中));
-  });
-}
 
 test('部員（自分）：ほかの端末の保存が開いたまま自分の行だけ届く。自分で保存すると印を書く', async ({
   page,

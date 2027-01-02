@@ -17,6 +17,7 @@ import {
   画面が出るまで待つ,
   画面が変わるまで待つ,
   入り口が決まるまで待つ,
+  団体で入る,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
@@ -76,29 +77,7 @@ async function 入る(page) {
   // 読み込み中の画面でも「出た」になるので、ログイン欄が出るか、
   // もう入っているかが決まるまで待つ（飛ばすとログイン画面のまま進む）
   await 入り口が決まるまで待つ(page);
-  const 番号欄 = page.getByPlaceholder(/123456/);
-  if (await 番号欄.isVisible().catch(() => false)) {
-    await 番号欄.click();
-    await 番号欄.pressSequentially(団体, { delay: 20 });
-    const 合言葉欄 = page.locator('input[type="password"]').first();
-    await 合言葉欄.click();
-    await 合言葉欄.pressSequentially(合言葉, { delay: 20 });
-    await page.getByText('ログイン', { exact: true }).click();
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const s =
-              JSON.parse(
-                (globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}'
-              )?.state || {};
-            return s.activeGroupId || null;
-          }),
-        { timeout: 60_000, message: 'ログインが通らない（団体IDが入らない）' }
-      )
-      .not.toBeNull();
-    await page.waitForTimeout(1500);
-  }
+  await 団体で入る(page, 団体, 合言葉);
   // ここで書いて reload していたのをやめた（上の 案内を止める が代わり）
 }
 
@@ -151,7 +130,9 @@ test.describe('確認とお知らせ', () => {
     await 画面が出るまで待つ(page);
 
     await page.getByText('ログイン', { exact: true }).click();
-    await expect(page.getByTestId('入力の誤り-団体IDまたは登録メールアドレス')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('入力の誤り-団体IDまたは登録メールアドレス')).toBeVisible({
+      timeout: 10_000,
+    });
     await expect(page.getByTestId('アプリの帯')).toHaveCount(0);
 
     // 帯はボタンが1つ以下のとき。押させずに自動で消える

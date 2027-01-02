@@ -10,7 +10,7 @@
  * 番号は打ち込まずに一覧から選ぶ（記録表で人を選ぶのと同じ形）。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 // 鍵の検査（e2e/lock.spec.mjs）と同じ団体を使う。どちらも「終了・保存」を
@@ -35,32 +35,7 @@ async function 入る(page) {
   // 読み込み中の画面でも「出た」になるので、ログイン欄が出るか、
   // もう入っているかが決まるまで待つ（飛ばすとログイン画面のまま進む）
   await 入り口が決まるまで待つ(page);
-  const 番号欄 = page.getByPlaceholder(/123456/);
-  if (await 番号欄.isVisible().catch(() => false)) {
-    await 番号欄.click();
-    await 番号欄.pressSequentially(団体, { delay: 20 });
-    const 合言葉欄 = page.locator('input[type="password"]').first();
-    await 合言葉欄.click();
-    await 合言葉欄.pressSequentially(合言葉, { delay: 20 });
-    await page.getByText('ログイン', { exact: true }).click();
-    // 決まった秒数で待たない。iPhone(WebKit) では9秒に収まらないことがあり、
-    // 収まらないとログイン画面のまま先へ進んで、まったく別の顔で落ちる
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const s =
-              JSON.parse(
-                (globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}'
-              )?.state || {};
-            return s.activeGroupId || null;
-          }),
-        { timeout: 60_000, message: 'ログインが通らない（団体IDが入らない）' }
-      )
-      .not.toBeNull();
-    // 認証の保存が書き終わるまでの余裕
-    await page.waitForTimeout(1500);
-  }
+  await 団体で入る(page, 団体, 合言葉);
   // ここで書いて reload していたのをやめた（上の 案内を止める が代わり）
 }
 

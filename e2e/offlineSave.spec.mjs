@@ -16,25 +16,9 @@
  * 100002 を使う他の検査と並べて流してよい。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 出欠の確認を切る } from './helpers.mjs';
 
 test.use({ storageState: 'e2e/.auth/100002-個人.json' });
-
-/** 出欠の確認を飛ばして、保存の窓へ直に進む */
-async function 出欠の確認を切る(page) {
-  await page.addInitScript(() => {
-    const 鍵 = 'archery-score-storage';
-    let 中;
-    try {
-      中 = JSON.parse(localStorage.getItem(鍵) || '{}') || {};
-    } catch {
-      中 = {};
-    }
-    中.state = Object.assign({}, 中.state || {}, { 保存時に出欠を確認する: false });
-    if (中.version == null) 中.version = 0;
-    localStorage.setItem(鍵, JSON.stringify(中));
-  });
-}
 
 test('個人ログイン：雲が応答しなくても、終了・保存で記録表が片付き、手元に未同期で残る', async ({ page }) => {
   test.setTimeout(120_000);

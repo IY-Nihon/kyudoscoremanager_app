@@ -21,8 +21,8 @@ import {
   確かに打つ,
   残った端末を閉じる,
   低い画面でも収まるか,
-  画面の知らせを足して投げる,
   記録表を並べる,
+  団体で入る,
 } from './helpers.mjs';
 // 共有リンクから枝を割り出して、あとで片付けるために使う
 import { URLから荷を取る, 共有の荷を解く, 枝を導く } from '../src/liveShare.js';
@@ -196,35 +196,7 @@ async function 入る(page) {
   // 読み込み中の画面でも「出た」になるので、ログイン欄が出るか、
   // もう入っているかが決まるまで待つ（飛ばすとログイン画面のまま進む）
   await 入り口が決まるまで待つ(page);
-  const 番号欄 = page.getByPlaceholder(/123456/);
-  if (await 番号欄.isVisible().catch(() => false)) {
-    await 番号欄.click();
-    await 番号欄.pressSequentially(団体, { delay: 20 });
-    const 合言葉欄 = page.locator('input[type="password"]').first();
-    await 合言葉欄.click();
-    await 合言葉欄.pressSequentially(合言葉, { delay: 20 });
-    await page.getByText('ログイン', { exact: true }).click();
-    // 決まった秒数で待たない。iPhone(WebKit) では9秒に収まらないことがあり、
-    // 収まらないとログイン画面のまま先へ進んで、まったく別の顔で落ちる
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const s =
-              JSON.parse(
-                (globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}'
-              )?.state || {};
-            return s.activeGroupId || null;
-          }),
-        { timeout: 60_000, message: 'ログインが通らない（団体IDが入らない）' }
-      )
-      .not.toBeNull()
-      .catch((誤り) => 画面の知らせを足して投げる(page, 誤り));
-    // 認証の保存（IndexedDB）が書き終わるまでの余裕。
-    // ここは外から見える合図が無いので、決まった秒数のまま残してある。
-    // 状態で待てるものは、ぜんぶ状態待ちに変えてある
-    await page.waitForTimeout(1500);
-  }
+  await 団体で入る(page, 団体, 合言葉);
   // ライブを置く枝の合言葉を借りる。Firestore から取ってくるので、
   // ログインの直後にはまだ入っていないことがある。
   //

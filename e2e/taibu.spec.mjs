@@ -18,8 +18,8 @@ import {
   画面が出るまで待つ,
   入り口が決まるまで待つ,
   団体で入る,
-  個人で入る,
   残った端末を閉じる,
+  個人で入ってみる,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 import { 文書の根, 管理, 検査の団体を作る, 名簿で引く, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
@@ -50,19 +50,6 @@ async function 在籍を変える(page, 名前, 在籍) {
   await page.getByRole('radio', { name: 在籍, exact: true }).click();
   await page.getByText('保存する', { exact: true }).click();
   await expect(page.getByText('保存する', { exact: true })).toHaveCount(0, { timeout: 10_000 });
-}
-
-/** 新しい端末で個人ID のログインを試す。断られたら窓の文を、入れたら null を返す */
-async function 個人で入ってみる(browser, 団体, 個人ID) {
-  const 場 = await browser.newContext();
-  try {
-    const page = await 場.newPage();
-    await 案内を止める(page);
-    await page.goto('/');
-    return await 個人で入る(page, 団体, 個人ID);
-  } finally {
-    await 場.close();
-  }
 }
 
 test('退部にした人はログインできず、ライブの合言葉が作り直される。在籍に戻すとまた入れる', async ({

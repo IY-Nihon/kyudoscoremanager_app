@@ -1,3 +1,4 @@
+import { 個人で入る } from './helpers.mjs';
 /**
  * 個人ログインで使い方の案内を踏む検査。
  *
@@ -31,34 +32,13 @@ test('個人ログインでも、案内の履歴と分析の見本が出る', as
   await page.goto('/');
   await page.waitForTimeout(3000);
 
-  const 番号欄 = page.getByPlaceholder(/123456/);
-  if (await 番号欄.isVisible().catch(() => false)) {
-    await page.getByText('個人', { exact: true }).click();
-    await page.waitForTimeout(500);
-    await 番号欄.click();
-    await 番号欄.pressSequentially(団体, { delay: 20 });
-    const 個人欄 = page.getByPlaceholder('例: 1234', { exact: true });
-    await 個人欄.click();
-    await 個人欄.pressSequentially(個人ID, { delay: 20 });
-    await page.getByText('ログイン', { exact: true }).click();
-    // 決まった秒数で待たない。個人ログインは団体の逆引きを1回はさむぶん遅く、
-    // iPhone(WebKit) では9秒に収まらないことがある。収まらないと、まだ
-    // ログイン画面のまま先へ進み、案内が出ないという別の顔で落ちていた
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const s =
-              JSON.parse(
-                (globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}'
-              )?.state || {};
-            return s.activeGroupId || null;
-          }),
-        { timeout: 60_000, message: 'ログインが通らない（団体IDが入らない）' }
-      )
-      .not.toBeNull();
-    await page.waitForTimeout(1500);
-  }
+  if (
+    await page
+      .getByPlaceholder(/123456/)
+      .isVisible()
+      .catch(() => false)
+  )
+    expect(await 個人で入る(page, 団体, 個人ID)).toBeNull();
 
   // 初めて使う人と同じ状態にしてから開き直す
   await page.evaluate(() => {

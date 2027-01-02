@@ -593,3 +593,60 @@ export async function お試しで管理者モードにする(page) {
   const { 検証のパスワード } = await import('../scripts/fb-rest.mjs');
   await 管理者の窓で入る(page, 検証のパスワード());
 }
+
+/** 保存のときの「出欠の最終確認」を出さない（開く前に呼ぶ） */
+export async function 出欠の確認を切る(page) {
+  await page.addInitScript(() => {
+    const 鍵 = 'archery-score-storage';
+    let 中;
+    try {
+      中 = JSON.parse(localStorage.getItem(鍵) || '{}') || {};
+    } catch {
+      中 = {};
+    }
+    中.state = Object.assign({}, 中.state || {}, { 保存時に出欠を確認する: false });
+    if (中.version == null) 中.version = 0;
+    localStorage.setItem(鍵, JSON.stringify(中));
+  });
+}
+
+/** 履歴で「すべて」の月にする（年度の一覧が閉じていれば開く） */
+export const 月すべてを押す = async (page) => {
+  await expect(
+    page
+      .getByText(/^矢数: /)
+      .locator('visible=true')
+      .first()
+  ).toBeVisible({ timeout: 20_000 });
+  const 札 = page.getByTestId('月すべて');
+  if (!(await 札.count())) {
+    const 年度 = page.getByText(/^\d{4}年度 \(/);
+    await 年度.first().click();
+    await expect(page.getByText('年度を選択', { exact: true })).toBeVisible();
+    await 年度.last().click();
+  }
+  await 札.click();
+};
+
+/** 新しい端末で個人ログインしてみる。断られたら窓の文、入れたら null */
+export async function 個人で入ってみる(browser, 団体, 個人ID) {
+  const 場 = await browser.newContext();
+  try {
+    const page = await 場.newPage();
+    await 案内を止める(page);
+    await page.goto('/');
+    return await 個人で入る(page, 団体, 個人ID);
+  } finally {
+    await 場.close();
+  }
+}
+
+/** 団体ログインの端末で、設定から管理者モードにする（もう入っていれば何もしない） */
+export async function 団体で管理者モードにする(page, 合言葉) {
+  await page.getByText('設定', { exact: true }).first().click();
+  await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
+  const 切替 = page.getByRole('switch', { name: '管理者モード' });
+  if (await 切替.isChecked()) return;
+  await 切替.click();
+  await 管理者の窓で入る(page, 合言葉);
+}

@@ -20,31 +20,13 @@ import {
   入り口が決まるまで待つ,
   団体で入る,
   こうなるまで待つ,
-  管理者の窓で入る,
+  団体で管理者モードにする,
 } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 const 団体 = '100007';
 const 合言葉 = 検証のパスワード();
 test.use({ storageState: 'e2e/.auth/100007.json' });
-
-/** 設定の画面で管理者モードを入れる（団体パスワードで認証） */
-async function 管理者モードにする(page) {
-  await page.getByText('設定', { exact: true }).first().click();
-  await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.evaluate(() => {
-    const 行 = [...document.querySelectorAll('div')].find(
-      (e) => (e.textContent || '').trim() === '管理者モード'
-    );
-    let 親 = 行;
-    for (let i = 0; i < 6 && 親; i++) {
-      const 切替 = 親.querySelector('input[type="checkbox"], [role="switch"]');
-      if (切替) return void 切替.click();
-      親 = 親.parentElement;
-    }
-  });
-  await 管理者の窓で入る(page, 合言葉);
-}
 
 /** 記録画面の名前の欄に並ぶ名前 */
 function 記録画面の名前たち(page) {
@@ -86,7 +68,7 @@ test('管理者モードの履歴から記録画面で直し、やめると元�
     20000
   );
 
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
 
   await page.getByText('履歴', { exact: true }).first().click();
   await expect(page.getByText('過去の記録表', { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -187,7 +169,7 @@ test('記録の情報を変える：タグの × は押した 1 つだけを外�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
 
   await page.getByText('履歴', { exact: true }).first().click();
   await expect(page.getByText('過去の記録表', { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -252,7 +234,7 @@ test('履歴の記録を記録画面で直している間に、計を総計に�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
   await page.getByText('履歴', { exact: true }).first().click();
   await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByText('[練習3]', { exact: false }).first().click();
@@ -288,7 +270,7 @@ test('履歴の記録を記録画面で直している間に、メニューを�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
   await page.getByText('履歴', { exact: true }).first().click();
   await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByText('[練習3]', { exact: false }).first().click();
@@ -327,7 +309,7 @@ test('履歴の記録を記録画面で直し始めてすぐ窓を開いても�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
   await page.getByText('履歴', { exact: true }).first().click();
   await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByText('[練習3]', { exact: false }).first().click();
@@ -379,7 +361,7 @@ test('履歴の記録を記録画面で直している間に戻るを押すと�
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
   await 団体で入る(page, 団体, 合言葉);
-  await 管理者モードにする(page);
+  await 団体で管理者モードにする(page, 合言葉);
   await page.getByText('履歴', { exact: true }).first().click();
   await expect(page.getByText('(管理者モード解除)', { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByText('[練習3]', { exact: false }).first().click();

@@ -13,7 +13,7 @@
  * この検査は団体には書き込まない（開いて、タブを押して見るだけ）。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 const 団体 = '100001';
@@ -26,16 +26,7 @@ async function 入る(page) {
   await page.goto('/');
   await 画面が出るまで待つ(page);
   await 入り口が決まるまで待つ(page);
-  const 番号欄 = page.getByPlaceholder(/123456/);
-  if (await 番号欄.isVisible().catch(() => false)) {
-    await 番号欄.click();
-    await 番号欄.pressSequentially(団体, { delay: 20 });
-    const 合言葉欄 = page.locator('input[type="password"]').first();
-    await 合言葉欄.click();
-    await 合言葉欄.pressSequentially(合言葉, { delay: 20 });
-    await page.getByText('ログイン', { exact: true }).click();
-    await 入り口が決まるまで待つ(page);
-  }
+  await 団体で入る(page, 団体, 合言葉);
   await expect(page.getByRole('tablist')).toBeVisible({ timeout: 60_000 });
 }
 

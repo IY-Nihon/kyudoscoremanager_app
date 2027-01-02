@@ -20,7 +20,13 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { 案内を止める, 画面が出るまで待つ, 入り口が決まるまで待つ, 団体で入る } from './helpers.mjs';
+import {
+  案内を止める,
+  画面が出るまで待つ,
+  入り口が決まるまで待つ,
+  団体で入る,
+  出欠の確認を切る,
+} from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 const 前の束 = process.env.PW_OLD_DIST;
@@ -123,22 +129,6 @@ const 控え = (page) =>
       JSON.parse((globalThis.__弓道の控え?.() ?? localStorage.getItem('archery-score-storage')) || '{}')
         .state || {}
   );
-
-/** 出欠の確認を飛ばす（保存の窓へ直に進む） */
-async function 出欠の確認を切る(page) {
-  await page.addInitScript(() => {
-    const 鍵 = 'archery-score-storage';
-    let 中;
-    try {
-      中 = JSON.parse(localStorage.getItem(鍵) || '{}') || {};
-    } catch {
-      中 = {};
-    }
-    中.state = Object.assign({}, 中.state || {}, { 保存時に出欠を確認する: false });
-    if (中.version == null) 中.version = 0;
-    localStorage.setItem(鍵, JSON.stringify(中));
-  });
-}
 
 /** 端末を 1 台作る。権限の誤り・入り直しの案内・不具合の便りを数える */
 async function 端末を作る(browser, 名) {

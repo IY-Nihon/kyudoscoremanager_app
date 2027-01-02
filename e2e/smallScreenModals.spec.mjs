@@ -9,31 +9,11 @@
  * 開いて見るだけで保存はしない（団体には書き込まない扱い）。
  */
 import { test, expect } from '@playwright/test';
-import { 案内を止める, 画面が出るまで待つ, 管理者の窓で入る, 設定の中を開く } from './helpers.mjs';
+import { 案内を止める, 画面が出るまで待つ, 設定の中を開く, 団体で管理者モードにする } from './helpers.mjs';
 import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 
 const 合言葉 = 検証のパスワード();
 test.use({ storageState: 'e2e/.auth/100001.json' });
-
-/** 設定の画面で管理者モードを入れる（memberInvite.spec.mjs と同じ） */
-async function 管理者モードにする(page) {
-  await page.getByText('設定', { exact: true }).first().click();
-  await expect(page.getByText('ログアウト', { exact: true })).toBeVisible({ timeout: 15_000 });
-  const もう入っている = await page.getByRole('switch', { name: '管理者モード' }).isChecked();
-  if (もう入っている) return;
-  await page.evaluate(() => {
-    const 行 = [...document.querySelectorAll('div')].find(
-      (e) => (e.textContent || '').trim() === '管理者モード'
-    );
-    let 親 = 行;
-    for (let i = 0; i < 6 && 親; i++) {
-      const 切替 = 親.querySelector('input[type="checkbox"], [role="switch"]');
-      if (切替) return void 切替.click();
-      親 = 親.parentElement;
-    }
-  });
-  await 管理者の窓で入る(page, 合言葉);
-}
 
 /** いちばん上の窓の中で、届かないボタン・入力欄の名前を返す */
 const 届かないもの = (page) =>
@@ -89,7 +69,7 @@ for (const [向き, 幅, 高さ] of [
     await 案内を止める(page);
     await page.goto('/');
     await 画面が出るまで待つ(page);
-    await 管理者モードにする(page);
+    await 団体で管理者モードにする(page, 合言葉);
 
     const 結果 = [];
     const 調べる = async (名, 開く) => {
