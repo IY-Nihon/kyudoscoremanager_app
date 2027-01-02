@@ -649,6 +649,10 @@ test('AI チャットの「やめる」：答えを待つあいだも、混ん�
     await expect(page.getByTestId('AIに送る')).toBeVisible({ timeout: 3000 });
     await expect(欄).toHaveValue('今月の調子は？');
     await expect(page.getByText('考え中', { exact: false })).toHaveCount(0);
+    await expect(
+      page.getByText('やめました', { exact: true }),
+      '読み上げが「答えが届きました」になる'
+    ).toHaveCount(1);
     // 聞いたことは会話に残らない（欄の中の 1 つだけ）・送り直さない
     await expect(page.getByText('今月の調子は？', { exact: true }).locator('visible=true')).toHaveCount(
       await 欄.evaluate((e) => (e.textContent ? 1 : 0))

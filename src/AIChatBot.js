@@ -400,6 +400,7 @@ const AIChatBot = () => {
   const [isLoading, setIsLoading] = useState(false);
   /** 答えを待つのをやめる手（AbortController） */
   const やめる手 = useRef(null);
+  const [やめた, やめたを置く] = useState(false);
   // 道具を使っている間の字（空なら「考え中...」）
   const [道具の様子, 道具の様子を置く] = useState('');
   const [retryCountdown, setRetryCountdown] = useState(0);
@@ -645,6 +646,7 @@ const AIChatBot = () => {
     // 待っているあいだに「やめる」を押されたら止める（2027-01-02 本人）。通信も待ち時間もここで切れる
     const 止める手 = new AbortController();
     やめる手.current = 止める手;
+    やめたを置く(false);
     const やめたなら抜ける = () => {
       if (止める手.signal.aborted) throw new Error('使う人がやめた');
     };
@@ -2080,6 +2082,7 @@ const AIChatBot = () => {
         if (止める手.signal.aborted) {
           setMessages(newMessages.slice(0, -1));
           文を欄に戻す();
+          やめたを置く(true);
           改善のために({ 結果: '使う人がやめた' });
           break;
         }
@@ -2448,7 +2451,11 @@ const AIChatBot = () => {
                   </Text>
                 </View>
               )}
-              <読み上げの知らせ 字={isLoading ? '考え中' : messages.length > 1 ? '答えが届きました' : ''} />
+              <読み上げの知らせ
+                字={
+                  isLoading ? '考え中' : やめた ? 'やめました' : messages.length > 1 ? '答えが届きました' : ''
+                }
+              />
               {isLoading && (
                 <View
                   style={[
