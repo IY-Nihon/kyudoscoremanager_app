@@ -391,11 +391,18 @@ const HistoryScreen = () => {
       });
       if (archerIndex !== -1) {
         setTimeout(() => {
-          // その人の列（横並びでは行）を、流しの真ん中へ。上の表は 上に合わせる・下に合わせる で付いてくる。なめらかに動かすと、
-          // 上下が合わせ合うところで 1 コマ目に止まり、その人が画面の外に残った（幅も、区切りの細さを数えていなかった。2027-01-02）
+          // その人の列（横並びでは行）を、表の流しの真ん中へ。上の表は 上に合わせる・下に合わせる で付いてくる。なめらかに動かすと、
+          // 上下が合わせ合うところで 1 コマ目に止まり、その人が画面の外に残った（幅も、区切りの細さを数えていなかった。2027-01-02）。
+          // scrollIntoView は表の外の箱まで動かすことがあるので、表の流しだけを動かす
+          const 縦に流す = !!横並びの縦.current;
+          const 巻 = (縦に流す ? 横並びの縦 : 下の横流し).current;
+          const 箱 = 巻 && 巻.getScrollableNode ? 巻.getScrollableNode() : 巻;
           const 節 = 列の所.current[archerIndex];
-          if (節 && 節.scrollIntoView)
-            節.scrollIntoView({ block: 横並びの縦.current ? 'center' : 'nearest', inline: 'center' });
+          if (箱 && 節 && 節.getBoundingClientRect) {
+            const [外, 中] = [箱.getBoundingClientRect(), 節.getBoundingClientRect()];
+            if (縦に流す) 箱.scrollTop += (中.top + 中.bottom - 外.top - 外.bottom) / 2;
+            else 箱.scrollLeft += (中.left + 中.right - 外.left - 外.right) / 2;
+          }
           setFocusedMemberId(null);
         }, 300);
       } else {

@@ -612,6 +612,14 @@ const useScoreStore = zustand.create()(
               activeUserEmail: null,
               ...団体の中身の初めの値(),
               archers: [],
+              // 取り消し・やり直しの控えも。残すと、次に入った人が「取り消し」を押したときに前の団体の記録表が出た（2027-01-02）
+              historyStack: [],
+              redoStack: [],
+              // 開いていた記録・移る先の人・矢所の窓。残すと、次の人の履歴が「記録が見つかりません」で始まる
+              historyViewMode: 'list',
+              selectedHistorySessionId: null,
+              focusedMemberId: null,
+              activeArrowLocationEdit: null,
               自分の個人ID: null,
               // 履歴の記録を直している途中の控えも、団体を離れるときに捨てる
               履歴の編集: null,

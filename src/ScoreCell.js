@@ -170,12 +170,12 @@ const ScoreCell = React.memo(
       // 閉じたマスが開いたりした（2027-01-02）。押さえた指の小さな揺れ（10px まで）は長押しのまま
       let 置いた所 = null;
       const 指を置いた = (出来事) => {
-        const 指 = 出来事.touches && 出来事.touches[0];
+        const 指 = 出来事.targetTouches && 出来事.targetTouches[0];
         置いた所 = 指 ? { x: 指.clientX, y: 指.clientY } : null;
         startPress();
       };
       const 指が動いた = (出来事) => {
-        const 指 = 出来事.touches && 出来事.touches[0];
+        const 指 = 出来事.targetTouches && 出来事.targetTouches[0];
         if (!指 || !置いた所) return;
         if (Math.hypot(指.clientX - 置いた所.x, 指.clientY - 置いた所.y) > 10) endPress();
       };

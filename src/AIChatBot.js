@@ -404,6 +404,14 @@ const AIChatBot = () => {
   const やめる手 = useRef(null);
   const 今の鍵 = useRef(保存の鍵);
   今の鍵.current = 保存の鍵;
+  // ログアウトで画面が外れたら、待っている答えも止める（次に入った人の画面で、移動や案内が始まらないように。2027-01-02）
+  useEffect(
+    () => () => {
+      今の鍵.current = null;
+      if (やめる手.current) やめる手.current.abort();
+    },
+    []
+  );
   const [やめた, やめたを置く] = useState(false);
   // 道具を使っている間の字（空なら「考え中...」）
   const [道具の様子, 道具の様子を置く] = useState('');
@@ -661,7 +669,8 @@ const AIChatBot = () => {
       return;
     }
     const userMsg = inputText.trim();
-    setInputText('');
+    // 止めを確かめているあいだに打ち足した文は消さない
+    setInputText((いま) => (いま === inputText ? '' : いま));
     // 答えが届かなかったら、打った文を欄に戻す（2027-01-01 本人）。前は欄が空のままで、打ち直しだった。
     // 待つあいだに次の文を打ち始めていたら、そちらを残す
     const 聞いた鍵 = 保存の鍵;
@@ -719,6 +728,8 @@ const AIChatBot = () => {
     let 最初の字の時刻 = 0;
     const Geminiの時間 = [];
     const 改善のために = (中身) => {
+      // 人が替わったあとに送ると、前の人の質問が、次の人の団体の記録に入る
+      if (今の鍵.current !== 聞いた鍵) return;
       const 秒 = (ms) => Math.round(ms / 100) / 10;
       改善.改善のために取っておく(
         'チャット',
