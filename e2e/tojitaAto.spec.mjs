@@ -294,3 +294,127 @@ test('ライブ：始めている途中でキャンセルしたら、ライブ�
   await page.waitForTimeout(5000);
   await expect(page.getByText(/ライブ中/), 'やめたのにライブが始まった').toHaveCount(0);
 });
+
+/** 甲が 2 人の記録表でライブを始め、乙が入ったところ（乙の線は止められる）。入る前に線を止めるなら 入る = false */
+const 二台のライブ = async (browser, 情報, 呼び名, 入る = true) => {
+  const 団体 = await 検査の団体を作る(呼び名);
+  const 名 = 呼び名 + Date.now().toString(36);
+  const 場たち = await Promise.all(
+    [0, 1].map(() => browser.newContext({ ...情報.project.use, storageState: { cookies: [], origins: [] } }))
+  );
+  const [甲, 乙] = await Promise.all(場たち.map((場) => 場.newPage()));
+  const 線 = await 線を止められるようにする(乙);
+  await Promise.all([団体に入る(甲, 団体), 団体に入る(乙, 団体)]);
+  const 足す = 甲.locator('[aria-label="人（射手を追加）"]').first();
+  await 足す.click();
+  await expect(一射目(甲)).toHaveCount(1);
+  await 足す.click();
+  await expect(一射目(甲)).toHaveCount(2);
+  await ライブを始める(甲, 名);
+  await 乙.getByText('ライブ', { exact: true }).first().click();
+  await 乙.getByText('ライブ記録に参加', { exact: true }).click();
+  const 決定 = 乙.getByText('決定', { exact: true });
+  await expect(async () => {
+    await 乙.getByText(名, { exact: true }).first().click({ timeout: 5_000 });
+    await expect(決定).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 40_000 });
+  await 決定.click();
+  if (入る) {
+    await 乙.getByText('記録用', { exact: true }).click();
+    await expect(一射目(乙)).toHaveCount(2, { timeout: 30_000 });
+  }
+  return { 甲, 乙, 線, 名, 閉じる: () => Promise.all(場たち.map((場) => 場.close())) };
+};
+
+test('ライブ：電波が届かないあいだに付けた○×は、アプリを閉じて開き直しても残り、相手にも届く', async ({
+  browser,
+}, 情報) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(180_000);
+  const { 甲, 乙, 線, 閉じる } = await 二台のライブ(browser, 情報, 'tojishime');
+  線.止めた = true;
+  await 一射目(乙).first().click();
+  await 一射目(乙).last().click();
+  await 一射目(乙).last().click();
+  await expect(一射目(乙).last()).toHaveText('×');
+  await 乙.waitForTimeout(1500); // 端末の控えに入るまで
+  await 乙.reload();
+  線.待ち.length = 0; // 閉じたアプリの送りは、届かないまま無くなる
+  線.止めた = false;
+  await expect(乙.getByText(/ライブ中/)).toBeVisible({ timeout: 60_000 });
+  for (const 頁 of [甲, 乙]) {
+    await expect(一射目(頁).first()).toHaveText('○', { timeout: 30_000 });
+    await expect(一射目(頁).last()).toHaveText('×');
+  }
+  await 閉じる();
+});
+
+test('ライブ：参加した直後、盤面が届く前に人を足しても、いた人は消えない', async ({ browser }, 情報) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(180_000);
+  const { 甲, 乙, 線, 閉じる } = await 二台のライブ(browser, 情報, 'tojihaya', false);
+  await 一射目(甲).first().click();
+  // 参加一覧を閉じて見張りが外れてから線を止める。止めたままだと、窓が開いていたときに届いた盤面が先に出ることがある
+  線.止めた = true;
+  await 乙.getByText('記録用', { exact: true }).click();
+  await expect(乙.getByText(/ライブ中/)).toBeVisible({ timeout: 20_000 });
+  await 乙.locator('[aria-label="人（射手を追加）"]').first().click();
+  await 乙.waitForTimeout(500);
+  線.放す();
+  for (const 頁 of [甲, 乙]) {
+    await expect(一射目(頁), 'いた人が消えた').toHaveCount(3, { timeout: 30_000 });
+    await expect(頁.getByText('○', { exact: true })).toHaveCount(1);
+  }
+  await 閉じる();
+});
+
+test('ライブ：2 人が同時にリンクを作っても、ライブは 2 つに割れない', async ({ browser }, 情報) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(180_000);
+  const { 甲, 乙, 閉じる } = await 二台のライブ(browser, 情報, 'tojifuta');
+  for (const 頁 of [甲, 乙]) {
+    await 頁.getByText('共有', { exact: true }).first().click();
+    await 確かに打つ(頁.getByPlaceholder(/文字以上/), 'ひみつ123');
+  }
+  await Promise.all([甲, 乙].map((頁) => 頁.getByText('リンクを作る', { exact: true }).click()));
+  for (const 頁 of [甲, 乙]) {
+    await expect(頁.getByText('編集用', { exact: true })).toBeVisible({ timeout: 40_000 });
+    await 頁.getByText('閉じる', { exact: true }).click();
+  }
+  await 一射目(甲).first().click();
+  await 一射目(乙).last().click();
+  for (const 頁 of [甲, 乙]) {
+    await expect(一射目(頁).first(), 'ライブが 2 つに割れた').toHaveText('○', { timeout: 20_000 });
+    await expect(一射目(頁).last(), 'ライブが 2 つに割れた').toHaveText('○', { timeout: 20_000 });
+  }
+  await 閉じる();
+});
+
+test('ライブ：圏外の端末が人を足しているあいだに保存されても、終わったライブが一覧に戻らない', async ({
+  browser,
+}, 情報) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(180_000);
+  const { 甲, 乙, 線, 名, 閉じる } = await 二台のライブ(browser, 情報, 'tojiowa');
+  線.止めた = true;
+  await 一射目(乙).first().click();
+  await 乙.locator('[aria-label="人（射手を追加）"]').first().click();
+  await expect(一射目(乙)).toHaveCount(3);
+  await 甲.getByText('終了・保存', { exact: true }).click();
+  const 出欠 = 甲.getByText('出欠を確定して次へ', { exact: true });
+  const 保存の窓 = 甲.getByText('練習記録の保存', { exact: true });
+  await expect(出欠.or(保存の窓).first()).toBeVisible({ timeout: 20_000 });
+  if (await 出欠.isVisible()) await 出欠.click();
+  await expect(保存の窓).toBeVisible({ timeout: 20_000 });
+  await 甲.getByText('保存', { exact: true }).last().click();
+  await expect(甲.getByText(/ライブ中/)).toHaveCount(0, { timeout: 30_000 });
+  await 甲.waitForTimeout(3000); // 保存した端末の片付け
+  線.放す();
+  await expect(乙.getByText(/ライブ中/), '終わったライブに残っている').toHaveCount(0, { timeout: 30_000 });
+  await 甲.waitForTimeout(5000);
+  await 甲.getByText('ライブ', { exact: true }).first().click();
+  await 甲.getByText('ライブ記録に参加', { exact: true }).click();
+  await 甲.waitForTimeout(3000);
+  await expect(甲.getByText(名, { exact: true }), '終わったライブが一覧に戻った').toHaveCount(0);
+  await 閉じる();
+});

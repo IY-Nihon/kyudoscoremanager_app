@@ -343,3 +343,75 @@ test('戻った直後、盤面が届く前に人を足しても、閉じてい�
   assert.equal(主.store.getState().archers.find((a) => a.id === 'a1').marks[0], '○', '○ が消えた');
   assert.equal(開.store.getState().archers.length, 4);
 });
+
+/** 送りも便りも、圏外のあいだは溜まり、つながったら順に流れる端末を作る */
+const 圏外にできる端末 = (ライブ) => {
+  const 元の口 = ライブ.口を作る;
+  const 関 = { 圏外: false, 溜まり: [] };
+  ライブ.口を作る = (...引) => {
+    const 口 = 元の口.apply(ライブ, 引);
+    const 溜める =
+      (名) =>
+      (...渡) =>
+        関.圏外 ? new Promise((解く) => 関.溜まり.push(() => 解く(口[名](...渡)))) : 口[名](...渡);
+    return Object.assign({}, 口, {
+      update: 溜める('update'),
+      set: 溜める('set'),
+      runTransaction: 溜める('runTransaction'),
+      onValue: (場所, 受ける, ...残り) =>
+        口.onValue(場所, (返り) => (関.圏外 ? 関.溜まり.push(() => 受ける(返り)) : 受ける(返り)), ...残り),
+    });
+  };
+  const 台 = 端末(ライブ, []);
+  ライブ.口を作る = 元の口;
+  return Object.assign(台, {
+    圏外にする: () => (関.圏外 = true),
+    つなぐ: () => {
+      関.圏外 = false;
+      関.溜まり.splice(0).forEach((動かす) => 動かす());
+    },
+  });
+};
+
+test('保存されて終わったライブは、圏外だった端末が人を足していても、続いていることに戻らない（2027-01-02）', async () => {
+  const 主 = 端末(null, [射手(), 射手({ id: 'a2', name: '二人目' })]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  const 参 = 圏外にできる端末(主.ライブ);
+  参.store.getState().joinLiveSync(ライブ名);
+  await 待つ(10);
+  参.圏外にする();
+  参.store.getState().toggleMark('a2', 0);
+  参.store.getState().addArcher(1, '女子');
+  await 主.store.getState().saveSession('朝', '', true, [], {});
+  await 待つ(2300); // 保存した端末の片付け
+  参.つなぐ();
+  await 待つ(20);
+  assert.equal(主.ライブ.値(道).status, 'finished', '終わったライブが続いていることになった');
+  await 待つ(4200);
+  assert.deepEqual(
+    Object.keys(主.ライブ.値(道)).sort(),
+    ['status', 'timestamp', 'updated_at'],
+    '名前や ○× が残った'
+  );
+  assert.equal(参.store.getState().isLiveActive, false, '終わったライブに残っている');
+  await 主.store.getState().fetchActiveLiveSessions();
+  assert.deepEqual(主.store.getState().liveSessionsList, []);
+});
+
+test('枝ごと片付いたライブに、圏外だった端末の送りが届いても、1 人だけのライブとして残らない（2027-01-02）', async () => {
+  const 主 = 端末(null, [射手()]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  const 参 = 圏外にできる端末(主.ライブ);
+  参.store.getState().joinLiveSync(ライブ名);
+  await 待つ(10);
+  参.圏外にする();
+  参.store.getState().toggleMark('a1', 0);
+  参.store.getState().addArcher(1, '女子');
+  主.store.getState().stopLiveSync(true);
+  主.ライブ.消す(`live_sessions/${検査の合言葉}/${ライブ名}`);
+  参.つなぐ();
+  await 待つ(20);
+  assert.equal(参.store.getState().isLiveActive, false);
+  assert.equal(参.store.getState().archers.length, 2, '手元の記録表は残す');
+  assert.equal(参.store.getState().archers[0].marks[0], '○');
+});

@@ -216,6 +216,27 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
     }
     return 出;
   };
+  /**
+   * 保存して終わったライブには「終わった」印だけを残す（名前・○× は残さない。storeSessions の saveSession）。保存した端末の
+   * 片付けのあとに、圏外だった端末の送りが着くと名前と ○× が残るので、終わりを受けた端末が少しあとに見て消す（2027-01-02）
+   */
+  const 遅れて着いた盤面を片付ける = (枝, 名前) => {
+    if (!枝 || 枝 !== 団体の枝() || 状態().書き換えを止めるか()) return;
+    const 場所 = RTDB.ref(Firebaseの器.rtdb, `live_sessions/${枝}/${名前}/state`);
+    setTimeout(async () => {
+      try {
+        const { status, archers, marks_by_id: 印たち } = (await RTDB.get(場所)).val() || {};
+        if (status !== 'finished' || (!archers && !印たち)) return;
+        await RTDB.set(場所, {
+          status: 'finished',
+          timestamp: RTDB.serverTimestamp(),
+          updated_at: RTDB.serverTimestamp(),
+        });
+      } catch {
+        /* 14 日で片付く */
+      }
+    }, 4000);
+  };
   const 終わりを知らせる = (文) => {
     try {
       Alert.alert('ライブが終わりました', 文);
@@ -293,7 +314,8 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
     if (場.自分の送信中) return;
     const 届いた = 返り.val();
     載っている盤面を控える(届いた);
-    if (!届いた) {
+    // 印（status）の無い盤面は、枝ごと片付いたあとに、圏外だった自分の送りだけが載ったもの（2027-01-02）
+    if (!届いた || !届いた.status) {
       ライブから離れる(書く, 状態, { 枝 });
       return;
     }
@@ -304,8 +326,10 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
       // ほかの端末が保存して終わった（保存した端末は、保存の前に見張りを外すのでここに来ない）。
       // 主催の端末も参加者と同じく盤面を片付ける。前は主催の端末だけ記録表が残り、知らせも無く、
       // もう一度保存すると二重の記録になった（A41）。片付けるが送信しない（終わった節点を書き戻さない）
+      const 終わった名前 = 状態().liveSessionName;
       状態().resetCurrentSession(false);
       ライブから離れる(書く, 状態, { 枝 });
+      遅れて着いた盤面を片付ける(枝, 終わった名前);
       if (主催) Alert.alert('ほかの端末で保存されました（履歴にあります）');
       return;
     }
@@ -528,7 +552,7 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
       const 盤面の場所 = RTDB.ref(Firebaseの器.rtdb, `live_sessions/${枝}/${名前}/state`);
       const 射手たち = Array.isArray(いま.archers) ? いま.archers : [];
       try {
-        ライブへ盤面を送る(名前, 射手たち, いま.shotsPerRound);
+        ライブへ盤面を送る(名前, 射手たち, いま.shotsPerRound, true);
         if (共有) {
           // 閲覧用の枝を、共有の枝の state にも載せておく。
           // リンクで入った記録係も写しへ流せるようにするため。
@@ -765,11 +789,20 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
                 });
           },
           { 選び: { applyLocally: false }, 送り直す訳: ['disconnect', 'set'] }
-        );
-        const 決まった = (置いた.snapshot && 置いた.snapshot.val()) || {};
-        if (!置いた.committed || 移る先(決まった) !== 編集の枝) {
+        ).catch((誤り) => {
+          // ほかの人の道しるべを見て先に移ると、いまの枝の見張りが外れて、取り合いが決まらないまま終わる
+          if (/^(maxretry|set|disconnect)$/.test(String((誤り && 誤り.message) || 誤り))) return null;
+          throw 誤り;
+        });
+        // 決まらなかった・断られたときは、雲を読み直して、誰の道しるべが置かれたかを見る
+        const 決まった =
+          (置いた && 置いた.committed
+            ? 置いた.snapshot.val()
+            : (await RTDB.get(RTDB.ref(Firebaseの器.rtdb, 状態の道))).val()) || {};
+        if (移る先(決まった) !== 編集の枝) {
           await ライブを枝ごと消す(編集の枝, 名前, { 共有の枝: 編集の枝, 閲覧の枝 });
-          return 移る先(決まった) && まだ居る() ? 状態().ライブを共有する(合言葉, 持ち) : null;
+          // 先に置いた人のリンクを出す
+          return まだ居る() ? 状態().ライブを共有する('', undefined, { 在るものだけ: true }) : null;
         }
         if (今の枝 !== 団) await RTDB.set(RTDB.ref(Firebaseの器.rtdb, 道しるべの場所(団, 名前)), 道しるべ);
       } catch (誤り) {
