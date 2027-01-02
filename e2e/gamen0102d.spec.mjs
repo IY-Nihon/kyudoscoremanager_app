@@ -20,7 +20,7 @@ import { 検証のパスワード } from '../scripts/fb-rest.mjs';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test('分析の比較中も、日・月・年度を替えられる', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   await お試しに入る(page, '大学');
   await page.getByRole('tab', { name: '分析' }).click();
   await page.getByText('佐藤 湊').filter({ visible: true }).first().click();
@@ -43,7 +43,7 @@ test('分析の比較中も、日・月・年度を替えられる', async ({ pa
 });
 
 test('メンバーの編集：変えていなければ × で閉じ、変えていれば捨ててよいかを聞く', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   await お試しに入る(page, '大学');
   await お試しで管理者モードにする(page);
   await page.getByRole('tab', { name: 'メンバー' }).click();

@@ -32,6 +32,7 @@ setup('団体100002に個人で入っておく', async ({ page }) => {
   setup.setTimeout(120_000);
   const 団体 = '100002';
   const 個人ID = 'KYD2E2';
+  await 知らせを見張る(page);
   await page.goto('/');
   const 番号欄 = page.getByPlaceholder(/123456/);
   await 番号欄.waitFor({ state: 'visible', timeout: 60_000 });
@@ -53,7 +54,9 @@ setup('団体100002に個人で入っておく', async ({ page }) => {
         }),
       { timeout: 90_000, message: '団体100002の個人ログインが通らない' }
     )
-    .not.toBeNull();
+    .not.toBeNull()
+    // 断られた訳は帯に出てすぐ消えるので、落ちた文に足す（2027-01-02 訳が残らず調べられなかった）
+    .catch((誤り) => 画面の知らせを足して投げる(page, 誤り));
   // 端末への控えは少し待ってから書かれる（useScoreStore の 控えの書き出し）。
   // storageState は本物の localStorage を写すので、先に書かせておく
   await page.evaluate(() => globalThis.__弓道の控えを書く?.());
