@@ -1693,6 +1693,9 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
     const 部員の置き場 = Firestore.collection(Firebaseの器.db, `groups/${団体}/members`);
     const 止める = Firestore.onSnapshot(
       部員の置き場,
+      // 雲で確かめた知らせも受け取る。控えからの知らせでは人を消さない（下）ので、確かめたあとの知らせが要る。中身が
+      // 同じだと頼まなければ来ず、ほかの端末が消した人が、次に名簿が変わるまで残った（2027-01-02。e2e/kietaMember.spec.mjs）
+      { includeMetadataChanges: true },
       (返り) => {
         const 雲の部員 = [];
         返り.forEach((文書) => {
@@ -1743,6 +1746,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
     const 卒業生の置き場 = Firestore.collection(Firebaseの器.db, `groups/${団体}/alumni`);
     const 止める = Firestore.onSnapshot(
       卒業生の置き場,
+      { includeMetadataChanges: true }, // 名簿の見張りと同じ訳
       (返り) => {
         const 雲の卒業生 = [];
         返り.forEach((文書) => {
