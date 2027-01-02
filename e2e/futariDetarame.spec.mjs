@@ -79,6 +79,7 @@ for (let 種 = 初め; 種 <= 終わり; 種++)
         ).ok,
         道
       ).toBe(true);
+    const 始めた時 = Date.now();
     const 人たち = Array.from({ length: 5 }, (_, 番) => ({
       id: `m${番}`,
       name: `乱田${番}`,
@@ -93,7 +94,7 @@ for (let 種 = 初め; 種 <= 終わり; 種++)
           id: `s${番}`,
           title: `乱の記録${番}`,
           note: '',
-          date: Date.now() - 番 * 86400000,
+          date: 始めた時 - 番 * 86400000,
           shotCount: 4,
           tags: [],
           includeInStats: true,
@@ -250,7 +251,18 @@ for (let 種 = 初め; 種 <= 終わり; 種++)
       if (消えた記録.length) {
         const 消す手 = 全部の手.filter((名) => /空に|完全|削除|復元/.test(名)).join(' → ');
         console.log(`[種 ${種}] 完全に消えた ${消えた記録}：${消す手}`);
-        if (!/空にする|完全に/.test(消す手))
+        // ゴミ箱で選んで消すときのボタンは、どちらも「削除」だけ。その日付を選び、削除 → 確かめの削除と押していれば消えてよい
+        const 日の名 = (id) =>
+          new Intl.DateTimeFormat('ja-JP', { dateStyle: 'long' }).format(
+            始めた時 - Number(id.slice(1)) * 86400000
+          );
+        const 選んで消した = (id) =>
+          台.some((一つ) => {
+            const 選 = 一つ.手たち.indexOf(`${日の名(id)} を選ぶ`);
+            const 後 = 一つ.手たち.slice(選 + 1).join(' → ');
+            return 選 >= 0 && /(^| → )削除 → 削除( → |$)/.test(後);
+          });
+        if (!/空にする|完全に/.test(消す手) && !消えた記録.every(選んで消した))
           見つけた.push(`完全に消す手を押していないのに記録が無い ${消えた記録}：${消す手}`);
       }
       const 残る人 = new Set([...雲.名簿, ...雲.卒業生].map((一つ) => 一つ.id));

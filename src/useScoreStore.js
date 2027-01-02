@@ -460,6 +460,7 @@ const useScoreStore = zustand.create()(
         /** 部員の端末：ログインに使った個人ID を、自分の所属の証（member_claims/{uid}）から読む（1 回だけ） */
         自分の個人IDを読む: async () => {
           if (状態().activeRole !== 'member' || 状態().自分の個人ID) return 状態().自分の個人ID;
+          const { activeGroupId: 団体, myMemberId: 部員ID } = 状態();
           const 人 = Firebaseの器.auth && Firebaseの器.auth.currentUser;
           if (!人 || !(await waitForDb())) return null;
           try {
@@ -468,7 +469,12 @@ const useScoreStore = zustand.create()(
             const 中身 = (証.exists() && 証.data()) || {};
             const 個 = require('./kojinId');
             const 番号 = 個.個人IDの形か(中身.kojinId) ? 中身.kojinId : 中身.personalId || '';
-            if (require('./kojinId').個人IDの形か(番号) && 状態().activeRole === 'member') {
+            // 待つあいだに別の人で入り直したら、前の人の個人ID を出さない（2027-01-02）
+            const 同じ人 =
+              状態().activeRole === 'member' &&
+              状態().activeGroupId === 団体 &&
+              状態().myMemberId === 部員ID;
+            if (require('./kojinId').個人IDの形か(番号) && 同じ人) {
               書く({ 自分の個人ID: 番号 });
               return 番号;
             }
@@ -992,7 +998,7 @@ const useScoreStore = zustand.create()(
               );
               return;
             }
-            if (法.同意を取り直すか(版)) 書く({ 同意の確認が要る: true });
+            if (法.同意を取り直すか(版) && 状態().activeGroupId === 団体) 書く({ 同意の確認が要る: true });
           } catch (誤り) {
             // 確かめられなくても、使えなくする話ではない。次に入ったときにまた試す
             console.warn('[Store] 同意の確認に失敗:', 誤り);
@@ -1011,7 +1017,7 @@ const useScoreStore = zustand.create()(
           } catch (誤り) {
             // 書けなかったときは印を立て直す。次の起動でまた聞く
             console.warn('[Store] 同意の記録に失敗:', 誤り);
-            書く({ 同意の確認が要る: true });
+            if (状態().activeGroupId === 団体) 書く({ 同意の確認が要る: true });
           }
         },
         // あとにする。記録は残さないので、次の起動でまた出る
@@ -1481,7 +1487,8 @@ const useScoreStore = zustand.create()(
             設定 = 設定の帳面.exists() ? 設定の帳面.data() : {};
             if (設定.lastPromotionYear && 設定.lastPromotionYear >= 今年) {
               console.log(`[進級] ${今年} 年の進級はほかの端末で済んでいました`);
-              書く({ lastPromotionYear: 設定.lastPromotionYear, 進級待ちの年: null });
+              if (状態().activeGroupId === 団体)
+                書く({ lastPromotionYear: 設定.lastPromotionYear, 進級待ちの年: null });
               return { 済んでいた: true };
             }
             const 返り = await Firestore.getDocsFromServer(
@@ -1549,7 +1556,8 @@ const useScoreStore = zustand.create()(
             });
             if (先に済んだ年) {
               console.log(`[進級] ${今年} 年の進級はほかの端末で済んでいました`);
-              書く({ lastPromotionYear: 先に済んだ年, 進級待ちの年: null });
+              if (状態().activeGroupId === 団体)
+                書く({ lastPromotionYear: 先に済んだ年, 進級待ちの年: null });
               return { 済んでいた: true };
             }
           } catch (誤り) {

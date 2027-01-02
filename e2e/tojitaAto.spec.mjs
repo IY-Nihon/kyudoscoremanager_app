@@ -181,3 +181,116 @@ test('共有リンク：参加しているあいだにやめたら、ライブ�
   await expect(客.getByText('団体ログイン', { exact: true }), 'やめたのにライブへ入った').toBeVisible();
   await 場.close();
 });
+
+/** ライブの線を、つないだまま止められるようにする（電波の弱い所と同じ。返事も送りも、放すまで届かない） */
+const 線を止められるようにする = async (頁) => {
+  const 関 = { 止めた: false, 待ち: [] };
+  await 頁.routeWebSocket(/.*/, (手前) => {
+    const 先 = 手前.connectToServer();
+    const 通す = (送る) => (文) => (関.止めた ? 関.待ち.push(() => 送る(文)) : 送る(文));
+    手前.onMessage(通す((文) => 先.send(文)));
+    先.onMessage(通す((文) => 手前.send(文)));
+  });
+  関.放す = () => {
+    関.止めた = false;
+    関.待ち.splice(0).forEach((送る) => 送る());
+  };
+  return 関;
+};
+const 団体に入る = async (頁, 団体) => {
+  await 開く(頁);
+  await 入り口が決まるまで待つ(頁);
+  await 団体で入る(頁, 団体, 検証のパスワード());
+  await 同意の窓なら同意する(頁);
+};
+const ライブを始める = async (頁, 名) => {
+  await 頁.getByText('ライブ', { exact: true }).first().click();
+  await 頁.getByText('ライブ記録を開始', { exact: true }).click();
+  await 確かに打つ(頁.getByPlaceholder('session_name_123'), 名);
+  await 頁.getByText('決定', { exact: true }).click();
+  await expect(頁.getByText('ライブを開始', { exact: true })).toBeHidden({ timeout: 60_000 });
+};
+/** 一射目のマス（射番 0）の印たち */
+const 一射目 = (頁) => 頁.locator('[data-testid^="ます-"][data-testid$="-0"]');
+
+test('ライブ：取り消しの返事を待つあいだに退出しても、残った人の記録表は消えない', async ({
+  browser,
+}, 情報) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(180_000);
+  const 団体 = await 検査の団体を作る('tojitori');
+  const 名 = 'tori' + Date.now().toString(36);
+  const 場たち = await Promise.all(
+    [0, 1].map(() => browser.newContext({ ...情報.project.use, storageState: { cookies: [], origins: [] } }))
+  );
+  const [甲, 乙] = await Promise.all(場たち.map((場) => 場.newPage()));
+  const 線 = await 線を止められるようにする(乙);
+  await 団体に入る(甲, 団体);
+  const 足す = 甲.locator('[aria-label="人（射手を追加）"]').first();
+  await 足す.click();
+  await expect(一射目(甲)).toHaveCount(1);
+  await 足す.click();
+  await expect(一射目(甲)).toHaveCount(2);
+  await ライブを始める(甲, 名);
+  await 団体に入る(乙, 団体);
+  await 乙.getByText('ライブ', { exact: true }).first().click();
+  await 乙.getByText('ライブ記録に参加', { exact: true }).click();
+  await 乙.getByText(名, { exact: true }).first().click({ timeout: 40_000 });
+  await 乙.getByText('決定', { exact: true }).click();
+  await 乙.getByText('記録用', { exact: true }).click();
+  await expect(一射目(乙)).toHaveCount(2, { timeout: 30_000 });
+  await 一射目(甲).first().click();
+  await expect(一射目(乙).first()).toHaveText('○', { timeout: 20_000 });
+  await 一射目(甲).last().click();
+  await expect(一射目(乙).last()).toHaveText('○', { timeout: 20_000 });
+  線.止めた = true;
+  await 乙.locator('[data-testid="取り消し"]').click();
+  await 乙.getByText('退出', { exact: true }).click();
+  await expect(乙.getByText(/ライブ中/)).toHaveCount(0);
+  線.放す();
+  await 甲.waitForTimeout(5000);
+  await expect(一射目(甲), '残った人の記録表から人が消えた').toHaveCount(2);
+  await expect(一射目(甲).first()).toHaveText('○');
+  await expect(一射目(乙), '抜けた端末に記録表が戻った').toHaveCount(0);
+  await Promise.all(場たち.map((場) => 場.close()));
+});
+
+test('ライブ：リンクを作っているあいだに停止したら、ライブに入り直さない', async ({ page }) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(150_000);
+  const 団体 = await 検査の団体を作る('tojiwake');
+  const 線 = await 線を止められるようにする(page);
+  await 団体に入る(page, 団体);
+  await page.locator('[aria-label="人（射手を追加）"]').first().click();
+  await ライブを始める(page, 'wake' + Date.now().toString(36));
+  await page.getByText(/ライブ中/).click();
+  await 確かに打つ(page.getByPlaceholder(/文字以上/), 'ひみつ123');
+  線.止めた = true;
+  await page.getByText('リンクを作る', { exact: true }).click();
+  await page.getByText('キャンセル', { exact: true }).click();
+  await expect(page.getByText('ライブをリンクで共有', { exact: true })).toHaveCount(0);
+  await page.getByText('停止', { exact: true }).click();
+  await expect(page.getByText(/ライブ中/)).toHaveCount(0);
+  線.放す();
+  await page.waitForTimeout(6000);
+  await expect(page.getByText(/ライブ中/), 'やめたライブに入り直した').toHaveCount(0);
+});
+
+test('ライブ：始めている途中でキャンセルしたら、ライブは始まらない', async ({ page }) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(120_000);
+  const 団体 = await 検査の団体を作る('tojihaji');
+  const 線 = await 線を止められるようにする(page);
+  await 団体に入る(page, 団体);
+  await page.getByText('ライブ', { exact: true }).first().click();
+  await page.getByText('ライブ記録を開始', { exact: true }).click();
+  await 確かに打つ(page.getByPlaceholder('session_name_123'), 'haji' + Date.now().toString(36));
+  線.止めた = true;
+  await page.getByText('決定', { exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByText('キャンセル', { exact: true }).click();
+  await expect(page.getByText('ライブを開始', { exact: true })).toHaveCount(0);
+  線.放す();
+  await page.waitForTimeout(5000);
+  await expect(page.getByText(/ライブ中/), 'やめたのにライブが始まった').toHaveCount(0);
+});

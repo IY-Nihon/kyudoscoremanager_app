@@ -31,8 +31,11 @@ const ライブ名を決める窓 = ({
   const [ライブ名の注意, ライブ名の注意を置く] = React.useState(null);
   // 続けて押されても 1 回だけ始める（窓が閉じる描き直しの前に 2 回目が届くと、startLiveSync が 2 本重なる）
   const 始めている = React.useRef(false);
+  // 始めている途中で窓を閉じたか。閉じたのにライブが始まっていた（2027-01-02）
+  const 開いた回 = React.useRef(0);
   // 窓は閉じても残っている。前に出した注意を、開き直したときに見せない（2027-01-02）
   React.useEffect(() => {
+    開いた回.current++;
     if (ライブ名の窓) ライブ名の注意を置く(null);
   }, [ライブ名の窓, ライブの種類]);
   const 一覧を更新 = async () => {
@@ -229,8 +232,12 @@ const ライブ名を決める窓 = ({
                   return;
                 }
                 ライブ名の注意を置く(null);
+                const この回 = 開いた回.current;
+                const やめたか = () => 開いた回.current !== この回;
                 // 運営者が止めている。わけは、上の札に出ている
-                if (await useScoreStore.getState().ライブの止めを確かめる()) {
+                const 止め = await useScoreStore.getState().ライブの止めを確かめる();
+                if (やめたか()) return;
+                if (止め) {
                   ライブ名の注意を置く(ライブの種類 === 'host' ? 'いまは始められません。' : 'いまは参加できません。');
                   ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Heavy);
                   return;
@@ -240,7 +247,8 @@ const ライブ名を決める窓 = ({
                   始めている.current = true;
                   try {
                     知らせる('ライブを開始しています...');
-                    const 結果 = await useScoreStore.getState().startLiveSync(名前);
+                    const 結果 = await useScoreStore.getState().startLiveSync(名前, null, やめたか);
+                    if (結果 === 'やめた' || (やめたか() && 結果 !== '開始した')) return;
                     if (結果 === '開始した') {
                       ライブ名の窓を出す(false);
                       ExpoHaptics.notificationAsync(ExpoHaptics.NotificationFeedbackType.Success);
