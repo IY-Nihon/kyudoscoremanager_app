@@ -83,18 +83,19 @@ async function 団体を消す(道具, 注文) {
   const 下位の中身 = {};
   // 写して消す一覧は雲に聞く（getDocsFromServer）。getDocs は雲に届かないと端末の控えから答え、控えに無い文書
   //（逆引き表・練習日・設定など）を写さず消さずに残した（12/13 の点検）。届かなければ、何も写さず消さずに断る（unavailable）
-  for (const 名 of 写す下位) {
-    const 束 = await Firestore.getDocsFromServer(Firestore.collection(db, `${元}/${名}`));
+  // 読むのは同時に（1 つずつ待つと、電波の細い所で 10 往復ぶん待たせた。2027-01-02）。1 つでも読めなければ先へ進まない
+  const [束たち, 団体の文書, 口座の文書, 内緒] = await Promise.all([
+    Promise.all(写す下位.map((名) => Firestore.getDocsFromServer(Firestore.collection(db, `${元}/${名}`)))),
+    Firestore.getDocFromServer(Firestore.doc(db, 'groups', 団体ID)),
+    Firestore.getDocFromServer(Firestore.doc(db, 'group_accounts', 団体ID)),
+    Firestore.getDocsFromServer(Firestore.collection(db, `group_accounts/${団体ID}/private`)),
+  ]);
+  写す下位.forEach((名, 番) => {
     const 一覧 = [];
-    束.forEach((文書) => 一覧.push({ id: 文書.id, 値: 文書.data() }));
+    束たち[番].forEach((文書) => 一覧.push({ id: 文書.id, 値: 文書.data() }));
     下位の中身[名] = 一覧;
     件数[名] = 一覧.length;
-  }
-  const 団体の文書 = await Firestore.getDocFromServer(Firestore.doc(db, 'groups', 団体ID));
-  const 口座の文書 = await Firestore.getDocFromServer(Firestore.doc(db, 'group_accounts', 団体ID));
-  const 内緒 = await Firestore.getDocsFromServer(
-    Firestore.collection(db, `group_accounts/${団体ID}/private`)
-  );
+  });
   const 内緒の一覧 = [];
   内緒.forEach((文書) => 内緒の一覧.push({ id: 文書.id, 値: 文書.data() }));
   const 群 = 団体の文書.exists() ? 団体の文書.data() : null;
