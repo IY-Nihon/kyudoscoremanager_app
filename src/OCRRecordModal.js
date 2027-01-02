@@ -618,11 +618,12 @@ const OCRRecordModal = ({
     resetAll();
   };
 
-  // 確かめの画面の「撮り直す」。今の写真は残し（向きを替えて読み直せる）、次に足した写真で差し替える
+  // 確かめの画面の「撮り直す」と、日付を選ぶ画面の「写真を選び直す」。今の写真は残し（向きを替えて読み直せる）、次に足した写真で差し替える
   const 撮り直す = () => {
     使わなかった読み取りを残す('撮り直した');
     撮り直し中.current = true;
     差し替えるを置く(true);
+    set日付ごとの行(null);
     setStep('pick');
   };
   // 読み取り中の「やめる」（2026-11-25 本人「足す」）。閉じても読み続ける（11/20）ようにしたので、撮り間違いに気づいても
@@ -2549,6 +2550,10 @@ const OCRRecordModal = ({
                   </TouchableOpacity>
                 );
               })}
+              {/* 写真を間違えたとき（2027-01-02 本人。前は × で閉じて最初からだった） */}
+              <TouchableOpacity accessibilityRole="button" style={styles.やめるボタン} onPress={撮り直す}>
+                <Text style={styles.やめるボタンの字}>写真を選び直す</Text>
+              </TouchableOpacity>
             </ScrollView>
           )}
 

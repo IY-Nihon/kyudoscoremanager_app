@@ -238,10 +238,10 @@ function YakuModal({ 見える, 閉じる }) {
  * メンバーの編集の中の「役」の欄（2026-11-19 本人：役はメンバーの編集の中で割り当てる）。
  * 団体の口座か運営の役の人で、管理者モードのときだけ出す（呼ぶ側で 役を決める を見る）。押すとすぐ割り当てる
  */
-function 役を選ぶ欄({ 部員id }) {
+function 役を選ぶ欄({ 部員id, 下書き, 下書きを置く }) {
   const 役の設定 = useScoreStore((状態) => 状態.役の設定);
-  const [誤り, 誤りを置く] = React.useState('');
-  const 今の役 = 役の決まり.役を引く(役の設定, 部員id);
+  // 選んだだけでは保存しない。名前や学年と同じく「保存する」で保存する（2027-01-02 本人。前は押した瞬間に保存していた）
+  const 今の役 = 下書き || 役の決まり.役を引く(役の設定, 部員id);
   return (
     <View testID="役を選ぶ欄" style={{ marginTop: 12 }}>
       <Text style={形.欄の名}>役（個人ログインでできること）</Text>
@@ -255,10 +255,7 @@ function 役を選ぶ欄({ 部員id }) {
               accessibilityRole="button"
               accessibilityState={{ selected: 選んだ }}
               aria-pressed={選んだ}
-              onPress={() => {
-                const 答え = useScoreStore.getState().役を割り当てる(部員id, 役.id);
-                誤りを置く(答え.誤り || '');
-              }}
+              onPress={() => 下書きを置く(役.id)}
               style={({ hovered }) => [
                 形.選ぶ札,
                 選んだ ? 形.選んだ札 : hovered && { backgroundColor: 色.地_濃い },
@@ -271,7 +268,6 @@ function 役を選ぶ欄({ 部員id }) {
         })}
       </View>
       <Text style={形.札の文}>{役の決まり.役の短い文(役の決まり.役の中身(役の設定, 今の役).部品)}</Text>
-      {誤り ? <Text style={形.誤り}>{誤り}</Text> : null}
     </View>
   );
 }

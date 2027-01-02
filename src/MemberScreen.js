@@ -125,6 +125,9 @@ const MemberScreen = () => {
   const 区分たち = useScoreStore((状態) => 状態.divisions) || [];
   const [区分の下書き, 区分の下書きを置く] = React.useState([]);
   const [入会年の下書き, 入会年の下書きを置く] = React.useState('');
+  // 役の下書き（'' は触っていない）。「保存する」で、ほかの欄と一緒に保存する
+  const [役の下書き, 役の下書きを置く] = React.useState('');
+  const 開いたときの下書き = React.useRef('');
   // 一覧のまとめ方（学校の部で区分があるとき切り替える。学年の無い団体は区分ごと）
   const [まとめ方, まとめ方を置く] = React.useState('学年');
   // 団体ログインの一覧だけで使う（個人ログインは自分の画面を出す）
@@ -204,6 +207,8 @@ const MemberScreen = () => {
     自分を開いた.current = true;
     編集を開く(自分);
   }, [管理できる, members, myMemberId]);
+  /** 下書きを比べる形にする（区分は付けた順によらない） */
+  const 比べる下書き = (欄) => JSON.stringify({ ...欄, 区分: [...欄.区分].sort() });
   const 編集を開く = (部員) => {
     // 弓具の書きかけは、別の人に持ち越さない（前は残り、気づかずに押すと別の人の弓具になった。12/31）
     if (!編集中の部員 || 編集中の部員.id !== 部員.id) {
@@ -212,17 +217,56 @@ const MemberScreen = () => {
       弓力の下書きを置く('');
     }
     編集中の部員を置く(部員);
-    名前の下書きを置く(部員.name);
-    性別の下書きを置く(部員.gender);
-    学年の下書きを置く(String(学.学年の値(部員, 決まり)));
-    在籍の下書きを置く(学.在籍の状態(部員, 決まり));
-    区分の下書きを置く(区.付けられる区分(部員.divisionIds, 区分たち));
-    入会年の下書きを置く(部員.joinedYear ? String(部員.joinedYear) : '');
+    const 欄 = {
+      名前: 部員.name,
+      性別: 部員.gender,
+      学年: String(学.学年の値(部員, 決まり)),
+      在籍: 学.在籍の状態(部員, 決まり),
+      区分: 区.付けられる区分(部員.divisionIds, 区分たち),
+      入会年: 部員.joinedYear ? String(部員.joinedYear) : '',
+      期: 部員.termKi?.toString() || '',
+    };
     if (!部員.termKi && 期を使う && 今の一年生の期) {
       const 学年 = 学.学年の値(部員, 決まり);
-      期の下書きを置く(学.期を付ける学年か(学年, 決まり) ? String(学.学年の期(今の一年生の期, 学年)) : '');
-    } else 期の下書きを置く(部員.termKi?.toString() || '');
+      欄.期 = 学.期を付ける学年か(学年, 決まり) ? String(学.学年の期(今の一年生の期, 学年)) : '';
+    }
+    名前の下書きを置く(欄.名前);
+    性別の下書きを置く(欄.性別);
+    学年の下書きを置く(欄.学年);
+    在籍の下書きを置く(欄.在籍);
+    区分の下書きを置く(欄.区分);
+    入会年の下書きを置く(欄.入会年);
+    期の下書きを置く(欄.期);
+    役の下書きを置く('');
+    開いたときの下書き.current = 比べる下書き(欄);
     編集の窓を出す(true);
+  };
+  const 替える役 = () =>
+    編集中の部員 &&
+    役を決められる &&
+    役の下書き &&
+    役の下書き !== 役の決まり.役を引く(useScoreStore.getState().役の設定, 編集中の部員.id)
+      ? 役の下書き
+      : '';
+  /** × と戻るで閉じるとき。直した分があるときだけ聞く（2027-01-02 本人。記録の情報を変える窓と同じ） */
+  const 編集を閉じようとしたとき = () => {
+    const 今 = 比べる下書き({
+      名前: 名前の下書き,
+      性別: 性別の下書き,
+      学年: 学年の下書き,
+      在籍: 在籍の下書き,
+      区分: 区分の下書き,
+      入会年: 入会年の下書き,
+      期: 期の下書き,
+    });
+    if (!編集中の部員 || (今 === 開いたときの下書き.current && !替える役())) {
+      編集の窓を出す(false);
+      return;
+    }
+    Alert.alert('変えた内容を捨てますか？', '閉じると、変えた内容は保存されません。', [
+      { text: '続ける', style: 'cancel' },
+      { text: '捨てて閉じる', style: 'destructive', onPress: () => 編集の窓を出す(false) },
+    ]);
   };
   編集を開く口.current = 編集を開く;
   /** 新しい人を 1 人足す窓を開く */
@@ -472,7 +516,7 @@ const MemberScreen = () => {
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>{編集中の部員 ? 'メンバー編集' : '新規登録'}</Text>
           <TouchableOpacity
-            onPress={() => 編集の窓を出す(false)}
+            onPress={編集を閉じようとしたとき}
             style={[styles.closeBtn, 押しやすく]}
             accessibilityRole="button"
             aria-label="閉じる"
@@ -567,8 +611,10 @@ const MemberScreen = () => {
             {/* 招待リンク（団体の持ち主が管理者モードのときだけ）。合言葉は逆引き表に置き、 */
             /* メンバーには一覧させない（src/memberInvite.js） */}
             {編集中の部員 && 招待を作れる && <招待リンクの欄 団体={activeGroupId} 部員={編集中の部員} />}
-            {/* 役（2026-11-19）。団体の口座で管理者モードのときだけ（src/YakuModal.js） */}
-            {編集中の部員 && 役を決められる && <役を選ぶ欄 部員id={編集中の部員.id} />}
+            {/* 役（2026-11-19）。「保存する」で保存する（src/YakuModal.js） */}
+            {編集中の部員 && 役を決められる && (
+              <役を選ぶ欄 部員id={編集中の部員.id} 下書き={役の下書き} 下書きを置く={役の下書きを置く} />
+            )}
           </>
         ) : null}
         {/* 性別・学年・期は団体で管理する項目。個人ログインでは */
@@ -836,6 +882,12 @@ const MemberScreen = () => {
                 if (在籍を変える && 在籍の下書き !== 学.在籍.在籍 && 運営の人を外せない(編集中の部員.id))
                   return;
                 if (編集中の部員) {
+                  const 役 = 替える役();
+                  const 答え = 役 ? useScoreStore.getState().役を割り当てる(編集中の部員.id, 役) : {};
+                  if (答え.誤り) {
+                    Alert.alert('役を保存できませんでした', 答え.誤り);
+                    return;
+                  }
                   const 変更 = メンバーの変えた項目(
                     Object.assign(
                       { name: 名前の下書き, gender: 性別の下書き, grade: 学年, termKi: 期 },
@@ -1111,7 +1163,7 @@ const MemberScreen = () => {
         visible={編集の窓}
         animationType="slide"
         transparent
-        onRequestClose={() => 編集の窓を出す(false)}
+        onRequestClose={編集を閉じようとしたとき}
       >
         <View style={styles.modalOverlay}>{編集の中身(true)}</View>
       </Modal>

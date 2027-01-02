@@ -178,6 +178,20 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
     });
   }).toPass({ timeout: 15_000 });
   await 撮る(持ち主, 役の欄, '3-選ぶ', 情報);
+  // 選んだだけでは保存しない。× で閉じるときは聞き、捨てれば元の役のまま。「保存する」で保存する（2027-01-02 本人）
+  const 役を開く = async () => {
+    await 持ち主.getByTestId('メンバーの一覧').getByText(部員の名, { exact: true }).first().click();
+    await expect(役の欄).toBeVisible({ timeout: 20_000 });
+    await 持ち主.waitForTimeout(500);
+  };
+  await 持ち主.getByLabel('閉じる', { exact: true }).filter({ visible: true }).first().click();
+  await 持ち主.getByTestId('アプリの窓').getByText('捨てて閉じる', { exact: true }).click();
+  await expect(役の欄).toHaveCount(0);
+  await 役を開く();
+  await expect(役の欄.getByTestId('役を選ぶ-jibun')).toHaveAttribute('aria-pressed', 'true');
+  await 役の欄.getByTestId('役を選ぶ-miru').click();
+  await 持ち主.getByText('保存する', { exact: true }).click();
+  await expect(役の欄).toHaveCount(0);
 
   // ── 部員の端末（見るだけ） ──
   const 部員の場 = await browser.newContext({
@@ -258,8 +272,14 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   await expect(部員の頁.getByText('マイ・パフォーマンス統計', { exact: true })).toHaveCount(0);
 
   // ── 持ち主が「運営」に替える → 部員の端末で管理者モードに入れる ──
+  await 役を開く();
+  await expect(役の欄.getByTestId('役を選ぶ-miru'), '保存した役が残っていない').toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await 役の欄.getByTestId('役を選ぶ-unei').click();
   await expect(役の欄.getByTestId('役を選ぶ-unei')).toHaveAttribute('aria-pressed', 'true');
+  await 持ち主.getByText('保存する', { exact: true }).click();
   await タブ(部員の頁, '設定').click();
   await expect(部員の頁.getByTestId('自分の役')).toContainText('運営', { timeout: 30_000 });
   // 記録を付けられる役に戻ったので、送れない記録の知らせは消える（記録は次の同期で送られる）
@@ -357,6 +377,7 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   const 運営の役の欄 = 部員の頁.getByTestId('役を選ぶ欄');
   await 運営の役の欄.getByTestId('役を選ぶ-zenin').click();
   await expect(運営の役の欄.getByTestId('役を選ぶ-zenin')).toHaveAttribute('aria-pressed', 'true');
+  await 部員の頁.getByText('保存する', { exact: true }).click();
   await expect
     .poll(() => 割り当てた役(団体, '検査 運営'), { timeout: 30_000, message: '運営の割り当てが雲に届かない' })
     .toContain('zenin');

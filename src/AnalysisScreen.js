@@ -403,6 +403,30 @@ const AnalysisScreen = ({ navigation }) => {
     () => (自分の分だけ && myMemberId ? 推移を数える(myMemberId) : []),
     [自分の分だけ, myMemberId, 推移を数える]
   );
+  /** 推移の刻み（日・月・年度）の切り替え。ひとりの図と、比較の図（src/AnalysisMemberDetail.js）で使う */
+  const 刻みの選び = (点を外す) =>
+    期間の種類 === '月ごと' || 期間の種類 === '直近30日' ? null : (
+      <View style={styles.trendUnitSelector}>
+        {['day', 'month', 'year']
+          .filter((刻み) => 期間の種類 !== '年度' || 刻み !== 'year')
+          .map((刻み) => (
+            <TouchableOpacity
+              key={`unit-${刻み}`}
+              onPress={() => {
+                推移の刻みを置く(刻み);
+                点を外す();
+              }}
+              style={styles.縦に広げる}
+            >
+              <View style={[styles.unitBtn, 推移の刻み === 刻み && styles.unitBtnActive]}>
+                <Text style={[styles.unitBtnText, 推移の刻み === 刻み && styles.unitBtnTextActive]}>
+                  {刻み === 'day' ? '日' : 刻み === 'month' ? '月' : '年度'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+      </View>
+    );
   const 推移の図 = ({ data, selectedLabel, onSelectLabel, onJumpToRecord }) => {
     const 選んだ番 = selectedLabel ? data.findIndex((item) => item.label === selectedLabel) : null;
     const 点を選ぶ = (index) => {
@@ -443,28 +467,7 @@ const AnalysisScreen = ({ navigation }) => {
           }}
         >
           <Text style={styles.graphTitle}>的中率推移 (%)</Text>
-          {!(期間の種類 === '月ごと' || 期間の種類 === '直近30日') && (
-            <View style={styles.trendUnitSelector}>
-              {['day', 'month', 'year']
-                .filter((刻み) => 期間の種類 !== '年度' || 刻み !== 'year')
-                .map((刻み) => (
-                  <TouchableOpacity
-                    key={`unit-${刻み}`}
-                    onPress={() => {
-                      推移の刻みを置く(刻み);
-                      点を選ぶ(null);
-                    }}
-                    style={styles.縦に広げる}
-                  >
-                    <View style={[styles.unitBtn, 推移の刻み === 刻み && styles.unitBtnActive]}>
-                      <Text style={[styles.unitBtnText, 推移の刻み === 刻み && styles.unitBtnTextActive]}>
-                        {刻み === 'day' ? '日' : 刻み === 'month' ? '月' : '年度'}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-            </View>
-          )}
+          {刻みの選び(() => 点を選ぶ(null))}
         </View>
         <図の箱
           印="的中率の推移の図"
@@ -1171,6 +1174,7 @@ const AnalysisScreen = ({ navigation }) => {
         絞った記録={絞った記録}
         推移を数える={推移を数える}
         推移の図={推移の図}
+        刻みの選び={刻みの選び}
         選択肢の帯={選択肢の帯}
         期間の成績={期間の成績}
         点の期間で絞る={点の期間で絞る}

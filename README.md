@@ -601,7 +601,6 @@ npm の名前を付けていない、いざというときの道具です。使�
 | `restore-from-backup.mjs` | `ops:backup` の控えを Firestore へ書き戻す（既定は下見。`--run` で書く） |
 | `restore-rtdb.mjs` | 控えを Realtime Database へ書き戻す（木ぜんぶを置き換える。本番は `--本番を上書きする` が要る） |
 | `verify-restore.mjs` | 書き戻した先の件数を控えと突き合わせる（読むだけ） |
-| `verify-backup-detail.mjs` | 雲の中身と控えの中身を細かく突き合わせる |
 | `check-firestore-usage.mjs` | Firestore の読み書きの内訳と時間ごとの山（どこが回数を食っているか） |
 | `check-member-visibility.mjs` | 個人ログインの人が自分の記録を見られない状態になっていないか（読むだけ） |
 | `check-taibu-login.mjs` | 卒業・退部の人が、いま個人ログインしているか（読むだけ） |
