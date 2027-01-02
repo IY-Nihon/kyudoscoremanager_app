@@ -285,7 +285,146 @@ function 立ちの結果の棒たち({ patterns }) {
   });
 }
 
+/**
+ * 何人かを 1 人 1 行で並べて比べる表（立ち順別の的中率・立ちの結果分布）。
+ * 前は 2 つの表が同じ形の写しだった（2027-01-02 に 1 つにした。見た目は変えていない）
+ * @param {{人たち: {name: string, 色: string, 表: any}[], 列たち: {key: any, 見出し: string, 見出しの色: string}[],
+ *   数の名: string, 数を出す: (表: any) => number, マスを出す: (表: any, 列: any) => {字: string, 添え?: string, 有る: boolean, 地: string},
+ *   狭い画面: boolean, 字の大きさ: number, 上下の余白: number}} 中身 マスの 有る が false なら字を薄く出す
+ */
+function 比べる表({ 人たち, 列たち, 数の名, 数を出す, マスを出す, 狭い画面, 字の大きさ, 上下の余白 }) {
+  const 名の幅 = 狭い画面 ? 52 : 64;
+  const 数の幅 = 狭い画面 ? 28 : 34;
+  return (
+    <View style={styles.patternsCard}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
+        <View style={{ width: 名の幅 }} />
+        {列たち.map((列) => (
+          <View key={列.key} style={{ flex: 1, alignItems: 'center' }}>
+            <Text style={{ fontSize: 10, fontWeight: 'bold', color: 列.見出しの色 }}>{列.見出し}</Text>
+          </View>
+        ))}
+        <View style={{ width: 数の幅, alignItems: 'flex-end' }}>
+          <Text style={{ fontSize: 10, color: 色.灰 }}>{数の名}</Text>
+        </View>
+      </View>
+      {人たち.map((人, 番) => (
+        <View key={番} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+          <View style={{ width: 名の幅, paddingRight: 4, flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, marginRight: 4, backgroundColor: 人.色 }} />
+            <Text style={{ flex: 1, fontSize: 11, fontWeight: 'bold', color: 色.文字 }} numberOfLines={1}>
+              {人.name}
+            </Text>
+          </View>
+          {列たち.map((列) => {
+            const マス = マスを出す(人.表, 列);
+            return (
+              <View
+                key={列.key}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  paddingVertical: 上下の余白,
+                  marginHorizontal: 1,
+                  borderRadius: 6,
+                  backgroundColor: マス.地,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 字の大きさ,
+                    fontWeight: '600',
+                    color: マス.有る ? 色.文字 : 色.灰_薄い,
+                  }}
+                  numberOfLines={1}
+                >
+                  {マス.字}
+                </Text>
+                {マス.添え ? (
+                  // 副次テキスト。暗いテーマでは #EBEBF5 に変わる。#48484A は変換表に無く、暗い面の上で沈む
+                  <Text style={{ fontSize: 9, color: 色.文字_二 }} numberOfLines={1}>
+                    {マス.添え}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
+          <View style={{ width: 数の幅, alignItems: 'flex-end' }}>
+            <Text style={{ fontSize: 11, color: 色.灰 }}>{String(数を出す(人.表))}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** '#RRGGBB' を薄く敷く色（rgba）にする */
+const 淡く = (色, 濃さ) => {
+  const 数 = parseInt(色.slice(1), 16);
+  return `rgba(${(数 >> 16) & 255}, ${(数 >> 8) & 255}, ${数 & 255}, ${濃さ})`;
+};
+
+/** 立ち順別（1〜4射目）の的中率を、何人かで比べる表。人.表 は 成績の perShotStats */
+function 立ち順別を比べる表({ 人たち, 狭い画面 }) {
+  const 率 = (数) => (数 && 数.shots > 0 ? (数.hits / 数.shots) * 100 : 0);
+  const 射目たち = [0, 1, 2, 3];
+  // 濃さは、この表の中でいちばん高い率を基準にする。決め打ちの目盛だと、的中率が低い団体では全部同じ薄さになる
+  const 最大 = Math.max(0, ...人たち.flatMap((人) => 射目たち.map((番) => 率(人.表[番]))));
+  return (
+    <比べる表
+      人たち={人たち}
+      列たち={射目たち.map((番) => ({ key: 番, 見出し: `${番 + 1}射目`, 見出しの色: 色.文字_三 }))}
+      数の名="射数"
+      数を出す={(表) => 射目たち.reduce((計, 番) => 計 + ((表[番] && 表[番].shots) || 0), 0)}
+      マスを出す={(表, { key }) => {
+        const 数 = 表[key] || { shots: 0, hits: 0 };
+        const 有る = 数.shots > 0;
+        return {
+          字: `${率(数).toFixed(0)}%`,
+          添え: 狭い画面 ? '' : `${数.hits}/${数.shots}`,
+          有る,
+          地: 有る && 最大 > 0 ? `rgba(0, 122, 255, ${0.06 + (率(数) / 最大) * 0.36})` : 'transparent',
+        };
+      }}
+      狭い画面={狭い画面}
+      字の大きさ={狭い画面 ? 12 : 13}
+      上下の余白={4}
+    />
+  );
+}
+
+/** 立ちの結果分布（皆中〜残念）を、何人かで比べる表。人.表 は 成績の patterns。濃さは、その人の中での多い少ない */
+function 分布を比べる表({ 人たち, 狭い画面 }) {
+  const 全部 = (表) => Object.values(表).reduce((甲, 乙) => 甲 + 乙, 0);
+  return (
+    <比べる表
+      人たち={人たち}
+      列たち={立ちの結果の区分.map((区分) => ({
+        key: 区分.key,
+        見出し: 区分.label,
+        見出しの色: 区分.字の色 || 区分.color,
+        色: 区分.color,
+      }))}
+      数の名="立数"
+      数を出す={全部}
+      マスを出す={(表, { key, 色: 区分の色 }) => {
+        const 回 = 表[key] || 0;
+        return {
+          字: String(回),
+          有る: 回 > 0,
+          地: 回 > 0 ? 淡く(区分の色, 0.1 + (回 / 全部(表)) * 0.45) : 'transparent',
+        };
+      }}
+      狭い画面={狭い画面}
+      字の大きさ={13}
+      上下の余白={6}
+    />
+  );
+}
+
 module.exports = {
+  立ち順別を比べる表,
+  分布を比べる表,
   弓具の案内,
   型の節,
   型の節の部品,

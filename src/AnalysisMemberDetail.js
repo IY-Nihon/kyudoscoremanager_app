@@ -28,7 +28,8 @@ const {
   弓具の節,
   比較の色たち,
   立ちの結果の棒たち,
-  立ちの結果の区分,
+  立ち順別を比べる表,
+  分布を比べる表,
   的の選び,
 } = require('./analysisParts');
 
@@ -94,6 +95,15 @@ const 部員の詳細の窓 = ({
       if (相手 && 相手.id) 表.set(相手.id, 集.成績を数える(記録たち, 相手.id));
     return 表;
   }, [compareMembers, 絞った記録, selectedModalTrendLabel]);
+  /** 比べる表に並べる人（本人が先頭の青。同じ人は、どの表でも同じ色）。鍵 … 成績のどの表を出すか */
+  const 比べる人たち = (鍵, 空) => [
+    { name: 詳細の部員.name, 色: 基本色.青, 表: (詳細の期間の成績 || 詳細の部員)[鍵] || 空 },
+    ...compareMembers.map((相手, 番) => ({
+      name: 相手.name,
+      色: 比較の色たち[番 % 比較の色たち.length],
+      表: (比較の成績.get(相手.id) || {})[鍵] || 空,
+    })),
+  ];
   const 詳細の推移 = React.useMemo(
     () => (詳細の部員 ? 推移を数える(詳細の部員.id) : []),
     [詳細の部員, 推移を数える]
@@ -864,131 +874,7 @@ const 部員の詳細の窓 = ({
                         ? `立ち順別の的中率 (${selectedModalTrendLabel})`
                         : '立ち順別の的中率 (1-4射目)'}
                     </Text>
-                    {(() => {
-                      const COLORS = 比較の色たち;
-                      const 空 = [];
-                      const 並び = [
-                        {
-                          name: 詳細の部員.name,
-                          色: 基本色.青,
-                          表: (詳細の期間の成績 || 詳細の部員).perShotStats || 空,
-                        },
-                        ...compareMembers.map((相手, 番) => ({
-                          name: 相手.name,
-                          色: COLORS[番 % COLORS.length],
-                          表: (比較の成績.get(相手.id) || {}).perShotStats || 空,
-                        })),
-                      ];
-                      const 率 = (数) => (数 && 数.shots > 0 ? (数.hits / 数.shots) * 100 : 0);
-                      // 濃さは、この表の中でいちばん高い率を基準にする。
-                      // 決め打ちの目盛だと、的中率が低い団体では全部同じ薄さになる
-                      let 最大 = 0;
-                      for (const 人 of 並び)
-                        for (let 番 = 0; 番 < 4; 番++) 最大 = Math.max(最大, 率(人.表[番]));
-                      const 淡く = (濃さ) => `rgba(0, 122, 255, ${濃さ})`;
-                      return (
-                        <View style={styles.patternsCard}>
-                          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
-                            <View style={{ width: 狭い画面 ? 52 : 64 }} />
-                            {[0, 1, 2, 3].map((番) => (
-                              <View key={`head-shot-${番}`} style={{ flex: 1, alignItems: 'center' }}>
-                                <Text style={{ fontSize: 10, fontWeight: 'bold', color: 基本色.文字_三 }}>
-                                  {番 + 1}射目
-                                </Text>
-                              </View>
-                            ))}
-                            <View style={{ width: 狭い画面 ? 28 : 34, alignItems: 'flex-end' }}>
-                              <Text style={{ fontSize: 10, color: 基本色.灰 }}>射数</Text>
-                            </View>
-                          </View>
-                          {並び.map((人, 番) => {
-                            const 総射数 = [0, 1, 2, 3].reduce(
-                              (合計, 射目) => 合計 + ((人.表[射目] && 人.表[射目].shots) || 0),
-                              0
-                            );
-                            return (
-                              <View
-                                key={`per-shot-row-${番}`}
-                                style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}
-                              >
-                                <View
-                                  style={{
-                                    width: 狭い画面 ? 52 : 64,
-                                    paddingRight: 4,
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                  }}
-                                >
-                                  <View
-                                    style={{
-                                      width: 8,
-                                      height: 8,
-                                      borderRadius: 4,
-                                      marginRight: 4,
-                                      backgroundColor: 人.色,
-                                    }}
-                                  />
-                                  <Text
-                                    style={{
-                                      flex: 1,
-                                      fontSize: 11,
-                                      fontWeight: 'bold',
-                                      color: 基本色.文字,
-                                    }}
-                                    numberOfLines={1}
-                                  >
-                                    {人.name}
-                                  </Text>
-                                </View>
-                                {[0, 1, 2, 3].map((射目) => {
-                                  const 枡 = 人.表[射目] || { shots: 0, hits: 0 };
-                                  const そのマスの率 = 率(枡);
-                                  return (
-                                    <View
-                                      key={`compare-per-shot-${射目}-${番}`}
-                                      style={{
-                                        flex: 1,
-                                        alignItems: 'center',
-                                        paddingVertical: 4,
-                                        marginHorizontal: 1,
-                                        borderRadius: 6,
-                                        backgroundColor:
-                                          枡.shots > 0 && 最大 > 0
-                                            ? 淡く(0.06 + (そのマスの率 / 最大) * 0.36)
-                                            : 'transparent',
-                                      }}
-                                    >
-                                      <Text
-                                        style={{
-                                          fontSize: 狭い画面 ? 12 : 13,
-                                          fontWeight: '600',
-                                          color: 枡.shots > 0 ? 基本色.文字 : 基本色.灰_薄い,
-                                        }}
-                                        numberOfLines={1}
-                                      >
-                                        {そのマスの率.toFixed(0)}%
-                                      </Text>
-                                      {狭い画面 ? null : (
-                                        <Text // 副次テキスト。暗いテーマでは #EBEBF5 に変わる。
-                                          // #48484A は変換表に無く、暗い面の上で沈む
-                                          style={{ fontSize: 9, color: 基本色.文字_二 }}
-                                          numberOfLines={1}
-                                        >
-                                          {枡.hits}/{枡.shots}
-                                        </Text>
-                                      )}
-                                    </View>
-                                  );
-                                })}
-                                <View style={{ width: 狭い画面 ? 28 : 34, alignItems: 'flex-end' }}>
-                                  <Text style={{ fontSize: 11, color: 基本色.灰 }}>{String(総射数)}</Text>
-                                </View>
-                              </View>
-                            );
-                          })}
-                        </View>
-                      );
-                    })()}
+                    <立ち順別を比べる表 人たち={比べる人たち('perShotStats', [])} 狭い画面={狭い画面} />
                   </View>
                   {/* 立ちの結果分布。比較のときも出す。 */
                   /* 分けていたころは、比較を始めるとこの節ごと消えていた。 */
@@ -1004,125 +890,7 @@ const 部員の詳細の窓 = ({
                         ? `立ちの結果分布 (${selectedModalTrendLabel})`
                         : '立ちの結果分布 (4射単位)'}
                     </Text>
-                    {(() => {
-                      const 区分たち = 立ちの結果の区分;
-                      const COLORS = 比較の色たち;
-                      const 空 = { kaichu: 0, sanchu: 0, hake: 0, icchu: 0, zannen: 0 };
-                      const 並び = [
-                        {
-                          name: 詳細の部員.name,
-                          // 立ち順別の比較と同じ。同じ画面で同じ人の色が変わると迷う
-                          色: 基本色.青,
-                          表: (詳細の期間の成績 || 詳細の部員).patterns || 空,
-                        },
-                        ...compareMembers.map((相手, 番) => ({
-                          name: 相手.name,
-                          色: COLORS[番 % COLORS.length],
-                          表: (比較の成績.get(相手.id) || {}).patterns || 空,
-                        })),
-                      ];
-                      // 区分の色を薄く敷く。'#RRGGBB' から rgba を作る
-                      const 淡く = (色, 濃さ) => {
-                        const 数 = parseInt(色.slice(1), 16);
-                        const 赤 = (数 >> 16) & 255;
-                        const 緑 = (数 >> 8) & 255;
-                        const 青 = 数 & 255;
-                        return `rgba(${赤}, ${緑}, ${青}, ${濃さ})`;
-                      };
-                      return (
-                        <View style={styles.patternsCard}>
-                          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
-                            <View style={{ width: 狭い画面 ? 52 : 64 }} />
-                            {区分たち.map((区分) => (
-                              <View key={`head-${区分.key}`} style={{ flex: 1, alignItems: 'center' }}>
-                                <Text
-                                  style={{
-                                    fontSize: 10,
-                                    fontWeight: 'bold',
-                                    color: 区分.字の色 || 区分.color,
-                                  }}
-                                >
-                                  {区分.label}
-                                </Text>
-                              </View>
-                            ))}
-                            <View style={{ width: 狭い画面 ? 28 : 34, alignItems: 'flex-end' }}>
-                              <Text style={{ fontSize: 10, color: 基本色.灰 }}>立数</Text>
-                            </View>
-                          </View>
-                          {並び.map((人, 番) => {
-                            const 全 = Object.values(人.表).reduce((甲, 乙) => 甲 + 乙, 0);
-                            return (
-                              <View
-                                key={`bunpu-${番}`}
-                                style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}
-                              >
-                                <View
-                                  style={{
-                                    width: 狭い画面 ? 52 : 64,
-                                    paddingRight: 4,
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                  }}
-                                >
-                                  <View
-                                    style={{
-                                      width: 8,
-                                      height: 8,
-                                      borderRadius: 4,
-                                      marginRight: 4,
-                                      backgroundColor: 人.色,
-                                    }}
-                                  />
-                                  <Text
-                                    style={{
-                                      flex: 1,
-                                      fontSize: 11,
-                                      fontWeight: 'bold',
-                                      color: 基本色.文字,
-                                    }}
-                                    numberOfLines={1}
-                                  >
-                                    {人.name}
-                                  </Text>
-                                </View>
-                                {区分たち.map((区分) => {
-                                  const 回 = 人.表[区分.key] || 0;
-                                  const 割 = 全 > 0 ? 回 / 全 : 0;
-                                  return (
-                                    <View
-                                      key={`${区分.key}-${番}`}
-                                      style={{
-                                        flex: 1,
-                                        alignItems: 'center',
-                                        paddingVertical: 6,
-                                        marginHorizontal: 1,
-                                        borderRadius: 6,
-                                        backgroundColor:
-                                          回 > 0 ? 淡く(区分.color, 0.1 + 割 * 0.45) : 'transparent',
-                                      }}
-                                    >
-                                      <Text
-                                        style={{
-                                          fontSize: 13,
-                                          fontWeight: '600',
-                                          color: 回 > 0 ? 基本色.文字 : 基本色.灰_薄い,
-                                        }}
-                                      >
-                                        {String(回)}
-                                      </Text>
-                                    </View>
-                                  );
-                                })}
-                                <View style={{ width: 狭い画面 ? 28 : 34, alignItems: 'flex-end' }}>
-                                  <Text style={{ fontSize: 11, color: 基本色.灰 }}>{String(全)}</Text>
-                                </View>
-                              </View>
-                            );
-                          })}
-                        </View>
-                      );
-                    })()}
+                    <分布を比べる表 人たち={比べる人たち('patterns', {})} 狭い画面={狭い画面} />
                     {/* 4射そろわない末尾は分布に入れられない。 */
                     /* 断らないと「的中率と数が合わない」と見える */}
                     {(() => {
