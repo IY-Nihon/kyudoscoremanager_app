@@ -1114,3 +1114,61 @@ test('合言葉を用意する：端末の控えから答えた団体の文書�
     雲.api.getDoc = 元のgetDoc;
   }
 });
+
+/** 場所取り（runTransaction）の返事を待つあいだに回線が切れた形。本物と同じく送り直さず、disconnect で断る */
+const 回線を切る = (ライブ, 何回, 当てはまる) => {
+  const 元 = ライブ.api.runTransaction;
+  let 残り = 何回;
+  ライブ.api.runTransaction = (参照, ...渡) =>
+    当てはまる.test(参照.道) && 残り-- > 0 ? Promise.reject(new Error('disconnect')) : 元(参照, ...渡);
+};
+
+test('回線：人を足した送りの途中で切れても、つながったら送り直して消えない（2027-01-02）', async () => {
+  const 主 = 端末(null, [射手()]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  const 参 = 端末(主.ライブ, []);
+  参.store.getState().joinLiveSync(ライブ名);
+  await 待つ(10);
+  回線を切る(主.ライブ, 2, /archers$/);
+  参.store.getState().addArcher(1, '女子');
+  await 待つ(20);
+  参.store.getState().toggleMark('a1', 0);
+  await 待つ(20);
+  assert.equal(主.store.getState().archers.length, 2, '足した人が相手に届かない');
+  assert.equal(参.store.getState().archers.length, 2, '足した人が消えた');
+});
+
+test('回線：○× の送りの途中で切れても、その手を取り消せる（2027-01-02）', async () => {
+  const 主 = 端末(null, [射手()]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  await 待つ(10);
+  回線を切る(主.ライブ, 1, /history_len$/);
+  主.store.getState().toggleMark('a1', 0);
+  await 待つ(20);
+  主.store.getState().undo();
+  await 待つ(30);
+  assert.equal(主.store.getState().archers[0].marks[0], '', '取り消せない');
+});
+
+test('回線：中身の無い番号があっても、もう一度押せば飛び越えて取り消せる（2027-01-02）', async () => {
+  const 主 = 端末(null, [射手()]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  主.store.getState().toggleMark('a1', 0);
+  await 待つ(20);
+  // 番号だけ進み、控えを書く前に端末が閉じた
+  const 道 = `live_sessions/${主.store.getState().ライブの合言葉.合言葉}/${ライブ名}/state`;
+  const 今の = 主.ライブ.値(道).history_len;
+  主.ライブ.置く(`${道}/history_len`, 今の + 1);
+  主.ライブ.置く(`${道}/history_max`, 今の + 1);
+  await 待つ(10);
+  主.store.getState().undo();
+  await 待つ(2400);
+  assert.equal(
+    主.store.getState().archers[0].marks[0],
+    '○',
+    '1 回目は、まだ届いていないだけかもしれないので動かさない'
+  );
+  主.store.getState().undo();
+  await 待つ(2400);
+  assert.equal(主.store.getState().archers[0].marks[0], '', '取り消しが止まったまま');
+});

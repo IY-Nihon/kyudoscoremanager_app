@@ -312,6 +312,34 @@ test('リンクを作っている最中に、ほかの人が先に作り終え�
   assert.equal(Object.keys(器.値('live_sessions')).length, 2);
 });
 
+test('2 人が同時にリンクを作っても、ライブが 2 つに割れず、同じリンクが出る（2027-01-02）', async () => {
+  for (const 遅延 of [0, 5, 20]) {
+    const 主 = 端末(null, [射手()]);
+    const 器 = 主.ライブ;
+    assert.equal(await 主.store.getState().startLiveSync(ライブ名), '開始した');
+    const 部 = 端末(器, []);
+    await 部.store.getState().fetchActiveLiveSessions();
+    部.store.getState().joinLiveSync(ライブ名);
+    await 待つ(20);
+    器.状態.遅延 = 遅延;
+    const [甲の荷, 乙の荷] = await Promise.all([
+      主.store.getState().ライブを共有する(合言葉),
+      部.store.getState().ライブを共有する(合言葉),
+    ]);
+    器.状態.遅延 = 0;
+    await 待つ(80);
+    assert.ok(甲の荷 && 乙の荷, `遅延 ${遅延}：リンクが出ない`);
+    assert.equal(甲の荷.編集の荷, 乙の荷.編集の荷, `遅延 ${遅延}：違うリンクが 2 本出た`);
+    主.store.getState().toggleMark('a1', 1);
+    部.store.getState().toggleMark('a1', 2);
+    await 待つ(30);
+    for (const 台 of [主, 部])
+      assert.deepEqual(一人目の印(台).slice(1, 3), ['○', '○'], `遅延 ${遅延}：割れた`);
+    assert.equal(Object.keys(器.値('live_sessions')).length, 2, '作りかけの枝が残った');
+    for (const 台 of [主, 部]) 台.store.getState().stopLiveSync(true);
+  }
+});
+
 test('リンクを作っている最中に保存されて終わったら、終わったライブを参加一覧に戻さない（12/31）', async () => {
   const { 主, 器, 仕掛け } = await 割り込める二台();
   const 道 = `live_sessions/${検査の合言葉}/${ライブ名}/state`;
@@ -366,6 +394,46 @@ test('圏外の端末が付けていた○×は、そのあいだにリンクが
   }
   assert.deepEqual(一人目の印(部), ['', '○', '', '×']);
   assert.deepEqual(一人目の印(主), ['', '○', '', '×']);
+});
+
+test('リンクができて移る途中に押し直したマスを、移る前の印で戻さない（2027-01-02）', async () => {
+  const 主 = 端末(null, [射手()]);
+  const 器 = 主.ライブ;
+  await 主.store.getState().startLiveSync(ライブ名);
+  // 移った先の最初の盤面だけ、放すまで届かない（電波が弱い）
+  const 待ち = [];
+  let 止める = false;
+  const 元の口 = 器.口を作る;
+  器.口を作る = (...引) => {
+    const 口 = 元の口.apply(器, 引);
+    return Object.assign({}, 口, {
+      onValue: (場所, 受ける, ...残り) => {
+        const 後にする = 止める;
+        return 口.onValue(
+          場所,
+          (返り) => (後にする && 止める ? 待ち.push(() => 受ける(返り)) : 受ける(返り)),
+          ...残り
+        );
+      },
+    });
+  };
+  const 部 = 端末(器, []);
+  器.口を作る = 元の口;
+  await 部.store.getState().fetchActiveLiveSessions();
+  部.store.getState().joinLiveSync(ライブ名);
+  await 待つ(20);
+  部.store.getState().toggleMark('a1', 0); // ○
+  await 待つ(10);
+  止める = true;
+  assert.ok(await 主.store.getState().ライブを共有する(合言葉));
+  await 待つ(30);
+  部.store.getState().toggleMark('a1', 0); // ×（移った先の盤面はまだ届いていない）
+  await 待つ(10);
+  止める = false;
+  待ち.splice(0).forEach((動かす) => 動かす());
+  await 待つ(30);
+  assert.equal(一人目の印(部)[0], '×', '押し直した印が、移る前の印に戻った');
+  assert.equal(一人目の印(主)[0], '×');
 });
 
 test('配られたのに気づく前に押しても、道しるべを上書きせず、同じリンクを出す', async () => {

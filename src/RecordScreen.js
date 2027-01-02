@@ -461,7 +461,8 @@ const RecordScreen = () => {
   }, []);
   // アプリを閉じて戻ったとき、続けていたライブへ戻る（ライブが終わっていれば
   // 記録表を片付ける）。開いた直後は合言葉や Realtime Database がまだ用意できて
-  // いないことがあるので、少し置いてもう一度だけ試す。画面が前に出たときにも見る
+  // いないことがあるので、少し置いてもう一度だけ試す。画面が前に出たとき・圏外から戻ったときにも見る
+  const つながっている = useScoreStore((状態) => 状態.isNetworkOnline);
   React.useEffect(() => {
     let 止めた = false;
     const 試す = () => {
@@ -482,7 +483,7 @@ const RecordScreen = () => {
       clearTimeout(もっと後で);
       if (見張り && 見張り.remove) 見張り.remove();
     };
-  }, []);
+  }, [つながっている]);
   React.useEffect(() => {
     let 止める;
     if (ライブ名の窓 && ライブの種類 === 'join') {

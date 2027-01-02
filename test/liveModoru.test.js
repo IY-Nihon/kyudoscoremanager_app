@@ -204,3 +204,142 @@ test('戻る：控えの団体が違えば、控えを捨てるだけ', async ()
   assert.equal(store.getState().ライブの続き, null);
   assert.equal(store.getState().archers[0].marks[0], '○', '記録表は触らない');
 });
+
+// ── 届く前に閉じた ○×（2027-01-02）─────────────────────────────
+// 電波が弱い・圏外のときに付けた ○× は、届く前にアプリが閉じる（スマホは裏に回したアプリをよく落とす）と、戻るときに
+// 雲の盤面で上書きされて消えた
+const 閉じる前 = async () => {
+  const 主 = 端末(null, [射手(), 射手({ id: 'a2', name: '二人目' })]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  const 参 = 端末(主.ライブ, []);
+  参.store.getState().joinLiveSync(ライブ名);
+  await 待つ(10);
+  return { 主, 参 };
+};
+/** 端末に残した控えから開き直した体（届いていない送りは、閉じた端末ごと無くなる） */
+const 開き直す = (ライブ, 前の店) => {
+  const { archers, ライブの続き } = JSON.parse(JSON.stringify(前の店.getState()));
+  return 端末(ライブ, archers, ライブの続き);
+};
+const 印たち = (store) => store.getState().archers.map((a) => a.marks.join(','));
+
+test('戻る：圏外で付けた ○× は、届く前に閉じても、戻ったら入り直して相手にも届く', async () => {
+  const { 主, 参 } = await 閉じる前();
+  参.store.getState().toggleMark('a1', 0);
+  await 待つ(10);
+  assert.equal(参.store.getState().ライブの続き.未達, undefined, '届いた分が残っている');
+  主.ライブ.状態.オフライン = true;
+  参.store.getState().toggleMark('a1', 0); // ○ → ×
+  参.store.getState().toggleMark('a2', 1); // ○
+  参.store.getState().toggleMark('a2', 2); // ○ → ×
+  参.store.getState().toggleMark('a2', 2);
+  await 待つ(10);
+  const 開 = 開き直す(主.ライブ, 参.store);
+  主.ライブ.状態.オフライン = false;
+  assert.equal(await 開.store.getState().ライブに戻る(), '戻った');
+  await 待つ(20);
+  assert.deepEqual(印たち(開.store), ['×,,,', ',○,×,']);
+  assert.deepEqual(印たち(主.store), ['×,,,', ',○,×,']);
+  assert.equal(開.store.getState().ライブの続き.未達, undefined, '入れ直して届いたのに残っている');
+});
+
+test('戻る：閉じているあいだにほかの人が直したマスは、古い手で戻さない', async () => {
+  const { 主, 参 } = await 閉じる前();
+  主.ライブ.状態.オフライン = true;
+  参.store.getState().toggleMark('a1', 0);
+  参.store.getState().toggleMark('a1', 1);
+  await 待つ(10);
+  const 開 = 開き直す(主.ライブ, 参.store);
+  主.ライブ.状態.オフライン = false;
+  主.store.getState().toggleMark('a1', 0);
+  主.store.getState().toggleMark('a1', 0); // ×
+  await 待つ(10);
+  await 開.store.getState().ライブに戻る();
+  await 待つ(20);
+  assert.deepEqual(印たち(開.store), ['×,○,,', ',,,']);
+  assert.deepEqual(印たち(主.store), ['×,○,,', ',,,']);
+});
+
+test('戻る：開き直したあと、つながる前に付けた ○× も残る', async () => {
+  const { 主, 参 } = await 閉じる前();
+  const 開 = 開き直す(主.ライブ, 参.store);
+  const 読む = 主.ライブ.api.get;
+  主.ライブ.api.get = () => Promise.reject(new Error('Client is offline'));
+  assert.equal(await 開.store.getState().ライブに戻る(), '確認できない');
+  開.store.getState().toggleMark('a2', 3);
+  主.ライブ.api.get = 読む;
+  assert.equal(await 開.store.getState().ライブに戻る(), '戻った');
+  await 待つ(20);
+  assert.deepEqual(印たち(開.store), [',,,', ',,,○']);
+  assert.deepEqual(印たち(主.store), [',,,', ',,,○']);
+});
+
+test('戻る：同じマスを続けて押し、途中の手だけ届いて閉じても、最後の印になる', async () => {
+  const { 主, 参 } = await 閉じる前();
+  主.ライブ.状態.オフライン = true;
+  参.store.getState().toggleMark('a1', 0); // ○
+  参.store.getState().toggleMark('a1', 0); // ×
+  await 待つ(10);
+  const 開 = 開き直す(主.ライブ, 参.store);
+  主.ライブ.状態.オフライン = false;
+  主.ライブ.置く(`${道}/marks_by_id/a1/0`, '○'); // 1 手目だけ雲に着いていた
+  await 開.store.getState().ライブに戻る();
+  await 待つ(20);
+  assert.deepEqual(印たち(主.store), ['×,,,', ',,,']);
+});
+
+/** 雲の返事（見張りに届く便り）を、放すまで止める端末を作る */
+const 便りの遅い端末 = (ライブ) => {
+  const 元の口 = ライブ.口を作る;
+  const 待ち = [];
+  let 止める = true;
+  ライブ.口を作る = (...引) => {
+    const 口 = 元の口.apply(ライブ, 引);
+    return Object.assign({}, 口, {
+      onValue: (場所, 受ける, ...残り) =>
+        口.onValue(場所, (返り) => (止める ? 待ち.push(() => 受ける(返り)) : 受ける(返り)), ...残り),
+    });
+  };
+  const 台 = 端末(ライブ, []);
+  ライブ.口を作る = 元の口;
+  return Object.assign(台, {
+    放す: () => {
+      止める = false;
+      待ち.splice(0).forEach((動かす) => 動かす());
+    },
+  });
+};
+
+test('参加した直後、盤面が届く前に人を足しても、みんなの記録表を置き換えない', async () => {
+  const 主 = 端末(null, [射手({ marks: ['○', '', '', ''] }), 射手({ id: 'a2', name: '二人目' })]);
+  await 主.store.getState().startLiveSync(ライブ名);
+  const 参 = 便りの遅い端末(主.ライブ);
+  参.store.getState().joinLiveSync(ライブ名);
+  参.store.getState().addArcher(0, '女子');
+  await 待つ(10);
+  参.放す();
+  await 待つ(20);
+  const 名たち = (store) => store.getState().archers.map((a) => a.name);
+  assert.deepEqual(名たち(主.store).filter(Boolean), ['一人目', '二人目'], 'いた人が消えた');
+  assert.equal(名たち(主.store).length, 3);
+  assert.deepEqual(名たち(参.store), 名たち(主.store));
+  assert.equal(主.store.getState().archers.find((a) => a.id === 'a1').marks[0], '○');
+});
+
+test('戻った直後、盤面が届く前に人を足しても、閉じているあいだの ○× と人を古い盤面で消さない', async () => {
+  const { 主, 参 } = await 閉じる前();
+  const { archers, ライブの続き } = JSON.parse(JSON.stringify(参.store.getState()));
+  主.store.getState().toggleMark('a1', 0);
+  主.store.getState().addArcher(2, '男子');
+  await 待つ(10);
+  const 開 = 便りの遅い端末(主.ライブ);
+  開.store.setState({ archers, ライブの続き });
+  await 開.store.getState().ライブに戻る();
+  開.store.getState().addArcher(0, '女子');
+  await 待つ(10);
+  開.放す();
+  await 待つ(20);
+  assert.equal(主.store.getState().archers.length, 4, '閉じているあいだに足した人が消えた');
+  assert.equal(主.store.getState().archers.find((a) => a.id === 'a1').marks[0], '○', '○ が消えた');
+  assert.equal(開.store.getState().archers.length, 4);
+});
