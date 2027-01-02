@@ -177,6 +177,8 @@ Gemini の鍵はアプリの束に入れると誰でも取り出せる。Cloudfl
 
 ## コードの地図
 
+**変える前に**：権限・ログイン・同期・お試し・ライブ・AI・数え方の「崩してはいけない決まり」は [docs/kaeru-mae-ni.md](docs/kaeru-mae-ni.md) に 1 枚でまとめてある。
+
 <details>
 <summary>開く：どこに何があるか（83 行）</summary>
 
