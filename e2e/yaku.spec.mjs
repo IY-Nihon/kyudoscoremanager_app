@@ -150,6 +150,14 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   await 役の窓.getByLabel('役の名前').fill('運営');
   await 役の窓.getByTestId('役を保存').click();
   await expect(役の窓.getByTestId('役の誤り')).toHaveText('同じ名前の役があります');
+  // 名前かスイッチを直したら、前の誤りは消える（2027-01-02）
+  await 役の窓.getByLabel('役の名前').fill('運営の補助');
+  await expect(役の窓.getByTestId('役の誤り')).toHaveCount(0, { timeout: 5_000 });
+  await 役の窓.getByLabel('役の名前').fill('運営');
+  await 役の窓.getByTestId('役を保存').click();
+  await expect(役の窓.getByTestId('役の誤り')).toBeVisible();
+  await スイッチを押す(持ち主, '出欠・練習日を管理できる');
+  await expect(役の窓.getByTestId('役の誤り')).toHaveCount(0, { timeout: 5_000 });
   await 役の窓.getByText('戻る', { exact: true }).click();
   // 役を消すのは、確かめてから（2027-01-01 本人）
   await 役の窓.getByText('出欠の係', { exact: true }).click();
