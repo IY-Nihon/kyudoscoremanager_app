@@ -17,9 +17,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// EMU_KARA=1：中身の控えなし（空の雲）で流す。団体を自分で作る検査・お試しの検査だけが通る。検証環境の写しを持たない
+// GitHub で使う（.github/workflows/test.yml の 画面）。下ごしらえ（auth.setup）は控えの団体へ入るので、--no-deps を付ける
+const 空で = process.env.EMU_KARA === '1';
+const 束 = process.env.PW_DIST || 'dist-emu';
 const 要るもの = [
-  ['dist-emu/index.html', 'npm run build:emu'],
-  ['e2e/.emu-data/firebase-export-metadata.json', 'npm run emu:seed'],
+  [`${束}/index.html`, 'npm run build:emu'],
+  ...(空で ? [] : [['e2e/.emu-data/firebase-export-metadata.json', 'npm run emu:seed']]),
 ];
 for (const [道, 作り方] of 要るもの)
   if (!fs.existsSync(道)) {
@@ -28,7 +32,7 @@ for (const [道, 作り方] of 要るもの)
   }
 
 // winget で入れた Java（Eclipse Temurin）は、入れた直後の窓では PATH に無いことがある
-const 環境 = { ...process.env, FB_EMULATOR: '1', PW_DIST: process.env.PW_DIST || 'dist-emu' };
+const 環境 = { ...process.env, FB_EMULATOR: '1', PW_DIST: 束 };
 const 置き場 = 'C:/Program Files/Eclipse Adoptium';
 if (
   process.platform === 'win32' &&
@@ -58,8 +62,7 @@ const 結果 = spawnSync(
     'kyudoscoremanager-stg',
     '--only',
     'auth,firestore,database',
-    '--import',
-    'e2e/.emu-data',
+    ...(空で ? [] : ['--import', 'e2e/.emu-data']),
     JSON.stringify(中で),
   ],
   { stdio: 'inherit', env: 環境, shell: true }

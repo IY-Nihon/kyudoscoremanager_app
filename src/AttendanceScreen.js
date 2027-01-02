@@ -34,6 +34,7 @@ const {
   その日の出欠,
   その日に引いたか,
   その日の出欠を直す,
+  期間の練習日,
   練習日で数える,
   その年度に現役だったか,
   入部の手がかり,
@@ -293,21 +294,12 @@ const AttendanceScreen = () => {
       (人) => (member ? isActiveInYear(人) : 学.現役か(人 || {}))
     );
   };
-  const filteredPracticeDays = Object.keys(practiceDays)
-    .filter((dStr) => {
-      // 「年-月-日」は端末の暦の日として読む（new Date('2026-11-01') は世界標準時の 0 時になり、日本より西の国では
-      // 前の月に数えられた。A42）
-      const [年, 月, 日] = String(dStr).split('-').map(Number);
-      const 日付 = new Date(年, (月 || 1) - 1, 日 || 1);
-      if (tab === 'days' || rangeType === 'month')
-        return 日付.getFullYear() === selectedYear && 日付.getMonth() + 1 === selectedMonth;
-      if (rangeType === 'year') {
-        const 年度 = 学.年度(日付);
-        return 年度 === currentFiscalYear;
-      }
-      return true;
-    })
-    .sort((甲, 乙) => 乙.localeCompare(甲));
+  const filteredPracticeDays = 期間の練習日(practiceDays, {
+    種類: tab === 'days' ? 'month' : rangeType,
+    年: selectedYear,
+    月: selectedMonth,
+    年度: currentFiscalYear,
+  });
   // その年度に現役だったか（留年等も考慮）。出席率の分母を「期間の練習日数」にするかどうか
   // 卒業・退部した人は、最後に現役だった年度（無ければ期から推し量る）までなら現役扱い。AI の出欠の道具と同じ見方
   // （src/attendanceRules.js の その年度に現役だったか）

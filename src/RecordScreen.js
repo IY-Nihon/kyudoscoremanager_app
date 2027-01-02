@@ -44,7 +44,8 @@ const { SaveSessionModal } = require('./SaveSessionModal');
 const { はじめの名簿, use部員がまだ } = require('./MeiboHajime');
 // 使い慣れた団体に、保存の直後に「紹介に載せてよいか」を 1 回聞く札（2026-10-09。src/listingConsent.js）
 const { 掲載の札 } = require('./ListingConsentCard');
-const { 進級の窓, 進級待ちの帯, 学年の組 } = require('./PromotionModal');
+const { 進級の窓, 進級待ちの帯 } = require('./PromotionModal');
+const { 学年の組 } = require('./shinkyuNoErabi');
 const AttendanceCheckModal = require('./AttendanceCheckModal').AttendanceCheckModal;
 const { ManualSubstitutionModal } = require('./ManualSubstitutionModal');
 const 窓 = require('./AppDialog');

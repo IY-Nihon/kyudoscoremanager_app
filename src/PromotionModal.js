@@ -13,26 +13,11 @@ const React = require('react');
 const { Text, View, Pressable, ScrollView, Modal, ActivityIndicator, StyleSheet } = require('./rn');
 const { 色 } = require('./iro.js');
 const 学 = require('./gakunen');
+const 進 = require('./shinkyuNoErabi');
+const { 学年の組 } = 進;
 const { use団体の決まり } = require('./useGakunen');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
-
-/** 名簿を学年ごとの組にする（最後の学年から）。その他・卒業生・退部した人は入れない。決まりを省くと今の団体の決まり */
-function 学年の組(部員たち, 決まりを渡す) {
-  const 決まり = 決まりを渡す || 学.今の決まりを見る();
-  const 在籍 = (部員たち || []).filter((部員) => 学.現役か(部員, 決まり) && !学.その他か(部員, 決まり));
-  return [...決まり.在籍の学年]
-    .reverse()
-    .map((学年) => ({
-      学年,
-      // 何もしなければ卒業する学年か（ふつうは最後の学年。院生もいる部は 4 年と M2）
-      最後: 決まり.卒業する学年.includes(学年),
-      人たち: 在籍
-        .filter((部員) => 学.学年の値(部員, 決まり) === 学年)
-        .sort((甲, 乙) => (甲.name || '').localeCompare(乙.name || '', 'ja')),
-    }))
-    .filter((組) => 組.人たち.length);
-}
 
 /**
  * @param {{ 見える: boolean, 知らせる: (文: string) => void }} props
@@ -69,30 +54,8 @@ function 進級の窓({ 見える, 知らせる }) {
     開いた組を置く(new Set(決まり.卒業する学年));
     誤りを置く('');
   }, [見える, 決まり]);
-  /** 押したときの次の選び。押すたびに 何もしない → 院へ（院へ進める人だけ）→ 残す → 何もしない と回る */
-  const 次の選び = (部員, 今) => {
-    const 順 = 学.院へ進む先(部員, 決まり) !== null ? [null, '院へ', '残す'] : [null, '残す'];
-    return 順[(順.indexOf(今 || null) + 1) % 順.length];
-  };
-  const 選ぶ = (部員) => {
-    const 次 = new Map(選び);
-    const 選んだ = 次の選び(部員, 選び.get(部員.id));
-    if (選んだ) {
-      次.set(部員.id, 選んだ);
-    } else {
-      次.delete(部員.id);
-    }
-    選びを置く(次);
-  };
-  /** その人の札（「卒業」「M1へ」「4年のまま」「2年へ」） */
-  const 札の字 = (部員, 学年, 卒業) => {
-    const 今 = 選び.get(部員.id);
-    if (今 === '残す') return `${名(学年)}のまま`;
-    if (今 === '院へ') return `${名(学.院へ進む先(部員, 決まり))}へ`;
-    if (卒業) return '卒業';
-    const 次 = 学.次の学年の値(学年, 決まり);
-    return 次 === null ? 'そのまま' : `${名(次)}へ`;
-  };
+  const 選ぶ = (部員) => 選びを置く(進.押した後の選び(選び, 部員, 決まり));
+  const 札の字 = (部員, 学年, 卒業) => 進.札の字(選び.get(部員.id), 部員, 学年, 卒業, 決まり);
 
   const 切り替える = (集まり, 置く, 鍵) => {
     const 次 = new Set(集まり);
@@ -354,4 +317,4 @@ const styles = StyleSheet.create({
   帯の押す字: { fontSize: 13, fontWeight: 'bold', color: 色.橙_濃い, marginLeft: 8 },
 });
 
-module.exports = { 進級の窓, 進級待ちの帯, 学年の組 };
+module.exports = { 進級の窓, 進級待ちの帯 };

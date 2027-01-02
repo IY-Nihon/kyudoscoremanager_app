@@ -19,7 +19,8 @@ import { 板をえがく } from './ban.mjs';
 import { 格子, 箱の大きさ } from './kiridasu.mjs';
 import { 画を読む, 回す } from './gazou-node.mjs';
 import { 明暗を伸ばす } from './koushi.mjs';
-import { 種類, 形にする, 網をつくる, 前へ, 入, 切り取る } from './manabu.mjs';
+import { 種類, 形にする, 網をつくる, 前へ, 切り取る } from './manabu.mjs';
+import { 学ばせる, 学ぶ速さ } from './manabite.mjs';
 import { 本物の見本 } from './manabu-node.mjs';
 import { ゆがませる } from './kuzusu.mjs';
 
@@ -153,63 +154,7 @@ async function 見本をあつめる(枚数, 別のペン = 0.5, 種の頭 = 300
 }
 
 /** 網を1枚学習させる */
-function 学習(見本, 種, 巡回) {
-  const 網 = 網をつくる(隠れ, 種);
-  const 学ぶ速さ = Number(process.env.OCR_LR) || 0.003;
-  const 慣性 = 0.9;
-  const vW1 = new Float32Array(網.W1.length);
-  const vb1 = new Float32Array(網.b1.length);
-  const vW2 = new Float32Array(網.W2.length);
-  const vb2 = new Float32Array(網.b2.length);
-  const 途中 = { h: new Float32Array(隠れ), o: new Float32Array(種類.length) };
-  const dh = new Float32Array(隠れ);
-  const do_ = new Float32Array(種類.length);
-  let s = (種 * 2654435761) >>> 0;
-  const 乱 = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  const 並び = 見本.slice();
-  for (let 巡 = 0; 巡 < 巡回; 巡++) {
-    for (let i = 並び.length - 1; i > 0; i--) {
-      const j = Math.floor(乱() * (i + 1));
-      const t = 並び[i];
-      並び[i] = 並び[j];
-      並び[j] = t;
-    }
-    for (const x of 並び) {
-      const { h, o } = 前へ(網, x.形, 途中);
-      for (let k = 0; k < 種類.length; k++) do_[k] = o[k] - (k === x.札 ? 1 : 0);
-      dh.fill(0);
-      for (let k = 0; k < 種類.length; k++) {
-        const 基 = k * 隠れ;
-        const g = do_[k];
-        for (let j = 0; j < 隠れ; j++) {
-          dh[j] += 網.W2[基 + j] * g;
-          vW2[基 + j] = 慣性 * vW2[基 + j] - 学ぶ速さ * g * h[j];
-          網.W2[基 + j] += vW2[基 + j];
-        }
-        vb2[k] = 慣性 * vb2[k] - 学ぶ速さ * g;
-        網.b2[k] += vb2[k];
-      }
-      for (let j = 0; j < 隠れ; j++) {
-        if (h[j] <= 0) continue;
-        const g = dh[j];
-        if (0 === g) continue;
-        const 基 = j * 入;
-        for (let i = 0; i < 入; i++) {
-          const v = x.形[i];
-          if (0 === v) continue;
-          vW1[基 + i] = 慣性 * vW1[基 + i] - 学ぶ速さ * g * v;
-          網.W1[基 + i] += vW1[基 + i];
-        }
-        vb1[j] = 慣性 * vb1[j] - 学ぶ速さ * g;
-        網.b1[j] += vb1[j];
-      }
-    }
-  }
-  return 網;
-}
+const 学習 = (見本, 種, 巡回) => 学ばせる(網をつくる(隠れ, 種), 見本, { 種, 巡回, 速さ: 学ぶ速さ(0.003) });
 
 /** 群れで決める */
 export function 群れで決める(群れ, 形) {

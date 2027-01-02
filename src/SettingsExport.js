@@ -11,7 +11,9 @@ const {
   書き出しのシートを作る,
   書き出す内容,
   日付の文,
-  自分の分がある記録か,
+  候補の記録,
+  題の候補,
+  名前の候補,
   csvDate,
 } = require('./kakidashiNoHyou');
 const { タグの見た目 } = require('./syncRules');
@@ -31,7 +33,6 @@ const {
 } = require('./rn');
 const { IS_WEB } = require('./IS_WEB');
 const { useScoreStore } = require('./useScoreStore');
-const 学 = require('./gakunen');
 // 見た目の決まりは設定画面と同じ
 const { styles } = require('./settingsStyles');
 // 画面が使う項目だけを購読する（ストア全体だと、ますを押すたびに裏のタブまで描き直す）
@@ -146,33 +147,17 @@ const データの書き出し窓 = ({ 見える, 閉じる }) => {
   const memberRefCallback = use横流し();
   const { 年度: 書き出す年度, 置く: 書き出す年度を置く } = use見ている年度();
   const 年度を動かす = (差) => 書き出す年度を置く(書き出す年度 + 差);
-  // 候補（題・タグ）の元。個人ログインなら自分の分がある記録だけ
+  // 候補（題・名前・タグ）。個人ログインで自分の分だけなら、自分の分がある記録と自分の名前だけ
   const 見える記録 = React.useMemo(
-    () =>
-      自分の分だけ && myMemberId
-        ? sList.filter((記録) => 自分の分がある記録か(記録, myMemberId, myMemberName))
-        : sList.filter(Boolean),
+    () => 候補の記録(sList, 自分の分だけ ? myMemberId : null, myMemberName),
     [sList, 自分の分だけ, myMemberId, myMemberName]
   );
-  const titleSuggestions = React.useMemo(() => {
-    const 題たち = 見える記録.map((記録) => 記録.title).filter((題) => 題 && 題.trim() !== '');
-    return Array.from(new Set(題たち)).slice(0, 10);
-  }, [見える記録]);
-  const memberSuggestions = React.useMemo(() => {
-    if (自分の分だけ) return myMemberName ? [myMemberName] : [];
-    const 名前たち = [...members, ...alumni]
-      .sort(学.名簿の順に比べる)
-      .map((部員) => 部員.name)
-      .filter((名) => 名 && 名.trim() !== '');
-    return Array.from(new Set(名前たち));
-  }, [members, alumni, 自分の分だけ, myMemberName]);
-  const タグの一覧 = React.useMemo(() => {
-    const 集めた = new Set();
-    見える記録.forEach((記録) => {
-      if (Array.isArray(記録.tags)) 記録.tags.forEach((タグ) => 集めた.add(タグ));
-    });
-    return Array.from(集めた);
-  }, [見える記録]);
+  const titleSuggestions = React.useMemo(() => 題の候補(見える記録), [見える記録]);
+  const memberSuggestions = React.useMemo(
+    () => (自分の分だけ ? [myMemberName].filter(Boolean) : 名前の候補([...members, ...alumni])),
+    [members, alumni, 自分の分だけ, myMemberName]
+  );
+  const タグの一覧 = React.useMemo(() => [...タグの並べ方.範囲のタグを集める(見える記録)], [見える記録]);
   // 詳しい条件の期間（始め〜終わり）に入る記録のタグ。無いタグは後ろに灰色の点線で出す（履歴・分析と同じ。11/28）
   const 期間のタグ = React.useMemo(() => {
     const 頭 = new Date(期間の始め);

@@ -367,7 +367,26 @@ function まだいなかった人たち(部員たち, 記録たち, 年度の年
   return 出さない;
 }
 
+/**
+ * 見ている期間の練習日（新しい順）
+ * @param {Record<string, any>} 練習日たち 'YYYY-MM-DD' → 中身
+ * @param {{種類: string, 年?: number, 月?: number, 年度?: number}} 期間 種類は 'month'・'year'（年度）・ほかは全部
+ */
+function 期間の練習日(練習日たち, { 種類, 年, 月, 年度 }) {
+  return Object.keys(練習日たち || {})
+    .filter((字) => {
+      // 「年-月-日」は端末の暦の日として読む（new Date('2026-11-01') は世界標準時の 0 時になり、日本より西の国では
+      // 前の月に数えられた。A42）
+      const [その年, その月, その日] = String(字).split('-').map(Number);
+      const 日付 = new Date(その年, (その月 || 1) - 1, その日 || 1);
+      if (種類 === 'month') return 日付.getFullYear() === 年 && 日付.getMonth() + 1 === 月;
+      return 種類 !== 'year' || 学.年度(日付) === 年度;
+    })
+    .sort((甲, 乙) => 乙.localeCompare(甲));
+}
+
 module.exports = {
+  期間の練習日,
   日ごとに分ける,
   数える練習日,
   射に出ているか,

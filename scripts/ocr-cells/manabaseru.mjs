@@ -7,7 +7,8 @@
  * 分けるため、確かめにだけ使う。
  */
 import fs from 'node:fs';
-import { 種類, 網をつくる, 前へ, 測る, 入 } from './manabu.mjs';
+import { 種類, 網をつくる, 測る } from './manabu.mjs';
+import { 学び手, 混ぜる, 乱数, 学ぶ速さ } from './manabite.mjs';
 import { 描いた見本, 本物の見本 } from './manabu-node.mjs';
 
 const 一種類あたり = Number(process.argv[2]) || 2000;
@@ -23,64 +24,14 @@ console.log(
 );
 
 const 網 = 網をつくる(隠れ, 20260909);
-const 学ぶ速さ = Number(process.env.OCR_LR) || 0.005;
-const 慣性 = 0.9;
-const vW1 = new Float32Array(網.W1.length);
-const vb1 = new Float32Array(網.b1.length);
-const vW2 = new Float32Array(網.W2.length);
-const vb2 = new Float32Array(網.b2.length);
-const 途中 = { h: new Float32Array(隠れ), o: new Float32Array(種類.length) };
-const dh = new Float32Array(隠れ);
-const do_ = new Float32Array(種類.length);
-
-let 種 = 987654321;
-const 乱 = () => {
-  種 = (種 * 1664525 + 1013904223) >>> 0;
-  return 種 / 4294967296;
-};
+const 学ぶ = 学び手(網, 学ぶ速さ(0.005));
+const 乱 = 乱数(987654321);
 
 let 最良 = { 当たり: -1 };
 for (let 巡 = 1; 巡 <= 巡回数; 巡++) {
-  // 順を混ぜる
-  for (let i = 学び.length - 1; i > 0; i--) {
-    const j = Math.floor(乱() * (i + 1));
-    const t = 学び[i];
-    学び[i] = 学び[j];
-    学び[j] = t;
-  }
+  混ぜる(学び, 乱);
   let 損 = 0;
-  for (const s of 学び) {
-    const { h, o } = 前へ(網, s.形, 途中);
-    損 += -Math.log(Math.max(1e-9, o[s.札]));
-    for (let k = 0; k < 種類.length; k++) do_[k] = o[k] - (k === s.札 ? 1 : 0);
-    dh.fill(0);
-    for (let k = 0; k < 種類.length; k++) {
-      const 基 = k * 隠れ;
-      const g = do_[k];
-      if (0 === g) continue;
-      for (let j = 0; j < 隠れ; j++) {
-        dh[j] += 網.W2[基 + j] * g;
-        vW2[基 + j] = 慣性 * vW2[基 + j] - 学ぶ速さ * g * h[j];
-        網.W2[基 + j] += vW2[基 + j];
-      }
-      vb2[k] = 慣性 * vb2[k] - 学ぶ速さ * g;
-      網.b2[k] += vb2[k];
-    }
-    for (let j = 0; j < 隠れ; j++) {
-      if (h[j] <= 0) continue;
-      const g = dh[j];
-      if (0 === g) continue;
-      const 基 = j * 入;
-      for (let i = 0; i < 入; i++) {
-        const x = s.形[i];
-        if (0 === x) continue;
-        vW1[基 + i] = 慣性 * vW1[基 + i] - 学ぶ速さ * g * x;
-        網.W1[基 + i] += vW1[基 + i];
-      }
-      vb1[j] = 慣性 * vb1[j] - 学ぶ速さ * g;
-      網.b1[j] += vb1[j];
-    }
-  }
+  for (const s of 学び) 損 += 学ぶ(s);
   const 描 = 測る(網, 学び);
   const 本 = 測る(網, 確かめ);
   console.log(
