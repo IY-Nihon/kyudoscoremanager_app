@@ -125,3 +125,32 @@ test('新しくできた口座は、「やめる」で消す', async ({ page }) 
   await expect(page.getByText('Google で作る', { exact: true })).toBeVisible();
   await expect.poll(() => 口座を引く(メール), '団体の無い口座が残った').toBeNull();
 });
+
+test('パスワードの無い口座で決め直している途中に戻るを押しても、閉じずに団体へ入る', async ({ page }) => {
+  // 口座が無く帳面だけがある団体。Google を選ぶと、パスワードの無い口座ができ、その場で決める窓が出る
+  const 印 = 新しい印();
+  const メール = `kimenaoshi-${印}@example.com`;
+  const 番号 = String(Math.floor(1e5 + 9e5 * Math.random()));
+  const 字 = (v) => ({ stringValue: v });
+  await 送る(
+    `${帳面の根}/group_accounts/${番号}`,
+    { fields: { id: 字(番号), email: 字(メール), verified: { booleanValue: true } } },
+    'PATCH'
+  );
+  await 送る(`${帳面の根}/groups/${番号}`, { fields: { groupName: 字('決め直す部') } }, 'PATCH');
+  await Googleを選ぶ(page, メール);
+  const 窓 = page.getByTestId('パスワードを決め直す窓');
+  await expect(窓).toBeVisible({ timeout: 30_000 });
+  await page.route('**/accounts:update**', async (経路) => {
+    await new Promise((解く) => setTimeout(解く, 2500));
+    await 経路.fallback();
+  });
+  await 窓.getByPlaceholder('6文字以上').fill(合言葉);
+  await 窓.getByText('決めて入る', { exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(800);
+  await expect(窓, '途中で閉じた').toBeVisible();
+  await expect(page.getByRole('tab', { name: '記録' })).toBeVisible({ timeout: 30_000 });
+  expect((await 口座を引く(メール)).passwordHash, 'パスワードが付いていない').toBeTruthy();
+});

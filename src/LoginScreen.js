@@ -835,7 +835,7 @@ const LoginScreen = () => {
         </View>
       </Modal>
       {/* リンクを押して開いた。パスワードを決めて団体を作る（団体名・種類はリンクが運んできた） */}
-      <Modal aria-label={リンクが切れた ? 'このリンクは使えません' : 'パスワードを決める'} visible={!!登録のリンク} transparent animationType="fade" onRequestClose={() => 登録のリンクを置く(null)}>
+      <Modal aria-label={リンクが切れた ? 'このリンクは使えません' : 'パスワードを決める'} visible={!!登録のリンク} transparent animationType="fade" onRequestClose={() => !処理中 && 登録のリンクを置く(null)}>
         <View style={styles.確認の外}>
           <流せる窓 style={styles.確認の箱} testID="パスワードを決めて作る窓">
             <Text style={styles.確認の見出し}>{リンクが切れた ? 'このリンクは使えません' : 'パスワードを決める'}</Text>
@@ -902,6 +902,8 @@ const LoginScreen = () => {
         transparent
         animationType="fade"
         onRequestClose={() => {
+          // 決めている途中は「キャンセル」と同じく閉じない（戻るで閉じると、裏でログアウトしていた。2027-01-02）
+          if (処理中) return;
           パスワードを決め直すを置く(null);
           FirebaseAuth.signOut(auth).catch(() => {});
         }}
