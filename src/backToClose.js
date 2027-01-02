@@ -342,7 +342,32 @@ function 入り直しの窓だけか() {
   return 入り直しの窓 > 0 && 数えた窓 === 入り直しの窓;
 }
 
+/**
+ * 窓の中のボタンでページを読み込み直すとき（お試しの始まり・終わり）に使う。窓の履歴を外してから する を呼ぶ。
+ * そのまま読み込み直すと窓の履歴が 1 つ残り、あとで戻るを 1 回余計に押すことになる（2027-01-02）
+ * @param {() => void} する
+ */
+function 窓の履歴を外してから(する) {
+  if (!使える || 印を読む(window.history.state) === undefined) return する();
+  let 済んだ = false;
+  const 一度だけ = () => {
+    if (済んだ) return;
+    済んだ = true;
+    window.removeEventListener('popstate', 戻った, true);
+    する();
+  };
+  const 戻った = () => {
+    if (印を読む(window.history.state) === undefined) 一度だけ();
+    else window.history.back(); // 窓の上の窓（確かめの窓など）
+  };
+  window.addEventListener('popstate', 戻った, true);
+  // 戻りが来なくても、読み込み直しは必ずする
+  setTimeout(一度だけ, 600);
+  window.history.back();
+}
+
 module.exports = {
+  窓の履歴を外してから,
   戻るで閉じる,
   窓が開いているか,
   窓が重なっているか,

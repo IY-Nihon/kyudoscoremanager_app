@@ -97,21 +97,28 @@ if (いまの種類) 控えを付け替える();
 function お試しを始める(種類) {
   if (!窓がある || !部の種類たち.includes(種類)) return;
   sessionStorage.setItem(印の鍵, 種類);
-  window.location.reload();
+  require('./backToClose').窓の履歴を外してから(() => window.location.reload());
 }
 
 /** お試しを終える（帯の「お試しを終える」）。お試しの控えと印を消して読み込み直す（ログイン画面に戻る） */
 function お試しを終える() {
   if (!窓がある) return;
   終えた = true;
-  const 消す = [];
-  for (let i = 0; i < sessionStorage.length; i++) {
-    const 鍵 = sessionStorage.key(i);
-    // 分析・履歴の絞り込みの控え（src/yominaoshiHikae.js）は sessionStorage に直に書くので、お試しのぶんもここで消す
-    if (鍵 && (鍵 === 印の鍵 || 鍵.startsWith(前置き) || 鍵.startsWith('読み込み直しの控え:'))) 消す.push(鍵);
-  }
-  消す.forEach((鍵) => sessionStorage.removeItem(鍵));
-  window.location.reload();
+  const 消す = () => {
+    const 鍵たち = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const 鍵 = sessionStorage.key(i);
+      // 分析・履歴の絞り込みの控え（src/yominaoshiHikae.js）は sessionStorage に直に書くので、お試しのぶんもここで消す
+      if (鍵 && (鍵 === 印の鍵 || 鍵.startsWith(前置き) || 鍵.startsWith('読み込み直しの控え:')))
+        鍵たち.push(鍵);
+    }
+    鍵たち.forEach((鍵) => sessionStorage.removeItem(鍵));
+  };
+  消す();
+  require('./backToClose').窓の履歴を外してから(() => {
+    消す(); // 窓の履歴を外しているあいだに書かれた分
+    window.location.reload();
+  });
 }
 
 /**

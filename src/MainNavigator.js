@@ -41,6 +41,10 @@ const リンクの決まり = {
       '設定': 'settings',
     },
   },
+  // 履歴の下に、入る前の「/」が残ることがある（窓を開いたまま読み込み直したとき。お試しの始まりなど）。「/」の画面が無いと、
+  // 戻るでそこへ来ても画面が替わらず、住所だけが食い違い、次の戻るでアプリの外へ出た（2027-01-02）。記録の画面に合わせる
+  getStateFromPath: (道, 決まり) =>
+    Navigation.getStateFromPath(/^\/?(\?|$)/.test(道) ? '/record' : 道, 決まり),
 };
 const Tab = BottomTabs.createBottomTabNavigator();
 /** タブに出す名前（tabBarLabel・title・画面の名前の順に） */
