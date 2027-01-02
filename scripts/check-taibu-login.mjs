@@ -17,9 +17,7 @@
  * 出すのは団体ID と数（--名前 のときだけ名前）。公開の倉庫に本番の団体ID・名前を書かないので、出力は写さない。
  * 認証は Firebase CLI の権限を使う。事前に `firebase login` が済んでいること
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const 引数 = process.argv.slice(2);
 const 対象 = 引数.find((a) => !a.startsWith('--')) || 'stg';
@@ -30,28 +28,7 @@ if (!['stg', 'prod'].includes(対象)) {
 }
 const 企画 = 対象 === 'stg' ? 'kyudoscoremanager-stg' : 'kyudoscoremanager';
 
-const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-const refresh = fs.existsSync(設定) ? JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token : null;
-if (!refresh) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const { access_token } = await (
-  await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      refresh_token: refresh,
-      grant_type: 'refresh_token',
-    }),
-  })
-).json();
-if (!access_token) {
-  console.error('access token を取れませんでした');
-  process.exit(1);
-}
+const access_token = await 運営の通行証();
 const 頭 = { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' };
 const 根 = `https://firestore.googleapis.com/v1/projects/${企画}/databases/(default)/documents`;
 

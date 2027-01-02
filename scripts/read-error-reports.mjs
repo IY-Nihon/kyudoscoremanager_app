@@ -16,10 +16,8 @@
  * この道具は Firebase CLI の権限で REST を叩くので、決まりを緩めずに読める。
  * 事前に `firebase login` が済んでいること。
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { createRequire } from 'node:module';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const require = createRequire(import.meta.url);
 const { 便りをまとめる } = require('../src/errorReport.js');
@@ -33,28 +31,7 @@ if (!['stg', 'prod'].includes(対象) || !Number.isFinite(日数) || 日数 <= 0
 }
 const 企画 = 対象 === 'stg' ? 'kyudoscoremanager-stg' : 'kyudoscoremanager';
 
-const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-const refresh = fs.existsSync(設定) ? JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token : null;
-if (!refresh) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const { access_token } = await (
-  await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      refresh_token: refresh,
-      grant_type: 'refresh_token',
-    }),
-  })
-).json();
-if (!access_token) {
-  console.error('access token を取れませんでした');
-  process.exit(1);
-}
+const access_token = await 運営の通行証();
 
 const 根 = `https://firestore.googleapis.com/v1/projects/${企画}/databases/(default)/documents`;
 

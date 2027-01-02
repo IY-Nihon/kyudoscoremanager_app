@@ -19,9 +19,7 @@
  * ■ 無料枠：読むのは団体ごとに 名簿・卒業生・逆引き表（全部で数百回）。書くのは移す人の数だけ
  * 認証は Firebase CLI の権限を使う。事前に `firebase login` が済んでいること。
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const 対象 = process.argv[2] || 'stg';
 const 移す = process.argv[3] === '移す';
@@ -30,28 +28,7 @@ if (!['stg', 'prod'].includes(対象)) {
   process.exit(1);
 }
 const 企画 = 対象 === 'stg' ? 'kyudoscoremanager-stg' : 'kyudoscoremanager';
-const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-const refresh = fs.existsSync(設定) ? JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token : null;
-if (!refresh) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const { access_token } = await (
-  await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      refresh_token: refresh,
-      grant_type: 'refresh_token',
-    }),
-  })
-).json();
-if (!access_token) {
-  console.error('access token を取れませんでした');
-  process.exit(1);
-}
+const access_token = await 運営の通行証();
 const 頭 = { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' };
 const 文書の根 = `projects/${企画}/databases/(default)/documents`;
 const 根 = `https://firestore.googleapis.com/v1/${文書の根}`;
@@ -85,7 +62,8 @@ async function 書く(書き込み) {
 }
 
 console.log(`接続先: ${企画}（${移す ? '移す' : '数えるだけ'}）`);
-const 団体たち = (await 取る('groups')).map(番号);
+// 親の文書が無い団体は groups の一覧に出ないので、帳面の団体も合わせる
+const 団体たち = [...new Set([...(await 取る('group_accounts')), ...(await 取る('groups'))].map(番号))];
 const 合計 = { 団体: 0, 足す: 0, 消す: 0, 重なり: 0 };
 for (const 団体 of 団体たち) {
   const [部員, 卒業生, 逆引き] = await Promise.all([

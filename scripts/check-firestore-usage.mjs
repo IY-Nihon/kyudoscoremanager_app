@@ -38,40 +38,13 @@
  * 拒否（RESOURCE_EXHAUSTED）は直近7日で0件。
  * 深夜に出る山はバックアップ（控えと照合で2回読むため）。
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const 対象 = process.argv[2] === 'prod' ? 'prod' : 'stg';
 const 細かく = process.argv.includes('時間');
 const 企画 = 対象 === 'prod' ? 'kyudoscoremanager' : 'kyudoscoremanager-stg';
 
-const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-if (!fs.existsSync(設定)) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const refresh = JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token;
-if (!refresh) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const { access_token } = await (
-  await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      refresh_token: refresh,
-      grant_type: 'refresh_token',
-    }),
-  })
-).json();
-if (!access_token) {
-  console.error('access token を取れませんでした');
-  process.exit(1);
-}
+const access_token = await 運営の通行証();
 
 const 幅 = 細かく ? 3600 : 86400;
 const 遡り = 細かく ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;

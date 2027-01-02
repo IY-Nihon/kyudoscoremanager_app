@@ -17,9 +17,9 @@
  * 中身の無い控えが「取れたように見える」状態になっていた。
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { 差し込んだ決まり } from './kimari-sashikomi.mjs';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const TARGET = ['stg', 'prod'].includes(process.argv[2]) ? process.argv[2] : 'prod';
 const env = Object.fromEntries(
@@ -40,42 +40,8 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = process.argv[3] || path.join('backup-output', `${TARGET === 'stg' ? 'stg-' : ''}${stamp}`);
 fs.mkdirSync(OUT, { recursive: true });
 
-// ── 所有者のトークン（Firebase CLI のログインを借りる） ──────────────
-// firebase-tools は access_token と refresh_token を手元の設定ファイルに置く。
-// access_token は1時間で切れるので、切れていれば refresh_token で取り直す。
-const CLI設定 = path.join(os.homedir(), '.config/configstore/firebase-tools.json');
-// firebase-tools が使っている公開のクライアントID（秘密ではない）
-const CLI_ID = '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com';
-const CLI_SECRET = 'j9iVZfS8kkCEFUPaAeJV0sAi';
-
-async function 所有者トークン() {
-  if (!fs.existsSync(CLI設定)) {
-    throw new Error(
-      `Firebase CLI のログイン情報が見つかりません（${CLI設定}）。firebase login を実行してください。`
-    );
-  }
-  const 設定 = JSON.parse(fs.readFileSync(CLI設定, 'utf8'));
-  const t = 設定.tokens || {};
-  // 余裕をみて5分前には取り直す
-  if (t.access_token && t.expires_at && t.expires_at - Date.now() > 5 * 60 * 1000) return t.access_token;
-  if (!t.refresh_token) throw new Error('ログイン情報が古いようです。firebase login をやり直してください。');
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: CLI_ID,
-      client_secret: CLI_SECRET,
-      refresh_token: t.refresh_token,
-      grant_type: 'refresh_token',
-    }),
-  });
-  const j = await r.json();
-  if (!r.ok || !j.access_token)
-    throw new Error(`トークンを取り直せませんでした: ${JSON.stringify(j).slice(0, 200)}`);
-  return j.access_token;
-}
-
-const OWNER = await 所有者トークン();
+// 所有者のトークン（Firebase CLI のログインを借りる）
+const OWNER = await 運営の通行証();
 const H = { Authorization: `Bearer ${OWNER}` };
 
 // RTDB は Firebase の ID トークンでなく、所有者の access_token でも読める

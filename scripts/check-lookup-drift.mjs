@@ -16,9 +16,7 @@
  *
  * 認証は Firebase CLI の権限を使う。事前に `firebase login` が済んでいること。
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const 対象 = process.argv[2] || 'stg';
 if (!['stg', 'prod'].includes(対象)) {
@@ -28,32 +26,7 @@ if (!['stg', 'prod'].includes(対象)) {
 const PID = 対象 === 'stg' ? 'kyudoscoremanager-stg' : 'kyudoscoremanager';
 const BASE = `https://firestore.googleapis.com/v1/projects/${PID}/databases/(default)/documents`;
 
-/** firebase-tools のログイン情報から access_token を取る（backup-prod.mjs と同じ手口） */
-async function 合鍵を取る() {
-  const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-  const 旧設定 = path.join(os.homedir(), '.config', 'configstore', 'update-notifier-firebase-tools.json');
-  const 道 = fs.existsSync(設定) ? 設定 : 旧設定;
-  if (!fs.existsSync(道))
-    throw new Error('Firebase CLI のログイン情報が見つかりません。firebase login を実行してください');
-  const t = (JSON.parse(fs.readFileSync(道, 'utf8')) || {}).tokens || {};
-  if (t.access_token && t.expires_at && t.expires_at - Date.now() > 5 * 60 * 1000) return t.access_token;
-  if (!t.refresh_token) throw new Error('ログイン情報が古いようです。firebase login をやり直してください');
-  const r = await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      refresh_token: t.refresh_token,
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      grant_type: 'refresh_token',
-    }),
-  });
-  const j = await r.json();
-  if (!r.ok || !j.access_token) throw new Error('トークンを取り直せませんでした');
-  return j.access_token;
-}
-
-const 鍵 = await 合鍵を取る();
+const 鍵 = await 運営の通行証();
 const 頭 = { Authorization: `Bearer ${鍵}` };
 
 /** 値の入れ物から素の値を出す */

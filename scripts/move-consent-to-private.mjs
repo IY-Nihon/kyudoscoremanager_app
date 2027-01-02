@@ -32,9 +32,7 @@
  *
  * 所有者の権限で動くので、決まりを通らずに読み書きできる。
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const 対象 = process.argv[2] || 'stg';
 const 命令 = process.argv[3] || '';
@@ -52,28 +50,7 @@ const 企画 = 対象 === 'stg' ? 'kyudoscoremanager-stg' : 'kyudoscoremanager';
 const 公開してよい = ['id', 'email'];
 
 // ── 所有者の権限を借りる（firebase login 済みであること）──
-const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-const refresh = fs.existsSync(設定) ? JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token : null;
-if (!refresh) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const { access_token } = await (
-  await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      grant_type: 'refresh_token',
-      refresh_token: refresh,
-    }),
-  })
-).json();
-if (!access_token) {
-  console.error('権限を借りられませんでした');
-  process.exit(1);
-}
+const access_token = await 運営の通行証();
 const 頭 = { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' };
 const 根 = `https://firestore.googleapis.com/v1/projects/${企画}/databases/(default)/documents`;
 

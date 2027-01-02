@@ -22,10 +22,8 @@
  *   8. 前のアドレスで勝手に作った口座は、帳面を戻せない
  *   9. 「元に戻す」のあと、同じ口座の本人は帳面を前のアドレスへ戻せる
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { configFor, signIn, req, setDoc } from './fb-rest.mjs';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const { apiKey, projectId } = configFor('stg');
 if (projectId !== 'kyudoscoremanager-stg') {
@@ -34,24 +32,7 @@ if (projectId !== 'kyudoscoremanager-stg') {
 }
 
 // 所有者の権限（確認のリンクを受け取る・後片付け）
-const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-const refresh = fs.existsSync(設定) ? JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token : null;
-if (!refresh) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const { access_token: 所有者 } = await (
-  await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      refresh_token: refresh,
-      grant_type: 'refresh_token',
-    }),
-  })
-).json();
+const 所有者 = await 運営の通行証();
 
 const IDT = 'https://identitytoolkit.googleapis.com/v1';
 const 印 = Date.now().toString(36);

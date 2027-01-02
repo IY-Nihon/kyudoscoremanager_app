@@ -16,10 +16,10 @@
  * 認証は Firebase CLI の権限（`firebase login` が済んでいること）。所有者の権限で書くので、決まりは通らない。
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const require = createRequire(import.meta.url);
 const 個人ID = require('../src/kojinId.js');
@@ -31,33 +31,19 @@ if (!['stg', 'prod'].includes(対象) || (替える && !控えの置き場)) {
   console.error('使い方: node scripts/reissue-four-digit-ids.mjs <stg|prod> [替える <控えの置き場>]');
   process.exit(1);
 }
-if (替える && path.resolve(控えの置き場).startsWith(path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..'))) {
+if (
+  替える &&
+  path
+    .resolve(控えの置き場)
+    .startsWith(
+      path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
+    )
+) {
   console.error('控えは倉庫の外に置いてください（個人ID が入ります）');
   process.exit(1);
 }
 const 企画 = 対象 === 'stg' ? 'kyudoscoremanager-stg' : 'kyudoscoremanager';
-const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-const refresh = fs.existsSync(設定) ? JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token : null;
-if (!refresh) {
-  console.error('firebase login が済んでいません');
-  process.exit(1);
-}
-const { access_token } = await (
-  await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      refresh_token: refresh,
-      grant_type: 'refresh_token',
-    }),
-  })
-).json();
-if (!access_token) {
-  console.error('access token を取れませんでした');
-  process.exit(1);
-}
+const access_token = await 運営の通行証();
 const 頭 = { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' };
 const 文書の根 = `projects/${企画}/databases/(default)/documents`;
 const 根 = `https://firestore.googleapis.com/v1/${文書の根}`;
@@ -93,11 +79,17 @@ async function 書く(書き込み) {
 
 console.log(`接続先: ${企画}（${替える ? '替える' : '数えるだけ'}）`);
 // ONLY_GROUP＝団体 ID … その団体だけ（検証環境で試すとき）
-const 団体たち = (await 取る('groups')).map(番号).filter((団体) => !process.env.ONLY_GROUP || 団体 === process.env.ONLY_GROUP);
+// 親の文書が無い団体は groups の一覧に出ないので、帳面の団体も合わせる
+const 団体たち = [
+  ...new Set([...(await 取る('group_accounts')), ...(await 取る('groups'))].map(番号)),
+].filter((団体) => !process.env.ONLY_GROUP || 団体 === process.env.ONLY_GROUP);
 const 控え = {};
 const 段取り = [];
 for (const 団体 of 団体たち) {
-  const [部員, 逆引き] = await Promise.all([取る(`groups/${団体}/members`), 取る(`groups/${団体}/member_lookup`)]);
+  const [部員, 逆引き] = await Promise.all([
+    取る(`groups/${団体}/members`),
+    取る(`groups/${団体}/member_lookup`),
+  ]);
   控え[団体] = 逆引き.map((d) => ({ name: d.name, fields: d.fields || {} }));
   // 持ち主の端末と同じ見方（src/storeMembers.js の 逆引き表を読む・個人IDの表を作る）
   const 使っている = new Set(逆引き.map(番号));
@@ -150,7 +142,10 @@ console.log(`合計: ${段取り.length} 団体・${段取り.reduce((和, 段) 
 if (!替える) process.exit(0);
 
 fs.mkdirSync(控えの置き場, { recursive: true });
-const 控えの名 = path.join(控えの置き場, `member_lookup-${対象}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+const 控えの名 = path.join(
+  控えの置き場,
+  `member_lookup-${対象}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+);
 fs.writeFileSync(控えの名, JSON.stringify(控え));
 console.log(`控え: ${控えの名}（${Object.keys(控え).length} 団体）`);
 for (const [番, 段] of 段取り.entries()) {

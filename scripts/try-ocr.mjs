@@ -16,9 +16,8 @@
  * 切り出してあり、ここはそれをそのまま使う。画面と同じものを試している。
  */
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { createRequire } from 'node:module';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const require = createRequire(import.meta.url);
 const { 記録の指示文, 名簿の手がかり } = require('../src/ocrPrompts.js');
@@ -58,20 +57,7 @@ if (!鍵) {
 
 // ── 名簿（本番の団体から借りる。読むだけ） ──
 async function 本番から取る(団体, 道) {
-  const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-  const refresh = JSON.parse(fs.readFileSync(設定, 'utf8')).tokens?.refresh_token;
-  const { access_token } = await (
-    await fetch('https://www.googleapis.com/oauth2/v4/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-        client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-        refresh_token: refresh,
-        grant_type: 'refresh_token',
-      }),
-    })
-  ).json();
+  const access_token = await 運営の通行証();
   const 根 = `https://firestore.googleapis.com/v1/projects/kyudoscoremanager/databases/(default)/documents`;
   const 素 = (v) => {
     if (!v || 'object' !== typeof v) return v;

@@ -22,10 +22,10 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { 運営の通行証 } from './tsukosho.mjs';
 
 const 企画 = 'kyudoscoremanager-stg';
 const 倉庫 = 'IY-Nihon/kyudoscoremanager_app';
@@ -104,27 +104,6 @@ export function エミュの口座を替える(控え, 前, 新) {
 }
 
 const 待つ = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** firebase-tools のログイン情報から access_token を取る（scripts/emu-seed.mjs と同じ手口） */
-async function 合鍵を取る() {
-  const 設定 = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-  const t = (JSON.parse(fs.readFileSync(設定, 'utf8')) || {}).tokens || {};
-  if (t.access_token && t.expires_at && t.expires_at - Date.now() > 5 * 60 * 1000) return t.access_token;
-  const r = await fetch('https://www.googleapis.com/oauth2/v4/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      refresh_token: t.refresh_token,
-      client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-      client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-      grant_type: 'refresh_token',
-    }),
-  });
-  const j = await r.json();
-  if (!j.access_token)
-    throw new Error('Firebase CLI のログインが切れています。`firebase login` で入り直してから流してください');
-  return j.access_token;
-}
 
 /** 検証環境のメールとパスワードの口座（匿名は除く） */
 async function メールの口座(札) {
@@ -207,7 +186,7 @@ async function 本体() {
     );
   const 続き = !!控えた前;
 
-  const 札 = await 合鍵を取る();
+  const 札 = await 運営の通行証();
   const 口座 = await メールの口座(札);
   const 前で入れる = await 入れる口座(鍵, 口座, 前);
   console.log(
