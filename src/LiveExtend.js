@@ -35,8 +35,10 @@ function 期限を延ばす欄({ 延ばした }) {
   const 名前 = useScoreStore((状態) => 状態.liveSessionName);
   const [今, 今を置く] = React.useState(() => Date.now());
   const 選べる = 延.延ばせる選択肢.filter((選) => 延.延ばせる長さか(選.値, 期, 今));
-  const 初め = () => (選べる.find((選) => 選.既定) || 選べる[0] || { 値: null }).値;
-  const [持ち, 持ちを置く] = React.useState(初め);
+  // 押して選んだ長さ。まだ選んでいない・期限が届いて選べなくなったときは、選べる中の既定を使う
+  // （配った直後は期限が遅れて届き、初めに選んだ長さが使えないまま残っていた。2027-01-02）
+  const [押した, 持ちを置く] = React.useState(null);
+  const 持ち = (選べる.find((選) => 選.値 === 押した) || 選べる.find((選) => 選.既定) || 選べる[0] || { 値: null }).値;
   const [作業中, 作業中を置く] = React.useState(false);
   const [文, 文を置く] = React.useState(null);
   const [済んだ, 済んだを置く] = React.useState(null);
@@ -45,7 +47,7 @@ function 期限を延ばす欄({ 延ばした }) {
     const 札 = setInterval(() => 今を置く(Date.now()), 60000);
     return () => clearInterval(札);
   }, []);
-  const 選んだのが使える = !!持ち && 選べる.some((選) => 選.値 === 持ち);
+  const 選んだのが使える = !!持ち;
   const 押す = async () => {
     if (作業中 || !選んだのが使える) return;
     作業中を置く(true);
@@ -94,7 +96,7 @@ function 期限を延ばす欄({ 延ばした }) {
         })}
       </View>
       <Text style={styles.新しい期限}>
-        {選んだのが使える ? `新しい期限：${日時(今 + 持ち)}` : '今の期限より長くなる長さを選んでください'}
+        {選んだのが使える ? `新しい期限：${日時(今 + 持ち)}` : `今の期限（${日時(期)}）より長くはできません`}
       </Text>
       {文 ? (
         <Text style={styles.誤り} accessibilityLiveRegion="polite">

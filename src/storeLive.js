@@ -1174,12 +1174,13 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
     // 参加一覧を取り直す。ここでだけ、古いライブの片付けもする。
     // 購読側（listenToLiveSessions）は変化のたびに呼ばれるので、
     // 消す処理は明示的に取りにいくこちらへ寄せてある
+    /** 開いているライブの一覧を読み直す。読めたら true */
     fetchActiveLiveSessions: async () => {
-      if (!Firebaseの器.rtdb) return;
+      if (!Firebaseの器.rtdb) return false;
       // 一覧を出すのは団体の枝から。共有のライブに入っている最中でも、
       // 一覧に出すのは団体のライブなので、そちらを見る
       const 枝 = 団体の枝() || (await 状態().ライブの合言葉を用意する());
-      if (!秘.枝として使えるか(枝)) return;
+      if (!秘.枝として使えるか(枝)) return false;
       const 一覧の場所 = RTDB.ref(Firebaseの器.rtdb, `live_sessions/${枝}`);
       try {
         const 返り = await RTDB.get(一覧の場所);
@@ -1203,8 +1204,10 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
           ライブを枝ごと消す(枝, 名, 道しるべたち[名]);
           console.log(`[Store] 使われなくなったライブを片付けました: ${名}`);
         });
+        return true;
       } catch (誤り) {
         console.error('Fetch live sessions error:', 誤り);
+        return false;
       }
     },
     listenToLiveSessions: () => {
@@ -1240,20 +1243,24 @@ const ライブの操作 = (書く, 状態, そのまま書く) => {
         if (止める) 止める();
       };
     },
+    /** ライブを消す。消せたら true */
     deleteLiveSession: async (名前) => {
       // 記録を付けられない役・見るだけで入っている人は消せない（一覧にも削除のボタンを出さない。2026-12-03 本人）
-      if (!Firebaseの器.rtdb || 役の決まり.役で付けられないか(状態()) || 状態().写しを見ているか) return;
+      if (!Firebaseの器.rtdb || 役の決まり.役で付けられないか(状態()) || 状態().写しを見ているか)
+        return false;
       try {
         // 一覧から消すのは団体のライブ。共有の枝ではなく団体の枝を見る
         const 枝 = 団体の枝();
-        if (!枝) return;
+        if (!枝) return false;
         // 共有していたライブは、共有の枝と閲覧の写しも消す。
         // 道しるべだけ消すと、誰も辿り着けないまま的中・氏名・立ち順が残り続けた
         const 印 = (状態().共有のライブたち || {})[名前];
         await ライブを枝ごと消す(枝, 名前, 印);
         書く({ liveSessionsList: 状態().liveSessionsList.filter((名) => 名 !== 名前) });
+        return true;
       } catch (誤り) {
         console.error('Delete live session error:', 誤り);
+        return false;
       }
     },
   };

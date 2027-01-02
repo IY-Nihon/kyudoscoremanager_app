@@ -43,6 +43,8 @@ test('中継の返りを画面の結果に直す：無い・/kanri が無い（4
   assert.equal(await 結果(401, { 印: 'appcheck' }), '届かない');
   assert.equal(await 結果(400, { error: '形' }), '形が違う');
   assert.equal(await 結果(503), '届かない');
+  // ログインの証が古い・無いとき、待っても直らないので「少し待って」と言わない（2027-01-02）
+  assert.match((await 合.様子を聞く('G1', { 中継: 偽の中継(401, {}).中継 })).文, /開き直して/);
   assert.deepStrictEqual(
     await 合.様子を聞く('G1', { 中継: 偽の中継(200, { 結果: '様子', 合言葉あり: true }).中継 }),
     {

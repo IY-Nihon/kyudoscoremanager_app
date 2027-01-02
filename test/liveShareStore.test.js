@@ -541,7 +541,7 @@ test('古くなった共有ライブは、専用の枝も写しも片付ける',
   const 日 = 86400000;
   主.ライブ.置く(`live_sessions/${検査の合言葉}/${ライブ名}/state/updated_at`, Date.now() - 20 * 日);
   主.ライブ.置く(`live_sessions/${検査の合言葉}/${ライブ名}/state/timestamp`, Date.now() - 20 * 日);
-  await 主.store.getState().fetchActiveLiveSessions();
+  assert.equal(await 主.store.getState().fetchActiveLiveSessions(), true);
   await 待つ(30);
 
   assert.equal(主.ライブ.値(`live_sessions/${検査の合言葉}/${ライブ名}`), null, '道しるべが残っている');

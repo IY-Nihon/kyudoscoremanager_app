@@ -445,7 +445,7 @@ test('片付け：ライブを消すと、外に置いた共有履歴も消え�
   await 待つ(20);
   assert.notEqual(主.ライブ.値(`live_history/${検査の合言葉}/${ライブ名}/0`), null, '前提：履歴がある');
 
-  await 主.store.getState().deleteLiveSession(ライブ名);
+  assert.equal(await 主.store.getState().deleteLiveSession(ライブ名), true);
   await 待つ(20);
 
   assert.equal(主.ライブ.値(`live_sessions/${検査の合言葉}/${ライブ名}`), null, 'ライブが消える');

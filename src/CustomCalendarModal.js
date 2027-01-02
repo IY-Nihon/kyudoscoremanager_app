@@ -26,12 +26,24 @@ const 年月を替える = (日, 年, 月) => {
   const 一日 = DateFns.setMonth(DateFns.setYear(DateFns.setDate(日, 1), 年), 月);
   return DateFns.setDate(一日, Math.min(DateFns.getDate(日), DateFns.getDaysInMonth(一日)));
 };
-/** 回して選ぶ列（年・月・日）。止まった段の値を選ぶ。押しても選べる */
-const 回す選択 = ({ data, value, onValueChange, label, flex = 1 }) => {
+/**
+ * まだ回し終わっていない列の値（無ければ null）も入れた日付。回した直後に「完了」を押すと、見えている値ではなく
+ * 前の日付が入っていた（止まってから 0.1 秒待って値を決めるため。2027-01-02）
+ */
+const 途中も入れる = (日, { 年 = null, 月 = null, 日: 何日 = null } = {}) => {
+  const 替えた = 年月を替える(日, 年 ?? DateFns.getYear(日), (月 ?? DateFns.getMonth(日) + 1) - 1);
+  return 何日 == null ? 替えた : DateFns.setDate(替えた, Math.min(何日, DateFns.getDaysInMonth(替えた)));
+};
+/**
+ * 回して選ぶ列（年・月・日）。止まった段の値を選ぶ。押しても選べる。
+ * 手 … 窓から使う ref。途中の値（回し終わりを待っている値。無ければ null）と、やめる（回した分を捨てる）
+ */
+const 回す選択 = ({ data, value, onValueChange, label, flex = 1, 手 }) => {
   const 流しのref = React.useRef(null);
   // 回し終わりを待つ時計と、決めたあと落ち着くのを待つ時計。窓を閉じたら止める（閉じた窓の値を書き換えない）
   const 止まりの札 = React.useRef(null);
   const 落ち着く札 = React.useRef(null);
+  const 最後の位置 = React.useRef(0);
   const [指で動かし中, 指で動かし中を置く] = React.useState(false);
   const 時計を止める = () => {
     if (止まりの札.current) clearTimeout(止まりの札.current);
@@ -49,9 +61,16 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1 }) => {
       流しのref.current?.scrollTo({ y: 選んだ番 * 一段の高さ, animated: true });
     }
   }, [選んだ番, 指で動かし中]);
+  const 位置の番 = (縦の位置) => Math.max(0, Math.min(Math.round(縦の位置 / 一段の高さ), data.length - 1));
+  手.current = {
+    途中の値: () => (止まりの札.current ? data[位置の番(最後の位置.current)] : null),
+    やめる: () => {
+      時計を止める();
+      指で動かし中を置く(false);
+    },
+  };
   const 止まった所で決める = (縦の位置) => {
-    const 近い番 = Math.round(縦の位置 / 一段の高さ);
-    const 番 = Math.max(0, Math.min(近い番, data.length - 1));
+    const 番 = 位置の番(縦の位置);
     流しのref.current?.scrollTo({ y: 番 * 一段の高さ, animated: true });
     const 値 = data[番];
     if (値 !== value) onValueChange(値);
@@ -72,6 +91,7 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1 }) => {
           scrollEventThrottle={16}
           onScroll={(出来事) => {
             const 縦の位置 = 出来事.nativeEvent.contentOffset.y;
+            最後の位置.current = 縦の位置;
             if (!指で動かし中) 指で動かし中を置く(true);
             if (止まりの札.current) clearTimeout(止まりの札.current);
             止まりの札.current = setTimeout(() => {
@@ -91,6 +111,7 @@ const 回す選択 = ({ data, value, onValueChange, label, flex = 1 }) => {
               onPress={() => {
                 // 押して選んだら、回していたときの止まりの時計を消す（あとから前の位置の値で選び直さない）
                 時計を止める();
+                指で動かし中を置く(false);
                 onValueChange(項目);
                 流しのref.current?.scrollTo({ y: 番 * 一段の高さ, animated: true });
               }}
@@ -111,6 +132,7 @@ const CustomCalendarModal = ({ visible, onClose, selectedDate, onSelectDate, tit
   React.useEffect(() => {
     if (visible) 選んでいる日を置く(new Date(selectedDate));
   }, [visible, selectedDate]);
+  const 手たち = { 年: React.useRef(null), 月: React.useRef(null), 日: React.useRef(null) };
   const 年の一覧 = React.useMemo(() => {
     const 今年 = DateFns.getYear(new Date());
     const 一覧 = [];
@@ -145,7 +167,10 @@ const CustomCalendarModal = ({ visible, onClose, selectedDate, onSelectDate, tit
             <Text style={styles.modalTitle}>{title}</Text>
             <TouchableOpacity
               onPress={() => {
-                onSelectDate(選んでいる日);
+                const 途中 = Object.fromEntries(
+                  Object.entries(手たち).map(([列, 手]) => [列, 手.current ? 手.current.途中の値() : null])
+                );
+                onSelectDate(途中も入れる(選んでいる日, 途中));
                 onClose();
               }}
               style={styles.headerBtn}
@@ -156,31 +181,38 @@ const CustomCalendarModal = ({ visible, onClose, selectedDate, onSelectDate, tit
           <View style={styles.pickerArea}>
             <回す選択
               label="年"
+              手={手たち.年}
               data={年の一覧}
               value={DateFns.getYear(選んでいる日)}
               onValueChange={(年) =>
-                選んでいる日を置く(年月を替える(選んでいる日, 年, DateFns.getMonth(選んでいる日)))
+                選んでいる日を置く((前) => 途中も入れる(前, { 年 }))
               }
               flex={1.5}
             />
             <回す選択
               label="月"
+              手={手たち.月}
               data={月の一覧}
               value={DateFns.getMonth(選んでいる日) + 1}
               onValueChange={(月) =>
-                選んでいる日を置く(年月を替える(選んでいる日, DateFns.getYear(選んでいる日), 月 - 1))
+                選んでいる日を置く((前) => 途中も入れる(前, { 月 }))
               }
               flex={1}
             />
             <回す選択
               label="日"
+              手={手たち.日}
               data={日の一覧}
               value={DateFns.getDate(選んでいる日)}
-              onValueChange={(日) => 選んでいる日を置く(DateFns.setDate(選んでいる日, 日))}
+              onValueChange={(日) => 選んでいる日を置く((前) => 途中も入れる(前, { 日 }))}
               flex={1}
             />
           </View>
-          <TouchableOpacity style={styles.todayBtn} onPress={() => 選んでいる日を置く(new Date())}>
+          <TouchableOpacity style={styles.todayBtn} onPress={() => {
+              // 回している途中の列が、あとから今日の日付を書き換えないように
+              for (const 手 of Object.values(手たち)) 手.current?.やめる();
+              選んでいる日を置く(new Date());
+            }}>
             <Text style={styles.todayBtnText}>今日に設定</Text>
           </TouchableOpacity>
         </View>
@@ -257,3 +289,4 @@ const styles = StyleSheet.create({
 });
 Object.defineProperty(exports, '__esModule', { value: true });
 exports.CustomCalendarModal = CustomCalendarModal;
+exports.途中も入れる = 途中も入れる;

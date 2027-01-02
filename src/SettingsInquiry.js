@@ -62,6 +62,8 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
   const 誤りを消す = (鍵) => 欄の誤りを置く((前) => (前[鍵] ? { ...前, [鍵]: null } : 前));
   const 送っている = React.useRef(false);
   const [inquiryImages, setInquiryImages] = React.useState([]);
+  // 選んだ写真を縮めているあいだ。続けて押すと、上限の 3 枚を超えて付いた（2027-01-02）
+  const 縮めている = React.useRef(false);
   // 付ける写真の並びは横に流す。パソコンの車の動きは横に読み替える（src/yokoNagashi.js）
   const 写真の横流し = use横流し();
   const 空にして閉じる = () => {
@@ -72,6 +74,7 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
     欄の誤りを置く({});
   };
   const pickInquiryImage = async () => {
+    if (縮めている.current) return;
     try {
       if (inquiryImages.length >= 写真の枚数の上限) {
         Alert.alert('エラー', '画像は最大3枚まで添付できます。');
@@ -87,6 +90,9 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
         quality: 0.8,
       });
       if (res.canceled || !res.assets || !res.assets.length) return;
+      // 写真を選ぶ窓を 2 つ開いていたとき、後のほうは受け取らない
+      if (縮めている.current) return;
+      縮めている.current = true;
       const asset = res.assets[0];
       // 上限の字数に収まるまで、幅と画質を下げて縮め直す（5 回まで）
       let quality = 0.5;
@@ -114,11 +120,13 @@ const 問い合わせの窓 = ({ 見える, 閉じる }) => {
         );
         return;
       }
-      setInquiryImages((prev) => [...prev, `data:image/jpeg;base64,${base64}`]);
+      setInquiryImages((prev) => [...prev, `data:image/jpeg;base64,${base64}`].slice(0, 写真の枚数の上限));
     } catch (誤り) {
       console.error('[Settings] Inquiry image pick error:', 誤り);
       // 前は何も出ず、選んだのに付いていないことに気づけなかった
       Alert.alert('画像を付けられませんでした', '別の画像を選んでください。');
+    } finally {
+      縮めている.current = false;
     }
   };
   const 送る = async () => {

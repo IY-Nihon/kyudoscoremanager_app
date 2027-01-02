@@ -31,6 +31,20 @@ const ライブ名を決める窓 = ({
   const [ライブ名の注意, ライブ名の注意を置く] = React.useState(null);
   // 続けて押されても 1 回だけ始める（窓が閉じる描き直しの前に 2 回目が届くと、startLiveSync が 2 本重なる）
   const 始めている = React.useRef(false);
+  // 窓は閉じても残っている。前に出した注意を、開き直したときに見せない（2027-01-02）
+  React.useEffect(() => {
+    if (ライブ名の窓) ライブ名の注意を置く(null);
+  }, [ライブ名の窓, ライブの種類]);
+  const 一覧を更新 = async () => {
+    const 読めた = await useScoreStore.getState().fetchActiveLiveSessions();
+    知らせる(読めた ? '更新しました' : '一覧を更新できませんでした');
+  };
+  const 消す = async (名前) => {
+    const 消せた = await useScoreStore.getState().deleteLiveSession(名前);
+    if (!消せた) return ライブ名の注意を置く('ライブを削除できませんでした。電波の良い場所でもう一度お試しください。');
+    // 消したライブを選んだまま「決定」を押せないように
+    ライブ名の下書きを置く((前) => (前 === 名前 ? '' : 前));
+  };
   return (
     <Modal aria-label={ライブの種類 === 'host' ? 'ライブを開始' : 'ライブに参加'}
       visible={ライブ名の窓}
@@ -102,10 +116,7 @@ const ライブ名を決める窓 = ({
               >
                 <Text style={{ fontSize: 14, color: 色.墨_66 }}>アクティブなセッション一覧</Text>
                 <TouchableOpacity aria-label="一覧を更新"
-                  onPress={() => {
-                    useScoreStore.getState().fetchActiveLiveSessions();
-                    知らせる('更新しました');
-                  }}
+                  onPress={一覧を更新}
                 >
                   <Icons.Ionicons name="refresh" size={20} color={色.青} />
                 </TouchableOpacity>
@@ -142,7 +153,7 @@ const ライブ名を決める窓 = ({
                               {
                                 text: '削除',
                                 style: 'destructive',
-                                onPress: () => useScoreStore.getState().deleteLiveSession(名前),
+                                onPress: () => 消す(名前),
                               },
                             ]);
                           }}
