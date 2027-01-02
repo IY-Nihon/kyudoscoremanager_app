@@ -16,7 +16,7 @@ const 立ち順の返事 = {
 };
 
 /** 中継の読み取りを門で止める。門を開けたら 返事 を返す（状態 503 なら混雑の断り） */
-async function 中継を止めておく(page, 状態 = 200, 答え = 立ち順の返事) {
+async function 中継を止めておく(page, 状態 = 200, 答え = 立ち順の返事, 断る回数 = 0) {
   let 開ける;
   const 門 = new Promise((r) => (開ける = r));
   let 呼ばれた = 0;
@@ -29,6 +29,12 @@ async function 中継を止めておく(page, 状態 = 200, 答え = 立ち順�
     /(?:workers\.dev|127\.0\.0\.1:8788)\/v1beta\/models\/[^/]+:generateContent/,
     async (route) => {
       呼ばれた++;
+      if (呼ばれた <= 断る回数)
+        return route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: '{"error":"App Check の印がありません"}',
+        });
       await 門;
       if (状態 !== 200)
         return route.fulfill({
@@ -118,6 +124,15 @@ test.describe('閉じても読み続ける', () => {
     await page.getByText('記録表に反映する', { exact: true }).click();
     await expect(page.getByText('画像から立ち順を登録', { exact: true })).toBeHidden();
     await expect(page.getByText('架空三', { exact: true }).first()).toBeVisible();
+  });
+
+  test('証が断られたら（401）、取り直して 1 回だけ読み直す（2027-01-02）', async ({ page }) => {
+    test.setTimeout(180_000);
+    const 中継 = await 中継を止めておく(page, 200, 立ち順の返事, 1);
+    await 読み始める(page);
+    中継.開ける();
+    await expect(page.getByText('記録表に反映する', { exact: true })).toBeVisible({ timeout: 30_000 });
+    expect(中継.呼ばれた()).toBe(2);
   });
 
   test('ほかの画面にいても帯が出て、[見る] で記録画面の確かめの画面が開く（11/28 本人）', async ({

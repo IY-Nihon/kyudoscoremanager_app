@@ -753,6 +753,8 @@ const AIChatBot = () => {
       setRetryCountdown(0);
     };
 
+    // 401 で断られたら、証と端末の確かめの印を取り直して 1 回だけ送り直す
+    let 証の取り直し = false;
     while (attempt <= MAX_RETRY) {
       // 最初からやり直すときは、前の回で作った図を持ち越さない（同じ図が 2 つ並んだ）
       この答えの図 = [];
@@ -831,7 +833,7 @@ const AIChatBot = () => {
         const お試しの模型 = お試し中 ? require('./otameshiAI').お試しの模型() : null;
         // 鍵の引数は飾り。中継が本物の鍵に付け替える（baseUrl と Authorization は SDKの設定 が足す）
         const genAI = お試しの模型 ? null : new GoogleGenerativeAI('chukei');
-        const 中継の設定 = お試しの模型 ? null : await 中継.SDKの設定();
+        const 中継の設定 = お試しの模型 ? null : await 中継.SDKの設定(証の取り直し);
 
         /**
          * 順位や全体の数字を出す道具が数える人（分析画面の順位と同じ顔ぶれ。src/chatStats.js の 顔ぶれ）。
@@ -2085,6 +2087,10 @@ const AIChatBot = () => {
           やめたを置く(true);
           改善のために({ 結果: '使う人がやめた' });
           break;
+        }
+        if (!証の取り直し && 中継.証で断られたか(error)) {
+          証の取り直し = true;
+          continue;
         }
         // 初めの案内の部員登録で AI に届かなかったときだけ、送った文から読んで確認のカードを出す。
         // AI が文で答えたとき（学年や性別を聞き返したなど）は、その答えを優先する

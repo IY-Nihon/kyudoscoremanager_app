@@ -396,3 +396,17 @@ test('AI でない道には待ちの上限を付ける。AI の道と、呼ぶ�
     AbortSignal.timeout = 元の時限;
   }
 });
+
+test('SDK の道：401 で断られたか を見分け、取り直すときは証を作り直す', async () => {
+  const c = 読み込む({ 宛先: 中継, 人: ログイン済み });
+  assert.equal(c.証で断られたか(Object.assign(new Error('x'), { status: 401 })), true);
+  assert.equal(c.証で断られたか(new Error('Error fetching from https://x: [401 ] だめ')), true);
+  assert.equal(c.証で断られたか(Object.assign(new Error('[503 ] 混雑'), { status: 503 })), false);
+  assert.equal(c.証で断られたか(null), false);
+  const 求めた = [];
+  const 人 = { getIdToken: async (新しく) => (求めた.push(!!新しく), 新しく ? 'NEW' : 'OLD') };
+  const d = 読み込む({ 宛先: 中継, 人 });
+  assert.equal((await d.SDKの設定()).customHeaders.Authorization, 'Bearer OLD');
+  assert.equal((await d.SDKの設定(true)).customHeaders.Authorization, 'Bearer NEW');
+  assert.deepEqual(求めた, [false, true]);
+});

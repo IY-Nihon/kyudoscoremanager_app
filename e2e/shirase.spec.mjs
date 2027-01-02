@@ -662,3 +662,41 @@ test('AI チャットの「やめる」：答えを待つあいだも、混ん�
   }
   expect(便り, 'やめただけなのに、不具合として知らせた').toEqual([]);
 });
+
+test('AI チャット：証が断られたら（401）、取り直して 1 回だけ送り直す。2 度目も断られたら止まる', async ({
+  page,
+}) => {
+  await 印を決める(page);
+  let 頼んだ = 0;
+  let ずっと断る = false;
+  await page.route('**/v1beta/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.continue();
+    頼んだ++;
+    if (ずっと断る || 頼んだ === 1)
+      return route.fulfill({ status: 401, headers: 見出し, json: { error: 'App Check の印がありません' } });
+    return route.fulfill({
+      headers: { ...見出し, 'content-type': 'text/event-stream' },
+      body: `data: ${JSON.stringify({
+        candidates: [
+          { content: { role: 'model', parts: [{ text: '送り直しの答えです。' }] }, finishReason: 'STOP' },
+        ],
+      })}\n\n`,
+    });
+  });
+  await 新しい団体で入る(page);
+  await page.getByText('履歴', { exact: true }).first().click();
+  await page.getByTestId('AIを開く').click();
+  const 欄 = page.getByLabel('AIへの質問');
+  await 確かに打つ(欄, '的中とは？');
+  await page.getByTestId('AIに送る').click();
+  await expect(page.getByText('送り直しの答えです。')).toBeVisible({ timeout: 30_000 });
+  expect(頼んだ).toBe(2);
+
+  ずっと断る = true;
+  await 確かに打つ(欄, 'もう一度');
+  await page.getByTestId('AIに送る').click();
+  await expect.poll(() => 頼んだ, { timeout: 30_000 }).toBe(4);
+  await expect(page.getByTestId('AIに送る')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(2000);
+  expect(頼んだ, '断られ続けているのに送り続けた').toBe(4);
+});

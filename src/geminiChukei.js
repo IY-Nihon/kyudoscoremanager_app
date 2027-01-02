@@ -116,13 +116,23 @@ async function 印で断られたか(返り) {
   }
 }
 
-/** SDK の getGenerativeModel / sendMessage に渡す requestOptions */
-async function SDKの設定() {
+/** SDK の誤りが、中継に証・App Check の印で断られたもの（401）か */
+const 証で断られたか = (誤り) =>
+  !!誤り && (誤り.status === 401 || /\b401\b/.test(String(誤り.message || '')));
+
+/**
+ * SDK の getGenerativeModel / sendMessage に渡す requestOptions。
+ * 取り直す … 401 で断られたあと。証を作り直し、App Check の印も長めに待つ（中継へfetch の送り直しと同じ。SDK の道には
+ * 送り直しが無く、電波の弱い所で開いてすぐ使うと、そのまま失敗していた。2027-01-02）
+ */
+async function SDKの設定(取り直す = false) {
   if (!中継がある())
     throw new Error(
       'AI機能の設定が見つかりません。運営者（kyudoteamscorenote.dev@gmail.com）にお知らせください。'
     );
-  const [証, 見出し] = await Promise.all([ログインの証(), 添える見出し()]);
+  const [証, 見出し] = await Promise.all(
+    取り直す ? [ログインの証(true), 添える見出し(印を待つ長さ)] : [ログインの証(), 添える見出し()]
+  );
   if (!証) throw new Error('ログインしていないため、AI機能を使えません。');
   return { baseUrl: 中継のURL, customHeaders: { Authorization: 'Bearer ' + 証, ...見出し } };
 }
@@ -193,6 +203,7 @@ module.exports = {
   入っている団体,
   ログインの証,
   SDKの設定,
+  証で断られたか,
   中継へfetch,
   添える見出し,
   待ちきったか,

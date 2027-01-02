@@ -1032,15 +1032,29 @@ const OCRRecordModal = ({
     try {
       // 鍵の引数は飾り。中継が本物の鍵に付け替える（baseUrl と Authorization は SDKの設定 が足す）
       const genAI = new GoogleGenerativeAI('chukei');
-      const model = genAI.getGenerativeModel(
-        {
-          // 2.5-flash は相手校の板で行の数が 14〜17 に揺れ、1 字の姓を別の姓と読んだ。
-          // 3.6-flash は同じ写真・同じ指示文で 8+8 行・名寄せ 16/16 が4回とも（2026-09-12）
-          model: 'gemini-3.6-flash',
-          generationConfig: { responseMimeType: 'application/json' },
-        },
-        await 中継.SDKの設定()
-      );
+      const 模型を作る = async (取り直す) =>
+        genAI.getGenerativeModel(
+          {
+            // 2.5-flash は相手校の板で行の数が 14〜17 に揺れ、1 字の姓を別の姓と読んだ。
+            // 3.6-flash は同じ写真・同じ指示文で 8+8 行・名寄せ 16/16 が4回とも（2026-09-12）
+            model: 'gemini-3.6-flash',
+            generationConfig: { responseMimeType: 'application/json' },
+          },
+          await 中継.SDKの設定(取り直す)
+        );
+      let model = await 模型を作る(false);
+      // 401 で断られたら、証と端末の確かめの印を取り直して 1 回だけ送り直す。同時に読んでいるものは、1 つの取り直しを待つ
+      let 取り直し = null;
+      const 読む = async (頼み, 頼み方) => {
+        try {
+          return await model.generateContent(頼み, 頼み方);
+        } catch (誤り) {
+          if ((頼み方 && 頼み方.signal && 頼み方.signal.aborted) || !中継.証で断られたか(誤り)) throw 誤り;
+          取り直し = 取り直し || 模型を作る(true);
+          model = await 取り直し;
+          return model.generateContent(頼み, 頼み方);
+        }
+      };
 
       // 写真の本当の型（D3。前は PNG なども image/jpeg と名乗って送っていた）。中身は原寸のまま
       const 写真の型 = (base64) => {
@@ -1071,7 +1085,7 @@ const OCRRecordModal = ({
         let result;
         const 送った時刻 = Date.now();
         try {
-          result = await model.generateContent(頼み, 頼み方);
+          result = await 読む(頼み, 頼み方);
         } catch (誤り) {
           // 503（模型が混んでいる）。中継が 2・4・8 秒待って模型を替えながら送り直したうえでの 503。
           // 少しだけ待って、もう一度だけ読む（2026-09-20）。待ちは 3 秒（D2。前は 8 秒で、全体が iPhone の Safari が
@@ -1083,7 +1097,7 @@ const OCRRecordModal = ({
           set混み待ち(true);
           try {
             await new Promise((r) => setTimeout(r, 3000));
-            result = await model.generateContent(頼み, 頼み方);
+            result = await 読む(頼み, 頼み方);
           } finally {
             set混み待ち(false);
           }
