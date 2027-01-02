@@ -190,5 +190,15 @@ test('矢所の図：ほかの的で付けた分があれば、その本数を�
   const 文 = 窓.getByText(/この的の記録はありません/);
   await expect(文).toBeVisible();
   await expect(文).toContainText('霞的(尺二寸)に 3 本');
+  // 文が的の枠からはみ出さない
+  await 文.scrollIntoViewIfNeeded();
+  const はみ出し = await 文.evaluate((e) => {
+    const 字 = document.createRange();
+    字.selectNodeContents(e);
+    const 内 = 字.getBoundingClientRect();
+    const 枠 = e.parentElement.getBoundingClientRect();
+    return Math.max(枠.left - 内.left, 内.right - 枠.right, 枠.top - 内.top, 内.bottom - 枠.bottom);
+  });
+  expect(はみ出し).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/yadokoro.png' });
 });
