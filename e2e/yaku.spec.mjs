@@ -391,5 +391,17 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
     .toContain('zenin');
   await expect(部員の頁.getByText(/役を保存できませんでした/)).toHaveCount(0);
 
+  // 運営の人が、自分の名前を直しながら役を下げても、名前が捨てられない（下げたあとは名簿を直せない。2027-01-02）
+  const 直した名 = '検査 直した部員';
+  await 部員の頁.getByTestId('メンバーの一覧').getByText(部員の名, { exact: true }).first().click();
+  await expect(部員の頁.getByTestId('役を選ぶ欄')).toBeVisible({ timeout: 20_000 });
+  await 部員の頁.getByLabel('名前', { exact: true }).fill(直した名);
+  await 部員の頁.getByTestId('役を選ぶ欄').getByTestId('役を選ぶ-jibun').click();
+  await 部員の頁.getByText('保存する', { exact: true }).click();
+  await expect
+    .poll(async () => !!(await 名簿で引く(団体, 直した名)), { timeout: 20_000, message: '直した名前が雲に届かない' })
+    .toBe(true);
+  await expect.poll(() => 割り当てた役(団体, 直した名), { timeout: 20_000, message: '役が下がらない' }).toEqual([]);
+
   await 部員の場.close();
 });

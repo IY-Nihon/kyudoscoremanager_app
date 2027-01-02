@@ -1,0 +1,183 @@
+/**
+ * 返事を待っているあいだに窓を閉じたら、あとから届いた返事で画面を動かさない（2027-01-02）。
+ * あわせて、ログインの画面の中の画面から戻れること・枠切れの文。
+ *
+ *   npm run e2e:emu -- e2e/tojitaAto.spec.mjs --project=スマホ --project=iPhone
+ */
+import { test, expect } from '@playwright/test';
+import {
+  案内を止める,
+  画面が出るまで待つ,
+  入り口が決まるまで待つ,
+  団体で入る,
+  確かに打つ,
+  同意の窓なら同意する,
+  管理者の窓で入る,
+} from './helpers.mjs';
+import { 検査の団体を作る, 管理で書ける, 管理が要る訳 } from './emu-dantai.mjs';
+import { 検証のパスワード } from '../scripts/fb-rest.mjs';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const 開く = async (page, 道 = '/') => {
+  await 案内を止める(page);
+  await page.goto(道);
+  await 画面が出るまで待つ(page);
+};
+/** その道への送りを、放すまで止めておく */
+const 止めておく = async (page, 道) => {
+  let 放す;
+  let 来た;
+  const 待ち = new Promise((解く) => (放す = 解く));
+  const 届いた = new Promise((解く) => (来た = 解く));
+  await page.route(道, async (経路) => {
+    if (経路.request().method() === 'POST') {
+      来た();
+      await 待ち;
+    }
+    await 経路.fallback();
+  });
+  return { 放す, 届いた };
+};
+
+test('ログインの画面：「忘れた」と新しく作る画面から戻ると、ログインの欄に戻る', async ({ page }) => {
+  await page.goto('about:blank');
+  await 開く(page);
+  await 入り口が決まるまで待つ(page);
+  const 題 = (名) => page.getByText(名, { exact: true });
+  for (const [押す, 中の題] of [
+    ['パスワードを忘れた', 'アカウントの復旧'],
+    ['メールアドレスを忘れた', '登録メールアドレスを変える'],
+    ['団体アカウントを新規作成する', '団体アカウント作成'],
+  ]) {
+    await page.getByText(押す, { exact: true }).click();
+    await expect(題(中の題)).toBeVisible();
+    await page.waitForTimeout(400);
+    await page.goBack();
+    await expect(題('団体ログイン'), `${押す}から戻れない`).toBeVisible();
+    await page.waitForTimeout(600);
+  }
+  // 中の画面を自分で閉じたあとは、戻るの履歴が余らない
+  await page.getByText('パスワードを忘れた', { exact: true }).click();
+  await page.waitForTimeout(400);
+  await page.getByText('キャンセル', { exact: true }).click();
+  await page.waitForTimeout(600);
+  await page.goBack().catch(() => {});
+  await expect.poll(() => page.url()).toBe('about:blank');
+});
+
+test('ログイン：1 日の枠が切れて断られたら、予期しない誤りではなく、混み合っていると言う', async ({
+  page,
+}) => {
+  await page.route('**/accounts:signInWithPassword**', (経路) =>
+    経路.fulfill({
+      status: 400,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify({ error: { code: 400, message: 'QUOTA_EXCEEDED : Exceeded quota.' } }),
+    })
+  );
+  await 開く(page);
+  await 入り口が決まるまで待つ(page);
+  await 確かに打つ(page.getByPlaceholder(/123456/).first(), 'waku@example.com');
+  await 確かに打つ(page.locator('input[type="password"]').first(), 'nandemo-1');
+  await page.getByText('ログイン', { exact: true }).click();
+  await expect(page.getByText(/ログインが混み合っています/)).toBeVisible({ timeout: 20_000 });
+});
+
+test('管理者の合言葉：確かめているあいだに閉じたら、管理者モードに入らず、誤りも残らない', async ({
+  page,
+}) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(150_000);
+  const 合言葉 = 検証のパスワード();
+  const 団体 = await 検査の団体を作る('tojikanri');
+  await 開く(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 合言葉);
+  await 同意の窓なら同意する(page);
+  await page.getByRole('tab', { name: '設定' }).click();
+  const 切替 = page.getByRole('switch', { name: '管理者モード' });
+  const 窓 = page.getByTestId('管理者の合言葉の窓');
+  await 切替.click();
+  // ログインのパスワードを、違うのではなく枠切れで断られたら、「正しくありません」と言わない
+  const 確かめる道 = '**/accounts:signInWithPassword**';
+  await page.route(確かめる道, (経路) =>
+    経路.fulfill({
+      status: 400,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify({ error: { code: 400, message: 'QUOTA_EXCEEDED : Exceeded quota.' } }),
+    })
+  );
+  await 窓.getByLabel('ログインのパスワード').fill(合言葉);
+  await 窓.getByTestId('管理者の合言葉を決める').click();
+  await expect(page.getByTestId('管理者の合言葉の誤り')).toHaveText(/いまは確認できませんでした/, {
+    timeout: 20_000,
+  });
+  await page.unroute(確かめる道);
+  await 窓.getByText('キャンセル', { exact: true }).click();
+  await expect(窓).toHaveCount(0);
+  await 切替.click();
+  await 管理者の窓で入る(page, 合言葉);
+  await expect(切替).toBeChecked({ timeout: 20_000 });
+  await 切替.click();
+  await expect(切替).not.toBeChecked();
+  for (const 字 of ['chigau-9999', 合言葉]) {
+    await 切替.click();
+    const 欄 = 窓.getByLabel('管理者の合言葉');
+    await expect(欄).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('管理者の合言葉の誤り'), '前に閉じたときの誤りが残っている').toHaveCount(0);
+    await 欄.fill(字);
+    const { 放す, 届いた } = await 止めておく(page, '**/kanri');
+    await 窓.getByTestId('管理者の合言葉を決める').click();
+    await 届いた;
+    await 窓.getByText('キャンセル', { exact: true }).click();
+    await expect(窓).toHaveCount(0);
+    放す();
+    await page.waitForTimeout(2500);
+    await page.unroute('**/kanri');
+    await expect(切替, '閉じたのに管理者モードに入った').not.toBeChecked();
+  }
+});
+
+test('共有リンク：参加しているあいだにやめたら、ライブに入らない', async ({ page, browser }, 情報) => {
+  test.skip(!管理で書ける, 管理が要る訳);
+  test.setTimeout(150_000);
+  const 団体 = await 検査の団体を作る('tojilive');
+  await 開く(page);
+  await 入り口が決まるまで待つ(page);
+  await 団体で入る(page, 団体, 検証のパスワード());
+  await 同意の窓なら同意する(page);
+  await page.locator('[aria-label="人（射手を追加）"]').first().click();
+  await page.getByText('ライブ', { exact: true }).first().click();
+  await page.getByText('ライブ記録を開始', { exact: true }).click();
+  await 確かに打つ(page.getByPlaceholder('session_name_123'), 'toji' + Date.now().toString(36));
+  await page.getByText('決定', { exact: true }).click();
+  await expect(page.getByText('ライブを開始', { exact: true })).toBeHidden({ timeout: 60_000 });
+  await page.getByText(/ライブ中/).click();
+  await 確かに打つ(page.getByPlaceholder(/文字以上/), 'ひみつ123');
+  await page.getByText('リンクを作る', { exact: true }).click();
+  await expect(page.getByText('編集用', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const 住所 = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('input, textarea, div, span')]
+        .map((e) => e.value || (e.children.length ? '' : e.textContent) || '')
+        .find((x) => x.includes('#共有=') || x.includes('#%E5%85%B1%E6%9C%89=')) || ''
+  );
+  expect(住所, 'リンクが読めない').not.toBe('');
+
+  const 場 = await browser.newContext({ ...情報.project.use, storageState: { cookies: [], origins: [] } });
+  const 客 = await 場.newPage();
+  await 案内を止める(客);
+  const { 放す, 届いた } = await 止めておく(客, '**/accounts:signUp**');
+  await 客.goto('/' + 住所.slice(住所.indexOf('#')));
+  await expect(客.getByText('ライブに参加します', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await 確かに打つ(客.getByPlaceholder(/合言葉/), 'ひみつ123');
+  await 客.getByText('参加する', { exact: true }).click();
+  await 届いた;
+  await 客.getByText('キャンセル', { exact: true }).click();
+  await expect(客.getByText('ライブに参加します', { exact: true })).toHaveCount(0);
+  放す();
+  await 客.waitForTimeout(5000);
+  await expect(客.getByText('団体ログイン', { exact: true }), 'やめたのにライブへ入った').toBeVisible();
+  await 場.close();
+});

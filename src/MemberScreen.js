@@ -63,6 +63,29 @@ function 本文の入れ物({ 流す, children }) {
     </ScrollView>
   );
 }
+/** その人の直しと、記録に写す名前が雲に届くまで待つ（届けば true、15 秒で届かなければ false） */
+const 名簿の直しが届くまで待つ = (部員ID) =>
+  new Promise((解く) => {
+    const 届いたか = () => {
+      const { members, 名前の送り残し, activeGroupId } = useScoreStore.getState();
+      const 人 = (members || []).find((一人) => 一人 && 一人.id === 部員ID);
+      return (
+        !!人 &&
+        人.syncStatus !== '未同期' &&
+        !(名前の送り残し || []).some((先) => 先 && 先.団体 === activeGroupId && 先.部員ID === 部員ID)
+      );
+    };
+    if (届いたか()) return 解く(true);
+    let 止める = () => {};
+    const 終える = (答え) => {
+      clearTimeout(時計);
+      止める();
+      解く(答え);
+    };
+    const 時計 = setTimeout(() => 終える(false), 15_000);
+    止める = useScoreStore.subscribe(() => 届いたか() && 終える(true));
+  });
+
 const MemberScreen = () => {
   // 上から引っ張って更新（src/hikiOroshi.js）。雲から取り直す
   const 引く = use引いて更新(() => useScoreStore.getState().雲から取り直す());
@@ -883,7 +906,9 @@ const MemberScreen = () => {
                   return;
                 if (編集中の部員) {
                   const 役 = 替える役();
-                  const 答え = 役 ? useScoreStore.getState().役を割り当てる(編集中の部員.id, 役) : {};
+                  // 自分の役を下げると、そのあとは名簿を直せない。名前などが雲に届いてから下げる（2027-01-02）
+                  const 自分の役か = !!役 && 編集中の部員.id === myMemberId;
+                  const 答え = 役 && !自分の役か ? useScoreStore.getState().役を割り当てる(編集中の部員.id, 役) : {};
                   if (答え.誤り) {
                     Alert.alert('役を保存できませんでした', 答え.誤り);
                     return;
@@ -900,6 +925,13 @@ const MemberScreen = () => {
                   // 在籍は変えたときだけ送る（送ると卒業・退部した年度を今年度で書き直すため）
                   if (在籍を変える) 変更.enrollment = 在籍の下書き;
                   if (Object.keys(変更).length) updateMember(編集中の部員.id, 変更);
+                  if (自分の役か)
+                    名簿の直しが届くまで待つ(編集中の部員.id).then((届いた) => {
+                      const 替えた = 届いた
+                        ? useScoreStore.getState().役を割り当てる(編集中の部員.id, 役)
+                        : { 誤り: 'ほかの変更をまだ送れていません。電波の良い場所で、もう一度お試しください。' };
+                      if (替えた.誤り) Alert.alert('役を保存できませんでした', 替えた.誤り);
+                    });
                 } else {
                   const 登録する = () => {
                     addMember(名前の下書き, 性別の下書き, 学年, 期, {

@@ -393,6 +393,14 @@ const 来客の窓 = ({ 荷, onClose }) => {
   // 続けて押されても 1 回だけ入る（作業中 はボタンに効くまで 1 回描き直しが要る）
   const 走っている = React.useRef(false);
   const [難点, 難点を置く] = React.useState(null);
+  // 入っている途中で閉じたか。閉じたあとにライブへ入り、手元の書きかけが上書きされていた（2027-01-02）
+  const やめた = React.useRef(false);
+  React.useEffect(() => {
+    やめた.current = false;
+    return () => {
+      やめた.current = true;
+    };
+  }, []);
   const 中身 = 荷 ? 共.共有の荷を解く(荷) : null;
   // いま団体に入っていて、手元に書きかけの記録があるか。
   // 参加すると盤面はライブのもので上書きされる。ふつうの参加には確認が
@@ -434,12 +442,14 @@ const 来客の窓 = ({ 荷, onClose }) => {
         // この端末のログインが戻るのを待ってから見る。通信が遅いと、戻る前に押せる。待たずに匿名で入ると、団体の口座と
         // 入れ替わり、「メールアドレスの確認」の画面に閉じ込めていた（2026-12-28）
         if (認.auth && 認.auth.authStateReady) await 認.auth.authStateReady();
+        if (やめた.current) return;
         if (認.auth && !認.auth.currentUser) await 匿.signInAnonymously(認.auth);
       } catch {
         難点を置く('接続できませんでした。電波の良い場所でもう一度お試しください。');
         return;
       }
-      const 結果 = await useScoreStore.getState().共有リンクで入る(荷, 合言葉);
+      const 結果 = await useScoreStore.getState().共有リンクで入る(荷, 合言葉, () => やめた.current);
+      if (結果 === 'やめた') return;
       if (結果 === '入った') {
         // 入ったことを伝える（入らずに閉じたときだけ、呼んだ側がリンクの控えを消す）
         onClose({ 入った: true });

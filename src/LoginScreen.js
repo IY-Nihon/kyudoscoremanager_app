@@ -23,6 +23,7 @@ const 登 = require('./touroku');
 const { 使い捨てか確かめる, 使い捨ての断り } = require('./suteMail');
 
 const { useストアの一部 } = require('./storeSlice');
+const { 戻るで閉じる } = require('./backToClose');
 const 学 = require('./gakunen');
 const { 団体の種類を選ぶ } = require('./GroupTypePicker');
 const { IS_IOS, IS_WEB, SAFE_TOP_PADDING } = require('./IS_WEB');
@@ -129,6 +130,9 @@ const 誤りの文 = (誤り) => {
   }
   if (符号 === 'auth/too-many-requests') {
     return 'ログイン試行回数が上限に達しました。しばらくたってから再試行してください';
+  }
+  if (符号 === 'auth/quota-exceeded') {
+    return 'ログインが混み合っています。しばらくたってから再試行してください';
   }
   if (符号 === 'auth/email-already-in-use') {
     return 'このメールアドレスはすでに登録されています';
@@ -568,6 +572,13 @@ const LoginScreen = () => {
     }
     Googleのメールを置く(null);
   };
+  const 登録をやめる = () => {
+    if (Googleのメール) Googleをやめる();
+    画面の種類を置く('login_group');
+  };
+  // 端末の戻るは、「忘れた」・登録の画面からログインの欄へ戻す。前はそのままアプリの外へ出た（2027-01-02）。送っている途中は動かさない
+  戻るで閉じる(画面の種類 === 'register', () => !処理中 && 登録をやめる(), true);
+  戻るで閉じる(忘れた窓 !== 'none', () => !処理中 && 忘れた窓を置く('none'), true);
   const Googleで作る = 一度だけ(async () => {
     if (
       空の欄を知らせる([
@@ -1507,10 +1518,7 @@ const LoginScreen = () => {
             {画面の種類 === 'register' ? (
               <Pressable
                 style={styles.下のリンクの押す範囲}
-                onPress={() => {
-                  if (Googleのメール) Googleをやめる();
-                  画面の種類を置く('login_group');
-                }}
+                onPress={登録をやめる}
               >
                 {function (state) {
                   return (

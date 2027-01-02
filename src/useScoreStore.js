@@ -1069,7 +1069,9 @@ const useScoreStore = zustand.create()(
               throw new Error('続けて間違えたため、少しのあいだ確認できません。時間を置いてお試しください', {
                 cause: 誤り,
               });
-            return false;
+            // 違うと言い切れるのは、この符号だけ。枠切れ（quota-exceeded）などを「違う」と言っていた（2027-01-02）
+            if (/wrong-password|invalid-credential|invalid-login/.test(符号)) return false;
+            throw new Error('いまは確認できませんでした。時間を置いてお試しください', { cause: 誤り });
           }
         },
         /**
