@@ -25,6 +25,7 @@ const {
   直した項目を控える,
   直した項目の控えを外す,
   直した項目が届いた,
+  送れなかったと控える,
 } = require('./storeShared');
 const 学 = require('./gakunen');
 const 区 = require('./kubun');
@@ -316,6 +317,7 @@ function 直した人を送る(書く, 状態, 部員ID, 名) {
         return;
       }
       console.error(`${名} Sync Error:`, 誤り);
+      送れなかったと控える(状態, '名簿の直し', 誤り);
     });
 }
 
@@ -352,7 +354,10 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
           // 足した人に個人ID を振る（逆引き表に書く）。一括で書いたときは振ってある
           if (!行も書く) return 状態().ensurePersonalIds();
         })
-        .catch((誤り) => console.error('Add Member Sync Error:', 誤り));
+        .catch((誤り) => {
+          console.error('Add Member Sync Error:', 誤り);
+          送れなかったと控える(状態, '名簿に足す', 誤り);
+        });
     }
   },
   /**
@@ -387,7 +392,10 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
         届いた人を同期済みに(書く, 新しい人たち);
         return 状態().ensurePersonalIds();
       })
-      .catch((誤り) => console.error('Add Members Sync Error:', 誤り));
+      .catch((誤り) => {
+        console.error('Add Members Sync Error:', 誤り);
+        送れなかったと控える(状態, '名簿に足す', 誤り);
+      });
     return 新しい人たち.length;
   },
   updateMember: (部員ID, 変更) => {
@@ -582,7 +590,10 @@ const 部員の操作 = (書く, 状態, そのまま書く) => ({
             : null,
         ])
       )
-      .catch((誤り) => console.error('Delete Member Sync Error:', 誤り));
+      .catch((誤り) => {
+        console.error('Delete Member Sync Error:', 誤り);
+        送れなかったと控える(状態, '名簿から消す', 誤り);
+      });
   },
   /**
    * 逆引き表を整える（団体ログインの端末だけ）。消した人・卒業生に移った人の行を消し、同じ人に 2 つ以上ある

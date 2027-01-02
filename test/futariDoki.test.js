@@ -29,6 +29,44 @@ const 二台で = (名, 手) =>
   assert.strictEqual(記録(1, '古い').title, '直した題');
 });
 
+// 前は「未同期」が端末に残るだけで、決まりの誤りで全員の直しが断られていても、運営には 1 通も届かなかった（2027-01-02）
+二台で(
+  '直した・消した・名簿を変えた分が断られたら、1 つの誤りにつき 1 通だけ便りにする。電波の切れは便りにしない',
+  async ({ 店, 口, 部品 }) => {
+    const 便り = [];
+    部品(0, 'storeShared.js').不具合を控える('読み込ませる', new Error('x')); // 便りの部品は、呼ばれたときに読まれる
+    部品(0, 'errorReporter.js').不具合を送る = (出どころ, 誤り) => void 便り.push([出どころ, 誤り.code]);
+    const 口0 = 口(0);
+    const 断る = (code) => {
+      const 投げる = async () => {
+        throw Object.assign(new Error(code), { code });
+      };
+      for (const 名 of ['setDoc', 'updateDoc', 'deleteDoc', 'runTransaction']) 口0[名] = 投げる;
+      口0.writeBatch = () => ({ set() {}, update() {}, delete() {}, commit: 投げる });
+    };
+    const 触る = async () => {
+      店(0).updateSession('近い', { title: '題' + Math.random() });
+      店(0).deleteSession('古い');
+      店(0).updateMember('m1', { name: '新しい名' + Math.random() });
+      await 進める(4000);
+      店(0).restoreSession('古い');
+      await 進める(4000);
+    };
+    断る('unavailable');
+    await 触る();
+    assert.deepStrictEqual(便り, [], '電波の切れは便りにしない');
+    断る('permission-denied');
+    await 触る();
+    await 触る();
+    店(0).syncSessions(); // 時計を進めないと終わらないので待たない
+    await 進める(4000);
+    const 名たち = 便り.map(([名]) => 名);
+    for (const 名 of ['記録の直し', '記録を消す・戻す', '名簿の直し'])
+      assert.equal(名たち.filter((一つ) => 一つ === 名).length, 1, `${名}：${JSON.stringify(便り)}`);
+    assert.ok(便り.every(([, code]) => code === 'permission-denied'));
+  }
+);
+
 二台で('30 日より前の記録：ほかの端末がゴミ箱から戻すと、履歴にも戻る', async ({ 店, 記録 }) => {
   店(0).deleteSession('古い');
   await 進める(3000);

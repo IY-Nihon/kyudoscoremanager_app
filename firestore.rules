@@ -669,9 +669,13 @@ service cloud.firestore {
     match /rate_limits/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['inquiryAt', 'reportAt', 'reportId'])
+        && request.resource.data.keys().hasOnly(['inquiryAt', 'reportAt', 'reportId', 'inquiryId'])
         // 一緒に送る不具合の便りの番号（errorReports の決まりが見る）
         && request.resource.data.get('reportId', '') is string && request.resource.data.get('reportId', '').size() <= 128
+        // お問い合わせの番号。まとめ書きで 2 分の間隔を抜けるのを塞ぐ 1 段目（2027-01-02）。いまは受け取るだけ。
+        // 2 段目＝アプリが番号を送る（この決まりを配ったあとの版）・3 段目＝inquiries で番号の一致を求める（その次）。
+        // 一度に締めると、前の版のアプリからのお問い合わせが断られる
+        && request.resource.data.get('inquiryId', '') is string && request.resource.data.get('inquiryId', '').size() <= 128
         && (request.resource.data.get('inquiryAt', null) == request.time
             || request.resource.data.get('inquiryAt', null) == (resource == null ? null : resource.data.get('inquiryAt', null)))
         && (request.resource.data.get('reportAt', null) == request.time

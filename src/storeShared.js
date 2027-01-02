@@ -637,6 +637,25 @@ function 不具合を控える(出どころ, 誤り) {
     /* 控えられなくても、同期そのものは続ける */
   }
 }
+/** 送り直せば済む・もう別に扱っている誤り（電波・混み合い・証の切れ・ほかの端末が消した） */
+const 送り直せば済むか = (誤り) =>
+  /unavailable|aborted|cancelled|deadline-exceeded|network|unauthenticated|not-found/.test(
+    String((誤り && (誤り.code || 誤り.message)) || '')
+  );
+const 控えた送りの失敗 = new Set();
+/**
+ * 直した・消した・名簿を変えた分を雲へ送れなかったとき、送り直しても直らない誤り（決まりに断られた・中身がおかしい）だけを
+ * 便りにする。前は端末に「未同期」が残るだけで、決まりの誤りで全員の直しが断られていても運営には分からなかった（2027-01-02）。
+ * 5 分ごとの送り直しで同じ誤りが続くので、アプリを開いているあいだに 1 つの誤りにつき 1 通
+ */
+function 送れなかったと控える(状態, 出どころ, 誤り) {
+  // ログアウトしたあとに断られただけ
+  if (!状態().activeGroupId || 送り直せば済むか(誤り)) return;
+  const 札 = `${状態().activeGroupId}|${出どころ}|${(誤り && (誤り.code || 誤り.message)) || 誤り}`;
+  if (控えた送りの失敗.has(札)) return;
+  控えた送りの失敗.add(札);
+  不具合を控える(出どころ, 誤り);
+}
 const zustand = require('zustand');
 // Firebase を用意する（読み込むだけで初期化される。中身は下の Firebaseの器 が読むたびに取る）
 require('./db');
@@ -2038,6 +2057,7 @@ module.exports = {
   入った回,
   入り直しの待ちを忘れる,
   不具合を控える,
+  送れなかったと控える,
   zustand,
   FirebaseAuth,
   Firestore,

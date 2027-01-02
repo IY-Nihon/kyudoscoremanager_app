@@ -1692,6 +1692,12 @@ test('お問い合わせは 2 分に 1 件まで。送った時刻の控えは�
   assert.equal((await 送る()).通った, false, '100 秒で 2 件目が通った');
   await 書く('owner', 控え, { inquiryAt: 前(130) });
   assert.ok((await 送る()).通った, '130 秒たっても送れない');
+  // お問い合わせの番号（次の版のアプリが送る）も受け取る。長すぎるものは断る
+  await 書く('owner', 控え, { inquiryAt: 前(130) });
+  const 番号つき = (inquiryId) =>
+    一括で書く(持ち主, [問い合わせ(), { 道: 控え, 中身: { inquiryId }, 時刻の欄: 'inquiryAt' }]);
+  assert.equal((await 番号つき('k'.repeat(129))).通った, false, '長すぎる番号が通った');
+  assert.ok((await 番号つき('k1')).通った, '番号つきで送れない');
 });
 
 test('ホームページへの掲載の答えは、設定を変えられる役の部員でも書けない（2027-01-01）', async () => {

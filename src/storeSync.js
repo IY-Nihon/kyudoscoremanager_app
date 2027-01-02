@@ -17,6 +17,7 @@ const {
   trashedAtMillis,
   waitForDb,
   不具合を控える,
+  送れなかったと控える,
   入り直しを頼む,
   入った回,
   入り直せば直るか,
@@ -516,6 +517,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             .catch((誤り) => {
               const 種 = String((誤り && 誤り.code) || '');
               console.warn('[syncSessions] 直した項目を送れませんでした:', 記録.id, 種, 誤り && 誤り.message);
+              送れなかったと控える(状態, '記録の直し', 誤り);
               if (種.includes('permission-denied') && 状態().activeRole === 'member') {
                 // 部員の端末で決まりに断られた。丸ごと送る道と同じく「送れない」の印を付け、次に開くまで送り直さない
                 //（設定の役の下で件数を知らせる。印は起動のたびに外して 1 回だけ送り直す）
@@ -557,7 +559,10 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             console.error('[syncSessions] 記録の送信に失敗:', 誤り);
             // 部員の端末で決まりに断られたら、1 件ずつ送り直し、断られた記録だけに「送れない」の印を付ける（作った人の印の
             // 無い前の記録への送り直しなど。ほかの記録まで送れなくならないように。設定の役の下で件数を知らせる。4 段目）
-            if (!誤り || 誤り.code !== 'permission-denied' || 状態().activeRole !== 'member') return;
+            if (!誤り || 誤り.code !== 'permission-denied' || 状態().activeRole !== 'member') {
+              送れなかったと控える(状態, '記録の送り直し', 誤り);
+              return;
+            }
             for (const { 記録, 中身 } of 丸ごと送る) {
               if (状態().activeGroupId !== 送る団体) return;
               const 記録の場所 = Firestore.doc(Firebaseの器.db, `groups/${送る団体}/sessions`, 記録.id);
@@ -595,6 +600,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
                   書く((前) => ({ sessions: 送った版に印を付ける(前.sessions, 送った版の表([記録])) }));
                   continue;
                 }
+                送れなかったと控える(状態, '記録の送り直し', 一件の誤り);
                 書く((前) => ({
                   sessions: 前.sessions.map((一つ) =>
                     一つ && 一つ.id === 記録.id && 一つ.syncStatus === '未同期'
@@ -617,6 +623,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
         console.log(`[syncSessions] Syncing ${移し待ちのid.length} pending moves...`);
         移しを送る(書く, 状態, 状態().activeGroupId, 移し待ちのid).catch((誤り) => {
           console.error('[syncSessions] 削除・復元の送り直しに失敗:', 誤り);
+          送れなかったと控える(状態, '記録を消す・戻す', 誤り);
           送り直しを頼む(状態, 誤り);
         });
       }
@@ -644,7 +651,10 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
           未送信.forEach((一人) =>
             行と一緒に足す(状態, 一人)
               .then(() => 書く((前) => ({ members: 送った版に印を付ける(前.members, 送った版の表([一人])) })))
-              .catch((誤り) => console.error(`[syncSessions] ${名}の送り直しに失敗:`, 誤り))
+              .catch((誤り) => {
+                console.error(`[syncSessions] ${名}の送り直しに失敗:`, 誤り);
+                送れなかったと控える(状態, `${名}の送り直し`, 誤り);
+              })
           );
           return;
         }
@@ -668,6 +678,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             })
             .catch((誤り) => {
               console.error(`[syncSessions] ${名}の送り直しに失敗:`, 誤り);
+              送れなかったと控える(状態, `${名}の送り直し`, 誤り);
             });
         } catch (誤り) {
           console.error(`[syncSessions] ${名}の送り直しの組み立てに失敗:`, 誤り);
@@ -1071,6 +1082,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
             });
             一括.commit().catch((誤り) => {
               console.error('[Store] 完全削除の送り直しに失敗:', 誤り);
+              送れなかったと控える(状態, '記録を完全に消す', 誤り);
             });
             完全に消したと知らせる(状態().activeGroupId, 消し直す);
           } catch (誤り) {
@@ -1119,6 +1131,7 @@ const 同期の操作 = (書く, 状態, そのまま書く) => ({
               .then(() => 状態().ライブの合言葉を作り直す())
               .catch((誤り) => {
                 console.error('[Store] メンバーの削除の送り直しに失敗:', 誤り);
+                送れなかったと控える(状態, '名簿から消す', 誤り);
               });
           } catch (誤り) {
             console.error('[Store] メンバーの削除の送り直しの組み立てに失敗:', 誤り);

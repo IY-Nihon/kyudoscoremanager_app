@@ -16,6 +16,7 @@ const {
   ライブの枝,
   ライブへ盤面を送る,
   不具合を控える,
+  送れなかったと控える,
   共有履歴の場所,
   写しの場所,
   写しの書き手に登録する,
@@ -67,6 +68,7 @@ const 雲へ送る記録 = (記録) =>
 const 移しを送っておく = (書く, 状態, ids, 名) => {
   移しを送る(書く, 状態, 状態().activeGroupId, ids).catch((誤り) => {
     console.error(`${名} Error:`, 誤り);
+    送れなかったと控える(状態, '記録を消す・戻す', 誤り);
     送り直しを頼む(状態, 誤り);
   });
 };
@@ -324,7 +326,10 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       // 完了は待たない（通信できないと終わらない）
       雲から完全に消す(団体, 消すID, trash)
         .then(() => console.log('[Store] Cloud trash emptied'))
-        .catch((誤り) => console.error('[Store] Error emptying cloud trash:', 誤り));
+        .catch((誤り) => {
+          console.error('[Store] Error emptying cloud trash:', 誤り);
+          送れなかったと控える(状態, '記録を完全に消す', 誤り);
+        });
     } catch (誤り) {
       console.error('[Store] Error emptying cloud trash:', 誤り);
     }
@@ -360,7 +365,10 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
       if (消すもの.length === 0) return;
       雲から完全に消す(団体, 消すもの, ごみ箱)
         .then(() => console.log('[Store] Successfully deleted trash items from cloud'))
-        .catch((誤り) => console.error('[Store] Delete trash items error:', 誤り));
+        .catch((誤り) => {
+          console.error('[Store] Delete trash items error:', 誤り);
+          送れなかったと控える(状態, '記録を完全に消す', 誤り);
+        });
     } catch (誤り) {
       console.error('[Store] Delete trash items error:', 誤り);
     }
@@ -504,6 +512,7 @@ const 記録の操作 = (書く, 状態, そのまま書く) => ({
         else 届いた記録を同期済みに(書く, [送った.記録]);
       }).catch((誤り) => {
         console.error('Update Session Sync Error:', 誤り);
+        送れなかったと控える(状態, '記録の直し', 誤り);
         送り直しを頼む(状態, 誤り);
       });
     }, 800);
