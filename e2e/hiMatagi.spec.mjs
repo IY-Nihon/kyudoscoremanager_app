@@ -213,12 +213,12 @@ test('出欠：今日の練習日は、記録が入るまで欠席に数えな�
   await 分母が(前の分母);
   await 分数().first().click();
   await expect(page.getByRole('dialog').getByText('2026-12-16', { exact: true })).toBeVisible();
-  // 新しい日が上。表の上の「出席・遅刻・早退・欠席」の見出し 4 つの次が、今日の行
+  // 新しい日が上。表の上の「来た日・遅刻・早退・欠席」の見出しのうち 3 つの次が、今日の行
   await expect(
     page
       .getByRole('dialog')
       .getByText(/^(出席|遅刻|早退|欠席|予定|記録なし)$/)
-      .nth(4)
+      .nth(3)
   ).toHaveText('記録なし');
   await page.getByRole('dialog').getByLabel('閉じる').last().click();
 

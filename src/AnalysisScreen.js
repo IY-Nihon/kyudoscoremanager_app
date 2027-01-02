@@ -30,7 +30,7 @@ const Svg = require('react-native-svg').default ?? require('react-native-svg');
 const { ArrowLocationView } = require('./ArrowLocationView');
 // 見た目の決まりと、一番外の部品（型の節・弓具の節・比較の色）は別のファイル（2026-10-05）
 const { styles } = require('./analysisStyles');
-const { 型の節, 立ちの結果の棒たち, 的の選び } = require('./analysisParts');
+const { 型の節, 弓具の節, 立ちの結果の棒たち, 的の選び } = require('./analysisParts');
 // 部員の詳細の窓（成績・推移・比較・矢所・弓具）も別のファイル（2026-10-05）
 const { 部員の詳細の窓 } = require('./AnalysisMemberDetail');
 const { 部のふりかえりの窓 } = require('./FurikaeriBuModal');
@@ -536,7 +536,8 @@ const AnalysisScreen = ({ navigation }) => {
         if (onSelectLabel) onSelectLabel(null);
       } else {
         const item = data[index];
-        if (onSelectLabel && item) onSelectLabel(item.label);
+        // 選んである点をもう一度押したら、全部の期間に戻す
+        if (onSelectLabel && item) onSelectLabel(item.label === selectedLabel ? null : item.label);
       }
     };
     if (data.length === 0) {
@@ -742,102 +743,105 @@ const AnalysisScreen = ({ navigation }) => {
       >
         {横長 && <View style={styles.横の題の行}>{題とふりかえり}</View>}
         <View style={styles.filtersCard}>
-          <View style={{ marginBottom: 16 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 8,
-              }}
-            >
-              <Text style={[styles.segmentLabel, { width: 'auto', marginRight: 0 }]}>タグフィルター</Text>
+          {/* 記録にタグが 1 つも付いていなければ、選ぶものが無いので出さない（履歴と同じ。2027-01-02 本人） */}
+          {タグの一覧.length > 0 || analysisSelectedTags.length > 0 ? (
+            <View style={{ marginBottom: 16 }}>
               <View
-                style={{ flexDirection: 'row', backgroundColor: 色.地_濃い, borderRadius: 8, padding: 2 }}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 8,
+                }}
               >
-                {[
-                  ['AND', 'すべて含む'],
-                  ['OR', 'いずれか含む'],
-                ].map(([決め方, 字]) => (
-                  <TouchableOpacity
-                    key={決め方}
-                    aria-pressed={analysisTagLogic === 決め方}
-                    onPress={() => setAnalysisTagLogic(決め方)}
-                    style={styles.縦に広げる}
-                  >
-                    <View
-                      style={[
-                        { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-                        analysisTagLogic === 決め方 && { backgroundColor: 色.白 },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 'bold',
-                          color: analysisTagLogic === 決め方 ? 色.青 : 色.灰,
-                        }}
-                      >
-                        {字}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-            <ScrollView
-              ref={タグの横流し}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ flexDirection: 'row', marginBottom: 8 }}
-              contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-            >
-              <TouchableOpacity
-                aria-pressed={analysisSelectedTags.length === 0}
-                style={styles.タグの押す範囲}
-                onPress={() => setAnalysisSelectedTags([])}
-              >
+                <Text style={[styles.segmentLabel, { width: 'auto', marginRight: 0 }]}>タグフィルター</Text>
                 <View
-                  style={[
-                    styles.tagChip,
-                    analysisSelectedTags.length === 0 && styles.tagChipActive,
-                    { backgroundColor: analysisSelectedTags.length === 0 ? 色.青 : 色.地_濃い },
-                  ]}
+                  style={{ flexDirection: 'row', backgroundColor: 色.地_濃い, borderRadius: 8, padding: 2 }}
                 >
-                  <Text style={[styles.tagChipText, analysisSelectedTags.length === 0 && { color: 色.白 }]}>
-                    すべて解除
-                  </Text>
-                </View>
-              </TouchableOpacity>
-              {並べたタグ.map((タグ) => {
-                const 選択中 = analysisSelectedTags.includes(タグ);
-                const ここに無い = !期間のタグ.has(タグ);
-                const 無い見た目 = タグの並べ方.無いタグの見た目(ここに無い, 選択中, 色);
-                return (
-                  <TouchableOpacity
-                    key={`tag-${タグ}`}
-                    testID={ここに無い ? 'ここに無いタグ' : 'ここに有るタグ'}
-                    style={styles.タグの押す範囲}
-                    aria-pressed={選択中}
-                    onPress={() => toggleAnalysisTag(タグ)}
-                  >
-                    <View
-                      style={[
-                        styles.tagChip,
-                        選択中 && styles.tagChipActive,
-                        { backgroundColor: 選択中 ? 色.青 : 色.地 },
-                        無い見た目.箱,
-                      ]}
+                  {[
+                    ['AND', 'すべて含む'],
+                    ['OR', 'いずれか含む'],
+                  ].map(([決め方, 字]) => (
+                    <TouchableOpacity
+                      key={決め方}
+                      aria-pressed={analysisTagLogic === 決め方}
+                      onPress={() => setAnalysisTagLogic(決め方)}
+                      style={styles.縦に広げる}
                     >
-                      <Text style={[styles.tagChipText, 無い見た目.字, 選択中 && { color: 色.白 }]}>
-                        {タグ.replace(/^#/, '')}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
+                      <View
+                        style={[
+                          { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+                          analysisTagLogic === 決め方 && { backgroundColor: 色.白 },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 'bold',
+                            color: analysisTagLogic === 決め方 ? 色.青 : 色.灰,
+                          }}
+                        >
+                          {字}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+              <ScrollView
+                ref={タグの横流し}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ flexDirection: 'row', marginBottom: 8 }}
+                contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+              >
+                <TouchableOpacity
+                  aria-pressed={analysisSelectedTags.length === 0}
+                  style={styles.タグの押す範囲}
+                  onPress={() => setAnalysisSelectedTags([])}
+                >
+                  <View
+                    style={[
+                      styles.tagChip,
+                      analysisSelectedTags.length === 0 && styles.tagChipActive,
+                      { backgroundColor: analysisSelectedTags.length === 0 ? 色.青 : 色.地_濃い },
+                    ]}
+                  >
+                    <Text style={[styles.tagChipText, analysisSelectedTags.length === 0 && { color: 色.白 }]}>
+                      すべて解除
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+                {並べたタグ.map((タグ) => {
+                  const 選択中 = analysisSelectedTags.includes(タグ);
+                  const ここに無い = !期間のタグ.has(タグ);
+                  const 無い見た目 = タグの並べ方.無いタグの見た目(ここに無い, 選択中, 色);
+                  return (
+                    <TouchableOpacity
+                      key={`tag-${タグ}`}
+                      testID={ここに無い ? 'ここに無いタグ' : 'ここに有るタグ'}
+                      style={styles.タグの押す範囲}
+                      aria-pressed={選択中}
+                      onPress={() => toggleAnalysisTag(タグ)}
+                    >
+                      <View
+                        style={[
+                          styles.tagChip,
+                          選択中 && styles.tagChipActive,
+                          { backgroundColor: 選択中 ? 色.青 : 色.地 },
+                          無い見た目.箱,
+                        ]}
+                      >
+                        <Text style={[styles.tagChipText, 無い見た目.字, 選択中 && { color: 色.白 }]}>
+                          {タグ.replace(/^#/, '')}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
           <View style={{ marginBottom: 12 }}>
             <選択肢の帯
               options={['月ごと', '年度', '期間指定', '直近30日', 'すべて']}
@@ -1034,27 +1038,30 @@ const AnalysisScreen = ({ navigation }) => {
         </View>
         {自分の分だけ && 自分の行 && (
           <View style={styles.memberDashboard}>
-            <View style={styles.dashboardHeader}>
-              <Text style={styles.dashboardTitle}>マイ・パフォーマンス統計</Text>
-              <Text style={styles.dashboardPeriod}>{期間の種類}</Text>
-            </View>
-            <View style={styles.mainStatsRow}>
-              <View style={styles.mainStatItem}>
-                <Text style={styles.mainStatLabel}>的中率</Text>
-                <Text style={styles.mainStatValue}>
-                  {自分の行.rate.toFixed(1)}
-                  <Text style={{ fontSize: 16 }}>%</Text>
-                </Text>
+            <View testID="自分の上の数字">
+              <View style={styles.dashboardHeader}>
+                <Text style={styles.dashboardTitle}>マイ・パフォーマンス統計</Text>
+                {/* 図の点を押しているあいだは、上の数字もその期間にそろえる（2027-01-02 本人） */}
+                <Text style={styles.dashboardPeriod}>{selectedTrendLabel || 期間の種類}</Text>
               </View>
-              <View style={styles.mainStatItem}>
-                <Text style={styles.mainStatLabel}>的中/射数</Text>
-                <Text style={styles.mainStatValue}>
-                  {自分の行.hits}
-                  <Text style={{ fontSize: 16, color: 色.灰 }}>
-                    {' / '}
-                    {自分の行.shots}
+              <View style={styles.mainStatsRow}>
+                <View style={styles.mainStatItem}>
+                  <Text style={styles.mainStatLabel}>的中率</Text>
+                  <Text style={styles.mainStatValue}>
+                    {(自分の期間の成績 || 自分の行).rate.toFixed(1)}
+                    <Text style={{ fontSize: 16 }}>%</Text>
                   </Text>
-                </Text>
+                </View>
+                <View style={styles.mainStatItem}>
+                  <Text style={styles.mainStatLabel}>的中/射数</Text>
+                  <Text style={styles.mainStatValue}>
+                    {(自分の期間の成績 || 自分の行).hits}
+                    <Text style={{ fontSize: 16, color: 色.灰 }}>
+                      {' / '}
+                      {(自分の期間の成績 || 自分の行).shots}
+                    </Text>
+                  </Text>
+                </View>
               </View>
             </View>
             {推移の図({
@@ -1126,6 +1133,10 @@ const AnalysisScreen = ({ navigation }) => {
             {/* 的中の型。個人の詳細と同じものを、自分の画面にも出す。 */
             /* 片方だけに出すと「部長の画面にはあるのに自分には無い」になる */}
             {型の節(自分の期間の成績 || 自分の行, selectedTrendLabel)}
+            {/* 弓具を変えた前後。個人の詳細と同じものを、自分の画面にも出す（2027-01-02 本人） */}
+            <View style={{ marginTop: 24 }} testID="自分の弓具の前後">
+              {弓具の節(自分の行, 絞った記録)}
+            </View>
           </View>
         )}
         {自分の分だけ && !自分の行 && (

@@ -586,6 +586,12 @@ const AttendanceScreen = () => {
         !!useScoreStore.getState().isNetworkOnline
       );
       setAiPreviewItems(null);
+      // いま見ている月の日が 1 つも無ければ、保存した月へ動かす（動かさないと、保存できたか見えない。2027-01-02）
+      const 月の数 = 保存した日
+        .map((日) => String(日).split('-').map(Number))
+        .map(([年, 月]) => 年 * 12 + 月 - (selectedYear * 12 + selectedMonth))
+        .filter(Number.isFinite);
+      if (月の数.length && !月の数.includes(0)) changeMonth(Math.min(...月の数));
       if (!届いた)
         Alert.alert(
           'お知らせ',
