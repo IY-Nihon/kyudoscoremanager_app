@@ -166,6 +166,19 @@ const ScoreCell = React.memo(
           longPressTimerRef.current = null;
         }
       };
+      // 指を置いたまま動かしたら（表を流す・なぞる）、長押しにしない。前は動かしても 0.5 秒で矢所の窓が出たり、
+      // 閉じたマスが開いたりした（2027-01-02）。押さえた指の小さな揺れ（10px まで）は長押しのまま
+      let 置いた所 = null;
+      const 指を置いた = (出来事) => {
+        const 指 = 出来事.touches && 出来事.touches[0];
+        置いた所 = 指 ? { x: 指.clientX, y: 指.clientY } : null;
+        startPress();
+      };
+      const 指が動いた = (出来事) => {
+        const 指 = 出来事.touches && 出来事.touches[0];
+        if (!指 || !置いた所) return;
+        if (Math.hypot(指.clientX - 置いた所.x, 指.clientY - 置いた所.y) > 10) endPress();
+      };
       // 矢所を使っていなくても、閉じたますを開けるのに長押しを使う。
       // 矢所のときだけ止めていたので、既定の設定（矢所は切ってある）だと
       // 開けようと押さえた指に対してブラウザの長押しメニューが出ていた
@@ -184,7 +197,8 @@ const ScoreCell = React.memo(
       節点.addEventListener('mousedown', startPress);
       節点.addEventListener('mouseup', endPress);
       節点.addEventListener('mouseleave', endPress);
-      節点.addEventListener('touchstart', startPress, { passive: true });
+      節点.addEventListener('touchstart', 指を置いた, { passive: true });
+      節点.addEventListener('touchmove', 指が動いた, { passive: true });
       節点.addEventListener('touchend', endPress);
       節点.addEventListener('touchcancel', endPress);
       節点.addEventListener('contextmenu', suppressContext);
@@ -199,7 +213,8 @@ const ScoreCell = React.memo(
         節点.removeEventListener('mousedown', startPress);
         節点.removeEventListener('mouseup', endPress);
         節点.removeEventListener('mouseleave', endPress);
-        節点.removeEventListener('touchstart', startPress);
+        節点.removeEventListener('touchstart', 指を置いた);
+        節点.removeEventListener('touchmove', 指が動いた);
         節点.removeEventListener('touchend', endPress);
         節点.removeEventListener('touchcancel', endPress);
         節点.removeEventListener('contextmenu', suppressContext);

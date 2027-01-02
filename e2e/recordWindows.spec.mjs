@@ -49,6 +49,13 @@ test('拡大率の窓：開いて ⊕ で上がり、一覧から 150% を選べ
       message: '150% を選んでも倍率が変わらない',
     })
     .toBe(1.5);
+  // 変えた大きさはすぐ効いていて戻らないので、下のボタンは「キャンセル」ではなく「閉じる」（2027-01-02 本人）
+  await page.getByText('表示', { exact: true }).first().click();
+  await 大きく.click();
+  await page.screenshot({ path: 'test-results/hyouji.png' });
+  await page.getByText('閉じる', { exact: true }).click();
+  await expect(大きく).toBeHidden();
+  expect(Math.round((await 控え(page)).viewScale * 100)).toBe(155);
 });
 
 test('射数の窓：一覧から 12射 を選べる。自由入力は 500 を超えると止まる', async ({ page }) => {

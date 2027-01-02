@@ -228,6 +228,8 @@ const HistoryScreen = () => {
   const 上の横の手 = use横流し({ 写す先: 上の横流し, 縦の流し, 棒あり: true });
   const 下の横の手 = use横流し({ 写す先: 下の横流し, 縦の流し });
   const 横並びの縦 = React.useRef(null);
+  // 名前の欄（番号 → 節）。分析から来たとき、その人の所まで流すのに使う
+  const 列の所 = React.useRef({});
   const 横並びの横の手 = use横流し({ 縦の流し: 横並びの縦, 棒あり: true });
   const 上に合わせる = (出来事) => {
     const 横の位置 = 出来事.nativeEvent.contentOffset.x;
@@ -380,7 +382,6 @@ const HistoryScreen = () => {
   React.useEffect(() => {
     if (historyViewMode === 'detail' && 見ている記録 && focusedMemberId) {
       const archersList = 並びにする(見ている記録.archers);
-      const cellW = UIConfig.cellWidth * viewScale;
       const archerIndex = archersList.findIndex((archer) => {
         if (!archer) return false;
         if (archer.memberId === focusedMemberId) return true;
@@ -389,10 +390,12 @@ const HistoryScreen = () => {
         return false;
       });
       if (archerIndex !== -1) {
-        const targetX = (archersList.length - 1 - archerIndex) * cellW;
         setTimeout(() => {
-          上の横流し.current?.scrollTo({ x: targetX, animated: true });
-          下の横流し.current?.scrollTo({ x: targetX, animated: true });
+          // その人の列（横並びでは行）を、流しの真ん中へ。上の表は 上に合わせる・下に合わせる で付いてくる。なめらかに動かすと、
+          // 上下が合わせ合うところで 1 コマ目に止まり、その人が画面の外に残った（幅も、区切りの細さを数えていなかった。2027-01-02）
+          const 節 = 列の所.current[archerIndex];
+          if (節 && 節.scrollIntoView)
+            節.scrollIntoView({ block: 横並びの縦.current ? 'center' : 'nearest', inline: 'center' });
           setFocusedMemberId(null);
         }, 300);
       } else {
@@ -753,6 +756,9 @@ const HistoryScreen = () => {
                     {射手たち.map((射手, 順) => (
                       <View
                         key={typeof 射手.id === 'string' ? `名-${射手.id}` : `名-${順}`}
+                        ref={(節) => {
+                          列の所.current[順] = 節;
+                        }}
                         style={{
                           width: 100 * viewScale,
                           height:
@@ -951,6 +957,9 @@ const HistoryScreen = () => {
                         return (
                           <View
                             key={typeof 射手.id === 'string' ? `footer-${射手.id}` : `footer-${順}`}
+                            ref={(節) => {
+                              列の所.current[順] = 節;
+                            }}
                             style={{
                               width:
                                 (射手.isSeparator ? UIConfig.separatorWidth : UIConfig.cellWidth) * viewScale,

@@ -360,7 +360,7 @@ test('部員の役：持ち主が作って割り当て、個人ログインの�
   await expect
     .poll(() => 割り当てた役(団体, '検査 運営'), { timeout: 30_000, message: '運営の割り当てが雲に届かない' })
     .toContain('zenin');
-  await expect(部員の頁.getByText('役を保存できませんでした', { exact: true })).toHaveCount(0);
+  await expect(部員の頁.getByText(/役を保存できませんでした/)).toHaveCount(0);
 
   await 部員の場.close();
 });

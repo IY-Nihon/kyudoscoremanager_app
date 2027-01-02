@@ -152,6 +152,7 @@ test('矢所の図：ほかの的で付けた分があれば、その本数を�
       ).ok
     ).toBe(true);
   await 置く('members/yado-1', { id: 'yado-1', name: '矢所太郎', gender: '男子', grade: 1, isActive: true });
+  await 置く('members/yado-2', { id: 'yado-2', name: '矢所次郎', gender: '男子', grade: 1, isActive: true });
   const 矢 = { x: 0.1, y: 0.1, targetType: 'kasumi36' };
   await 置く('sessions/yado-kiroku', {
     id: 'yado-kiroku',
@@ -201,4 +202,14 @@ test('矢所の図：ほかの的で付けた分があれば、その本数を�
   });
   expect(はみ出し).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/yadokoro.png' });
+
+  // 比べる小さい図では、短く本数だけ
+  await 窓.getByText('他のメンバーと比較', { exact: true }).click();
+  await page.getByText('矢所次郎', { exact: true }).last().click();
+  await page.getByText('完了', { exact: true }).click();
+  const 短い文 = 窓.getByText(/^ほかの的に\s*3 本$/);
+  await 短い文.scrollIntoViewIfNeeded();
+  await expect(短い文).toBeVisible();
+  await expect(窓.getByText('矢所記録なし', { exact: true }).first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/yadokoro-kurabe.png' });
 });

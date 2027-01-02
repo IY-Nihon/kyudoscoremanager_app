@@ -394,12 +394,16 @@ const AIChatBot = () => {
   const 入れ替え中 = 会話の持ち主 !== 保存の鍵;
   useEffect(() => {
     if (!入れ替え中) return;
+    // 前の人の質問の答えを、次の人の会話に足さない
+    if (やめる手.current) やめる手.current.abort();
     setMessages(loadChatHistory(保存の鍵) || defaultMessages);
     set会話の持ち主(保存の鍵);
   }, [入れ替え中, 保存の鍵]);
   const [isLoading, setIsLoading] = useState(false);
   /** 答えを待つのをやめる手（AbortController） */
   const やめる手 = useRef(null);
+  const 今の鍵 = useRef(保存の鍵);
+  今の鍵.current = 保存の鍵;
   const [やめた, やめたを置く] = useState(false);
   // 道具を使っている間の字（空なら「考え中...」）
   const [道具の様子, 道具の様子を置く] = useState('');
@@ -660,10 +664,20 @@ const AIChatBot = () => {
     setInputText('');
     // 答えが届かなかったら、打った文を欄に戻す（2027-01-01 本人）。前は欄が空のままで、打ち直しだった。
     // 待つあいだに次の文を打ち始めていたら、そちらを残す
-    const 文を欄に戻す = () => setInputText((いま) => (いま.trim() ? いま : userMsg));
+    const 聞いた鍵 = 保存の鍵;
+    const 文を欄に戻す = () => {
+      if (今の鍵.current === 聞いた鍵) setInputText((いま) => (いま.trim() ? いま : userMsg));
+    };
 
-    const newMessages = [...messages, { id: generateMsgId(), role: 'user', text: userMsg }];
-    setMessages(newMessages);
+    const 聞いた文 = { id: generateMsgId(), role: 'user', text: userMsg };
+    const newMessages = [...messages, 聞いた文];
+    setMessages((前) => [...前, 聞いた文]);
+    // 答えは、そのときの会話に足す。送ったときの会話（newMessages）に足すと、待つあいだに押した登録のカードが、
+    // 押す前に戻った（2027-01-02）。流しながら出していた途中の札は捨てる
+    let 途中の札 = null;
+    const 送る前からの = (前) => 前.filter((文) => 文.id !== 途中の札);
+    const 答えを足す = (中身) =>
+      setMessages((前) => [...送る前からの(前), { id: generateMsgId(), role: 'model', ...中身 }]);
     末尾の近く.current = true; // 自分で聞いたのだから、返事は追いかける
     道具の様子を置く('');
 
@@ -951,7 +965,11 @@ const AIChatBot = () => {
         // 流しながら出す。全文ができるまで待たせると、道具を使う質問では
         // 数秒から十数秒、砂時計だけを見せることになる。
         // 道具を呼ぶときは文字が来ないので、その回は何も出ないだけで済む
-        const 途中の札 = generateMsgId();
+        // 送り直したときは、前の回の言いかけを消してから
+        const 前の札 = 途中の札;
+        if (前の札) setMessages((前) => 前.filter((文) => 文.id !== 前の札));
+        const この札 = generateMsgId();
+        途中の札 = この札;
         let 途中の文 = '';
         // 直前の返事で、模型が呼んできた道具。SDK の response.functionCalls() は使わない。
         // 流れてきた 1 つのかけらに道具の呼び出しが 2 つ以上あると、SDK は最後の 1 つを
@@ -1061,9 +1079,10 @@ const AIChatBot = () => {
             途中の文 += 文;
             const いま = ポイントの字(途中の文);
             setMessages((前) => {
-              const 最後 = 前[前.length - 1];
-              const 札付き = { id: 途中の札, role: 'model', text: いま };
-              return 最後 && 最後.id === 途中の札 ? [...前.slice(0, -1), 札付き] : [...前, 札付き];
+              const 札付き = { id: この札, role: 'model', text: いま };
+              return 前.some((文) => 文.id === この札)
+                ? 前.map((文) => (文.id === この札 ? 札付き : 文))
+                : [...前, 札付き];
             });
           }
         };
@@ -1911,7 +1930,7 @@ const AIChatBot = () => {
             setMessages((prev) => [
               // 前に出して待っているカードは、出し直したので閉じる（名前の書き方を直す頼みなど）
               ...prev
-                .filter((文) => 文.id !== 途中の札)
+                .filter((文) => 文.id !== この札)
                 .map((文) => {
                   if (文.role !== 'actionCard' || 文.status !== 'pending') return 文;
                   // 同じ人をまた頼まれた（「あと佐藤も」で前の人ごと出し直された）なら、二重に登録しないよう前を閉じる
@@ -1940,7 +1959,7 @@ const AIChatBot = () => {
           // 窓を閉じる道具だけだった：模型の答えは見えないので、返す往復をせずに終える（D4）
           if (閉じる答え.length && 閉じる答え.length === functionResponses.length) {
             const 文 = 閉じる答え.join('\n');
-            setMessages([...newMessages, { id: generateMsgId(), role: 'model', text: 文 }]);
+            答えを足す({ text: 文 });
             改善のために({ 答え: 文, 結果: '答えた（窓を閉じた）' });
             setIsLoading(false);
             setRetryCountdown(0);
@@ -2063,15 +2082,7 @@ const AIChatBot = () => {
         やめたなら抜ける();
         // 途中に出していた札は捨て、確定した1件だけを残す。
         // 残したままだと、同じ答えが2つ並ぶ
-        setMessages([
-          ...newMessages,
-          {
-            id: generateMsgId(),
-            role: 'model',
-            text: responseText,
-            ...(この答えの図.length ? { 図たち: この答えの図 } : {}),
-          },
-        ]);
+        答えを足す({ text: responseText, ...(この答えの図.length ? { 図たち: この答えの図 } : {}) });
         改善のために({
           答え: responseText,
           結果: '答えた',
@@ -2082,7 +2093,7 @@ const AIChatBot = () => {
       } catch (error) {
         // 「やめる」を押した：聞いたことごと取り消し、打った文を欄に戻す。誤りではないので便りは送らない
         if (止める手.signal.aborted) {
-          setMessages(newMessages.slice(0, -1));
+          setMessages((前) => 送る前からの(前).filter((文) => 文.id !== 聞いた文.id));
           文を欄に戻す();
           やめたを置く(true);
           改善のために({ 結果: '使う人がやめた' });
@@ -2105,7 +2116,7 @@ const AIChatBot = () => {
               status: 'pending',
               元の記録: 記録id,
             };
-            setMessages([...newMessages, fallbackCard]);
+            setMessages((前) => [...送る前からの(前), fallbackCard]);
             setIsLoading(false);
             setRetryCountdown(0);
             改善のために({
@@ -2120,7 +2131,7 @@ const AIChatBot = () => {
         // 運営が止めていて中継に断られた。混雑でも不具合でもないので、待ち直さず、便りも送らない
         const 止めの案内 = await 運営の印.断りの案内('チャット', error);
         if (止めの案内) {
-          setMessages([...newMessages, { id: generateMsgId(), role: 'model', text: 止めの案内 }]);
+          答えを足す({ text: 止めの案内 });
           文を欄に戻す();
           改善のために({ 答え: 止めの案内, 結果: '止めていた' });
           break;
@@ -2194,7 +2205,7 @@ const AIChatBot = () => {
           // 英語の原文は出さない（読めないうえ、どうすればよいか分からない）。原文は記録と便りに残す
           errorMsg = `AI からの返事を受け取れませんでした${状態番号 ? `（${状態番号}）` : ''}。もう一度送信してください。`;
         }
-        setMessages([...newMessages, { id: generateMsgId(), role: 'model', text: errorMsg }]);
+        答えを足す({ text: errorMsg });
         文を欄に戻す();
         改善のために({
           答え: errorMsg,
